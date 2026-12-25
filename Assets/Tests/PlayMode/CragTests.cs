@@ -17,7 +17,8 @@ namespace Shredsquatch.Tests.PlayMode
     /// <summary>
     /// The crags on real chunks: rock to crash into and nothing to ride on, drawn in no more than three
     /// parts, gone with their chunk; a rider at 100 km/h who runs onto one's uphill point slides past
-    /// it on their feet, and one who rides between the legs of an arch or a split boulder comes out below with the coins. A generator that builds only the chunks it is asked for; every frame is 1/60 s.
+    /// it on their feet, and one who rides between the legs of an arch, a split boulder or a tunnel comes out below with the coins. The ones that are
+    /// ridden, a ledge and the Great Table, carry a rider to their end and let them down on their feet, and the Bridge is open underneath. A generator that builds only the chunks it is asked for; every frame is 1/60 s.
     /// </summary>
     [TestFixture]
     public class CragTests : InputTestFixture
@@ -68,8 +69,8 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // How far down it a crag comes to its full width, and where it begins to close again
-        private static double Shoulder(Crag c) => c.HalfWidth / Crag.NoseSpread;
-        private static double Hip(Crag c) => c.Length - c.HalfWidth / Crag.TailSpread;
+        private static double Shoulder(Crag c) => c.Shoulder;
+        private static double Hip(Crag c) => c.Hip;
 
         // An old ridge of the open mountain, in the middle of a chunk's width so that one column of chunks holds the ride past it,
         // and at its full width for two of its solid's steps (4 m) or more
@@ -105,30 +106,51 @@ namespace Shredsquatch.Tests.PlayMode
             return method;
         }
 
-        // The chunks from 90 m above the crag to 40 m below it, and their crags finished
-        private IEnumerator Build(Crag c)
+        private void Set(string field, object value)
+        {
+            FieldInfo f = typeof(TerrainGenerator).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(f, "TerrainGenerator." + field);
+            f.SetValue(_terrain, value);
+        }
+
+        // The chunks from 90 m above the crag to 40 m below it, and their crags finished. scene: on the game scene's own mountain. A
+        // TerrainGenerator with nothing set makes a far rougher one, whose bumps bury a deck by up to 11 m, and its snow is not on the Ground layer
+        private IEnumerator Build(Crag c, bool scene = false)
         {
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
+            if (scene)
+            {
+                Set("_chunkResolution", 65);
+                Set("_heightMultiplier", 50f);
+                Set("_noiseScale", 200f);
+            }
             _terrain.SetSeed(Seed);
             yield return null;
 
             GameObject coin = Make(CoinName);
             coin.transform.position = new Vector3(0f, -500f, 0f);
-            FieldInfo prefab = typeof(TerrainGenerator).GetField("_coinPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(prefab, "TerrainGenerator._coinPrefab");
-            prefab.SetValue(_terrain, coin);
+            Set("_coinPrefab", coin);
 
             MethodInfo generate = Hidden("GenerateChunk", typeof(Vector2Int));
             int cx = Mathf.RoundToInt((float)c.X / ChunkSize);
-            int first = Mathf.RoundToInt(((float)c.Z - 90f) / ChunkSize), last = Mathf.RoundToInt((float)(c.Z + c.Length + 40) / ChunkSize);
+            int first = Mathf.RoundToInt(((float)c.Z - 90f) / ChunkSize), last = Mathf.RoundToInt((float)(c.Z + c.Down + 40) / ChunkSize);
             for (int cz = first; cz <= last; cz++) generate.Invoke(_terrain, new object[] { new Vector2Int(cx, cz) });
+            if (scene)
+            {
+                // As the scene's chunk prefab has it
+                foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None)) chunk.gameObject.layer = LayerMask.NameToLayer("Ground");
+            }
             yield return Finish();
         }
 
         private IEnumerator Finish()
         {
-            MethodInfo carryOn = Hidden("Crags_Continue");
-            for (int i = 0; i < 24; i++) carryOn.Invoke(_terrain, null);
+            MethodInfo carryOn = Hidden("Crags_Continue"), greatOnes = Hidden("GreatRocks_Continue");
+            for (int i = 0; i < 24; i++)
+            {
+                carryOn.Invoke(_terrain, null);
+                greatOnes.Invoke(_terrain, null);
+            }
             yield return null;
             Physics.SyncTransforms();
         }
@@ -241,7 +263,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator APair_IsOpenInTheMiddle_WithCoinsDownIt_AndARiderComesOutBelow([Values(CragStyle.Arch, CragStyle.Split)] CragStyle style)
+        public IEnumerator APair_IsOpenInTheMiddle_WithCoinsDownIt_AndARiderComesOutBelow([Values(CragStyle.Arch, CragStyle.Split, CragStyle.Tunnel)] CragStyle style)
         {
             Crag c = OnePair(style);
             yield return Build(c);
@@ -262,7 +284,7 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.AreNotSame(rock, hit.collider, "a collider to each leg");
                 rock = hit.collider;
             }
-            Assert.AreEqual(style == CragStyle.Arch ? 3 : 2, rock.GetComponentInParent<RockFaceBuilder>().GetComponentsInChildren<Collider>(true).Length);
+            Assert.AreEqual(style == CragStyle.Split ? 2 : 3, rock.GetComponentInParent<RockFaceBuilder>().GetComponentsInChildren<Collider>(true).Length);
 
             int coins = 0;
             foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
@@ -298,6 +320,166 @@ namespace Shredsquatch.Tests.PlayMode
             for (int i = 0; i < 600 && _rider.position.z < past && !_fell; i++) yield return null;
             Assert.IsFalse(_fell, "a wipeout on the point, at " + (_rider.position.z - (float)c.Z) + " m down it");
             Assert.GreaterOrEqual(_rider.position.z, past, "held at " + (_rider.position - new Vector3((float)c.X, 0f, (float)c.Z)));
+        }
+
+        // How much the snow above a rock leans to one side, over the metres a rider comes down to it (without the ground's own noise)
+        private static double Lean(Crag c)
+        {
+            var s = new TerrainFeatureSettings();
+            double most = 0;
+            for (double u = -24; u <= 6; u += 3) most = System.Math.Max(most, System.Math.Abs(TerrainFeatures.HeightOffset(Seed, s, c.X + 4, c.Z + u) - TerrainFeatures.HeightOffset(Seed, s, c.X - 4, c.Z + u)));
+            return most;
+        }
+
+        // The ledge of the open mountain with the levelest way onto it, well inside a column of chunks
+        private static Crag OneLedge()
+        {
+            var found = new List<Crag>();
+            CragLayout.InRect(Seed, new TerrainFeatureSettings(), -3000, 1500, 3000, 8000, found);
+            Crag best = default;
+            foreach (Crag c in found)
+            {
+                if (c.Style != CragStyle.Ledge || System.Math.Abs(c.X - System.Math.Round(c.X / ChunkSize) * ChunkSize) > 90) continue;
+                if (!(best.Length > 0) || Lean(c) < Lean(best)) best = c;
+            }
+            Assert.Greater(best.Length, 0, "no ledge to test on");
+            return best;
+        }
+
+        private static GreatRock OneGreatRock(GreatRockKind kind)
+        {
+            var found = new List<GreatRock>();
+            GreatRockLayout.InRect(Seed, new TerrainFeatureSettings(), -4000, 1500, 4000, 8300, found);
+            GreatRock best = default;
+            foreach (GreatRock rock in found)
+            {
+                Crag c = rock.Shape;
+                if (rock.Kind != kind || System.Math.Abs(c.X - System.Math.Round(c.X / ChunkSize) * ChunkSize) > 90) continue;
+                if (!(best.Shape.Length > 0) || Lean(c) < Lean(best.Shape)) best = rock;
+            }
+            Assert.Greater(best.Shape.Length, 0, "no " + kind + " to test on");
+            return best;
+        }
+
+        // What a ride over a deck was: the metres of it ridden, and how high over the snow the rider got
+        private float _ridden, _highest;
+
+        // Rides on until past a place, and counts what was underfoot
+        private IEnumerator RideOver(float past)
+        {
+            var physics = _rider.GetComponent<SnowboardPhysics>();
+            _ridden = _highest = 0f;
+            float last = _rider.position.z;
+            for (int i = 0; i < 900 && _rider.position.z < past && !_fell; i++)
+            {
+                yield return null;
+                if (physics.IsGrounded && physics.GroundCollider != null && physics.GroundCollider.name == RockFaceBuilder.CapName) _ridden += _rider.position.z - last;
+                last = _rider.position.z;
+                if (_terrain.TryGetGroundHeight(_rider.position.x, last, out float snow)) _highest = Mathf.Max(_highest, _rider.position.y - snow);
+            }
+        }
+
+        // The coins on a rock, each lying over what is ridden there: its deck, or the snow where that is higher. Seen from above, so that none is under it
+        private int CoinsOnTheDeck(Crag c)
+        {
+            int coins = 0;
+            foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            {
+                if (!t.name.StartsWith(CoinName) || !c.Covers(t.position.x, t.position.z, 0)) continue;
+                coins++;
+                Assert.IsTrue(Physics.Raycast(t.position + 20f * Vector3.up, Vector3.down, out RaycastHit under, 40f, LayerMask.GetMask("Ground"), QueryTriggerInteraction.Ignore), "nothing under a coin");
+                Assert.AreEqual(Constants.Powerup.CoinLift, t.position.y - under.point.y, 0.2f, "over what is ridden there, " + under.collider.name);
+            }
+            return coins;
+        }
+
+        [UnityTest]
+        public IEnumerator OverALedge_TheRiderIsCarriedToItsEnd_AndComesDownOnTheirFeet([Values(40f, 100f)] float kmh)
+        {
+            Crag c = OneLedge();
+            yield return Build(c, true);
+
+            Assert.Greater(CoinsOnTheDeck(c), 4, "coins that lead over it");
+            Collider deck = null;
+            foreach (RaycastHit hit in Physics.RaycastAll(new Vector3((float)c.X, 5000f, (float)(c.Z + 0.6 * c.Length)), Vector3.down, 10000f, LayerMask.GetMask("Ground"), QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.name == RockFaceBuilder.CapName) deck = hit.collider;
+            }
+            Assert.IsNotNull(deck, "nothing to ride on");
+            Assert.IsNotNull(RoofDeck.Of(deck), "what looks for the snow looks through it");
+            Assert.IsNotNull(deck.GetComponent<SignedDeck>(), "it pulls like snow, and whoever falls on it gets up on it");
+
+            yield return SetOff((float)c.X, (float)c.Z - 14f, kmh);
+            float past = (float)(c.Z + c.Down) + 5f;
+            yield return RideOver(past);
+            Assert.IsFalse(_fell, "a wipeout on it, at " + (_rider.position.z - (float)c.Z) + " m down it");
+            Assert.GreaterOrEqual(_rider.position.z, past, "held at " + (_rider.position - new Vector3((float)c.X, 0f, (float)c.Z)));
+            Assert.Greater(_ridden, 0.5f * (float)c.Length, "ridden for most of it");
+            Assert.Greater(_highest, 1.5f, "and it ends in a hop");
+        }
+
+        [UnityTest]
+        public IEnumerator DownTheGreatTable_StepByStep_NobodyFalls([Values(30f, 70f)] float kmh)
+        {
+            GreatRock rock = OneGreatRock(GreatRockKind.Table);
+            Crag c = rock.Shape;
+            yield return Build(c, true);
+
+            Assert.Greater(CoinsOnTheDeck(c), 8, "coins from step to step");
+            yield return SetOff((float)c.X, (float)c.Z - 14f, kmh);
+            float past = (float)(c.Z + c.Down) + 5f;
+            yield return RideOver(past);
+            Assert.IsFalse(_fell, "a wipeout on it, at " + (_rider.position.z - (float)c.Z) + " m down it");
+            Assert.GreaterOrEqual(_rider.position.z, past, "held at " + (_rider.position - new Vector3((float)c.X, 0f, (float)c.Z)));
+            Assert.Greater(_ridden, (kmh < 50f ? 0.5f : 0.3f) * (float)c.Length, "on its decks between the hops");
+            Assert.Greater(_highest, 3f);
+        }
+
+        [UnityTest]
+        public IEnumerator UnderTheBridge_AndThroughTheOthers_TheWayIsOpen_AndTheRockGoesWithItsChunk([Values(GreatRockKind.Bridge, GreatRockKind.Eye, GreatRockKind.Organ)] GreatRockKind kind)
+        {
+            GreatRock rock = OneGreatRock(kind);
+            Crag c = rock.Shape;
+            yield return Build(c);
+
+            float x = (float)c.X, z = (float)(c.Z + 0.55 * c.Length);
+            Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
+            Assert.IsTrue(Physics.Raycast(new Vector3(x, y + 1f, z), Vector3.up, out RaycastHit bow, 60f, ~0, QueryTriggerInteraction.Ignore), "no bow overhead");
+            Assert.Greater(bow.distance, 12f, "room for any jump");
+            RockFaceBuilder built = bow.collider.GetComponentInParent<RockFaceBuilder>();
+            Assert.IsNotNull(built.GetComponentInParent<LodgeWall>(), "judged by the speed into it");
+            Assert.That(built.GetComponentsInChildren<MeshRenderer>(true).Length, Is.InRange(2, 4));
+
+            yield return SetOff(x + 1f, (float)c.Z - 22f, 100f);
+            float past = (float)(c.Z + c.Length) + 5f;
+            yield return RideOver(past);
+            Assert.IsFalse(_fell, "a wipeout under it");
+            Assert.GreaterOrEqual(_rider.position.z, past, "held under it");
+
+            Hidden("UnloadChunk", typeof(Vector2Int)).Invoke(_terrain, new object[] { new Vector2Int(Mathf.RoundToInt((float)c.X / ChunkSize), Mathf.FloorToInt((float)(c.Z / ChunkSize) + 0.5f)) });
+            yield return null;
+            yield return null;
+            Assert.IsTrue(built == null, "the rock goes with the chunk its point is in");
+        }
+
+        [UnityTest]
+        public IEnumerator PastTheSpire_AndUnderTheToadstoolsBrim_TheWayIsOpen([Values(GreatRockKind.Spire, GreatRockKind.Toadstool)] GreatRockKind kind)
+        {
+            GreatRock rock = OneGreatRock(kind);
+            Crag c = rock.Shape;
+            yield return Build(c);
+
+            float x = (float)(c.X + rock.Side * (c.HalfWidth + (rock.Brim > 0 ? GreatRock.BrimCoins : GreatRock.FlankCoins))), z = (float)(c.Z + 0.5 * c.Length);
+            Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
+            bool under = Physics.Raycast(new Vector3(x, y + 1f, z), Vector3.up, out RaycastHit brim, 60f, ~0, QueryTriggerInteraction.Ignore);
+            Assert.AreEqual(rock.Brim > 0, under, "a brim overhead, or open sky");
+            if (under) Assert.Greater(brim.distance, 9f, "room for a jump");
+
+            yield return SetOff(x, (float)c.Z - 22f, 80f);
+            float past = (float)(c.Z + c.Length) + 5f;
+            yield return RideOver(past);
+            Assert.IsFalse(_fell, "a wipeout beside it");
+            Assert.GreaterOrEqual(_rider.position.z, past, "held beside it");
         }
     }
 }

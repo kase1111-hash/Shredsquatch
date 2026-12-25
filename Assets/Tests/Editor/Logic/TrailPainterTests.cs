@@ -8,7 +8,7 @@ using Shredsquatch.Rendering;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The three board trails as they are drawn: see-through and soft at their ends, inside their
+    /// The board trails as they are drawn: see-through and soft at their ends, inside their
     /// arrays at any speed, gone when they should be, steady enough in the dark not to flash.
     /// </summary>
     [TestFixture]
@@ -16,7 +16,9 @@ namespace Shredsquatch.Tests.Editor
     {
         private const float Frame = 1f / 60f;
 
-        private static readonly BoardTrailType[] Trails = { BoardTrailType.Fire, BoardTrailType.Rainbow, BoardTrailType.Lightning };
+        private static readonly BoardTrailType[] Trails = { BoardTrailType.Fire, BoardTrailType.Rainbow, BoardTrailType.Lightning, GlitterTrail.Type };
+
+        private static TrailDefinition Look(BoardTrailType trail) => trail == GlitterTrail.Type ? GlitterTrail.Look : Cosmetics.Trail(trail);
 
         private sealed class Ride
         {
@@ -25,7 +27,7 @@ namespace Shredsquatch.Tests.Editor
             public float Z, Speed = 17f, Carve, Dark;
             public bool Laying = true;
 
-            public Ride(BoardTrailType trail, bool light = false) => Painter.Show(Cosmetics.Trail(trail), light);
+            public Ride(BoardTrailType trail, bool light = false) => Painter.Show(Look(trail), light);
 
             public SoftEye Eye => new SoftEye
             {
@@ -311,6 +313,32 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(here.R, round.R, 1e-4f);
                 Assert.That(TrailLooks.BandThickness(i + 0.5f), Is.InRange(0.5f, 0.85f), "the snow shows through");
             }
+        }
+
+        [Test]
+        public void TheGlitterIsGoldSilverAndPink_AndNoneOfTheTrailsToPick()
+        {
+            ArtColor gold = GlitterTrail.Colour(0), silver = GlitterTrail.Colour(1), pink = GlitterTrail.Colour(2);
+            Assert.Greater(gold.R, gold.G);
+            Assert.Greater(gold.G, gold.B * 3f);
+            Assert.Less(MathF.Abs(silver.R - silver.B), 0.4f);
+            Assert.Greater(silver.B, silver.R);
+            Assert.Greater(pink.R, pink.B);
+            Assert.Greater(pink.B, pink.G);
+            Assert.AreEqual(gold.R, GlitterTrail.Colour(GlitterTrail.Colours).R);
+
+            // The ribbon runs through them without a jump
+            for (float metres = 0f; metres < 40f; metres += 0.05f)
+            {
+                ArtColor a = GlitterTrail.Ribbon(metres), b = GlitterTrail.Ribbon(metres + 0.05f);
+                Assert.Less(MathF.Abs(a.R - b.R) + MathF.Abs(a.G - b.G) + MathF.Abs(a.B - b.B), 0.12f, "at " + metres);
+            }
+
+            // Not to be picked, saved or named
+            Assert.IsEmpty(GlitterTrail.Look.Name);
+            CollectionAssert.DoesNotContain(Cosmetics.Trails, GlitterTrail.Look);
+            Assert.AreEqual(BoardTrailType.None, Cosmetics.Resolve(GlitterTrail.Type, 1000f));
+            Assert.AreEqual(GlitterTrail.Type, GlitterTrail.Look.Type);
         }
 
         [Test]

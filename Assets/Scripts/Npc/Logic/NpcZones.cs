@@ -8,9 +8,10 @@ namespace Shredsquatch.Npc
     /// to the snow, so a section has them only where such a line runs clean from end to end:
     /// the moguls (open snow), the tree line (down the middle of a module: its tunnels, and the
     /// clear row of its glades), the couloir (down the middle of a gully), the boulder field (down
-    /// a frozen creek), the frozen lake (one, down its safe line) and the trick park (the two lanes of
+    /// a frozen creek), the frozen lake (one, down its safe line), the ice river (its banks: never on the ice, nor under it) and the trick park (the two lanes of
     /// plain snow either side of the jumps).
-    /// Never on the glacier (crevasses), at the cliffs (drops), in the town or at the lodge.
+    /// Never on the glacier (crevasses), at the cliffs (drops), at the lodge, or in the town, the
+    /// light show or the resort.
     ///
     /// Pure functions of the seed and the course position. Engine-free.
     /// </summary>
@@ -40,6 +41,10 @@ namespace Shredsquatch.Npc
         /// </summary>
         public const double ParkLane = 29;
         public const float ParkSwing = 2.5f;
+
+        /// <summary>By the ice river a rider keeps to the bank it is on: this far from the river's middle, with this much swing.</summary>
+        public const double RiverBank = 58;
+        public const float RiverSwing = 8f;
 
         /// <summary>The player counts as in a zone from this far before it starts, metres: its riders are there when the player is.</summary>
         public const double Approach = 100;
@@ -85,6 +90,7 @@ namespace Shredsquatch.Npc
                 case CourseSection.Couloir: return 2;
                 case CourseSection.Boulders: return 2;
                 case CourseSection.Lake: return 1;
+                case CourseSection.IceRiver: return 2;
                 case CourseSection.TrickPark: return 2;
                 default: return 0;
             }
@@ -128,6 +134,14 @@ namespace Shredsquatch.Npc
                 case CourseSection.Lake:
                     centreX = LakeLayout.SafeX(seed, x, aheadZ);
                     swing = LakeSwing;
+                    return true;
+
+                case CourseSection.IceRiver:
+                    int lap = CourseMap.CycleOf(z), river = IceRiverLayout.LaneOf(x);
+                    double top = IceRiverLayout.Start(lap);
+                    bool left = x < IceRiverLayout.CentreX(seed, lap, river, (float)(z - top));
+                    centreX = IceRiverLayout.CentreX(seed, lap, river, (float)(aheadZ - top)) + (left ? -RiverBank : RiverBank);
+                    swing = RiverSwing;
                     return true;
 
                 case CourseSection.TrickPark:

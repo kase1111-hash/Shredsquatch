@@ -237,7 +237,7 @@ namespace Shredsquatch.Rendering
         private void Fall()
         {
             // Under a roof it does not snow, and what came in with the rider thins out
-            IndoorZone zone = IndoorZone.Current;
+            IndoorZone zone = IndoorZone.Overhead;
             bool roofed = zone != null && zone.Kind != IndoorKind.OpenAir;
             bool paused = Time.timeScale <= 0f;
             float dt = Mathf.Min(paused && RunsWhilePaused ? Time.unscaledDeltaTime : Time.deltaTime, LongestStep);
@@ -263,7 +263,8 @@ namespace Shredsquatch.Rendering
             transform.position = eye;
 
             bool title = _manager == null || _manager.CurrentState == GameState.MainMenu;
-            SnowfallMix mix = SnowfallMix.At(title ? 0f : _manager.CurrentRun.Distance, storm);
+            float km = sky != null && sky.DayKm.HasValue ? sky.DayKm.Value : title ? 0f : _manager.CurrentRun.Distance;
+            SnowfallMix mix = SnowfallMix.At(km, storm);
             var ahead = new Vec3(forward.x, forward.y, forward.z);
             for (int i = 0; i < SnowfallRules.Kinds; i++)
             {

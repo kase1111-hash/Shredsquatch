@@ -34,6 +34,7 @@ namespace Shredsquatch.Modes
         private const int BurstChips = 9, BurstPuffs = 10;
         private const float FadeTime = 2f;              // s: the same for the rare one that times out before it gets that far
         private const float FadeDistance = 25f;         // shrinks away over the last metres before it is removed
+        private const float HeapSlack = 1f;             // m: the snow is not as even as a tunnel's hump
 
         private AvalancheSim _sim;
         private RollingRockBodies _bodies;
@@ -50,7 +51,7 @@ namespace Shredsquatch.Modes
 
         private void Awake()
         {
-            _sim = new AvalancheSim(_seed) { Blocked = OnCrag };
+            _sim = new AvalancheSim(_seed) { Blocked = OnCrag, Covered = InATunnel };
             _bodies = new RollingRockBodies(transform, RockTone.Dark, "Boulder");
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
@@ -69,6 +70,7 @@ namespace Shredsquatch.Modes
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnRunContinued += HandleRunContinued;
             }
         }
 
@@ -78,6 +80,7 @@ namespace Shredsquatch.Modes
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
             }
 
             _bodies?.Dispose();
@@ -90,7 +93,7 @@ namespace Shredsquatch.Modes
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
         }
 
-        /// <summary>The terrain whose crags, A-frame cabins and snow belts' cabins the boulders break on.</summary>
+        /// <summary>The terrain whose crags, mine shafts, A-frame cabins, snow belts' cabins, trick park stumps, resort houses and river's front edge of ice the boulders break on.</summary>
         public void SetTerrain(TerrainGenerator terrain)
         {
             _terrain = terrain;
@@ -101,8 +104,12 @@ namespace Shredsquatch.Modes
             if (_terrain == null) return false;
             double courseZ = CourseOrigin.CourseZ(z);
             return CragLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
+                || BigRideLayout.BlocksStone(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || AFrameLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || SnowBeltLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare);
+                || SnowBeltLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
+                || TrickParkLayout.BlocksStump(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
+                || ResortLayout.BlocksStone(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
+                || RiverFloors.MeetsTheFront(_terrain.Seed, _terrain.Features, x, courseZ, radius);
         }
 
         /// <summary>The boulders on their way are gone: the rider rides on after standing still among them (the curling).</summary>
@@ -112,9 +119,19 @@ namespace Shredsquatch.Modes
             if (_bodies != null) _bodies.Clear();
         }
 
+        // Nothing is on its way at a rider who has only just been put down again
+        private void HandleRunContinued(KeptRun run)
+        {
+            ClearSlope();
+        }
+
         private void HandleRunStarted()
         {
-            if (_sim != null) _sim.Reset();
+            if (_sim != null)
+            {
+                _sim.SetDifficulty(GameManager.Instance != null ? GameManager.Instance.CurrentDifficulty : Difficulty.Normal);
+                _sim.Reset();
+            }
             _indoors.Reset();
             _bodies.Clear();
             if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameMode.Avalanche) _bodies.Warm();
@@ -125,7 +142,7 @@ namespace Shredsquatch.Modes
             GameManager gm = GameManager.Instance;
             bool run = gm != null && gm.CurrentMode == GameMode.Avalanche && _rider != null && _physics != null && _sim != null;
 
-            if (!run || gm.CurrentState == GameState.MainMenu)
+            if (!run || gm.CurrentState == GameState.MainMenu || gm.CurrentState == GameState.Film)
             {
                 if (_active)
                 {
@@ -139,9 +156,9 @@ namespace Shredsquatch.Modes
             if (gm.CurrentState != GameState.Playing) return;
             _active = true;
 
-            // In a building, and for a moment after: none is sent, and those on their way are gone
+            // In a building or a narrow tunnel, and for a moment after: none is sent, and those on their way are gone
             // (they know nothing of walls and would roll straight through the halls)
-            if (_indoors.Step(IndoorZone.Current != null, Time.deltaTime))
+            if (_indoors.Step(IndoorZone.Current != null || IndoorZone.Sheltered, Time.deltaTime))
             {
                 _sim.Clear();
                 _bodies.Clear();
@@ -159,12 +176,14 @@ namespace Shredsquatch.Modes
                 Speed = Mathf.Max(0f, velocity.z),
                 LateralSpeed = velocity.x,
                 Altitude = _physics.IsGrounded ? 0f : HeightAboveGround(riderPosition),
-                Vulnerable = !down
+                Vulnerable = !down,
+                Under = RideLevels.RiderUnderIce,
+                Heap = HeapUnder(riderPosition)
             };
 
             _sim.Step(Time.deltaTime, rider, gm.CurrentRun.Distance);
 
-            if (_sim.Spawned.Count > 0) Play(SoundId.BoulderWarning, WarningVolume);
+            if (_sim.Spawned.Count > 0 && !rider.Under) Play(SoundId.BoulderWarning, WarningVolume);
             HandleEvents(riderPosition);
             BreakOnCrags(riderPosition);
             SyncBodies(riderPosition, Time.deltaTime);
@@ -243,7 +262,7 @@ namespace Shredsquatch.Modes
                 float scale = Mathf.Min(Mathf.InverseLerp(AvalancheSim.DespawnAhead, AvalancheSim.DespawnAhead - FadeDistance, ahead),
                     Mathf.InverseLerp(AvalancheSim.MaxAge, AvalancheSim.MaxAge - FadeTime, b.Age));
 
-                Vector3 position = _bodies.Put(BodyOf(b.Id, 0), b.Id * 3, b.Radius, scale, b.X, b.Z, 0f, b.Speed, 0f,
+                Vector3 position = _bodies.Put(BodyOf(b.Id, 0), b.Id * 3, b.Radius, scale, b.X, b.Z, 0f, b.Speed, HopOver(b.X, b.Z, b.Radius),
                     known, ground, normal, riderPosition.y, dt);
                 SmashTrees(position, b.Radius, riderPosition);
 
@@ -251,12 +270,13 @@ namespace Shredsquatch.Modes
                 for (int k = 1; k <= followers; k++)
                 {
                     AvalancheFollower f = AvalancheFollowers.Of(b, k);
-                    float grounded = 0f;
-                    bool there = _terrain != null && _terrain.TryGetSurfaceHeight(b.X + f.X, b.Z + f.Z, out grounded);
+                    float x = b.X + f.X, z = b.Z + f.Z;
+                    if (_terrain != null) x = RiverFloors.BesideTheRamp(_terrain.Seed, _terrain.Features, b.X, x, CourseOrigin.CourseZ(z));
+                    bool there = RideLevels.TryOpen(_terrain, x, z, out float grounded);
 
                     // No drawn snow known there: on the slope the boulder is on
                     if (!there && known) grounded = ground - f.Z * normal.z / Mathf.Max(0.2f, normal.y);
-                    _bodies.Put(BodyOf(b.Id, k), f.Variant, f.Radius, scale, b.X + f.X, b.Z + f.Z, 0f, b.Speed, 0f,
+                    _bodies.Put(BodyOf(b.Id, k), f.Variant, f.Radius, scale, x, z, 0f, b.Speed, HopOver(x, z, f.Radius),
                         there || known, grounded, normal, riderPosition.y, dt);
                 }
             }
@@ -275,7 +295,7 @@ namespace Shredsquatch.Modes
         private void Warn(AvalancheRider rider)
         {
             HUDController hud = HUDController.Instance;
-            if (hud == null) return;
+            if (hud == null || rider.Under) return;
 
             bool left = false;
             bool right = false;
@@ -284,7 +304,7 @@ namespace Shredsquatch.Modes
             for (int i = 0; i < boulders.Count; i++)
             {
                 Boulder b = boulders[i];
-                if (b.Resolved) continue;
+                if (b.Resolved || _sim.PassesBelow(b, rider)) continue;
 
                 float offset = b.X - rider.X;
                 float reach = b.Radius + AvalancheSim.RiderRadius;
@@ -339,8 +359,22 @@ namespace Shredsquatch.Modes
             }
         }
 
+        // Over a hole in the river's ice they fly: as high as a rock its size is thrown by the lip
+        private float HopOver(float x, float z, float radius)
+        {
+            return _terrain != null ? RiverFloors.HopOver(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), 0.6f + 0.4f * radius) : 0f;
+        }
+
+        // The snow, and on the river the top of the ice: a ray would go down its holes
         private bool SnowAt(float x, float z, float nearY, out float height, out Vector3 normal)
         {
+            if (RideLevels.TryIce(_terrain, x, z, out _) && RideLevels.TryOpen(_terrain, x, z, out height))
+            {
+                float up = RideLevels.TryOpen(_terrain, x, z - 2f, out float above) ? above : height;
+                normal = new Vector3(0f, 2f, Mathf.Clamp(up - height, 0f, 2f)).normalized;
+                return true;
+            }
+
             var origin = new Vector3(x, nearY + GroundProbeHeight, z);
             if (RoofDeck.TryGround(origin, GroundProbeDepth, _groundMask, out RaycastHit hit))
             {
@@ -355,6 +389,10 @@ namespace Shredsquatch.Modes
 
         private float HeightAboveGround(Vector3 position)
         {
+            // On the river over the ice, for the boulders roll on that and never go down a hole
+            if (RideLevels.At(_terrain, position.x, position.y, position.z) == RiverLevel.Top && RideLevels.TryOpen(_terrain, position.x, position.z, out float ice))
+                return Mathf.Max(0f, position.y - ice);
+
             // Over the snow, so that a rider up on a roof is over whatever rolls by under it
             Vector3 origin = position + Vector3.up * 0.2f;
             if (RoofDeck.TryGround(origin, 40f, _groundMask, out RaycastHit hit))
@@ -362,6 +400,24 @@ namespace Shredsquatch.Modes
                 return Mathf.Max(0f, origin.y - hit.point.y - 0.2f);
             }
             return 0f;
+        }
+
+        // How much of a snow tunnel's hump is under the rider, on it or in the air over it: 0 for one in the tunnel or beside it
+        private float HeapUnder(Vector3 position)
+        {
+            if (_terrain == null || !SnowTunnelLayout.On(_terrain.Features)) return 0f;
+            double z = CourseOrigin.CourseZ(position.z);
+            if (!SnowTunnelLayout.TryLine(_terrain.Seed, position.x, z, out SnowTunnel tunnel)) return 0f;
+            float heap = (float)tunnel.HeapAt(position.x, z);
+            return heap > 0f && HeightAboveGround(position) > heap - HeapSlack ? heap : 0f;
+        }
+
+        // A boulder in line with a snow tunnel rolls in at the mouth, under the hump (SnowAt)
+        private bool InATunnel(float x, float z)
+        {
+            if (_terrain == null || !SnowTunnelLayout.On(_terrain.Features)) return false;
+            double courseZ = CourseOrigin.CourseZ(z);
+            return SnowTunnelLayout.TryLine(_terrain.Seed, x, courseZ, out SnowTunnel tunnel) && tunnel.Covers(x, courseZ);
         }
 
         private static void Play(SoundId sound, float volume = 1f)

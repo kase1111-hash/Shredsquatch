@@ -6,7 +6,7 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// What a difficulty changes in the chase: nothing on Normal; on Hard a Sasquatch that settles close
-    /// and closes harder from far, though not on the rider's heels; on Easy one that is slower at everything.
+    /// and closes harder from far, though not on the rider's heels; on Extreme one that does all of that sooner and closer; on Easy one that is slower at everything.
     /// </summary>
     [TestFixture]
     public class ChaseTuningTests
@@ -20,6 +20,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreSame(ChaseTuning.Normal, ChaseTuning.For(Difficulty.Normal));
             Assert.AreSame(ChaseTuning.Easy, ChaseTuning.For(Difficulty.Easy));
             Assert.AreSame(ChaseTuning.Hard, ChaseTuning.For(Difficulty.Hard));
+            Assert.AreSame(ChaseTuning.Extreme, ChaseTuning.For(Difficulty.Extreme));
         }
 
         [Test]
@@ -37,6 +38,46 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(450f, t.LodgeMinGap);
             Assert.AreEqual(600f, t.LodgeMaxGap);
             Assert.AreEqual(250f, t.PutBackGap);
+            Assert.AreEqual(ChaseRules.SpawnKm, t.SpawnKm);
+            Assert.AreEqual(Constants.Targets.StunSeconds, t.StunSeconds);
+            Assert.AreEqual(Constants.Targets.StunImmunitySeconds, t.StunRest);
+        }
+
+        [Test]
+        public void Extreme_IsPastHardInEverything_ButHoldsAFlawlessTuckOffStill()
+        {
+            const float Tuck = 31.66f;
+            ChaseTuning hard = ChaseTuning.Hard, extreme = ChaseTuning.Extreme;
+            foreach (float km in Kms)
+            {
+                float gap = SettlesAt(km, Tuck, extreme);
+                Assert.That(gap, Is.InRange(90f, 160f), "at " + km + " km");
+                Assert.Less(gap, SettlesAt(km, Tuck, hard) - 40f, "at " + km + " km");
+                foreach (float far in new[] { 90f, 110f, 200f, 260f, 400f, 550f, 700f })
+                {
+                    Assert.GreaterOrEqual(Pace(km, far, false, extreme), Pace(km, far, false, hard), far + " m at " + km + " km");
+                }
+                Assert.Greater(Pace(km, 150f, false, extreme), Pace(km, 150f, false, hard), "where the two of them settle, at " + km + " km");
+                Assert.Less(Pace(km, 20f, false, extreme), Tuck, "right behind a tuck it gains nothing");
+            }
+
+            Assert.IsTrue(float.IsPositiveInfinity(extreme.GiveUpSeconds), "it never gives up either");
+            foreach ((float more, float less, string what) in new[]
+            {
+                (hard.SpawnKm, extreme.SpawnKm, "comes sooner"), (hard.FirstGap, extreme.FirstGap, "first"),
+                (hard.RespawnMinGap, extreme.RespawnMinGap, "next"), (hard.RespawnMaxGap, extreme.RespawnMaxGap, "next at most"),
+                (hard.RespawnMinSeconds, extreme.RespawnMinSeconds, "rest"), (hard.RespawnMaxSeconds, extreme.RespawnMaxSeconds, "rest at most"),
+                (hard.LodgeMinGap, extreme.LodgeMinGap, "lodge"), (hard.LodgeMaxGap, extreme.LodgeMaxGap, "lodge at most"),
+                (hard.PutBackGap, extreme.PutBackGap, "put back"), (hard.StunSeconds, extreme.StunSeconds, "dazed"),
+                (extreme.StunRest, hard.StunRest, "and not again for longer")
+            })
+            {
+                Assert.Greater(more, less, what);
+            }
+            // Never so near that the rider cannot have seen it coming, nor closer than it settles
+            Assert.GreaterOrEqual(extreme.PutBackGap, 100f);
+            Assert.GreaterOrEqual(extreme.FirstGap, 250f);
+            Assert.GreaterOrEqual(extreme.SpawnKm, 2f, "a run has a start before it has a chase");
         }
 
         [Test]
@@ -68,7 +109,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheRunAtAFallenRider_IsHeld_ButAFallGainsNothing()
         {
-            foreach (ChaseTuning tuning in new[] { ChaseTuning.Hard, ChaseTuning.Easy })
+            foreach (ChaseTuning tuning in new[] { ChaseTuning.Hard, ChaseTuning.Easy, ChaseTuning.Extreme })
             {
                 foreach (float km in Kms)
                 {
@@ -102,7 +143,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheBands_HaveNoSteps()
         {
-            foreach (ChaseTuning tuning in new[] { ChaseTuning.Hard, ChaseTuning.Easy })
+            foreach (ChaseTuning tuning in new[] { ChaseTuning.Hard, ChaseTuning.Easy, ChaseTuning.Extreme })
             {
                 for (float gap = 0f; gap < 1100f; gap += 0.5f)
                 {

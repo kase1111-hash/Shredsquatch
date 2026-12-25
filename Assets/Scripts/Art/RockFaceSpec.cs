@@ -82,6 +82,9 @@ namespace Shredsquatch.Art
         /// <summary>The rock's colour; the thin layers, the cracks and the overhangs are a darker one of it.</summary>
         public ArtColor Rock = new ArtColor(0.53f, 0.54f, 0.59f);
 
+        /// <summary>More colours, which the thick layers of rock wear by turns after Rock's: the stripes of a canyon's walls. Null: all of them are Rock's.</summary>
+        public ArtColor[] Layers;
+
         /// <summary>Wider blocks, fewer layers, half the triangles: for phones and the lowest quality.</summary>
         public bool Light;
 

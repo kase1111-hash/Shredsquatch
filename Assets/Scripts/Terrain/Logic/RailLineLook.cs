@@ -22,6 +22,8 @@ namespace Shredsquatch.Terrain
         /// <summary>The ridge of a long, low roof (the lodge).</summary>
         RoofRidge = 8,
         /// <summary>Logs laid from boulder to boulder (the boulder field).</summary>
-        BoulderLogs = 9
+        BoulderLogs = 9,
+        /// <summary>One rail of a mine's track, on a timber beam (the mine shafts, which have two side by side).</summary>
+        MineRail = 10
     }
 }

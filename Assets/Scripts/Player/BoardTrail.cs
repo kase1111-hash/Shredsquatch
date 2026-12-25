@@ -10,7 +10,7 @@ namespace Shredsquatch.Player
 {
     /// <summary>
     /// The unlockable trail behind the board: Fire, Rainbow or Lightning, picked in Settings
-    /// (Cosmetics defines them, TrailFx draws them). It is laid from under the board's nose while the
+    /// (Cosmetics defines them, TrailFx draws them), or GlitterTrail while SecretCode is on. It is laid from under the board's nose while the
     /// board is on the snow during a run (not in the air, on a rail or box, or tumbling in a
     /// wipeout), and burns out behind it. Built in code; SceneInitializer adds this to the rider, so
     /// nothing is wired in the prefab.
@@ -55,6 +55,7 @@ namespace Shredsquatch.Player
             if (_physics != null) _physics.OnMotionReset += HandleMotionReset;
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted += HandleRunStarted;
             GameSettings.Changed += Refresh;
+            SecretCode.Changed += Refresh;
 
             Refresh();
         }
@@ -70,6 +71,7 @@ namespace Shredsquatch.Player
             if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
             GameSettings.Changed -= Refresh;
+            SecretCode.Changed -= Refresh;
 
             _fx?.Dispose();
             _fx = null;
@@ -96,14 +98,15 @@ namespace Shredsquatch.Player
             _clearPending = true;
         }
 
-        /// <summary>Show what the settings and the unlocks say. Cheap when nothing changed.</summary>
+        /// <summary>Show what the settings and the unlocks say, and the secret over both. Cheap when nothing changed.</summary>
         public void Refresh()
         {
             if (_failed) return;
 
             GameManager gm = GameManager.Instance;
             float best = gm != null ? gm.Progress.BestDistance : 0f;
-            TrailDefinition look = Cosmetics.Trail(Cosmetics.Resolve(GameSettings.BoardTrail, best));
+            TrailDefinition look = SecretCode.On
+                ? GlitterTrail.Look : Cosmetics.Trail(Cosmetics.Resolve(GameSettings.BoardTrail, best));
             if (look == _look) return;
 
             // Every settings change comes through here: a trail that cannot be built must not

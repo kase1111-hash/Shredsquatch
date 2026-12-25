@@ -403,10 +403,10 @@ namespace Shredsquatch.Player
             }
         }
 
-        // Every frame while a colour is dragged: only another hat, jacket or pair of pants is something to put on
+        // Every frame while a colour is dragged: only another style is something to put on
         private void HandleGearChanged()
         {
-            if (_outfit != null && (_outfit.HatChanged || _outfit.ClothesChanged)) RefreshOutfit();
+            if (_outfit != null && _outfit.GearChanged) RefreshOutfit();
         }
 
         /// <summary>Wear what the settings say. Cheap when nothing changed.</summary>
@@ -456,7 +456,7 @@ namespace Shredsquatch.Player
 
         private RiderPoseInput GatherInput()
         {
-            var state = new RiderPoseInput { Grounded = true, Rifle = _shootsPellets };
+            var state = new RiderPoseInput { Grounded = true, Rifle = _shootsPellets, HoldsHat = _outfit != null && _outfit.HoldsHat };
 
             if (_crash != null)
             {
@@ -572,7 +572,8 @@ namespace Shredsquatch.Player
                 && pose.AimWeight > SnowballHeldWeight
                 && _sinceThrow >= SnowballRegrowSeconds
                 && (ProjectileThrower.Local == null || ProjectileThrower.Local.ReadyFraction >= 0.999f);
-            _outfit.SetGearState(drawn, snowball);
+            _outfit.SetGearState(drawn, snowball, pose.RightHandFree);
+            _outfit.SnowPitch = _onBike || _crash != null ? GroundPitch() : 0f;
         }
 
         private void BuildRig()

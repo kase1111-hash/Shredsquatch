@@ -41,11 +41,16 @@ namespace Shredsquatch.Player
                 if (StructureLayout.Blocks(seed, terrain.Features, snow.x, z)) return false;
                 if (SectionLayouts.BlocksRider(seed, terrain.Features, snow.x, z)) return false;
                 if (CragLayout.BlocksWithGap(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
+                if (BigRideLayout.BlocksStone(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
+                // In a canyon only its floor: behind the rock the snow is just as low, and nobody comes out from there
+                if (System.Math.Abs(CanyonLayout.NearestFloorX(seed, terrain.Features, snow.x, z, onFloorOnly ? RiderRelocation.Reach + 0.5 : 0) - snow.x) > 0.01) return false;
                 if (AFrameLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
                 if (SnowBeltLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 0.5)) return false;
 
                 // In town: never in a traffic lane, a shop or a parked car's slot (sidewalks and back lanes are fine)
                 if (!TownLayout.IsOpenGround(seed, snow.x, z)) return false;
+                // Nor on a road across the slope, there or in a resort: the spots a few metres further down are clear of it
+                if (StreetPlans.OnCrossRoad(terrain.Features, z, 1)) return false;
 
                 // As PowerupSpawner.MayNearCrevasse: no crevasse comes near anything above the glacier
                 if (z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut
@@ -63,6 +68,12 @@ namespace Shredsquatch.Player
                         break;
                 }
             }
+
+            // On the ice river nobody is put down on the other side of the ice: in the bottom of a hole, or up on the banks from under it
+            if (onFloorOnly && RideLevels.IceBetween(terrain, snow.x, snow.y, snow.z)) return false;
+
+            // Snow with a tunnel's roof over it is seen from above only through a hole: nobody out in the open is put down there
+            if (onFloorOnly && IndoorZone.Tunnel == UnderKind.None && IndoorZone.InTunnel(snow)) return false;
 
             Vector3 centre = snow + Vector3.up * RiderRelocation.ProbeHeight;
             int count = Physics.OverlapSphereNonAlloc(centre, RiderRelocation.Reach, buffer, SolidMask, QueryTriggerInteraction.Ignore);
@@ -83,7 +94,8 @@ namespace Shredsquatch.Player
         /// the nearest clear line (CourseMap.NearestClearX), in town round the nearest safe x
         /// (TownLayout.NearestSafeX: a sidewalk), in the boulder field round the nearest creek that runs right
         /// through (BoulderFieldLayout.NearestCreekX), on the frozen lake round the nearest
-        /// place clear of thin ice and its run-up (LakeLayout.NearestOpenX: a gate). feet is where the rider's feet go (the rest
+        /// place clear of thin ice and its run-up (LakeLayout.NearestOpenX: a gate), in the light show, the resort and the ice river round the
+        /// nearest place clear of what is built there (NearestOpenX of their layouts), and on the open mountain beside a mine shaft or on a canyon's floor (BigRideLayout.NearestOpenX). feet is where the rider's feet go (the rest
         /// gap plus RiderRelocation.Lift over the snow). A spot on the far side of a wall or a fence from the
         /// rider (IndoorFloor.WallBetween) only when no other will do. False when none of the 50 spots will.
         /// </summary>
@@ -104,6 +116,18 @@ namespace Shredsquatch.Player
                     centreX = BoulderFieldLayout.NearestCreekX(terrain.Seed, from.x, courseZ);
                 else if (section == CourseSection.Lake && LakeLayout.On(terrain.Features))
                     centreX = LakeLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.LightShow && LightShowLayout.On(terrain.Features))
+                    centreX = LightShowLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.Resort && ResortLayout.On(terrain.Features))
+                    centreX = ResortLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.IceRiver && IceRiverLayout.On(terrain.Features))
+                    centreX = IceRiverLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
+                else if (courseZ < CourseMap.HighCountryZ)
+                    centreX = BigRideLayout.NearestOpenX(terrain.Seed, terrain.Features, from.x, courseZ);
+
+                // At a snow tunnel: its floor for one who is in it, past the foot of its side for one who is not
+                double beside = SnowTunnelLayout.NearestOpenX(terrain.Seed, terrain.Features, from.x, courseZ, IndoorZone.Tunnel == UnderKind.SnowTunnel);
+                if (beside != from.x) centreX = beside;
             }
 
             int groundMask = physics.GroundMask;
@@ -111,8 +135,9 @@ namespace Shredsquatch.Player
             for (int i = 0; i < RiderRelocation.Count; i++)
             {
                 RiderRelocation.Spot(i, out float dx, out float dz);
-                // Down the couloir the spots follow the gully round its bends (a straight line meets the wall)
+                // Down the couloir and down a canyon the spots follow the floor round its bends (a straight line meets the wall)
                 double lineX = terrain != null && dz > 0f ? CourseMap.AlongGully(terrain.Seed, centreX, courseZ, courseZ + dz) : centreX;
+                if (terrain != null && dz > 0f) lineX = CanyonLayout.Along(terrain.Seed, terrain.Features, lineX, courseZ, courseZ + dz);
                 float x = (float)lineX + dx;
                 float z = from.z + dz;
                 if (!TrySnowAt(x, z, from.y, groundMask, out RaycastHit hit)) continue;

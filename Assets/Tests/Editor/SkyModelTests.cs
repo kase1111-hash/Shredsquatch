@@ -6,7 +6,7 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// SkyModel is pure math over distance, so the day/night curves run without a scene. The
-    /// day repeats every 12 km (DayCycle), so the sweeps run over three days, and the light on
+    /// day repeats with every lap of the course (DayCycle), so the sweeps run over three days, and the light on
     /// the snow is checked on the bunny slope's grade and on the main slope's.
     /// </summary>
     [TestFixture]
@@ -33,12 +33,12 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(SkyModel.NightVisibilityNoLamp, SkyModel.VisibilityAt(11f, false), 0.01f);
 
             // ...and every day after the first, the same again
-            Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(13.5f, true), 0.01f);
-            Assert.AreEqual(SkyModel.MiddayVisibility, SkyModel.VisibilityAt(16.5f, true), 0.01f);
-            Assert.AreEqual(SkyModel.DuskVisibility, SkyModel.VisibilityAt(20f, true), 0.01f);
-            Assert.AreEqual(SkyModel.NightVisibility, SkyModel.VisibilityAt(23f, true), 0.01f);
-            Assert.AreEqual(SkyModel.NightVisibilityNoLamp, SkyModel.VisibilityAt(23f, false), 0.01f);
-            Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(25.5f, false), 0.01f);
+            Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(DayCycle.DayKm + 1.5f, true), 0.01f);
+            Assert.AreEqual(SkyModel.MiddayVisibility, SkyModel.VisibilityAt(DayCycle.DayKm + 4.5f, true), 0.01f);
+            Assert.AreEqual(SkyModel.DuskVisibility, SkyModel.VisibilityAt(DayCycle.DayKm + 8f, true), 0.01f);
+            Assert.AreEqual(SkyModel.NightVisibility, SkyModel.VisibilityAt(DayCycle.DayKm + 11f, true), 0.01f);
+            Assert.AreEqual(SkyModel.NightVisibilityNoLamp, SkyModel.VisibilityAt(DayCycle.DayKm + 11f, false), 0.01f);
+            Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(2f * DayCycle.DayKm + 1.5f, false), 0.01f);
         }
 
         [Test]
@@ -54,7 +54,7 @@ namespace Shredsquatch.Tests.Editor
             }
 
             Assert.Greater(SkyModel.VisibilityAt(11f, true), SkyModel.VisibilityAt(11f, false));
-            Assert.Greater(SkyModel.VisibilityAt(23f, true), SkyModel.VisibilityAt(23f, false));
+            Assert.Greater(SkyModel.VisibilityAt(DayCycle.DayKm + 11f, true), SkyModel.VisibilityAt(DayCycle.DayKm + 11f, false));
         }
 
         [Test]
@@ -329,8 +329,8 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheDay_RepeatsFromTheFirstNightfall()
         {
-            // Every 12 km the same sky: the day, the night and the sunrise between, for ever
-            for (int i = 0; i <= 1200; i++)
+            // Every day the same sky: the day, the night and the sunrise between, for ever
+            for (int i = 0; i <= (int)(100f * DayCycle.DayKm); i++)
             {
                 float km = SkyModel.RepeatFromKm + i / 100f;
                 SkyState a = SkyModel.Evaluate(km, true);
@@ -367,7 +367,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(moon.LightColor.B, moon.LightColor.R, "moonlight is cold");
 
             // Between the moonset and first light there is no light to speak of
-            for (float km = 11.4f; km <= 11.55f; km += 0.01f)
+            for (float km = DayCycle.DayKm - 0.6f; km <= DayCycle.DayKm - 0.45f; km += 0.01f)
             {
                 Assert.Less(SkyModel.Evaluate(km, true).LightIntensity, 0.05f, $"at {km:F2} km");
             }
@@ -418,15 +418,15 @@ namespace Shredsquatch.Tests.Editor
             SkyState negative = SkyModel.Evaluate(-5f, true);
             SkyState nan = SkyModel.Evaluate(float.NaN, true);
             SkyState infinite = SkyModel.Evaluate(float.PositiveInfinity, true);
-            SkyState far = SkyModel.Evaluate(5000f, true);
+            SkyState far = SkyModel.Evaluate(100f * DayCycle.DayKm + 8f, true);
 
             Assert.AreEqual(atStart.Visibility, negative.Visibility);
             Assert.AreEqual(atStart.LightIntensity, nan.LightIntensity);
             Assert.AreEqual(atStart.LightIntensity, infinite.LightIntensity);
 
-            // 5000 km is 8 km into its day: dusk, as at 8 km
+            // Far down the mountain, 8 km into a day: dusk, as at 8 km (a float is good to a tenth of a metre there)
             SkyState eight = SkyModel.Evaluate(8f, true);
-            Assert.AreEqual(eight.LightIntensity, far.LightIntensity, 1e-4f);
+            Assert.AreEqual(eight.LightIntensity, far.LightIntensity, 1e-3f);
             Assert.AreEqual(SkyModel.DuskVisibility, far.Visibility, 0.01f);
             Assert.AreEqual(0f, far.Night, 0.0001f);
         }

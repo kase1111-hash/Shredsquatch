@@ -3,6 +3,7 @@ using Shredsquatch.Audio;
 using Shredsquatch.Core;
 using Shredsquatch.Procedural;
 using Shredsquatch.Throwing;
+using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
 {
@@ -69,6 +70,13 @@ namespace Shredsquatch.Player
         private const float ChasePitchMin = -15f;
         private const float ChasePitchMax = 50f;
         private const float ChaseTiltShare = 0.5f;
+
+        // Tilting off a rail rolls the view: up to so many degrees from the rider's eyes, where there is no
+        // board to see it on, and a hint of it from behind; and while they teeter it shivers
+        private const float RailRoll = 6f;
+        private const float RailRollRate = 12f;
+        private const float RailShiver = 1.2f;
+        private const float ChaseRailShare = 0.3f;
         private const float ChaseRecentreDelay = 1.2f;  // seconds of no look input before it drifts back behind
         private const float ChaseRecentreRate = 1.5f;
         private const float ChaseClearance = 0.5f;      // above the snow
@@ -132,6 +140,8 @@ namespace Shredsquatch.Player
         private Vector2 _smoothedInput;
         private Vector2 _inputVelocity;
         private float _currentTilt;
+        private RailGrindController _rails;
+        private float _railRoll;
         private float _shakeIntensity;
         private float _targetFOV;
         private float _speedFOV;
@@ -197,6 +207,7 @@ namespace Shredsquatch.Player
             // re-parents the holder under its rig, so look up the player through the ancestors.
             _physics = GetComponentInParent<SnowboardPhysics>();
             _crash = GetComponentInParent<CrashHandler>();
+            _rails = GetComponentInParent<RailGrindController>();
             if (_cameraHolder == null) _cameraHolder = transform;
             if (_input == null) _input = GetComponentInParent<PlayerInput>();
 
@@ -447,6 +458,16 @@ namespace Shredsquatch.Player
                 _currentTilt = Mathf.Lerp(_currentTilt, targetTilt, Time.deltaTime * _tiltSpeed);
             }
 
+            // + balance leans left, as + roll does
+            float roll = 0f;
+            if (_rails != null && _rails.IsGrinding)
+            {
+                float over = _rails.Balance;
+                roll = RailRoll * Mathf.InverseLerp(GrindTilt.WarnFrom, 1f, Mathf.Abs(over)) * Mathf.Sign(over);
+                if (_rails.Teetering) roll += RailShiver * Mathf.Sin(Time.time * 50f);
+            }
+            _railRoll = ProceduralAnimation.Damp(_railRoll, roll, RailRollRate, Time.deltaTime);
+
             _speedFOV = Mathf.Lerp(_speedFOV, _targetFOV, Time.deltaTime * 5f);
         }
 
@@ -519,7 +540,7 @@ namespace Shredsquatch.Player
 
             // Base rotation, the throw's kick nodding it up, and the shake
             Vector2 shake = ShakeOffset();
-            Vector3 rotation = new Vector3(_xRotation - _kickPitch + shake.x, _yRotation + shake.y, _currentTilt);
+            Vector3 rotation = new Vector3(_xRotation - _kickPitch + shake.x, _yRotation + shake.y, _currentTilt + _railRoll);
 
             // Local rotation: the holder sits under the player body (via RiderAnimator's rig),
             // whose yaw is driven by steering and whose flips and wipeouts turn the view.
@@ -589,7 +610,7 @@ namespace Shredsquatch.Player
             Quaternion rotation = Quaternion.Slerp(rideRotation, aimFrame, aim);
 
             Vector2 shake = ShakeOffset();
-            rotation *= Quaternion.Euler(-_kickPitch + shake.x, shake.y, _currentTilt * ChaseTiltShare);
+            rotation *= Quaternion.Euler(-_kickPitch + shake.x, shake.y, _currentTilt * ChaseTiltShare + _railRoll * ChaseRailShare);
 
             if (IsFinite(position))
             {
@@ -719,8 +740,8 @@ namespace Shredsquatch.Player
 
             Vector3 position = anchor + direction * Mathf.Min(_boomLength, length);
 
-            float ceiling = CeilingOver(position, anchor.y, out bool indoors);
-            position.y = IndoorView.UnderCeiling(position.y, ceiling);
+            float ceiling = CeilingOver(position, anchor, out bool indoors, out float want);
+            position.y = _indoorView.Duck(position.y, want, _chaseSnap, dt);
 
             float top = IndoorView.ProbeTop(Mathf.Max(position.y, anchor.y), indoors, ceiling);
             Vector3 probe = new Vector3(position.x, top, position.z);
@@ -736,15 +757,44 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// The lowest ceiling the lens must stay under: the one over the rider, and the one over the lens
-        /// itself, which trails a few metres behind through a doorway. +infinity under the open sky.
+        /// itself, which trails a few metres behind through a doorway. +infinity under the open sky. In a tunnel, which
+        /// falls with the slope, only the piece the lens is in counts. want: the ceiling the view is to be under
+        /// of its own accord, the same or lower: a tunnel's the lens has yet to come into, and a mouth ahead of
+        /// the rider, so the view comes down to it on the way.
         /// </summary>
-        private static float CeilingOver(Vector3 lens, float chestY, out bool indoors)
+        private float CeilingOver(Vector3 lens, Vector3 chest, out bool indoors, out float want)
         {
-            IndoorZone rider = IndoorZone.Current;
-            IndoorZone behind = IndoorZone.At(new Vector3(lens.x, chestY, lens.z));
-            indoors = rider != null || behind != null;
-            float ceiling = rider != null ? rider.RoofOver : float.PositiveInfinity;
-            return behind != null ? Mathf.Min(ceiling, behind.RoofOver) : ceiling;
+            IndoorZone rider = IndoorZone.Overhead;
+            bool tunnel = rider != null && rider.Under != UnderKind.None;
+            IndoorZone behind = IndoorZone.Over(new Vector3(lens.x, chest.y, lens.z));
+
+            // Up a steep slope the floor under the lens may be higher than the rider's chest: right under the roof it is not
+            float yaw = _chaseYaw * Mathf.Deg2Rad, slope = Mathf.Tan(Mathf.Clamp(_chaseSlope, -60f, 60f) * Mathf.Deg2Rad);
+            bool known = !float.IsNaN(yaw) && !float.IsNaN(slope);
+            Vector3 way = known ? new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw)) : Vector3.forward;
+            if (behind == null && (tunnel || known))
+            {
+                float y = tunnel ? rider.RoofAt(lens) - 1f : chest.y - Vector3.Dot(lens - chest, way) * slope;
+                behind = IndoorZone.Over(new Vector3(lens.x, y, lens.z));
+                if (behind != null && behind.Under == UnderKind.None) behind = null;
+            }
+
+            indoors = behind != null || (rider != null && !tunnel);
+            float ceiling = behind != null ? behind.RoofAt(lens) : float.PositiveInfinity;
+            if (rider != null && !(tunnel && (behind == null || behind.Under != UnderKind.None))) ceiling = Mathf.Min(ceiling, rider.RoofAt(lens));
+            want = ceiling;
+            if (tunnel && behind == null) want = rider.RoofAt(lens);
+            if (rider != null || !known) return ceiling;
+
+            for (int i = 1; i <= 3; i++)
+            {
+                float ahead = IndoorView.MouthAhead * i / 3f;
+                IndoorZone mouth = IndoorZone.Over(chest + (way + Vector3.down * slope) * ahead);
+                if (mouth == null || mouth.Under == UnderKind.None) continue;
+                want = Mathf.Min(want, mouth.RoofAt(lens) + IndoorView.MouthSlack * Mathf.Min(mouth.Ahead(chest, way), ahead));
+                break;
+            }
+            return ceiling;
         }
 
         /// <summary>
@@ -858,7 +908,7 @@ namespace Shredsquatch.Player
             Vector3 position = Vector3.Lerp(RootPosition() + _blendFromPosition, targetPosition, t);
 
             // The way in or out of a view must not pass through a ceiling either
-            position.y = IndoorView.UnderCeiling(position.y, CeilingOver(position, RootPosition().y + ChaseAnchorHeight, out _));
+            position.y = IndoorView.UnderCeiling(position.y, CeilingOver(position, RootPosition() + Vector3.up * ChaseAnchorHeight, out _, out _));
             _cameraTransform.SetPositionAndRotation(position,
                 Quaternion.Slerp(_blendFromRotation, targetRotation, t));
         }
@@ -1070,6 +1120,7 @@ namespace Shredsquatch.Player
                 case GameState.Paused:
                 case GameState.MainMenu:
                 case GameState.GameOver:
+                case GameState.Film:
                     LockCursor(false);
                     break;
             }
@@ -1094,6 +1145,7 @@ namespace Shredsquatch.Player
             _xRotation = 0f;
             _yRotation = 0f;
             _currentTilt = 0f;
+            _railRoll = 0f;
             _smoothedInput = Vector2.zero;
             _inputVelocity = Vector2.zero;
             _shakeIntensity = 0f;

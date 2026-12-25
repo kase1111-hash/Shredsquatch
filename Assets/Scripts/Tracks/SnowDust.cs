@@ -102,19 +102,22 @@ namespace Shredsquatch.Tracks
             height = 0f;
             normal = Vec3.Up;
             SnowTrackSystem tracks = SnowTrackSystem.Instance;
-            if (tracks == null || !tracks.TryGetSurface(x, z, out height, out Vector3 way)) return false;
+            if (tracks == null || !tracks.TryGetSurface(RideLevels.RiderLevel, x, z, out height, out Vector3 way)) return false;
             normal = new Vec3(way.x, way.y, way.z);
             return true;
         }
 
-        /// <summary>The loose snow at a place in the world: none under a roof or where no snow is loaded, or on the glacier's bare ice.</summary>
+        /// <summary>
+        /// The loose snow at a place in the world: none in a building or where no snow is loaded, or on the glacier's bare ice. A
+        /// tunnel's floor is the mountain's own snow, and its dust has the tunnel's light (EnvironmentController.SnowLightNow).
+        /// </summary>
         public static DustSurface SurfaceAt(Vector3 at)
         {
             SnowTrackSystem tracks = SnowTrackSystem.Instance;
-            if (tracks == null || !tracks.TryGetSurface(at.x, at.z, out _, out _)) return DustSurface.None;
+            if (tracks == null || !tracks.TryGetSurface(RiverLevel.None, at.x, at.z, out _, out _)) return DustSurface.None;
             if (IndoorZone.Current != null && IndoorZone.Current.Kind != IndoorKind.OpenAir) return DustSurface.None;
-            if (tracks.IsIceAt(at.x, at.z)) return DustSurface.Ice;
-            return tracks.IsGroomedAt(at.x, at.z) ? DustSurface.Groomed : DustSurface.Powder;
+            if (tracks.IsIceAt(at)) return DustSurface.Ice;
+            return tracks.IsGroomedAt(at) ? DustSurface.Groomed : DustSurface.Powder;
         }
 
         /// <summary>

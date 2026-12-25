@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// The boulder field below the glacier (CourseSection.Boulders): the boulders, the narrow icy creeks
+    /// The boulder field below the light show (CourseSection.Boulders): the boulders, the narrow icy creeks
     /// between them (BoulderCreeks) and the ice ramps from one creek to the next. Boulders of every
     /// size stand all over the ground the creeks leave; nothing stands on a creek or its banks, on the
     /// outside of a bend for 4 m more, on a ramp's landing, or along a line of logs. Pure functions of the seed,

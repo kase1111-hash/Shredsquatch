@@ -3,12 +3,15 @@ using System;
 using System.Collections.Generic;
 using Shredsquatch.Core;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Modes;
+using Shredsquatch.Npc;
 using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Slalom;
 using Shredsquatch.Wildlife;
+using Shredsquatch.Yukigassen;
 
 namespace Shredsquatch.Progression
 {
@@ -108,14 +111,14 @@ namespace Shredsquatch.Progression
                     "Trick Novice",
                     "Land 100 tricks",
                     AchievementType.Cumulative,
-                    100
+                    LifetimeAchievements.TricksForNovice
                 ),
                 [AchievementId.TrickMaster] = new Achievement(
                     AchievementId.TrickMaster,
                     "Trick Master",
                     "Land 1,000 tricks",
                     AchievementType.Cumulative,
-                    1000
+                    LifetimeAchievements.TricksForMaster
                 ),
                 [AchievementId.ComboKing] = new Achievement(
                     AchievementId.ComboKing,
@@ -130,7 +133,7 @@ namespace Shredsquatch.Progression
                     "Rail Rider",
                     "Grind for 1,000 total meters",
                     AchievementType.Cumulative,
-                    1000
+                    LifetimeAchievements.RailMetersForRider
                 ),
 
                 // Game mode achievements
@@ -269,6 +272,56 @@ namespace Shredsquatch.Progression
                     "No Wheels Needed",
                     "Get the snow bike at the Alpine Lodge",
                     AchievementType.Single
+                ),
+
+                // Somebody who hides. The name is the owner's own, and stands nowhere else in the game
+                [AchievementId.NotWaldo] = new Achievement(
+                    AchievementId.NotWaldo,
+                    "You're not Waldo!",
+                    "Tag the hiker in red and white stripes",
+                    AchievementType.Single
+                ),
+
+                // The ice river
+                [AchievementId.SnowGauntlet] = new Achievement(
+                    AchievementId.SnowGauntlet,
+                    "Snowball Champion",
+                    "Win a snow gauntlet on the ice river",
+                    AchievementType.Single
+                ),
+                [AchievementId.UnderTheIce] = new Achievement(
+                    AchievementId.UnderTheIce,
+                    "Under the Ice",
+                    "Ride the ice river's tunnel from its head to its foot",
+                    AchievementType.Single
+                ),
+
+                // The mine shafts
+                [AchievementId.SecondRail] = new Achievement(
+                    AchievementId.SecondRail,
+                    "Second Chance",
+                    "Fall off one rail in a mine shaft and land on the other",
+                    AchievementType.Single
+                ),
+
+                // The games on the lake and in the lodge
+                [AchievementId.GoneFishing] = new Achievement(
+                    AchievementId.GoneFishing,
+                    "Gone Fishing",
+                    "Land a fish of " + MiniGameAchievements.BigFish / 1000 + " kg or more on the lake",
+                    AchievementType.Single
+                ),
+                [AchievementId.Bullseye] = new Achievement(
+                    AchievementId.Bullseye,
+                    "Bullseye!",
+                    "Hit the middle of the dartboard at the lodge",
+                    AchievementType.Single
+                ),
+                [AchievementId.HouseChampion] = new Achievement(
+                    AchievementId.HouseChampion,
+                    "House Champion",
+                    "Win all three games in one lodge",
+                    AchievementType.Single
                 )
             };
         }
@@ -278,10 +331,15 @@ namespace Shredsquatch.Progression
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunRecorded += OnRunRecorded;
+                GameManager.Instance.OnRunKept += OnRunKept;
+                GameManager.Instance.OnRunFound += OnRunFound;
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
                 GameManager.Instance.OnTargetScored += OnTargetScored;
                 GameManager.Instance.OnCurlingFinished += OnCurling;
+                GameManager.Instance.OnMiniGameNoted += OnMiniGameNoted;
+                GameManager.Instance.OnMiniGameFinished += OnMiniGameFinished;
+                GameManager.Instance.OnYukigassenFinished += OnGauntlet;
                 GameManager.Instance.OnSnowBikeBought += OnSnowBikeBought;
             }
 
@@ -290,6 +348,8 @@ namespace Shredsquatch.Progression
             ChaseEvents.Happened += OnChase;
             SlalomEvents.OnNews += OnSlalom;
             RescueEvents.OnNews += OnRescue;
+            HikerEvents.OnTagged += OnHikerTagged;
+            RideFeats.OnDone += OnFeat;
         }
 
         /// <summary>
@@ -357,10 +417,15 @@ namespace Shredsquatch.Progression
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunRecorded -= OnRunRecorded;
+                GameManager.Instance.OnRunKept -= OnRunKept;
+                GameManager.Instance.OnRunFound -= OnRunFound;
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
                 GameManager.Instance.OnTargetScored -= OnTargetScored;
                 GameManager.Instance.OnCurlingFinished -= OnCurling;
+                GameManager.Instance.OnMiniGameNoted -= OnMiniGameNoted;
+                GameManager.Instance.OnMiniGameFinished -= OnMiniGameFinished;
+                GameManager.Instance.OnYukigassenFinished -= OnGauntlet;
                 GameManager.Instance.OnSnowBikeBought -= OnSnowBikeBought;
             }
 
@@ -368,6 +433,8 @@ namespace Shredsquatch.Progression
             ChaseEvents.Happened -= OnChase;
             SlalomEvents.OnNews -= OnSlalom;
             RescueEvents.OnNews -= OnRescue;
+            HikerEvents.OnTagged -= OnHikerTagged;
+            RideFeats.OnDone -= OnFeat;
 
             if (_trickController != null)
             {
@@ -404,6 +471,9 @@ namespace Shredsquatch.Progression
 
             // Check game mode achievements
             CheckGameModeAchievements(distance);
+
+            // The purchase says so as it is made, but a page closed on that moment keeps the bike and not this
+            if (GameManager.Instance.Progress.SnowBikeUnlocked) TryUnlock(AchievementId.SnowBike);
 
             // "Get me off this mountain!": bailing out of a run with the Sasquatch already hunting
             if (GameManager.Instance.LastEndReason == RunEndReason.Quit && _sasquatch != null && _sasquatch.IsActive)
@@ -515,12 +585,51 @@ namespace Shredsquatch.Progression
             RescueAchievements.OnNews(in news, this);
         }
 
+        /// <summary>The hiker who hides on the mountain, found with a throw or by riding into him.</summary>
+        private void OnHikerTagged()
+        {
+            if (_saveData == null) return;
+
+            HikerAchievements.OnTagged(this);
+        }
+
         /// <summary>The Keeper of the ice beaten at curling unlocks Sweeping Victory.</summary>
         private void OnCurling(CurlingResult result)
         {
             if (_saveData == null) return;
 
             CurlingAchievements.OnFinished(result, this);
+        }
+
+        /// <summary>A big fish and a bullseye count as they happen, whether the game is played out or not.</summary>
+        private void OnMiniGameNoted(MiniGameResult soFar)
+        {
+            if (_saveData == null) return;
+
+            MiniGameAchievements.OnNoted(in soFar, this);
+        }
+
+        /// <summary>The last of one lodge's three games won unlocks House Champion.</summary>
+        private void OnMiniGameFinished(MiniGameResult result)
+        {
+            if (_saveData == null) return;
+
+            MiniGameAchievements.OnFinished(in result, GameManager.Instance.GameVisit.SweptTheLodge, this);
+        }
+
+        private void OnGauntlet(YukigassenScore score)
+        {
+            if (_saveData == null) return;
+
+            RideAchievements.OnGauntlet(score.Result, this);
+        }
+
+        /// <summary>The ice river's tunnel ridden through, and the second rail of a mine shaft.</summary>
+        private void OnFeat(RideFeat feat)
+        {
+            if (_saveData == null) return;
+
+            RideAchievements.OnFeat(feat, this);
         }
 
         /// <summary>The snow bike bought at the lodge unlocks No Wheels Needed.</summary>
@@ -570,9 +679,9 @@ namespace Shredsquatch.Progression
 
             GameMode mode = GameManager.Instance.CurrentMode;
 
-            // The night is 10-12 km of every 12-km day (DayCycle): at 12 km the rider has ridden
+            // The night is the last of every day (DayCycle): a whole day down, the rider has ridden
             // through it, by the headlamp, to the next dawn
-            if (GameManager.Instance.Progress.NightModeUnlocked && distance >= 12f)
+            if (GameManager.Instance.Progress.NightModeUnlocked && distance >= Shredsquatch.Rendering.DayCycle.DayKm)
             {
                 TryUnlock(AchievementId.NightOwl);
             }
@@ -682,9 +791,43 @@ namespace Shredsquatch.Progression
 
         private void SaveProgress()
         {
+            KeepCounts();
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>
+        /// Put what has been counted so far into PlayerPrefs. Most of a run's tricks and grinds are otherwise only
+        /// written once it is recorded. PlayerPrefs.Save is the caller's.
+        /// </summary>
+        internal void KeepCounts()
+        {
             string json = JsonUtility.ToJson(_saveData);
             PlayerPrefs.SetString("Achievements", json);
-            PlayerPrefs.Save();
+        }
+
+        // The run is written down as it is ridden, and what was counted on it goes along
+        private void OnRunKept(KeptRun run)
+        {
+            if (_saveData == null) return;
+            KeepCounts();
+            run.LifeTricks = _saveData.TotalTricksLanded;
+            run.LifeBears = _saveData.TotalBearsTagged;
+            run.LifeFlocks = _saveData.TotalFlocksFlushed;
+            run.LifeRailMeters = _saveData.TotalRailMeters;
+        }
+
+        private void OnRunFound(KeptRun run)
+        {
+            if (_saveData != null && _saveData.CatchUp(run)) KeepCounts();
+        }
+
+        /// <summary>
+        /// Read the achievements from PlayerPrefs again, for whoever changed them there (AccountSave). What has
+        /// come in is simply unlocked: nobody hears of it, as it was earned some other time.
+        /// </summary>
+        internal void Reload()
+        {
+            LoadProgress();
         }
 
         private void LoadProgress()
@@ -781,49 +924,6 @@ namespace Shredsquatch.Progression
         {
             IsUnlocked = false;
             CurrentProgress = 0f;
-        }
-    }
-
-    /// <summary>
-    /// Serializable save data for achievements.
-    /// JsonUtility cannot serialize List of enums directly, so we store them as ints.
-    /// </summary>
-    [Serializable]
-    public class AchievementSaveData
-    {
-        public List<int> UnlockedIdValues = new List<int>();
-        public int TotalTricksLanded;
-        public int TotalBearsTagged;
-        public int TotalFlocksFlushed;
-        public float TotalRailMeters;
-
-        [NonSerialized]
-        private List<AchievementId> _cachedIds;
-
-        public List<AchievementId> UnlockedIds
-        {
-            get
-            {
-                if (_cachedIds == null)
-                {
-                    _cachedIds = new List<AchievementId>();
-                    foreach (int val in UnlockedIdValues)
-                    {
-                        _cachedIds.Add((AchievementId)val);
-                    }
-                }
-                return _cachedIds;
-            }
-        }
-
-        public void Add(AchievementId id)
-        {
-            int val = (int)id;
-            if (!UnlockedIdValues.Contains(val))
-            {
-                UnlockedIdValues.Add(val);
-                _cachedIds?.Add(id);
-            }
         }
     }
 }

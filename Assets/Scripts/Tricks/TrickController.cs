@@ -90,7 +90,7 @@ namespace Shredsquatch.Tricks
 
         /// <summary>
         /// How fast the rider is being spun this frame, -1 (left) to 1 (right) of full spin speed; 0 on
-        /// the ground, and 0 while a rodeo finishes. It is the mouse and the touch stick
+        /// the ground, and 0 while a rodeo turns. It is the mouse and the touch stick
         /// (PlayerInput.SpinInput) or the steer, whichever is pushed harder; a steer held as the air
         /// began counts only once let go. For RiderAnimator in place of SpinInput.
         /// </summary>
@@ -231,7 +231,7 @@ namespace Shredsquatch.Tricks
                     if (FullSpinAir) _fullSpinSeen = true;
                     if (!SettleForLanding())
                     {
-                        ProcessFlipInput();    // first: a finishing rodeo holds the stick's spin
+                        ProcessFlipInput();    // first: a rodeo holds the stick's spin
                         ProcessSpinInput();
                     }
                     ProcessGrabInput();
@@ -356,8 +356,9 @@ namespace Shredsquatch.Tricks
 
         private void ProcessSpinInput()
         {
-            // While a rodeo finishes it brings itself round onto a half turn: the stick does not spin
-            SpinRate = _flip.IsRodeo && _flip.Phase == FlipPhase.Finishing ? 0f : ReadSpinRate();
+            // A rodeo has a yaw of its own and brings itself round onto a half turn: the stick adds no spin to it
+            float stick = ReadSpinRate();        // always, so a let-go clears the steer's guard
+            SpinRate = _flip.IsRodeo && _flip.Turning ? 0f : stick;
             if (Mathf.Abs(SpinRate) > SpinRules.DeadZone) TurnRoot(SpinRate * SpinSpeed * Time.deltaTime);
         }
 
@@ -422,7 +423,9 @@ namespace Shredsquatch.Tricks
             int push = _guard.Push(_input.FlipAxis);                              // always, so a let-go clears the guard
             int rodeo = _guard.Rodeo(_input.EdgeLeftHeld, _input.EdgeRightHeld);
             if (!FullSpinAir) { push = 0; rodeo = 0; }                            // a mogul hop never flips
-            TurnRoot(FlipRules.Step(ref _flip, push, rodeo, _currentTrick.Rotation, Time.deltaTime, FlipSpeed));
+            // Only a rodeo asks how near the snow is, as only a rodeo is hurried (one ray a frame)
+            float left = _flip.IsRodeo && _flip.Turning && _physics != null ? _physics.TimeToSnow(FlipRules.HurryWithin) : float.PositiveInfinity;
+            TurnRoot(FlipRules.Step(ref _flip, push, rodeo, _currentTrick.Rotation, Time.deltaTime, FlipSpeed, left));
         }
 
         private void OnLandingInternal(float airTime, bool wasClean)
@@ -692,7 +695,7 @@ namespace Shredsquatch.Tricks
             return Mathf.RoundToInt(total * multiplier);
         }
 
-        /// <summary>The name of what the landing paid (CalculateTrickScore), spin, flip or rodeo, grab ("360 Back Flip Indy", "Backside Rodeo 540 Indy"): "Air" when only the jump paid.</summary>
+        /// <summary>The name of what the landing paid (CalculateTrickScore), spin, flip or rodeo, grab ("360 Back Flip Indy", "Backside Rodeo 360 Indy"): "Air" when only the jump paid.</summary>
         private string BuildTrickName()
         {
             List<string> parts = new List<string>();

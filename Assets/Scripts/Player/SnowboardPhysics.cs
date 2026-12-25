@@ -57,6 +57,7 @@ namespace Shredsquatch.Player
         private bool _groundIsSigned;          // ...or a built deck that pulls like snow (SignedDeck)
         private bool _groundIsIceDeck;         // ...or a built deck of ice (IceDeck)
         private SnowBeltDeck _belt;            // ...or a moving walkway's (SnowBeltRules), and how long the board has been on it
+        private SnowTunnelBank _bank;          // ...or the bank of a snow tunnel, which turns the nose back down
         private float _beltTime;
         private float _beltShare;
         private float _grip = 1f;
@@ -72,6 +73,8 @@ namespace Shredsquatch.Player
         private float _launchFall;            // m/s the slope falls away under a launch that follows it (ApplyJumpForce)
         private bool _poppedFlight;           // a crest threw the board off: falls at CrestPop.PopGravity
         private bool _settleOnBand = true;    // after a reset or a relocation the band grounds the rider at once
+        private GrindSurface _crossTo;        // thrown across onto this rail (HopAcross), until down...
+        private float _crossSeconds;          // ...within this long of leaving the other
         private bool _supported;              // CollisionFlags.Below from the last Move
         private bool _leftSnowThisFrame;      // rolled or popped off this frame (not launched)
 
@@ -86,6 +89,7 @@ namespace Shredsquatch.Player
         // is on, the body slides along _slideDir at _currentSpeed, and only while MovementLocked
         private CarveState _carve;
         private RideProfile _ride = RideProfile.Board;
+        private bool _startPush;               // getting away from a stand (RideProfile.Started)
         private float _steer;                 // the stick as the ride follows it (RideProfile.Steer)
         private bool _slideActive;
         private Vector3 _slideDir = Vector3.forward;   // flat, one long
@@ -220,6 +224,7 @@ namespace Shredsquatch.Player
             set
             {
                 _movementLocked = value;
+                _startPush = false;
                 if (!value) _slideActive = false;
             }
         }
@@ -262,9 +267,12 @@ namespace Shredsquatch.Player
         /// <summary>
         /// In the air for tricks: off the snow after any launch, or once off it for SpinRules.AirGrace
         /// (0.12 s), so rolling off a lip that would not launch, a drop, a cliff, a roller or a mogul's
-        /// crest counts. Never in a crevasse or a wipeout.
+        /// crest counts. Never in a crevasse or a wipeout, nor while a second rail catches the rider (HopAcross).
         /// </summary>
-        public bool InTrickAir => !_isGrounded && !InCrevasse && !MovementLocked && (_launched || AirTime >= SpinRules.AirGrace);
+        public bool InTrickAir => !_isGrounded && !InCrevasse && !MovementLocked && !Crossing && (_launched || AirTime >= SpinRules.AirGrace);
+
+        /// <summary>Thrown across from one rail to the one beside it (HopAcross), and not down on it yet.</summary>
+        public bool Crossing => _crossTo != null && !_isGrounded;
 
         /// <summary>
         /// The controller stood on something at the end of its last move (its Below flag), snow or
@@ -313,6 +321,9 @@ namespace Shredsquatch.Player
             float target = BoardSpeed.Top(MaxSpeedMs, _gradeSmoothed, ScaleProduct());
             if (target > _heldTop) _heldTop = target;   // a rise counts this very frame (a kick from ApplyBoost holds)
         }
+
+        /// <summary>The board is in the water of a hot spring, which takes its speed (HotSpringRules). HotSpringWatcher says so, and says when it is out.</summary>
+        public bool InWater { get; set; }
 
         /// <summary>
         /// What is being ridden (RideSwitcher): the board unless told otherwise. A ride with no switch
@@ -430,6 +441,7 @@ namespace Shredsquatch.Player
             _isJumping = false;
             _launched = false;
             _poppedFlight = false;
+            _crossTo = null;
 
             if (MovementLocked && TryFlat(slideDirection, out Vector3 dir) && slideSpeed > SlideStopSpeed)
             {
@@ -589,6 +601,7 @@ namespace Shredsquatch.Player
                 HandleMovement();
                 HandleCarving();
                 TurnWithBelt();
+                RideTunnelBank();
                 SwingToFallLine();
             }
             else
@@ -642,6 +655,7 @@ namespace Shredsquatch.Player
 
             // A cliff's face is a wall, not ground (boxes, decks and ramps are whatever angle they are)
             if (hitSnow && CrestPop.TooSteep(hit.normal.y) && hit.collider.GetComponent<TerrainChunk>() != null) hitSnow = false;
+            if (hitSnow && hit.normal.y < WallRules.SoftUp && SoftWall.Is(hit.collider)) hitSnow = false;
 
             bool grounded = false;
             if (hitSnow)
@@ -679,6 +693,7 @@ namespace Shredsquatch.Player
                     _groundIsSigned = !_groundIsTerrain && hit.collider.GetComponentInParent<SignedDeck>() != null;
                     _groundIsIceDeck = !_groundIsTerrain && hit.collider.GetComponentInParent<IceDeck>() != null;
                     _belt = _groundIsSigned ? hit.collider.GetComponentInParent<SnowBeltDeck>() : null;
+                    _bank = _groundIsSigned ? hit.collider.GetComponent<SnowTunnelBank>() : null;
                 }
 
                 // A crest whose far side falls away faster than the board can follow throws it off
@@ -698,6 +713,7 @@ namespace Shredsquatch.Player
                 AirTime = 0f;
                 _launched = false;
                 _poppedFlight = false;
+                _crossTo = null;
             }
             else
             {
@@ -751,6 +767,7 @@ namespace Shredsquatch.Player
             _groundIsSigned = false;
             _groundIsIceDeck = false;
             _belt = null;
+            _bank = null;
             _boxLocked = false;
             _lockedSurface = null;
         }
@@ -774,7 +791,7 @@ namespace Shredsquatch.Player
 
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return 0f;
-            return (float)GlacierLayout.IceAmount(terrain.Seed, terrain.Features, transform.position.x, z);
+            return (float)GlacierLayout.IceUnderfoot(terrain.Seed, terrain.Features, transform.position.x, z);
         }
 
         /// <summary>The terrain is looked for once (and again after a reset if it was missing).</summary>
@@ -909,7 +926,10 @@ namespace Shredsquatch.Player
             _currentSpeed = BoardSpeed.Step(_currentSpeed, slopeAngle, _slopeAcceleration,
                 _input.IsTucking, _tuckSpeedBonus, _input.IsBraking, _brakeStrength, _isInPowder,
                 _heldTop, CruiseScale, Time.deltaTime, _grip);
+            // The bike gets away from a stand by itself, flat ground or not (on the board this does nothing)
+            _currentSpeed = _ride.Started(ref _startPush, before, _currentSpeed, slopeAngle, _input.IsBraking, Time.deltaTime);
             RideBelt(before);
+            if (InWater) _currentSpeed = HotSpringRules.Speed(_currentSpeed, Time.deltaTime);
         }
 
         /// <summary>A snow belt underfoot brings the board up to speed (SnowBeltRules); nowhere else does this do anything.</summary>
@@ -1025,6 +1045,16 @@ namespace Shredsquatch.Player
             }
         }
 
+        /// <summary>On the bank of a snow tunnel the nose comes round and back down to the floor, as in a half pipe (SnowTunnelRide); nowhere else does this do anything.</summary>
+        private void RideTunnelBank()
+        {
+            if (_bank == null || !_isGrounded) return;
+            Vector3 way = _bank.WayAt(CourseOrigin.CourseZ(transform.position.z));
+            float turn = SnowTunnelRide.Turn(Mathf.DeltaAngle(0f, transform.eulerAngles.y), _groundNormal.x, _groundNormal.y, _groundNormal.z,
+                way.x, way.z, _currentSpeed, _gravity, Mathf.Abs(_input.SteerInput) > 0.2f, Time.deltaTime);
+            if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
+        }
+
         /// <summary>
         /// A slow board climbing a face for a while (a couloir wall) turns back down it, as a board on its
         /// edge slides round (BoardSpeed.Swinging/SwingSpeed). Only on the mountain's own snow and signed
@@ -1103,6 +1133,8 @@ namespace Shredsquatch.Player
                 float gravity = _poppedFlight && !_slideActive ? _gravity * CrestPop.PopGravity : _gravity;
                 _velocity.y -= gravity * Time.deltaTime;
 
+                if (_crossTo != null) SteerAcross();
+
                 // Held up by something that is not snow (the ray misses, the controller stands on it): no fall builds up
                 if (_supported && _velocity.y < -_groundStickSpeed) _velocity.y = -_groundStickSpeed;
             }
@@ -1141,6 +1173,20 @@ namespace Shredsquatch.Player
             _travel.x = x / length;
             _travel.y = 0f;
             _travel.z = z / length;
+        }
+
+        /// <summary>
+        /// Off the lip of a gap too short, at this speed, to fall into (CrevasseWatcher): the board is no lower than
+        /// height and comes down at no more than fall m/s, until it is on the snow across it. Nothing on the snow or in a wipeout.
+        /// </summary>
+        public void SkimOver(float height, float fall)
+        {
+            if (_isGrounded || InCrevasse || MovementLocked) return;
+            if (_velocity.y < -fall) _velocity.y = -fall;
+            float up = height - transform.position.y;
+            if (up <= 0f) return;
+            if (_controller != null && _controller.enabled) _controller.Move(new Vector3(0f, up, 0f));
+            else transform.position += new Vector3(0f, up, 0f);
         }
 
         /// <summary>Down between the crevasse walls: gravity and the drift, nothing to hit, until the bottom.</summary>
@@ -1331,6 +1377,42 @@ namespace Shredsquatch.Player
             ClearGroundSurface();
         }
 
+        /// <summary>
+        /// Off one rail and onto the one beside it (TwinRailRules): a small hop on along the rails that comes down on
+        /// to in seconds, climb metres higher than here (below 0 down a slope), at no cost of speed. No jump and no trick of
+        /// its own. False, doing nothing, in a wipeout or a crevasse.
+        /// </summary>
+        public bool HopAcross(GrindSurface to, float climb, float seconds)
+        {
+            if (MovementLocked || InCrevasse || to == null) return false;
+            EndCarve(CarveEnd.Air, true);
+            EndBounce();
+            _velocity = to.AxisFlat * _currentSpeed;
+            _velocity.y = TwinRailRules.Rise(climb, seconds, _gravity);
+            _launchFall = Mathf.Max(0f, -climb / Mathf.Max(seconds, 0.01f));
+            _isGrounded = false;
+            _isJumping = true;
+            _launched = false;
+            _supported = false;
+            _poppedFlight = false;
+            _leftSnowThisFrame = false;
+            AirTime = 0f;
+            _crossTo = to;
+            _crossSeconds = seconds;
+            ClearGroundSurface();
+            return true;
+        }
+
+        // On the way across: along the rails at the board's speed, and sideways whatever is left to go in the time left,
+        // this frame's (which AirTime counts already) with it
+        private void SteerAcross()
+        {
+            float side = TwinRailRules.Sideways(-_crossTo.LateralOffset(transform.position), _crossSeconds * TwinRailRules.OverBy - AirTime + Time.deltaTime, Time.deltaTime);
+            Vector3 flat = _crossTo.AxisFlat * _currentSpeed + _crossTo.RightFlat * side;
+            _velocity.x = flat.x;
+            _velocity.z = flat.z;
+        }
+
         // This frame's share of a bounce: the nose swings on toward its new heading, and what is left of the push
         private Vector3 StepBounce(float dt)
         {
@@ -1376,6 +1458,7 @@ namespace Shredsquatch.Player
             _launchFall = Mathf.Max(0f, slopeFall);
             _supported = false;        // the last move stood on the snow; this one leaves it
             _poppedFlight = false;
+            _crossTo = null;
             AirTime = 0f;
             _leftSnowThisFrame = false;
 
@@ -1468,6 +1551,24 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// The rider meets a soft wall (SoftWall): on the snow the nose swings round to run along it, as along any wall, and
+        /// the board keeps its speed; in the air the flight banks along it (WallRules.Bank) and a rise ends under it. normal:
+        /// the wall's, toward the rider. open: as SlideAlongWall. Nothing in a wipeout.
+        /// </summary>
+        public void SlideAlongSoftWall(Vector3 normal, Vector3 open)
+        {
+            if (MovementLocked) return;
+            if (_isGrounded)
+            {
+                if (normal.y > -WallRules.FaceUp) SlideAlongWall(normal, open);
+                return;
+            }
+            float rise = _velocity.y;
+            if (WallRules.Bank(ref _velocity.x, ref _velocity.y, ref _velocity.z, normal.x, normal.y, normal.z)
+                && normal.y < 0f && rise > 0f && _velocity.y <= 0f) _launchFall = 0f;
+        }
+
+        /// <summary>
         /// The board pushes on an upright face of built ground (a terrace, a kerb, the side of a deck): its nose
         /// swings round to run along it, the way CrashHandler found open (WallRules.OpenWay). normal: the
         /// face's, toward the rider. Only while riding: nothing in the air, on a box or in a wipeout, so
@@ -1541,6 +1642,7 @@ namespace Shredsquatch.Player
 
             _launched = false;
             _poppedFlight = false;
+            _crossTo = null;
             AirTime = 0f;
             _settleOnBand = true;
             _supported = false;
@@ -1589,6 +1691,7 @@ namespace Shredsquatch.Player
 
             _launched = false;
             _poppedFlight = false;
+            _crossTo = null;
             AirTime = 0f;
             _settleOnBand = true;
             _supported = false;

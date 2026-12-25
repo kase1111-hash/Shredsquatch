@@ -58,13 +58,16 @@ namespace Shredsquatch.UI
             switch (section)
             {
                 case CourseSection.Town: return "Mind the traffic.";
+                case CourseSection.LightShow: return "Follow the lights.";
                 case CourseSection.Boulders: return "Follow the icy creeks.";
+                case CourseSection.IceRiver: return "Over the ice or under it.";
                 case CourseSection.Lake: return "Keep moving on thin ice.";
                 case CourseSection.Couloir: return "Pick a gully and hold it.";
                 case CourseSection.TreeLine: return "Stay in the lanes.";
                 case CourseSection.Cliffs: return "Line up your landing.";
                 case CourseSection.TrickPark: return "Show off a little.";
                 case CourseSection.Lodge: return "Ride right on in.";
+                case CourseSection.Resort: return "Mind the little signs.";
                 case CourseSection.Moguls: return "Soak up the bumps.";
                 default: return "";
             }

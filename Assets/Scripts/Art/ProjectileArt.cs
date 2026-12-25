@@ -4,11 +4,12 @@ namespace Shredsquatch.Art
 {
     /// <summary>
     /// What the rider throws and what it leaves behind: a hand-packed snowball, a toy pellet in
-    /// the soldier's own plastic, the puff of powder or the plastic tick where a shot lands, and
+    /// the soldier's own plastic, a banana (ProjectileArt.Banana.cs), the puff of powder or the
+    /// plastic tick where a shot lands, and
     /// the ring of stars that circles a dazed Sasquatch's head. All in metres. Each is a single
     /// part (one draw call), with a faint glow so it still reads at night.
     /// </summary>
-    public static class ProjectileArt
+    public static partial class ProjectileArt
     {
         /// <summary>The snowball's size: a touch inside the 0.12 m its hits are measured with.</summary>
         public const float SnowballRadius = 0.1f;

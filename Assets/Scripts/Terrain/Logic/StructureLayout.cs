@@ -549,7 +549,24 @@ namespace Shredsquatch.Terrain
 
             double[] body = site.LocalQuad(-bodyHalf, bodyHalf, -(CabinZLip + CabinRunUp), -bodyHalf, bodyHalf, 0);
             double[] landing = site.LocalQuad(-CabinBodyHalfWidth, CabinBodyHalfWidth, 0, -CabinBodyHalfWidth, CabinBodyHalfWidth, CabinAfter);
-            return !MeetsDropFan(seed, s, body) && !MeetsDropFan(seed, s, landing);
+            return !MeetsDropFan(seed, s, body) && !MeetsDropFan(seed, s, landing) && !MeetsBigRide(seed, s, site);
+        }
+
+        // The landing fans out past the strip tested above: neither it nor the run-up lies on a canyon's or a mine shaft's strip
+        private static bool MeetsBigRide(int seed, TerrainFeatureSettings s, Site site)
+        {
+            var rides = new List<BigRide>();
+            const double above = BigRideLayout.RoomAbove, below = BigRideLayout.RoomBelow;
+            BigRideLayout.InRect(seed, s, site.ReservedMinX, site.ReservedMinZ - below, site.ReservedMaxX, site.ReservedMaxZ + above, rides);
+            foreach (BigRide r in rides)
+            {
+                double[] strip = Rect(r.X - r.HalfWidth, r.Z - above, r.X + r.HalfWidth, r.End + below);
+                foreach (double[] part in site.Reserved)
+                {
+                    if (Overlap(strip, part)) return true;
+                }
+            }
+            return false;
         }
 
         // On the cleared corridor of a tree run (its funnels included)
@@ -1023,7 +1040,8 @@ namespace Shredsquatch.Terrain
                 f.Seed = seed;
                 f.Flags = (s.Enabled ? 1 : 0) | (s.Rollers ? 2 : 0) | (s.Chutes ? 4 : 0) | (s.Drops ? 8 : 0)
                     | (s.ParkLines ? 16 : 0) | (s.Cliffs ? 32 : 0) | (s.Runs ? 64 : 0) | (s.Glacier ? 128 : 0)
-                    | (s.Structures ? 256 : 0) | (s.Relief ? 512 : 0) | (s.Sections ? 1024 : 0) | (s.RollerGrowth ? 2048 : 0);
+                    | (s.Structures ? 256 : 0) | (s.Relief ? 512 : 0) | (s.Sections ? 1024 : 0) | (s.RollerGrowth ? 2048 : 0)
+                    | (s.BigRides ? 4096 : 0);
                 f.ChuteLaneChance = BitConverter.SingleToInt32Bits(s.ChuteLaneChance);
                 f.DropChanceForest = BitConverter.SingleToInt32Bits(s.DropChanceForest);
                 f.DropChanceExtreme = BitConverter.SingleToInt32Bits(s.DropChanceExtreme);
@@ -1053,6 +1071,7 @@ namespace Shredsquatch.Terrain
                     Relief = (Flags & 512) != 0,
                     Sections = (Flags & 1024) != 0,
                     RollerGrowth = (Flags & 2048) != 0,
+                    BigRides = (Flags & 4096) != 0,
                     ChuteLaneChance = BitConverter.Int32BitsToSingle(ChuteLaneChance),
                     DropChanceForest = BitConverter.Int32BitsToSingle(DropChanceForest),
                     DropChanceExtreme = BitConverter.Int32BitsToSingle(DropChanceExtreme),

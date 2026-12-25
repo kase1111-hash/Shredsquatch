@@ -5,6 +5,7 @@ using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Procedural;
+using Shredsquatch.Rendering;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 
@@ -64,6 +65,9 @@ namespace Shredsquatch.Lifts
         // downhill, so that a board never comes to rest on one
         private const float RoofThickness = 0.3f, RoofLetGo = 0.3f, RoofFall = 3f, CabinRoofNear = 10f;
         private const float HutRoof = 2.72f, HutTop = 2.4f;
+
+        // A station's leg as a solid: a little over what is drawn (LiftArt.LegRadius)
+        private const float LegSolidRadius = LiftArt.LegRadius + 0.02f;
 
         /// <summary>The names of the roofs' colliders: a station's wheel housing, its hut, a gondola cabin.</summary>
         public const string HousingRoofName = "HousingRoof", HutRoofName = "HutRoof", CabinRoofName = "CabinRoof";
@@ -692,18 +696,25 @@ namespace Shredsquatch.Lifts
             Swap(art, LiftArt.BeaconPart, BeaconMaterial(template));
             Swap(art, LiftArt.LampPart, LampMaterial(template));
 
-            // Solid legs under the wheel housing (clear of a rider coming off the cable's end) and hut
+            // Under the wheel housing its four legs, each on its own with room to ride between them (their
+            // tops clear of a rider coming off the cable's end), and the hut
             float gauge = (float)line.Gauge;
-            float housing = gondola ? 1.6f : 1.2f;
-            float depth = gondola ? 4.4f : 3.6f;
+            float housing = LiftArt.TerminalHousing(line.Kind);
+            float depth = LiftArt.TerminalDepth(line.Kind);
             float legTop = Mathf.Max(1f, rounded - housing * 0.5f - 0.6f);
             var solid = new GameObject("TerminalSolid");
             solid.transform.SetParent(holder.transform, false);
             if (_obstacleLayer >= 0) solid.layer = _obstacleLayer;
             solid.tag = "Rock";
-            BoxCollider legs = solid.AddComponent<BoxCollider>();
-            legs.center = new Vector3(0f, legTop * 0.5f, 0f);
-            legs.size = new Vector3(2f * gauge - 0.4f, legTop, depth - 0.4f);
+            for (int leg = 0; leg < 4; leg++)
+            {
+                CapsuleCollider capsule = solid.AddComponent<CapsuleCollider>();
+                capsule.direction = 1;
+                capsule.radius = LegSolidRadius;
+                capsule.height = legTop + LiftArt.LegSink;
+                capsule.center = new Vector3((leg & 1) == 0 ? -LiftArt.LegX(line.Kind) : LiftArt.LegX(line.Kind),
+                    (legTop - LiftArt.LegSink) * 0.5f, (leg & 2) == 0 ? -LiftArt.LegZ(line.Kind) : LiftArt.LegZ(line.Kind));
+            }
             BoxCollider hut = solid.AddComponent<BoxCollider>();
             float hutX = -(gauge + 2.6f);
             hut.center = new Vector3(hutX, HutTop * 0.5f, 0f);
@@ -873,7 +884,9 @@ namespace Shredsquatch.Lifts
         // From dusk the beacons blink (half a second on, half off) and the lamps glow; set only on a change
         private void UpdateNight()
         {
-            TimeOfDay phase = _gameManager != null ? _gameManager.GetTimeOfDay() : TimeOfDay.Midday;
+            EnvironmentController sky = EnvironmentController.Instance;
+            TimeOfDay phase = sky != null && sky.DayKm.HasValue ? DayCycle.PhaseAt(sky.DayKm.Value)
+                : _gameManager != null ? _gameManager.GetTimeOfDay() : TimeOfDay.Midday;
             bool dark = phase == TimeOfDay.Dusk || phase == TimeOfDay.Night;
 
             int beacon = dark && Mathf.Repeat(Time.time, 1f) < 0.5f ? 1 : 0;

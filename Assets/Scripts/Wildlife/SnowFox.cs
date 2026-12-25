@@ -95,6 +95,7 @@ namespace Shredsquatch.Wildlife
         private Vector3 _groundNormal = Vector3.up;
 
         private float _heading;
+        private float _skid = -1f;      // seconds since it slipped, below 0 for not at all
         private float _speed;
         private float _turnRate;
         private float _wanderHeading;
@@ -128,6 +129,18 @@ namespace Shredsquatch.Wildlife
             if (_brain.Bolt() == FoxSignal.None) return;
 
             BeginRun(threat, ThreatVelocity(threat));
+        }
+
+        /// <summary>
+        /// Something slippery under its paws: it skids round once and dashes off (it runs on when it was running). False
+        /// while it is skidding already.
+        /// </summary>
+        internal bool Slip()
+        {
+            if (!_active || _unseen || _director == null || _skid >= 0f) return false;
+            _skid = 0f;
+            Bolt(transform.position + new Vector3(Mathf.Sin(_heading), 0f, Mathf.Cos(_heading)) * 2f);
+            return true;
         }
 
         #endregion
@@ -200,6 +213,7 @@ namespace Shredsquatch.Wildlife
         internal void Deactivate()
         {
             _active = false;
+            _skid = -1f;
             _brain.Leave();
             _speed = 0f;
             if (_body != null) _body.Velocity = Vector3.zero;
@@ -280,6 +294,7 @@ namespace Shredsquatch.Wildlife
                 }
             }
 
+            if (_skid >= 0f && (_skid += dt) >= SlipRules.AnimalSeconds) _skid = -1f;
             Settle(dt, ground, normal);
             Dress(dt, rider);
             CheckLeave(dt, rider);
@@ -606,7 +621,7 @@ namespace Shredsquatch.Wildlife
 
         private Quaternion Rotation()
         {
-            return Quaternion.FromToRotation(Vector3.up, _normal) * Quaternion.Euler(0f, _heading * Mathf.Rad2Deg, 0f);
+            return Quaternion.FromToRotation(Vector3.up, _normal) * Quaternion.Euler(0f, _heading * Mathf.Rad2Deg + SlipRules.Skid(_skid, SlipRules.AnimalSeconds, 1, Order % 2 * 2 - 1), 0f);
         }
 
         // On snow that is not loaded the body is put away until the snow is there again

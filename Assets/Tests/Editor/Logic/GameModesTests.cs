@@ -39,18 +39,22 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TheSasquatch_LeavesARescueAlone_ExceptOnHard()
+        public void TheSasquatch_LeavesARescueAlone_ExceptFromHardOn()
         {
             foreach (GameMode mode in Enum.GetValues(typeof(GameMode)))
             {
                 foreach (Difficulty difficulty in Difficulties.Order)
                 {
-                    bool chased = mode != GameMode.Rescue || difficulty == Difficulty.Hard;
+                    bool hard = difficulty == Difficulty.Hard || difficulty == Difficulty.Extreme;
+                    bool chased = mode != GameMode.Rescue || hard;
                     Assert.AreEqual(chased, GameModes.HasSasquatch(mode, difficulty), mode + " " + difficulty);
 
-                    // The couloir's rocks: on the mountain alone, and in a rescue on Hard
-                    bool rocks = GameModes.IsMountain(mode) || (mode == GameMode.Rescue && difficulty == Difficulty.Hard);
+                    // The couloir's rocks: on the mountain alone, and in a rescue from Hard on
+                    bool rocks = GameModes.IsMountain(mode) || (mode == GameMode.Rescue && hard);
                     Assert.AreEqual(rocks, GameModes.HasRockfall(mode, difficulty), mode + " " + difficulty);
+
+                    // The ice river's icicles: everywhere, and in a rescue from Hard on
+                    Assert.AreEqual(mode != GameMode.Rescue || hard, GameModes.HasIcicles(mode, difficulty), mode + " " + difficulty);
                 }
             }
         }

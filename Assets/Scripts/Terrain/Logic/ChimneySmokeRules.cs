@@ -53,7 +53,7 @@ namespace Shredsquatch.Terrain
         }
 
         // A square facing the eye, turned a little on itself
-        private static void Puff(SoftMesh mesh, in SoftEye eye, Vec3 at, float half, float turn, SoftCell cell, ArtColor colour, float alpha)
+        internal static void Puff(SoftMesh mesh, in SoftEye eye, Vec3 at, float half, float turn, SoftCell cell, ArtColor colour, float alpha)
         {
             if (alpha <= 0.004f || eye.Depth(at) < 0.7f || !mesh.HasRoom(4, 6)) return;
 

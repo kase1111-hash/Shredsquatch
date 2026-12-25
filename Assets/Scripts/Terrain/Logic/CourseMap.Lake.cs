@@ -7,8 +7,9 @@ namespace Shredsquatch.Terrain
         // ---- Frozen lake ----------------------------------------------------------------------
 
         /// <summary>
-        /// The base noise settles over this many metres above the lake (m), so that the lake is one plane
-        /// and its near bank still falls all the way where the hills it takes away stood in a hollow.
+        /// The base noise settles over this many metres above the ice river (m), so that the river and the lake it
+        /// runs out on are one plane each, with no hill between them, and the snow above still falls all the way where
+        /// the hills it takes away stood in a hollow.
         /// </summary>
         public const double LakeNoiseFade = 240;
 

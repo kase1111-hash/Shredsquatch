@@ -107,7 +107,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 ArtModel[] body = NpcArt.BuildBody(archetype);
                 bool skier = NpcArchetypes.Get(archetype).IsSkier;
-                if (NpcArchetypes.Get(archetype).Style == NpcStyle.Snowmobile) continue;   // ThePatrolsSnowmobile below
+                if (NpcArchetypes.Get(archetype).IsSeated) continue;   // ThePatrolsSnowmobile and TheSledders below
                 int poleL = body[(int)NpcBone.PoleL].TriangleCount;
                 int poleR = body[(int)NpcBone.PoleR].TriangleCount;
                 int board = body[(int)NpcBone.Board].TriangleCount;
@@ -161,7 +161,7 @@ namespace Shredsquatch.Tests.Editor
                 }
                 else
                 {
-                    // The boot's sole stands on the board's deck, or the snowmobile's running board
+                    // The boot's sole stands on the board's deck, or on what it sits on
                     Assert.AreEqual(NpcRig.DeckHeight - NpcRig.AnkleHeight, min.Y, 0.01f, archetype.ToString());
                     Assert.Less(max.Z - min.Z, 0.5f, archetype + ": a boot, not a ski");
                 }
@@ -408,6 +408,33 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0f, foot.Y, 0.02f, "the flag's pole starts at its foot");
             Assert.Greater(top.Y, 0.8f);
             Assert.Less(foot.Z, -0.3f, "and the flag flies back");
+        }
+
+        [Test]
+        public void TheSledders_SledsAreAllOnTheBoardBone_WhereTheirRigSays()
+        {
+            for (int i = 0; i < NpcArchetypes.Count; i++)
+            {
+                var archetype = (NpcArchetype)i;
+                NpcArchetypeInfo info = NpcArchetypes.Get(archetype);
+                if (!info.IsSledder) continue;
+                ArtModel[] body = NpcArt.BuildBody(archetype);
+                Assert.AreEqual(0, body[(int)NpcBone.PoleL].TriangleCount + body[(int)NpcBone.PoleR].TriangleCount, archetype + ": no poles");
+                Assert.IsTrue(Bounds(body[(int)NpcBone.Board], out Vec3 min, out Vec3 max));
+                Assert.AreEqual(0f, min.Y, 0.012f, archetype + " lies on the snow");
+                Assert.AreEqual(-min.X, max.X, 0.03f, archetype + ": as wide either side");
+                float half = info.Style == NpcStyle.Sled ? NpcRig.SledRunnerX : info.Style == NpcStyle.Tube ? NpcRig.TubeRing + NpcRig.TubeThick : NpcRig.TobogganHalfWidth;
+                Assert.That(max.X, Is.InRange(half, half + 0.07f), archetype.ToString());
+
+                // The heights the hands hold on at are the rope's or the handles'
+                float hold = info.Style == NpcStyle.Sled ? NpcRig.SledRopeY : info.Style == NpcStyle.Tube ? NpcRig.TubeHandleY : NpcRig.TobogganRopeY;
+                Assert.GreaterOrEqual(max.Y, hold - 0.03f, archetype.ToString());
+            }
+
+            // The child in front of the toboggan has a face, and mittens up over its head
+            Assert.IsTrue(Bounds(NpcArt.BuildBone(NpcArchetype.TobogganPair, NpcBone.Board), out _, out Vec3 top));
+            Assert.Greater(top.Y, 0.65f);
+            Assert.IsTrue(Finishes(new[] { NpcArt.BuildBone(NpcArchetype.TobogganPair, NpcBone.Board) }).ContainsKey("Skin"));
         }
 
         [Test]

@@ -6,7 +6,7 @@ namespace Shredsquatch.Rendering
 {
     /// <summary>
     /// Draws what SkyDome describes around the camera: the sky's gradient, the sun or moon,
-    /// stars and far ridgelines, and in front of the ridges the wooded foothills of
+    /// stars, the drifting clouds of SkyClouds and far ridgelines, and in front of the ridges the wooded foothills of
     /// SkyFoothills. EnvironmentController owns one and hands it the sky each frame.
     ///
     /// The layers are plain coloured meshes with no lighting and no fog, drawn after the solid
@@ -15,7 +15,7 @@ namespace Shredsquatch.Rendering
     /// background colour. The foothills come last, so they cover the far ridges' lower slopes.
     ///
     /// The meshes are built for the bunny slope (SkyModel.StartGrade), where every run starts.
-    /// On a steeper slope the dome, the ridges and the foothills are pitched forward together
+    /// On a steeper slope the dome, the clouds, the ridges and the foothills are pitched forward together
     /// (SkyDome.TiltFor), so their horizon lies on that slope's. The stars and the sun or moon
     /// belong to the sky, not to the slope, and are never pitched.
     /// </summary>
@@ -37,6 +37,9 @@ namespace Shredsquatch.Rendering
         // A pitch that has moved less than this (degrees) does not redraw the dome's glow
         private const float TiltRedrawStep = 0.15f;
 
+        // Clouds that have drifted on by this much (degrees) since they were coloured are lit anew
+        private const float TurnRedrawStep = 2f;
+
         private Camera _camera;
         private bool _linear;
 
@@ -45,12 +48,14 @@ namespace Shredsquatch.Rendering
         private Mesh _hillMesh;
         private Mesh _starMesh;
         private Mesh _discMesh;
+        private Mesh _cloudMesh;
 
         private Material _domeMaterial;
         private Material _ridgeMaterial;
         private Material _hillMaterial;
         private Material _starMaterial;
         private Material _discMaterial;
+        private Material _cloudMaterial;
 
         private MeshRenderer _starRenderer;
         private MeshRenderer _discRenderer;
@@ -58,6 +63,12 @@ namespace Shredsquatch.Rendering
         private Transform _hills;
         private Transform _dome;
         private Transform _ridges;
+        private MeshRenderer _cloudRenderer;
+        private Transform _clouds;
+
+        // The clouds' drift, in degrees, and the drift their colours were last worked out for
+        private float _turn;
+        private float _drawnTurn;
 
         // The pitch for the slope ahead, in degrees and as a rotation, and the pitch the dome's
         // colours were last worked out for. Identity until a sky is shown.
@@ -68,9 +79,13 @@ namespace Shredsquatch.Rendering
         private SkyColor[] _domeModel;
         private SkyColor[] _ridgeModel;
         private SkyColor[] _hillModel;
+        private SkyMesh _cloudShape;
+        private SkyColor[] _cloudModel;
+        private float[] _cloudAlphas;
         private Color[] _domeColors;
         private Color[] _ridgeColors;
         private Color[] _hillColors;
+        private Color[] _cloudColors;
 
         private SkyState _drawn;
         private float _drawnClear;
@@ -110,29 +125,39 @@ namespace Shredsquatch.Rendering
             SkyMesh hills = SkyFoothills.Build();
             SkyMesh stars = SkyDome.BuildStars();
             SkyMesh disc = SkyDome.BuildDisc();
+            _cloudShape = SkyClouds.Build();
 
             _domeModel = new SkyColor[dome.Vertices.Length];
             _ridgeModel = new SkyColor[ridges.Vertices.Length];
             _hillModel = new SkyColor[hills.Vertices.Length];
+            _cloudModel = new SkyColor[_cloudShape.Vertices.Length];
+            _cloudAlphas = new float[_cloudShape.Vertices.Length];
             _domeColors = new Color[dome.Vertices.Length];
             _ridgeColors = new Color[ridges.Vertices.Length];
             _hillColors = new Color[hills.Vertices.Length];
+            _cloudColors = new Color[_cloudShape.Vertices.Length];
 
             _domeMesh = ToMesh("SkyDome", dome, true);
             _ridgeMesh = ToMesh("SkyRidges", ridges, true);
             _hillMesh = ToMesh("SkyFoothills", hills, true);
             _starMesh = ToMesh("SkyStars", stars, false);
             _discMesh = ToMesh("SkyDisc", disc, false);
+            _cloudMesh = ToMesh("SkyClouds", _cloudShape, true);
 
             _domeMaterial = NewMaterial(shader, FirstQueue);
             _starMaterial = NewMaterial(shader, FirstQueue + 1);
             _discMaterial = NewMaterial(shader, FirstQueue + 2);
-            _ridgeMaterial = NewMaterial(shader, FirstQueue + 3);
-            _hillMaterial = NewMaterial(shader, FirstQueue + 4);
+            _cloudMaterial = NewMaterial(shader, FirstQueue + 3);
+            _ridgeMaterial = NewMaterial(shader, FirstQueue + 4);
+            _hillMaterial = NewMaterial(shader, FirstQueue + 5);
 
             _dome = AddLayer("Dome", _domeMesh, _domeMaterial).transform;
             _starRenderer = AddLayer("Stars", _starMesh, _starMaterial);
             _discRenderer = AddLayer("Disc", _discMesh, _discMaterial);
+
+            // Over the sun and the moon, and behind every peak
+            _cloudRenderer = AddLayer("Clouds", _cloudMesh, _cloudMaterial);
+            _clouds = _cloudRenderer.transform;
             _ridges = AddLayer("Ridges", _ridgeMesh, _ridgeMaterial).transform;
 
             // After the ridges, so the nearer hills cover the far ones' lower slopes, and after
@@ -142,6 +167,7 @@ namespace Shredsquatch.Rendering
             _disc = _discRenderer.transform;
             _starRenderer.enabled = false;
             _discRenderer.enabled = false;
+            _cloudRenderer.enabled = false;
 
             Follow(camera);
         }
@@ -163,11 +189,13 @@ namespace Shredsquatch.Rendering
             DestroyNow(_hillMesh);
             DestroyNow(_starMesh);
             DestroyNow(_discMesh);
+            DestroyNow(_cloudMesh);
             DestroyNow(_domeMaterial);
             DestroyNow(_ridgeMaterial);
             DestroyNow(_hillMaterial);
             DestroyNow(_starMaterial);
             DestroyNow(_discMaterial);
+            DestroyNow(_cloudMaterial);
         }
 
         private static void DestroyNow(Object asset)
@@ -180,11 +208,30 @@ namespace Shredsquatch.Rendering
         private void HandleBeginCameraRendering(ScriptableRenderContext context, Camera camera)
         {
             if (camera == _camera) Follow(camera);
+
+            // The stages that draw a figure into a picture of its own have no weather
+            if (_cloudRenderer != null) _cloudRenderer.forceRenderingOff = camera != _camera;
         }
 
         private void LateUpdate()
         {
             if (_camera != null) Follow(_camera);
+        }
+
+        /// <summary>
+        /// Lets the clouds drift on for that many seconds in a wind of windX (m/s across the slope). They only turn: a turn
+        /// uploads nothing. Called before Show, which colours them.
+        /// </summary>
+        public void Blow(float seconds, float windX)
+        {
+            _turn = SkyClouds.Turn(_turn, seconds, windX);
+        }
+
+        // Pitched with the slope's horizon like the ridges, and turned about the slope's own up like the foothills
+        private void TurnClouds()
+        {
+            Vec3 axis = SkyFoothills.ParallaxAxis;
+            _clouds.localRotation = _pitch * Quaternion.AngleAxis(_turn, new Vector3(axis.X, axis.Y, axis.Z));
         }
 
         private void Follow(Camera camera)
@@ -239,10 +286,13 @@ namespace Shredsquatch.Rendering
                 _ridges.localRotation = _pitch;
             }
 
+            TurnClouds();
+
             if (_hasDrawn && !Moved(sky, clear)) return;
             _drawn = sky;
             _drawnClear = clear;
             _drawnTilt = _tilt;
+            _drawnTurn = _turn;
             _hasDrawn = true;
 
             SkyDome.ColorDome(sky, clear, _domeModel, _tilt);
@@ -256,6 +306,16 @@ namespace Shredsquatch.Rendering
             SkyFoothills.ColorFoothills(sky, clear, _hillModel);
             Convert(_hillModel, _hillColors);
             _hillMesh.SetColors(_hillColors);
+
+            bool showClouds = SkyClouds.Strength(sky, clear) > 0.004f;
+            if (_cloudRenderer.enabled != showClouds) _cloudRenderer.enabled = showClouds;
+            if (showClouds)
+            {
+                SkyClouds.ColorClouds(_cloudShape, sky, clear, _turn, _tilt, _cloudModel, _cloudAlphas);
+                Convert(_cloudModel, _cloudColors);
+                for (int i = 0; i < _cloudColors.Length; i++) _cloudColors[i].a = _cloudAlphas[i];
+                _cloudMesh.SetColors(_cloudColors);
+            }
 
             // The stars and the disc are white meshes that fade at their edges; their colour
             // and strength are the material's (which Unity converts by itself)
@@ -285,6 +345,7 @@ namespace Shredsquatch.Rendering
             // so a change in the ambient alone redraws them too
             return Mathf.Abs(clear - _drawnClear) > RedrawStep
                 || Mathf.Abs(_tilt - _drawnTilt) > TiltRedrawStep
+                || Mathf.Abs(Mathf.DeltaAngle(_turn, _drawnTurn)) > TurnRedrawStep
                 || Mathf.Abs(sky.LightElevation - _drawn.LightElevation) > RedrawStep * 100f
                 || Mathf.Abs(Mathf.DeltaAngle(sky.LightAzimuth, _drawn.LightAzimuth)) > RedrawStep * 100f
                 || Mathf.Abs(sky.LightIntensity - _drawn.LightIntensity) > RedrawStep

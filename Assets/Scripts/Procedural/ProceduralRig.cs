@@ -5,8 +5,8 @@ using UnityEngine.Rendering;
 namespace Shredsquatch.Procedural
 {
     /// <summary>
-    /// Builds and places the body parts of the procedural character rigs: Unity's primitives, or
-    /// a mesh built in code (the rider's body). Parts have no colliders, so they never interfere
+    /// Builds the body parts of the procedural character rigs: Unity's primitives, or a mesh built
+    /// in code (the rider's body, the Sasquatch's). Parts have no colliders, so they never interfere
     /// with gameplay physics or triggers.
     /// </summary>
     public static class ProceduralRig
@@ -42,33 +42,6 @@ namespace Shredsquatch.Procedural
             renderer.shadowCastingMode = visibleToCamera ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
 
             return part.transform;
-        }
-
-        /// <summary>
-        /// Stretch a capsule part between two points given in its parent's space.
-        /// </summary>
-        public static void PlaceCapsule(Transform part, Vector3 from, Vector3 to, float thickness)
-        {
-            PlaceCapsule(part, from, to, thickness, thickness);
-        }
-
-        /// <summary>
-        /// Stretch a capsule between two points with a different width (along the parent's X)
-        /// and depth, e.g. a torso that is broader than it is deep.
-        /// </summary>
-        public static void PlaceCapsule(Transform part, Vector3 from, Vector3 to, float width, float depth)
-        {
-            Vector3 axis = to - from;
-            float length = axis.magnitude;
-
-            part.localPosition = (from + to) * 0.5f;
-            part.localRotation = length > 0.0001f
-                ? Quaternion.FromToRotation(Vector3.up, axis / length)
-                : Quaternion.identity;
-
-            // The primitive capsule is 2 units tall; let its rounded ends overlap the joints
-            float thickness = Mathf.Max(width, depth);
-            part.localScale = new Vector3(width, (length + thickness * 0.5f) * 0.5f, depth);
         }
 
         /// <summary>

@@ -27,12 +27,16 @@ namespace Shredsquatch.Tricks
         private float _grindDuration;
         private float _grindDistance;        // Meters traveled on rail
         private readonly GrindBalance _balance = new GrindBalance();   // Easy
-        private readonly GrindTilt _tilt = new GrindTilt();            // Normal and Hard
+        private readonly GrindTilt _tilt = new GrindTilt();            // the others
+        private readonly GrindWarning _warning = new GrindWarning();
         private bool _tilts;                 // this grind rides by _tilt
         private Difficulty _difficulty;      // the run's, as the grind started
         private float _yawBefore;            // the heading the rider last had off any deck
         private GrindSurface _kinkLine;      // the piece whose knots are being passed...
         private float _kinkAlong;            // ...and how far along it the last look was
+        private GrindSurface _aheadLine;     // the piece whose knots have been looked at ahead of the board...
+        private float _aheadSeen;            // ...how far along it...
+        private float _aheadSeenNext;        // ...and how far along the piece after it
         private float _lineAhead;            // metres of the line still ahead where the grind began
         private CrashHandler _crash;
         private int _grindScore;
@@ -67,6 +71,13 @@ namespace Shredsquatch.Tricks
         private float _heldOffFor;           // Seconds grounded off the line while held
         private bool _heldAirborne;          // The hop has left the deck (a re-snap needs that first)
 
+        // The rail beside this one (GrindSurface.Twin): a hop across onto it is a held hop that the fall made
+        private bool _crossing;
+        private int _crossSide;              // the way it goes, +1 right
+        private int _caughtGroup;            // the pair of rails (LineGroup) the catches are counted for...
+        private int _caught;                 // ...how many there have been...
+        private float _sinceCaught;          // ...and the seconds ridden since the last
+
         // Properties
         public bool IsGrinding => _isGrinding;
         public bool IsBoxGrinding => _isGrinding && _isBoxGrind;
@@ -81,7 +92,22 @@ namespace Shredsquatch.Tricks
         /// <summary>Which way to push to stay on, once it is getting late: +1 right, -1 left, 0 while there is no hurry.</summary>
         public int PushSide => !_isGrinding || Mathf.Abs(Balance) < GrindTilt.HelpFrom ? 0 : Balance > 0f ? 1 : -1;
 
-        /// <summary>The wind across the rail, -1..1, + pushes to the rider's right, 0 in calm. Normal and Hard only (GrindTilt.Wind). Whoever makes the weather sets it every frame.</summary>
+        /// <summary>About to come off (GrindTilt.Teetering): steer the PushSide now. Never on Easy.</summary>
+        public bool Teetering => _isGrinding && _tilts && _tilt.Teetering;
+
+        /// <summary>What is left of the warning while Teetering, 1 to 0 (GrindTilt.WarnLeft); 1 otherwise.</summary>
+        public float WarnLeft => Teetering ? _tilt.WarnLeft : 1f;
+
+        /// <summary>The side the last failed grind tipped off to, -1 left, +1 right; 0 when it was no tilt that ended it. Set before OnGrindFail.</summary>
+        public int LastFallSide { get; private set; }
+
+        /// <summary>A knock of the warning: raised over and over while Teetering, faster as it runs out. What is left of it, 1 to 0.</summary>
+        public event System.Action<float> OnTeeterKnock;
+
+        /// <summary>A sharp bend is coming in GrindWarning.BendNotice seconds: its degrees.</summary>
+        public event System.Action<float> OnBendAhead;
+
+        /// <summary>The wind across the rail, -1..1, + pushes to the rider's right, 0 in calm. All but Easy (GrindTilt.Wind). Whoever makes the weather sets it every frame.</summary>
         public float WindLean { get; set; }
 
         /// <summary>On a snow bike: a little steadier on a rail and slower to put right (GrindTilt.BikeGrowth, BikeSteer), and heavier against a fence.</summary>
@@ -92,6 +118,9 @@ namespace Shredsquatch.Tricks
         /// count): its whole length (m). Raised just before OnGrindComplete, whose points hold the bonus.
         /// </summary>
         public event System.Action<float> OnWholeRail;
+
+        /// <summary>Fallen off one rail and caught by the one beside it (TwinRailRules): raised on landing there, the points for it paid.</summary>
+        public event System.Action<int> OnSecondRail;
 
         /// <summary>
         /// What the last failed grind paid: the metres ridden of a long line (GrindSurface.IsLongLine),
@@ -256,14 +285,18 @@ namespace Shredsquatch.Tricks
             OnGrindStart?.Invoke(line != null && !string.IsNullOrEmpty(line.DisplayName) ? line.DisplayName : GetRailName(type));
         }
 
-        // Easy balances as it always has (GrindBalance); Normal and Hard tilt (GrindTilt)
+        // Easy balances as it always has (GrindBalance); the others tilt (GrindTilt)
         private void StartBalance(RailType type, GrindSurface line, float spun)
         {
             GameManager manager = GameManager.Instance;
             _difficulty = manager != null ? manager.CurrentDifficulty : Difficulty.Normal;
             _tilts = GrindTilt.Applies(_difficulty);
             _kinkLine = null;
+            _aheadLine = null;
+            _warning.Reset();
+            LastFallSide = 0;
             _lineAhead = 0f;
+            if (_caughtGroup != 0 && (line == null || line.LineGroup != _caughtGroup)) _caughtGroup = 0;
             if (!_tilts)
             {
                 _balance.Start(line != null && line.IsLongLine);
@@ -300,9 +333,11 @@ namespace Shredsquatch.Tricks
                     {
                         _hopHeld = false;
                         _isGrinding = true;
-                        _tilt.Landed();
                         _kinkLine = null;
+                        _aheadLine = null;
+                        if (!_crossing) _tilt.Landed();
                         CarryOnTo(surface);
+                        if (_crossing) LandAcross(surface);
                         return;
                     }
 
@@ -407,12 +442,20 @@ namespace Shredsquatch.Tricks
             _hopHeld = false;
             _heldOffFor = 0f;
             _isGrinding = true;
+            if (_crossing)
+            {
+                // The other rail was missed after all: a fall like any other
+                _crossing = false;
+                EndGrind(false);
+                return;
+            }
             EndBoxGrind(true);
         }
 
         private void UpdateGrind()
         {
             _grindDuration += Time.deltaTime;
+            _sinceCaught += Time.deltaTime;
 
             // A box slide only counts deck travel: the exit-grace frames after leaving the deck would
             // otherwise let a one-frame touch at speed pass the minimum slide distance and score
@@ -483,32 +526,52 @@ namespace Shredsquatch.Tricks
             if (_balance.Step(balanceInput, Time.deltaTime, sensitivity, _balanceDecayRate, Time.time,
                 Constants.Rail.BalanceDecayTime, _maxWobble))
             {
-                EndGrind(false);
+                if (!CrossOver(_balance.Value, _input.SteerInput)) EndGrind(false);
             }
         }
 
-        // Normal and Hard: the tilt, thrown about by the rail's own bends
+        // All but Easy: the tilt, thrown about by the rail's own bends
         private void UpdateTilt()
         {
             // Rolling off the end: whatever the tilt, there is nothing left to fall off
             if (_isBoxGrind && _offBoxTimer > 0f) return;
 
-            if (IsLineGrinding) PassKnots(_boxSurface);
-            if (_tilt.Step(_input.SteerInput, _physics.CurrentSpeedKmh, Time.deltaTime, _isHoldingGrab, OnBike, WindLean)) FallOff();
+            if (IsLineGrinding)
+            {
+                float along = _boxSurface.transform.InverseTransformPoint(transform.position).z;
+                PassKnots(_boxSurface, along);
+                LookAhead(_boxSurface, along);
+            }
+            if (_tilt.Step(_input.SteerInput, _physics.CurrentSpeedKmh, Time.deltaTime, _isHoldingGrab, OnBike, WindLean))
+            {
+                FallOff();
+                return;
+            }
+
+            if (_warning.Step(_tilt.Teetering, _tilt.WarnLeft, Time.deltaTime))
+            {
+                Rumble(0.15f, 0.35f, 0.1f);
+                OnTeeterKnock?.Invoke(_tilt.WarnLeft);
+            }
+        }
+
+        // Felt in the hands as well, where there is something to feel it with
+        private static void Rumble(float low, float high, float seconds)
+        {
+            if (GameFeedback.Instance != null) GameFeedback.Instance.TriggerRumble(low, high, seconds);
         }
 
         /// <summary>Every bend passed since the last frame throws the rider: the dips and humps of a piece, and the join to the next.</summary>
-        private void PassKnots(GrindSurface line)
+        private void PassKnots(GrindSurface line, float along)
         {
             Vector3[] points = line.LocalPoints;
             if (points == null || points.Length < 2) return;
-            float along = line.transform.InverseTransformPoint(transform.position).z;
             if (_kinkLine != line)
             {
                 if (_kinkLine != null && _kinkLine.Next == line && _kinkLine.LocalPoints != null)
                 {
                     Vector3[] before = _kinkLine.LocalPoints;
-                    _tilt.Kink(Mathf.DeltaAngle(_kinkLine.AxisYaw, line.AxisYaw), PitchOf(points, 0) - PitchOf(before, before.Length - 2));
+                    Kink(Mathf.DeltaAngle(_kinkLine.AxisYaw, line.AxisYaw), PitchOf(points, 0) - PitchOf(before, before.Length - 2));
                     _kinkAlong = 0f;
                 }
                 else
@@ -519,9 +582,59 @@ namespace Shredsquatch.Tricks
             }
             for (int i = 1; i < points.Length - 1; i++)
             {
-                if (points[i].z > _kinkAlong && points[i].z <= along) _tilt.Kink(0f, PitchOf(points, i) - PitchOf(points, i - 1));
+                if (points[i].z > _kinkAlong && points[i].z <= along) Kink(0f, PitchOf(points, i) - PitchOf(points, i - 1));
             }
             _kinkAlong = Mathf.Max(_kinkAlong, along);
+        }
+
+        private void Kink(float turn, float dip)
+        {
+            _tilt.Kink(turn, dip);
+            if (Mathf.Abs(turn) + Mathf.Abs(dip) >= GrindWarning.SharpBend) Rumble(0.3f, 0.1f, 0.08f);
+        }
+
+        /// <summary>
+        /// The bends the board will be on in a moment, on this piece, at the join and on the next: the sharp
+        /// ones are told, each of them once.
+        /// </summary>
+        private void LookAhead(GrindSurface line, float along)
+        {
+            Vector3[] points = line.LocalPoints;
+            if (points == null || points.Length < 2) return;
+            if (_aheadLine != line)
+            {
+                bool rodeOn = _aheadLine != null && _aheadLine.Next == line;
+                _aheadSeen = rodeOn ? _aheadSeenNext : along;
+                _aheadSeenNext = 0f;
+                _aheadLine = line;
+            }
+
+            float reach = along + GrindWarning.NoticeMetres(_physics.CurrentSpeedKmh), end = points[points.Length - 1].z;
+            float sharpest = SharpestBend(points, _aheadSeen, reach);
+            Vector3[] on = line.Next != null ? line.Next.LocalPoints : null;
+            if (on != null && on.Length >= 2 && reach >= end)
+            {
+                if (_aheadSeen < end)
+                {
+                    float join = Mathf.Abs(Mathf.DeltaAngle(line.AxisYaw, line.Next.AxisYaw)) + Mathf.Abs(PitchOf(on, 0) - PitchOf(points, points.Length - 2));
+                    sharpest = Mathf.Max(sharpest, join);
+                }
+                sharpest = Mathf.Max(sharpest, SharpestBend(on, _aheadSeenNext, reach - end));
+                _aheadSeenNext = Mathf.Max(_aheadSeenNext, reach - end);
+            }
+            _aheadSeen = Mathf.Max(_aheadSeen, reach);
+            if (sharpest >= GrindWarning.SharpBend) OnBendAhead?.Invoke(sharpest);
+        }
+
+        // The sharpest dip or hump (degrees) of a piece between two places along it, its ends left out
+        private static float SharpestBend(Vector3[] points, float from, float to)
+        {
+            float sharpest = 0f;
+            for (int i = 1; i < points.Length - 1; i++)
+            {
+                if (points[i].z > from && points[i].z <= to) sharpest = Mathf.Max(sharpest, Mathf.Abs(PitchOf(points, i) - PitchOf(points, i - 1)));
+            }
+            return sharpest;
         }
 
         // How steeply (degrees) the stretch from point i to the next climbs
@@ -533,11 +646,13 @@ namespace Shredsquatch.Tricks
 
         /// <summary>
         /// Tilted too far: off to that side (GrindFallRules). Off a rail or a ledge the rider slips down
-        /// beside it and rides on; on Hard one who had let it go wrecks. Off a box, whose deck is broad and
+        /// beside it and rides on; on Hard and Extreme one who had let it go wrecks. Off a box, whose deck is broad and
         /// solid, only the slide's points are gone.
         /// </summary>
         private void FallOff()
         {
+            if (CrossOver(_tilt.Value, _tilt.Steering)) return;
+
             GrindSurface line = CurrentSurface;
             bool onLine = line != null && line.IsLine;
             bool high = onLine && line.High;
@@ -546,10 +661,71 @@ namespace Shredsquatch.Tricks
             Vector3 way = right * GrindFallRules.Side(_tilt.Value);
             bool wreck = !GrindLineRules.BoxLike(_currentRailType)
                 && GrindFallRules.Wrecks(_difficulty, _tilt.Value, _tilt.Steering, kmh);
+            LastFallSide = GrindFallRules.Side(_tilt.Value);
 
             EndGrind(false);
             if (wreck && _crash != null && _crash.Knockdown(transform.position - way, kmh, way)) return;
             if (onLine) _physics.SlipOff(way, high ? GrindFallRules.HighSlipPush : GrindFallRules.SlipPush, GrindFallRules.SlipTurn, GrindFallRules.SlipSpeed);
+        }
+
+        /// <summary>
+        /// A fall toward the rail beside this one: across onto it (TwinRailRules, SnowboardPhysics.HopAcross), the grind
+        /// held as over a hop until the board is down there. False, with nothing done, when there is none on that side, it
+        /// ends too soon or the chances in this pair are used up: then it is a fall like any other.
+        /// </summary>
+        private bool CrossOver(float tilt, float steering)
+        {
+            GrindSurface line = CurrentSurface;
+            if (line == null || line.Twin == null || _physics.MovementLocked) return false;
+            Vector3 at = transform.position;
+            int side = GrindFallRules.Side(tilt);
+            if (!TwinRailRules.Toward(side, -line.Twin.LateralOffset(at))) return false;
+
+            // Where the hop comes down: that far on, on whichever piece of the other rail is there
+            float seconds = TwinRailRules.Seconds(_physics.Gravity);
+            Vector3 down = at + line.AxisFlat * (_physics.CurrentSpeed * seconds);
+            GrindSurface to = line.Twin;
+            while (to.Next != null && to.GetProgress(down) >= 1f) to = to.Next;
+
+            if (line.LineGroup != _caughtGroup)
+            {
+                _caughtGroup = line.LineGroup;
+                _caught = 0;
+                _sinceCaught = 0f;
+            }
+            TwinRailRules.Chance chance = TwinRailRules.Of(_difficulty);
+            float left = MetresAhead(to, to.GetProgress(down));
+            if (!TwinRailRules.Catches(in chance, _caught, _sinceCaught, tilt, steering, left)) return false;
+            if (!_physics.HopAcross(to, to.LineHeightAt(down) - line.LineHeightAt(at), seconds)) return false;
+
+            _caught++;
+            _sinceCaught = 0f;
+            _crossing = true;
+            _crossSide = side;
+            HoldHop(line);
+            Rumble(0.4f, 0.2f, 0.15f);
+            return true;
+        }
+
+        /// <summary>Down on the other rail: the balance starts anew, still over the way the rider came, and the catch pays.</summary>
+        private void LandAcross(GrindSurface surface)
+        {
+            _crossing = false;
+            _warning.Reset();
+            if (_tilts)
+            {
+                TwinRailRules.Chance chance = TwinRailRules.Of(_difficulty);
+                _tilt.Start(GrindTilt.FeelOf(_difficulty), GrindTilt.ScaleOf(surface.Type, surface.High),
+                    TwinRailRules.LandingTilt(in chance, _crossSide), Random.value, Random.value, Random.value);
+            }
+            else
+            {
+                _balance.Start(surface.IsLongLine);
+            }
+            Rumble(0.5f, 0.3f, 0.12f);
+            GameManager.Instance?.AddBonusScore(TwinRailRules.Points, ScoreSource.SecondRail);
+            RideFeats.Raise(RideFeat.SecondRail);
+            OnSecondRail?.Invoke(TwinRailRules.Points);
         }
 
         private void UpdateGrindSpeed()
@@ -633,14 +809,7 @@ namespace Shredsquatch.Tricks
                 if (line != null && line.IsLine && (line.LineGroup != 0 || line.High)
                     && _jumpController != null && !_jumpController.LastLaunchWasAuto)
                 {
-                    _isGrinding = false;
-                    _hopHeld = true;
-                    _heldSince = Time.time;
-                    _heldOffFor = 0f;
-                    _heldAirborne = false;
-                    _offBoxTimer = 0f;
-                    _lastLine = line;
-                    _lastLineLeftAt = Time.time;
+                    HoldHop(line);
                     return;
                 }
 
@@ -659,6 +828,19 @@ namespace Shredsquatch.Tricks
 
                 EndGrind(true);
             }
+        }
+
+        // Off the line for a moment: the grind waits for the rider to land back on it, or on one of its group
+        private void HoldHop(GrindSurface line)
+        {
+            _isGrinding = false;
+            _hopHeld = true;
+            _heldSince = Time.time;
+            _heldOffFor = 0f;
+            _heldAirborne = false;
+            _offBoxTimer = 0f;
+            _lastLine = line;
+            _lastLineLeftAt = Time.time;
         }
 
         /// <summary>
@@ -793,12 +975,14 @@ namespace Shredsquatch.Tricks
                 OnLineDropped?.Invoke(line);
             }
             ClearGrind();
+            _caughtGroup = 0;
         }
 
         /// <summary>Forget the grind: no score and no events.</summary>
         private void ClearGrind()
         {
             _hopHeld = false;
+            _crossing = false;
             _heldOffFor = 0f;
             _isGrinding = false;
             _isBoxGrind = false;

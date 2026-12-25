@@ -101,7 +101,7 @@ namespace Shredsquatch.Tests.PlayMode
             TerrainFeatureSettings f = _terrain.Features;
             f.Enabled = true;
             f.SnowBelts = true;
-            f.Rollers = f.Chutes = f.Drops = f.ParkLines = f.Cliffs = f.Structures = f.Lifts = f.Slalom = f.RailLines = f.Crags = f.AFrames = false;
+            f.Rollers = f.Chutes = f.Drops = f.ParkLines = f.Cliffs = f.Structures = f.Lifts = f.Slalom = f.RailLines = f.Crags = f.AFrames = f.GreatRocks = false;
             _terrain.SetPlayerReference(_rider.transform);
             _terrain.GenerateInitialChunks();
             _physics.SetTerrain(_terrain);

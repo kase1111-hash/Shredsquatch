@@ -19,7 +19,7 @@ namespace Shredsquatch.Modes
     /// Standing, and from Cue what to say of a ghost that is not in the view.
     /// </summary>
     [DefaultExecutionOrder(10)]     // after the rider has been posed, before the camera moves (20)
-    public class GhostRace : MonoBehaviour
+    public partial class GhostRace : MonoBehaviour
     {
         private const float LookAroundSeconds = 0.12f;  // how often it looks for room beside the rider, and for jumps
         private const float RoomAhead = 13f;            // it wants room this far further down as well (m)
@@ -116,14 +116,20 @@ namespace Shredsquatch.Modes
 
         private void Start()
         {
-            if (GameManager.Instance != null) GameManager.Instance.OnRunStarted += HandleRunStarted;
+            if (GameManager.Instance == null) return;
+            GameManager.Instance.OnRunStarted += HandleRunStarted;
+            GameManager.Instance.OnRunContinued += HandleRunContinued;
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
             CourseOrigin.Shifted -= HandleShifted;
-            if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
+            }
             _figure?.Destroy();
             _figure = null;
             _beacon?.Destroy();
@@ -173,6 +179,12 @@ namespace Shredsquatch.Modes
             if (IsRacing) Dress(gm);
         }
 
+        // What was said of the race before the run was cut off is not said again
+        private void HandleRunContinued(KeptRun run)
+        {
+            if (IsRacing) _standing.Restore(_tape, run.Stats.RunSeconds, run.Metres);
+        }
+
         // A figure that cannot be made costs the figure: the gap is on the HUD all the same
         private void Dress(GameManager gm)
         {
@@ -190,7 +202,8 @@ namespace Shredsquatch.Modes
                     return;
                 }
                 _figure.Dress(RiderOutfit.LookOf(Cosmetics.Resolve(GameSettings.RiderSkin, gm.Progress.BestDistance)), GearSettings.Hat,
-                    new RiderClothes(GearSettings.Jacket, GearSettings.Pants));
+                    new RiderClothes(GearSettings.Jacket, GearSettings.Pants),
+                    new RiderExtras(GearSettings.Goggles, GearSettings.Gloves, GearSettings.Hair));
             }
             catch (Exception ex)
             {
@@ -267,6 +280,7 @@ namespace Shredsquatch.Modes
                 _lure = 0f;
                 _lookIn = 0f;
                 _rode = false;
+                SnapLevel();
             }
 
             // Exactly as far down the slope as its pace has it. Only where it is across is made to suit
@@ -288,6 +302,7 @@ namespace Shredsquatch.Modes
             }
 
             bool felt = Math.Abs(gap) < GhostGap.FeltFor;
+            StepLevel(dt);
             float snow = SnowAt(_at.x, _at.z, rider.y);
             if (!_rode)
             {
@@ -301,7 +316,7 @@ namespace Shredsquatch.Modes
             _flight.Step(felt ? Floor(height, snow) : snow, felt && _rode ? JumpHere(last) : 0.0, dt);
             _at.y = (float)_flight.Drawn;
 
-            float presence = (float)(_standing.Presence * _place.Presence);
+            float presence = (float)(_standing.Presence * _place.Presence) * _levelPresence;
             float solid = (float)GhostGap.Solid(gap) * presence * PastTheLens(moved);
             bool shown = GhostGap.ShowsFigure(gap) && solid > 0.004f;
             if (shown)
@@ -408,8 +423,7 @@ namespace Shredsquatch.Modes
             {
                 float at = z + i * RoomAhead;
                 if (Blocked != null && Blocked(x, (float)CourseOrigin.CourseZ(at), RoomRadius)) return false;
-                if (_terrain == null || !_terrain.TryGetSurfaceHeight(x, at, out float there)) continue;
-                if (!_terrain.TryGetSurfaceHeight(rider.x, at, out float here)) continue;
+                if (!TryItsSnow(x, at, out float there) || !TryItsSnow(rider.x, at, out float here)) continue;
                 if (Mathf.Abs(there - here) > GhostSide.MostStep) return false;
             }
             return true;
@@ -419,11 +433,11 @@ namespace Shredsquatch.Modes
 
         #region The ground and the jumps
 
-        /// <summary>The snow under a place, as it would be with no crevasse in it: a ghost goes over those.</summary>
+        /// <summary>The snow under a place, as it would be with no crevasse in it: a ghost goes over those. On the ice river, the floor of the rider's way down it (GhostRace.Levels).</summary>
         private float SnowAt(float x, float z, float fallback)
         {
             if (_terrain == null) return fallback;
-            if (!_terrain.TryGetSurfaceHeight(x, z, out float snow)) return _terrain.GroundHeightAt(x, z);
+            if (!TryItsSnow(x, z, out float snow)) return _terrain.GroundHeightAt(x, z);
             if (CourseMap.SectionAt(CourseOrigin.CourseZ(z)) != CourseSection.Glacier) return snow;
             float slope = _terrain.ModelledGroundHeight(x, z);
             return slope - snow > CrevasseDepth ? slope : snow;
@@ -515,9 +529,9 @@ namespace Shredsquatch.Modes
                 yaw = _yaw;
                 pitch = _pitch;
             }
-            if (_flight.Grounded && _terrain != null
-                && _terrain.TryGetSurfaceHeight(_at.x - BoardHalf, _at.z, out float left)
-                && _terrain.TryGetSurfaceHeight(_at.x + BoardHalf, _at.z, out float right)
+            if (_flight.Grounded
+                && TryItsSnow(_at.x - BoardHalf, _at.z, out float left)
+                && TryItsSnow(_at.x + BoardHalf, _at.z, out float right)
                 && Mathf.Abs(0.5f * (left + right) - _at.y) < 0.3f)
             {
                 roll = Mathf.Clamp(Mathf.Atan2(right - left, 2f * BoardHalf) * Mathf.Rad2Deg, -MostPitch, MostPitch);

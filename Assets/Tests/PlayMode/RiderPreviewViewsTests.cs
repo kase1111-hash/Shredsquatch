@@ -21,6 +21,9 @@ namespace Shredsquatch.Tests.PlayMode
         private RiderSkinType _savedSkin;
         private HatStyle _savedHat;
         private JacketStyle _savedJacket;
+        private GoggleStyle _savedGoggles;
+        private GloveStyle _savedGloves;
+        private HairStyle _savedHair;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -29,6 +32,12 @@ namespace Shredsquatch.Tests.PlayMode
             _savedSkin = GameSettings.RiderSkin;
             _savedHat = GearSettings.Hat;
             _savedJacket = GearSettings.Jacket;
+            _savedGoggles = GearSettings.Goggles;
+            _savedGloves = GearSettings.Gloves;
+            _savedHair = GearSettings.Hair;
+            GearSettings.Goggles = GoggleStyle.OutfitsOwn;
+            GearSettings.Gloves = GloveStyle.OutfitsOwn;
+            GearSettings.Hair = HairStyle.OutfitsOwn;
             GearSettings.Jacket = JacketStyle.Classic;
             GameSettings.RiderSkin = RiderSkinType.Classic;
             GearSettings.Hat = HatStyle.OutfitsOwn;
@@ -51,6 +60,9 @@ namespace Shredsquatch.Tests.PlayMode
             GameSettings.RiderSkin = _savedSkin;
             GearSettings.Hat = _savedHat;
             GearSettings.Jacket = _savedJacket;
+            GearSettings.Goggles = _savedGoggles;
+            GearSettings.Gloves = _savedGloves;
+            GearSettings.Hair = _savedHair;
         }
 
         private bool RiderShown => _stage.Find("Turntable").gameObject.activeInHierarchy;
@@ -134,6 +146,57 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(RiderShown);
             Assert.IsFalse(_camera.orthographic);
             Assert.AreEqual(0f, _camera.backgroundColor.a);
+        }
+
+        [UnityTest]
+        public IEnumerator TheHands_AreHeldUpInFront_AndStayThere()
+        {
+            _preview.Show(PreviewView.Hands, true);
+            Transform rig = _stage.Find("Turntable/RiderRig");
+            for (int i = 0; i < 3; i++)
+            {
+                yield return i == 0 ? null : new WaitForSecondsRealtime(0.8f);
+                Vector3 left = rig.Find("Socket_HandLeft").position, right = rig.Find("Socket_HandRight").position;
+                AssertInPicture(left, "his left hand");
+                AssertInPicture(right, "his right hand");
+                Assert.Greater(Vector3.Distance(left, right), 0.15f, "side by side");
+
+                // Nothing of him is before them
+                float hands = _camera.WorldToViewportPoint(left).z;
+                Assert.Less(hands, _camera.WorldToViewportPoint(rig.Find("Torso").position).z);
+                Assert.Less(hands, _camera.WorldToViewportPoint(rig.Find("Head").position).z);
+            }
+
+            GearSettings.Gloves = GloveStyle.Gauntlets;
+            Assert.IsFalse(rig.Find("Glove_L").GetComponent<Renderer>().enabled, "another pair is on at once");
+        }
+
+        [UnityTest]
+        public IEnumerator TheFace_IsSeenFromInFront_AndStaysThere()
+        {
+            _preview.Show(PreviewView.Skin, true);
+            Transform head = _stage.Find("Turntable/RiderRig/Socket_Head");
+            for (int i = 0; i < 3; i++)
+            {
+                yield return i == 0 ? null : new WaitForSecondsRealtime(0.8f);
+                AssertInPicture(head.position + 0.12f * Vector3.up, "his forehead");
+                AssertInPicture(head.position + 0.12f * Vector3.down, "his chin");
+                Vector3 nose = head.position + 0.125f * head.forward;
+                AssertInPicture(nose, "his nose");
+                Assert.Less(_camera.WorldToViewportPoint(nose).z, _camera.WorldToViewportPoint(head.position).z, "he looks this way");
+            }
+            Assert.IsTrue(Wears(head, GearSurface.Skin), "in the tone being chosen");
+        }
+
+        [UnityTest]
+        public IEnumerator TheHairsView_HasRoomForLongHair()
+        {
+            _preview.Show(PreviewView.Hair, true);
+            GearSettings.Hair = HairStyle.Long;
+            yield return null;
+            Vector3 head = _stage.Find("Turntable/RiderRig/Socket_Head").position;
+            AssertInPicture(head + 0.25f * Vector3.up, "the top of a hat");
+            AssertInPicture(head + 0.45f * Vector3.down, "the ends of the hair");
         }
 
         [UnityTest]

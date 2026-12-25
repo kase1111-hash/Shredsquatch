@@ -59,6 +59,22 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void NobodyWaits_InTheLightShow_OrTheResort_NorIsTowedThroughEither()
+        {
+            foreach (CourseSection section in new[] { CourseSection.LightShow, CourseSection.Resort })
+            {
+                double start = CourseMap.SectionStart(section, 2), end = CourseMap.SectionEnd(section, 2);
+                for (double z = start; z < end; z += 20.0) Assert.IsFalse(RescuePlan.MayWaitAt(z), section + " at " + (z - start));
+                for (int i = 0; i < Legs; i++)
+                {
+                    RescueLeg leg = RescuePlan.Leg(i);
+                    int cycle = Math.Max(0, CourseMap.CycleOf(leg.PickupZ));
+                    Assert.IsFalse(leg.PickupZ < CourseMap.SectionEnd(section, cycle) && leg.DropZ > CourseMap.SectionStart(section, cycle), "leg " + i + ", " + section);
+                }
+            }
+        }
+
+        [Test]
         public void AMissedSkier_WaitsFurtherOn_UntilTooLittleIsLeft()
         {
             RescueLeg leg = RescuePlan.Leg(0);

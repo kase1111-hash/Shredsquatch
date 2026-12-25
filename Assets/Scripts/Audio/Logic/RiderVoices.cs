@@ -77,8 +77,9 @@ namespace Shredsquatch.Audio
     /// <summary>
     /// The rider's voice for each outfit: Classic neutral, the Toy Soldier gruff ("hup!",
     /// "hoo-ah!") through a toy speaker, the Spiky Merc a heroic "hyah!", the Snow Bunny squeaky,
-    /// the Lost Hiker a cheerful yodel and Neon Rad a rising "whooo!". The voices are more than
-    /// a semitone apart whatever the toy colour, so the shared lines tell the outfits apart too.
+    /// the Lost Hiker a cheerful yodel, Neon Rad a rising "whooo!", the Yule Grump a low grumble of a
+    /// cheer and Scrooge a thin, sharp one. The voices are more than a semitone apart whatever the toy
+    /// colour, so the shared lines tell the outfits apart too.
     /// </summary>
     public static class RiderVoices
     {
@@ -89,21 +90,29 @@ namespace Shredsquatch.Audio
                 new VoiceClip(SoundId.CheerSmall, 1f), new VoiceClip(SoundId.CheerBig, 1f)),
 
             // Deep and gruff for the shared lines; its own barks are already in a soldier's register
-            new RiderVoiceProfile(RiderSkinType.ToySoldier, 0.8f,
+            new RiderVoiceProfile(RiderSkinType.ToySoldier, 0.79f,
                 new VoiceClip(SoundId.SoldierHup, 1f), new VoiceClip(SoundId.SoldierHooAh, 1f)),
 
-            new RiderVoiceProfile(RiderSkinType.SpikyMerc, 0.92f,
-                new VoiceClip(SoundId.HeroHyah, 1f), new VoiceClip(SoundId.CheerBig, 0.92f)),
+            new RiderVoiceProfile(RiderSkinType.SpikyMerc, 0.888f,
+                new VoiceClip(SoundId.HeroHyah, 1f), new VoiceClip(SoundId.CheerBig, 0.888f)),
 
             // A squeaky toy for the small cheer, and a high, squeaky voice for everything else
             new RiderVoiceProfile(RiderSkinType.SnowBunny, 1.3f,
                 new VoiceClip(SoundId.BunnySqueak, 1f), new VoiceClip(SoundId.CheerBig, 1.3f)),
 
-            new RiderVoiceProfile(RiderSkinType.LostHiker, 1.08f,
-                new VoiceClip(SoundId.CheerSmall, 1.08f), new VoiceClip(SoundId.HikerYooHoo, 1f)),
+            new RiderVoiceProfile(RiderSkinType.LostHiker, 1.065f,
+                new VoiceClip(SoundId.CheerSmall, 1.065f), new VoiceClip(SoundId.HikerYooHoo, 1f)),
 
-            new RiderVoiceProfile(RiderSkinType.NeonRad, 1.17f,
-                new VoiceClip(SoundId.CheerSmall, 1.17f), new VoiceClip(SoundId.NeonWhoo, 1f))
+            new RiderVoiceProfile(RiderSkinType.NeonRad, 1.21f,
+                new VoiceClip(SoundId.CheerSmall, 1.21f), new VoiceClip(SoundId.NeonWhoo, 1f)),
+
+            // He begrudges every one of them
+            new RiderVoiceProfile(RiderSkinType.YuleGrump, 0.942f,
+                new VoiceClip(SoundId.CheerSmall, 0.942f), new VoiceClip(SoundId.CheerBig, 0.942f)),
+
+            // Thin and sharp
+            new RiderVoiceProfile(RiderSkinType.Scrooge, 1.135f,
+                new VoiceClip(SoundId.CheerSmall, 1.135f), new VoiceClip(SoundId.CheerBig, 1.135f))
         };
 
         // Each plastic gives its soldier a slightly different voice, like rival toy armies

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Shredsquatch.MiniGames;
 
 namespace Shredsquatch.Core
 {
@@ -7,7 +8,8 @@ namespace Shredsquatch.Core
         MainMenu,
         Playing,
         Paused,
-        GameOver
+        GameOver,
+        Film        // the closing film, after the credits of a finish on Extreme (SasquatchFilmDirector)
     }
 
     /// <summary>How the mountain is played. Saved by number: add new modes at the end.</summary>
@@ -66,7 +68,7 @@ namespace Shredsquatch.Core
         CarHop,           // over a car in town
         PlowHop,          // over a snow plow
         TrafficCloseCall, // a car passed very close
-        RockCloseCall,    // a boulder passed very close
+        RockCloseCall,    // a boulder or a falling icicle passed very close
         BoulderHop,       // over a rolling boulder
         Sweat,            // every 10 km
         Rescue,           // an injured skier brought to the lodge
@@ -81,15 +83,23 @@ namespace Shredsquatch.Core
         SlalomGate,       // the last of the target kinds
         Curling = 26,     // a game of curling played to its end
         HockeyPass = 27,  // ridden right through a hockey game without touching anybody
-        HockeyGoal = 28   // the puck in a goal off the rider's board
+        HockeyGoal = 28,  // the puck in a goal off the rider's board
+        SnowGauntlet = 29, // a snow gauntlet on the ice river ridden to its end
+        GauntletHit = 30, // a snowball of the rider's that found one of its throwers
+        IceFishing = 31,  // the mini games (MiniGamePay.SourceOf), each played to its end
+        Darts = 32,
+        Toasting = 33,
+        Shuffleboard = 34,
+        SecondRail = 35,  // off one rail of a mine shaft and on to the other
+        SleighPass = 36   // past a sleigh on the slope, close
     }
 
     public enum TimeOfDay
     {
-        Dawn,      // 0-3 km of every 12 (DayCycle)
+        Dawn,      // 0-3 km of every day (DayCycle)
         Midday,    // 3-6 km
         Dusk,      // 6-10 km
-        Night      // 10-12 km, then a new dawn
+        Night      // from 10 km to the day's end (DayCycle.DayKm), then a new dawn
     }
 
     [System.Serializable]
@@ -132,6 +142,11 @@ namespace Shredsquatch.Core
         public float RescueMetresLeft;   // ...and this is how far short of the lodge
         public int CurlingGames;         // games of curling played to the last stone
         public int CurlingWins;          // ...of them, the ones won
+        public int GauntletGames;        // snow gauntlets ridden to their end
+        public int GauntletWins;         // ...of them, the ones won
+        public int GauntletTaken;        // snowballs the rider was hit by in them
+        public int MiniGameWins;         // ice fishing, darts, marshmallows and shuffleboard won
+        public int BiggestFish;          // grams: the heaviest one landed
 
         // Points and how often they came, by ScoreSource
         private readonly int[] _points = new int[SourceCount];
@@ -192,6 +207,11 @@ namespace Shredsquatch.Core
             RescueMetresLeft = 0f;
             CurlingGames = 0;
             CurlingWins = 0;
+            GauntletGames = 0;
+            GauntletWins = 0;
+            GauntletTaken = 0;
+            MiniGameWins = 0;
+            BiggestFish = 0;
             System.Array.Clear(_points, 0, _points.Length);
             System.Array.Clear(_times, 0, _times.Length);
         }
@@ -215,6 +235,82 @@ namespace Shredsquatch.Core
 
         /// <summary>How many times one source has paid in this run.</summary>
         public int TimesFrom(ScoreSource source) => _times[(int)source];
+
+        /// <summary>
+        /// Become the same as another run's stats, sources and all. RunStatsCopyTests fills every field, so one
+        /// that is added and forgotten here is found there.
+        /// </summary>
+        public void CopyFrom(RunStats other)
+        {
+            if (other == null || other == this) return;
+            Distance = other.Distance;
+            TrickCount = other.TrickCount;
+            TrickScore = other.TrickScore;
+            MaxSpeed = other.MaxSpeed;
+            MaxCombo = other.MaxCombo;
+            CoinsCollected = other.CoinsCollected;
+            RunSeconds = other.RunSeconds;
+            Wipeouts = other.Wipeouts;
+            CleanSince = other.CleanSince;
+            BestCleanStretch = other.BestCleanStretch;
+            TargetsHit = other.TargetsHit;
+            TargetPoints = other.TargetPoints;
+            CoinsSpent = other.CoinsSpent;
+            CoinsSpentOnGear = other.CoinsSpentOnGear;
+            BikePrice = other.BikePrice;
+            Coffees = other.Coffees;
+            Throws = other.Throws;
+            Hits = other.Hits;
+            BestAir = other.BestAir;
+            Grabs = other.Grabs;
+            BestTrick = other.BestTrick;
+            Grinds = other.Grinds;
+            GrindMetres = other.GrindMetres;
+            LongestGrind = other.LongestGrind;
+            NearMisses = other.NearMisses;
+            Slaloms = other.Slaloms;
+            CleanSlaloms = other.CleanSlaloms;
+            Flocks = other.Flocks;
+            Herds = other.Herds;
+            Foxes = other.Foxes;
+            Powerups = other.Powerups;
+            Rescued = other.Rescued;
+            RescueScore = other.RescueScore;
+            Towing = other.Towing;
+            RescueMetresLeft = other.RescueMetresLeft;
+            CurlingGames = other.CurlingGames;
+            CurlingWins = other.CurlingWins;
+            GauntletGames = other.GauntletGames;
+            GauntletWins = other.GauntletWins;
+            GauntletTaken = other.GauntletTaken;
+            MiniGameWins = other.MiniGameWins;
+            BiggestFish = other.BiggestFish;
+            SetSources(other._points, other._times);
+        }
+
+        /// <summary>The points and the counts of every source, by number, in arrays of their own: for a run that is written down.</summary>
+        public void CopySources(out int[] points, out int[] times)
+        {
+            points = (int[])_points.Clone();
+            times = (int[])_times.Clone();
+        }
+
+        /// <summary>
+        /// Put back what CopySources gave. An array of another length was written before a source was added (or
+        /// after): what is missing is 0, what there is no room for is left out. The trick score is not touched.
+        /// </summary>
+        public void SetSources(int[] points, int[] times)
+        {
+            Fill(_points, points);
+            Fill(_times, times);
+        }
+
+        private static void Fill(int[] into, int[] from)
+        {
+            int count = from != null ? System.Math.Min(from.Length, into.Length) : 0;
+            if (count > 0) System.Array.Copy(from, into, count);
+            System.Array.Clear(into, count, into.Length - count);
+        }
 
         /// <summary>The source a target's points are kept under.</summary>
         public static ScoreSource SourceOf(ScoreTargetKind kind) => ScoreSource.Snowman + (int)kind;
@@ -240,13 +336,13 @@ namespace Shredsquatch.Core
         public int CoinsHeld => CoinsCollected - CoinsSpent - CoinsSpentOnGear;
 
         /// <summary>
-        /// Ask for a coffee: judged on the run as it stands (CoffeeRules.Judge) and, if it is sold,
+        /// Ask for a coffee: judged on the run as it stands and its difficulty (CoffeeRules.Judge) and, if it is sold,
         /// paid for. The coin bonus and the lifetime coins go by CoinsCollected and lose nothing.
         /// mayFinish false: a coffee like any other, however far the run has come.
         /// </summary>
-        public CoffeeSale BuyCoffee(bool mayFinish = true)
+        public CoffeeSale BuyCoffee(bool mayFinish = true, Difficulty difficulty = Difficulty.Normal)
         {
-            CoffeeSale sale = CoffeeRules.Judge(CoinsHeld, Distance, TrickScore);
+            CoffeeSale sale = CoffeeRules.Judge(CoinsHeld, Distance, TrickScore, difficulty);
             if (sale == CoffeeSale.SoldAndDone && !mayFinish) sale = CoffeeSale.Sold;
             if (sale == CoffeeSale.Sold || sale == CoffeeSale.SoldAndDone)
             {
@@ -410,23 +506,30 @@ namespace Shredsquatch.Core
         /// <summary>What the results say of the run that opened the ghost's mode. Said nowhere before that.</summary>
         public const string GhostUnlock = "Ghost Mode. Race your best run.";
 
+        /// <summary>...and of the one that opened Extreme. Said nowhere before that either.</summary>
+        public const string ExtremeUnlock = "Extreme. One more way down.";
+
         // The best on any difficulty: what unlocks things. Each difficulty's own is BestDistanceOn and BestTrickScoreOn
         public float BestDistance;
         public int BestTrickScore;
         public float BestDistanceNormal;
         public float BestDistanceEasy;
         public float BestDistanceHard;
+        public float BestDistanceExtreme;
         public int BestTrickScoreNormal;
         public int BestTrickScoreEasy;
         public int BestTrickScoreHard;
+        public int BestTrickScoreExtreme;
 
         // Ski rescue's own, by difficulty: that mode counts toward no other best. BestRescueScoreOn and BestRescuedOn
         public int BestRescueScoreEasy;
         public int BestRescueScoreNormal;
         public int BestRescueScoreHard;
+        public int BestRescueScoreExtreme;
         public int BestRescuedEasy;
         public int BestRescuedNormal;
         public int BestRescuedHard;
+        public int BestRescuedExtreme;
         public int BestCombo;
         public int TotalRuns;
         public float TotalDistance;         // km, all runs
@@ -438,6 +541,20 @@ namespace Shredsquatch.Core
         public bool StormModeUnlocked;      // 20km
         public bool GoldenSasquatchUnlocked; // 30km
         public bool GhostModeUnlocked;      // not by distance: a run ended by the coffee opens it
+
+        // The difficulties a run was ended on by the coffee. A save from before these were kept has none, even
+        // with the ghost open: it cannot say which it was, and Hard's asked for less then
+        public bool BeatenEasy;
+        public bool BeatenNormal;
+        public bool BeatenHard;
+        public bool BeatenExtreme;
+
+        // The mini games' records, of any difficulty: 0 is none yet
+        public int BestFishGrams;           // the heaviest fish ever landed...
+        public int BestFishKind;            // ...and what it was, by the fishing's own numbers
+        public int BestDarts;
+        public int BestToast;
+        public int BestShuffle;
         public string[] UnlockedSkins = System.Array.Empty<string>();
         public string[] UnlockedTrails = System.Array.Empty<string>();
 
@@ -496,6 +613,35 @@ namespace Shredsquatch.Core
             };
         }
 
+        /// <summary>Whether a difficulty can be ridden: all of them from the start but Extreme, which the finish on Hard opens.</summary>
+        public bool IsDifficultyUnlocked(Difficulty difficulty)
+        {
+            return difficulty != Difficulty.Extreme || BeatenHard || BeatenExtreme;
+        }
+
+        /// <summary>Whether a run of this difficulty was ended by the coffee.</summary>
+        public bool HasBeaten(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BeatenEasy;
+                case Difficulty.Hard: return BeatenHard;
+                case Difficulty.Extreme: return BeatenExtreme;
+                default: return BeatenNormal;
+            }
+        }
+
+        private void KeepBeaten(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: BeatenEasy = true; break;
+                case Difficulty.Hard: BeatenHard = true; break;
+                case Difficulty.Extreme: BeatenExtreme = true; break;
+                default: BeatenNormal = true; break;
+            }
+        }
+
         /// <summary>The distance a mode unlocks at, or 0 when it is not distance that unlocks it.</summary>
         public static float ModeUnlockDistance(GameMode mode)
         {
@@ -524,9 +670,8 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// The longest run of a difficulty. The best of all belongs to one of the three: when it is
-        /// neither Easy's nor Hard's it is Normal's, which is also how a save from before there was a
-        /// choice reads.
+        /// The longest run of a difficulty. The best of all belongs to one of them: when it is none of
+        /// the others' it is Normal's, which is also how a save from before there was a choice reads.
         /// </summary>
         public float BestDistanceOn(Difficulty difficulty)
         {
@@ -534,7 +679,10 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return BestDistanceEasy;
                 case Difficulty.Hard: return BestDistanceHard;
-                default: return BestDistanceEasy < BestDistance && BestDistanceHard < BestDistance ? BestDistance : BestDistanceNormal;
+                case Difficulty.Extreme: return BestDistanceExtreme;
+                default:
+                    return BestDistanceEasy < BestDistance && BestDistanceHard < BestDistance && BestDistanceExtreme < BestDistance
+                        ? BestDistance : BestDistanceNormal;
             }
         }
 
@@ -545,7 +693,10 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return BestTrickScoreEasy;
                 case Difficulty.Hard: return BestTrickScoreHard;
-                default: return BestTrickScoreEasy < BestTrickScore && BestTrickScoreHard < BestTrickScore ? BestTrickScore : BestTrickScoreNormal;
+                case Difficulty.Extreme: return BestTrickScoreExtreme;
+                default:
+                    return BestTrickScoreEasy < BestTrickScore && BestTrickScoreHard < BestTrickScore && BestTrickScoreExtreme < BestTrickScore
+                        ? BestTrickScore : BestTrickScoreNormal;
             }
         }
 
@@ -556,6 +707,7 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return BestRescueScoreEasy;
                 case Difficulty.Hard: return BestRescueScoreHard;
+                case Difficulty.Extreme: return BestRescueScoreExtreme;
                 default: return BestRescueScoreNormal;
             }
         }
@@ -567,8 +719,57 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return BestRescuedEasy;
                 case Difficulty.Hard: return BestRescuedHard;
+                case Difficulty.Extreme: return BestRescuedExtreme;
                 default: return BestRescuedNormal;
             }
+        }
+
+        /// <summary>
+        /// A fish was landed. True when it is the heaviest yet. Two of a weight are the one of the higher number,
+        /// as SaveMerge has it, so that it does not matter which came first.
+        /// </summary>
+        public bool KeepFish(int grams, int kind)
+        {
+            if (grams <= 0 || grams < BestFishGrams || (grams == BestFishGrams && kind <= BestFishKind)) return false;
+            bool heavier = grams > BestFishGrams;
+            BestFishGrams = grams;
+            BestFishKind = kind;
+            return heavier;
+        }
+
+        /// <summary>
+        /// A mini game was played to its end with this score. True when it is the best yet. The fishing's record is its
+        /// heaviest fish (KeepFish), and the curling has none.
+        /// </summary>
+        public bool KeepMiniGame(MiniGameKind kind, int score)
+        {
+            switch (kind)
+            {
+                case MiniGameKind.Darts: return Raise(ref BestDarts, score);
+                case MiniGameKind.Marshmallow: return Raise(ref BestToast, score);
+                case MiniGameKind.Shuffleboard: return Raise(ref BestShuffle, score);
+                default: return false;
+            }
+        }
+
+        /// <summary>The best score of a mini game, in grams for the fishing; 0 for one without a record.</summary>
+        public int BestOf(MiniGameKind kind)
+        {
+            switch (kind)
+            {
+                case MiniGameKind.IceFishing: return BestFishGrams;
+                case MiniGameKind.Darts: return BestDarts;
+                case MiniGameKind.Marshmallow: return BestToast;
+                case MiniGameKind.Shuffleboard: return BestShuffle;
+                default: return 0;
+            }
+        }
+
+        private static bool Raise(ref int best, int score)
+        {
+            if (score <= best) return false;
+            best = score;
+            return true;
         }
 
         private void KeepRescueBests(RunStats run, Difficulty difficulty)
@@ -584,6 +785,10 @@ namespace Shredsquatch.Core
                 case Difficulty.Hard:
                     BestRescueScoreHard = score;
                     BestRescuedHard = rescued;
+                    break;
+                case Difficulty.Extreme:
+                    BestRescueScoreExtreme = score;
+                    BestRescuedExtreme = rescued;
                     break;
                 default:
                     BestRescueScoreNormal = score;
@@ -610,6 +815,10 @@ namespace Shredsquatch.Core
                     BestDistanceHard = distance;
                     BestTrickScoreHard = score;
                     break;
+                case Difficulty.Extreme:
+                    BestDistanceExtreme = distance;
+                    BestTrickScoreExtreme = score;
+                    break;
                 default:
                     BestDistanceNormal = distance;
                     BestTrickScoreNormal = score;
@@ -620,7 +829,7 @@ namespace Shredsquatch.Core
         /// <summary>
         /// Fold a finished run into the saved bests and totals, and report what it changed. A new best is
         /// one of the run's own difficulty; what a distance unlocks counts from any. A run that ended
-        /// with the coffee opens the race against the ghost. A ski rescue has bests of its own: its
+        /// with the coffee opens the race against the ghost, and on Hard Extreme too. A ski rescue has bests of its own: its
         /// distance and its trick score count toward nothing but the totals (GameModes.CountsForBests).
         /// </summary>
         public RunResult RecordRun(RunStats run, RunEndReason reason = RunEndReason.Caught, Difficulty difficulty = Difficulty.Normal,
@@ -654,6 +863,12 @@ namespace Shredsquatch.Core
             {
                 GhostModeUnlocked = true;
                 result.Unlocks.Insert(0, GhostUnlock);     // first: the panel shows only so many
+            }
+            if (reason == RunEndReason.Coffee)
+            {
+                bool wasOpen = IsDifficultyUnlocked(Difficulty.Extreme);
+                KeepBeaten(difficulty);
+                if (!wasOpen && IsDifficultyUnlocked(Difficulty.Extreme)) result.Unlocks.Insert(0, ExtremeUnlock);
             }
 
             if (counts)

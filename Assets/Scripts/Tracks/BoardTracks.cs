@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Tracks
@@ -45,6 +46,9 @@ namespace Shredsquatch.Tracks
 
         /// <summary>Further than this (m) in one frame, the rider was put down somewhere else.</summary>
         private const float Teleport = 30f;
+
+        /// <summary>Feet this near the top of the river's ice are on it, and not on something that stands there (m).</summary>
+        private const float NearIce = 0.8f;
 
         private SnowboardPhysics _physics;
         private PlayerInput _input;
@@ -178,7 +182,7 @@ namespace Shredsquatch.Tracks
 
             bool down = _crash != null && _crash.IsInRagdoll;
             bool braking = _input != null && _input.IsBraking;
-            bool ice = system.IsIceAt(mark.x, mark.z);
+            bool ice = system.IsIceAt(mark);
 
             bool bike = _physics.Ride.Kind == RideKind.SnowBike;
             TrackLook look;
@@ -326,12 +330,20 @@ namespace Shredsquatch.Tracks
             return _stroke >= 0;
         }
 
-        /// <summary>On the mountain's own snow: not in the air, not on a box, rail, kicker or the start box, not down a crevasse.</summary>
+        /// <summary>On the mountain's own snow, or on the ice river's ice: not in the air, not on a box, rail, kicker or the start box, not down a crevasse.</summary>
         private bool OnTheSnow()
         {
-            if (!_physics.IsGrounded || !_physics.GroundIsTerrain) return false;
+            if (!_physics.IsGrounded || !_physics.GroundIsTerrain && !OnTheRiversIce()) return false;
             if (_physics.CurrentGrindSurface != null || _physics.InCrevasse) return false;
             return _rails == null || !_rails.IsGrinding;
+        }
+
+        // On top of the ice: it is a deck, but takes a mark as the glacier's does, and its packed snow a groove
+        private bool OnTheRiversIce()
+        {
+            if (!_physics.GroundIsSigned || RideLevels.RiderLevel != RiverLevel.Top) return false;
+            Vector3 feet = transform.position;
+            return RideLevels.OnIce(_system != null ? _system.Terrain : null, feet.x, feet.y, feet.z, NearIce);
         }
 
         /// <summary>The flat way the board is really going (on ice that trails the way it points).</summary>

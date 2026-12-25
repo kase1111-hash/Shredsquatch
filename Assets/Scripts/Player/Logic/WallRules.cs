@@ -26,6 +26,15 @@ namespace Shredsquatch.Player
         /// <summary>A normal flatter than this is off an upright side, not off the top edge of something low.</summary>
         public const float Upright = 0.1f;
 
+        /// <summary>A soft wall (SoftWall) whose normal points up less than this (steeper than 45 degrees) is a wall all through, vault and all.</summary>
+        public const float SoftUp = 0.7f;
+        /// <summary>m/s a soft wall gives a rider in the air away from it, so that they do not rub along it.</summary>
+        public const float SoftOff = 0.6f;
+
+        // A soft wall whose normal points down more than this is a vault: the flight goes on the way it was going, under it,
+        // however steeply it falls with the slope; but a vault never drives anybody down faster than this (m/s)
+        private const float Vault = 0.6f, SoftDown = 14f;
+
         // m off a face for a step along it, so that the face does not catch it again
         private const float OffFace = 0.005f;
 
@@ -74,6 +83,46 @@ namespace Shredsquatch.Player
 
         /// <summary>The same for a ride with a limit of its own (RideProfile.WallCrashKmh).</summary>
         public static bool Crashes(float intoKmh, float limitKmh) => intoKmh > limitKmh;
+
+        /// <summary>km/h into a wall that is a wipeout: the ride's own limit, or the wall's where it has a lower one (LodgeWall.CrashKmh; 0: none).</summary>
+        public static float Limit(float rideKmh, float wallKmh) => wallKmh > 0f ? Math.Min(rideKmh, wallKmh) : rideKmh;
+
+        /// <summary>
+        /// A flight (m/s) that meets a soft wall banks along it: none of it goes on into the wall, all of the speed across the
+        /// ground is kept and turned the way it leans (close to square on, down the mountain), and a fall is never turned into
+        /// a rise. Under a vault the way stays as it is and only the height goes with the vault. n: the wall's normal
+        /// toward the rider. False, with nothing changed, when the flight is along the wall or off it.
+        /// </summary>
+        public static bool Bank(ref float vx, ref float vy, ref float vz, float nx, float ny, float nz)
+        {
+            float length = (float)Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (!(length > 1e-4f)) return false;
+            nx /= length;
+            ny /= length;
+            nz /= length;
+            float into = -(vx * nx + vy * ny + vz * nz);
+            if (!(into > 0f)) return false;
+
+            if (ny < -Vault)
+            {
+                vy = Math.Min(vy, Math.Max(-SoftDown, -(vx * nx + vz * nz) / ny));
+                return true;
+            }
+
+            float up = vy + ny * into;
+            vy = up > vy ? Math.Min(up, Math.Max(0f, vy)) : up;
+            float across = (float)Math.Sqrt(nx * nx + nz * nz), speed = (float)Math.Sqrt(vx * vx + vz * vz);
+
+            nx /= across;
+            nz /= across;
+            if (vx * nx + vz * nz >= 0f) return true;       // only its lean was met
+            float tx = -nz, tz = nx, along = vx * tx + vz * tz;
+            bool back = Math.Abs(along) < Square * speed ? tz < 0f || tz == 0f && along < 0f : along < 0f;
+            float keep = back ? -speed : speed;
+            vx = tx * keep + nx * SoftOff;
+            vz = tz * keep + nz * SoftOff;
+            return true;
+        }
 
         /// <summary>The board's speed (km/h) after a knock at intoKmh into the wall.</summary>
         public static float SpeedAfter(float kmh, float intoKmh)

@@ -18,7 +18,7 @@ namespace Shredsquatch.Player
     /// stops (OnSlideStopped). Obstacle crashes, knockdowns (boulders, traffic, lift chairs) and
     /// landing crashes all come through here. Below crash speed an obstacle is only a graze; a wall in
     /// a building or a park (LodgeWall) is judged by the speed into it alone, and so is a fence or the
-    /// side of a rail (BounceFence), which bounces the rider off.
+    /// side of a rail (BounceFence), which bounces the rider off. A SoftWall never puts anybody down.
     /// </summary>
     public class CrashHandler : MonoBehaviour
     {
@@ -44,8 +44,13 @@ namespace Shredsquatch.Player
         // The last solid whose side was touched, and whether it is a LodgeWall (looked up once, not every frame along it)
         private Collider _touched;
         private bool _touchedIsWall;
+        private float _touchedLimit;            // the wall's own limit, km/h into it (LodgeWall.CrashKmh; 0: none)
         private bool _touchedIsBuilt;           // ground somebody built, not the mountain's snow, a wall or an obstacle
         private bool _touchedIsVehicle;         // what is ridden over a parked car or the like (a RoofDeck with a spring)
+
+        // The last steep thing asked whether it is a SoftWall
+        private Collider _steep;
+        private bool _steepIsSoft;
 
         // The last fence touched, and when one was last heard
         private Collider _fence;
@@ -298,6 +303,7 @@ namespace Shredsquatch.Player
             if (collision == null || collision.contactCount == 0) return;
             ContactPoint contact = collision.GetContact(0);
             if (HitFence(collision.collider, contact.point, contact.normal)) return;
+            if (HitSoftWall(collision.collider, contact.point, contact.normal)) return;
             if (HitWall(collision.collider, contact.point, contact.normal)) return;
             HandleObstacleHit(collision.gameObject, contact.point, contact.normal, currentSpeed);
         }
@@ -409,8 +415,30 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// A LodgeWall is judged by the speed into it, not along it (WallRules): over 40 km/h into it is a
-        /// wipeout, else the rider slides along, losing a little speed from 20 up and none below. True when
+        /// A SoftWall (a tunnel's side or its vault): the rider runs along it, on the snow and in the air, at no cost. True
+        /// when the thing was one. Its flatter parts are only ground.
+        /// </summary>
+        private bool HitSoftWall(Collider solid, Vector3 point, Vector3 normal)
+        {
+            if (_physics == null || solid == null || normal.y >= WallRules.SoftUp) return false;
+            if (solid != _steep)
+            {
+                _steep = solid;
+                _steepIsSoft = SoftWall.Is(solid);
+            }
+            if (!_steepIsSoft) return false;
+            if (Mathf.Abs(normal.y) <= WallRules.FaceUp) _pressedAt = Time.time;
+            if (!IsDown && !InCrevasse && _physics.CurrentGrindSurface == null)
+            {
+                // Square into a side it is down the mountain, wherever along a wall of hundreds of metres that is
+                _physics.SlideAlongSoftWall(normal, Mathf.Abs(normal.x) > 0.3f ? Vector3.forward : Flat(point - solid.bounds.center));
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// A LodgeWall is judged by the speed into it, not along it (WallRules): over 40 km/h into it (or the
+        /// wall's own limit, LodgeWall.CrashKmh) is a wipeout, else the rider slides along, losing a little speed from 20 up and none below. True when
         /// the thing was a LodgeWall, whatever came of it: its top is only something to stand on, and the
         /// obstacle rule never sees it.
         /// </summary>
@@ -426,7 +454,9 @@ namespace Shredsquatch.Player
             if (solid != _touched)
             {
                 _touched = solid;
-                _touchedIsWall = solid.GetComponentInParent<LodgeWall>() != null;
+                LodgeWall wall = solid.GetComponentInParent<LodgeWall>();
+                _touchedIsWall = wall != null;
+                _touchedLimit = _touchedIsWall ? wall.CrashKmh : 0f;
                 _touchedIsBuilt = !_touchedIsWall && solid.gameObject.layer == ParkFeatureBuilder.GroundLayer
                     && solid.CompareTag("Untagged") && !IsObstacle(solid.gameObject)
                     && solid.attachedRigidbody == null && solid.GetComponent<TerrainChunk>() == null
@@ -447,7 +477,7 @@ namespace Shredsquatch.Player
             float intoKmh = WallRules.Into(v.x, v.z, normal.x, normal.z) * 3.6f;
             float speedKmh = _physics.CurrentSpeedKmh;
 
-            if (Vulnerable && WallRules.Crashes(intoKmh, _physics.Ride.WallCrashKmh) && !GrazedInTrick(point))
+            if (Vulnerable && WallRules.Crashes(intoKmh, WallRules.Limit(_physics.Ride.WallCrashKmh, _touchedLimit)) && !GrazedInTrick(point))
             {
                 Vector3 push = Flat(normal).normalized;
                 Vector3 local = transform.InverseTransformDirection(push);
@@ -677,6 +707,23 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// The rider's board (or bike) went over something slippery lying at point: down on the seat and round
+        /// flat while sliding on, a proper wipeout but the shortest. False, with nothing happening, when not
+        /// Vulnerable, in the air, on a rail or slower than a crawl.
+        /// </summary>
+        public bool Slip(Vector3 point)
+        {
+            if (_physics == null || !Vulnerable || !_physics.IsGrounded || _physics.CurrentGrindSurface != null) return false;
+            float kmh = _physics.CurrentSpeedKmh;
+            if (!WipeoutRules.Slips(kmh)) return false;
+
+            // Round to the side they were leaning to
+            Begin(WipeoutCause.Slip, point, WipeoutRules.PlanSlip(kmh, _physics.LeanAngle >= 0f ? 1 : -1),
+                Vector3.zero, kmh, Vector3.zero, true);
+            return true;
+        }
+
+        /// <summary>
         /// The rider brushed somebody who gives way (a skater): the board swings past them and loses costKmh, but
         /// never drops below keepKmh for it. No wipeout. False, and nothing paid, when not Vulnerable or just after
         /// the last graze.
@@ -756,7 +803,8 @@ namespace Shredsquatch.Player
             if (travel.sqrMagnitude < 0.5f) travel = Vector3.forward;
 
             _cause = cause;
-            _timeline.Begin(plan);
+            // Every wipeout comes through here: this is where the old button sequence cuts them all short
+            _timeline.Begin(SecretCode.On ? WipeoutRules.Hasten(plan, WipeoutRules.HastenedShare) : plan);
             _physics.MovementLocked = true;
 
             // Every wipeout comes through here, so this is where the run's no-crash streak is broken
@@ -843,6 +891,7 @@ namespace Shredsquatch.Player
         {
             if (_physics == null || hit.gameObject == null) return;
             if (HitFence(hit.collider, hit.point, hit.normal)) return;
+            if (HitSoftWall(hit.collider, hit.point, hit.normal)) return;
             if (HitWall(hit.collider, hit.point, hit.normal)) return;
             HandleObstacleHit(hit.gameObject, hit.point, hit.normal, _physics.CurrentSpeed);
         }

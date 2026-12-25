@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The game needs far less memory in the browser: about 50 MB less on the title
+  screen and in a ride. The pieces of the mountain are now built in buffers used
+  over and over, where each used to leave megabytes behind (`ArtLists`,
+  `ArtMeshFactory`)
+- The Sasquatch's breathing no longer goes on for ever after it catches you. It
+  is heard cracking and crunching for three seconds instead, and then it is quiet
+  (`SasquatchAI`, `CatchMeal`)
+- The four legs of a lift station can be ridden between. An unseen wall used to
+  stand across them (`LiftArt`, `LiftDirector`)
+- The controller rumbles in the browser too, in Chrome and Edge, and in Safari on
+  a Mac. Unity itself cannot do that there, so the page does (`PadRumble.jslib`,
+  `RumbleMixer`)
+- The evening, night and morning tracks can be heard: the chase track used to
+  play over them for nearly the whole ride. It now takes turns with the day's
+  track (`ChaseMusicRule`)
+- A slow rider pushing against a rock or a tree side that leans uphill no longer
+  stands there for ever (`TreeBump`)
+- String lights were missing on the last row of shops in Hollypine
+- A finished run is not lost any more when the browser closes before it has
+  written its file: the page keeps a copy, and the run counts at the next start
+- In a run started within half a minute of loading the game, the Sasquatch
+  hunted as on Normal, whatever the difficulty (`SasquatchAI`)
 - The rider leans the same way as the marker of the balance meter on a rail,
   and falls off on that side. The body used to lean the other way (`RiderPose`)
 - Slow riders no longer get caught on ledges in the rock faces of the cliff
@@ -261,6 +283,111 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Snow tunnels, about 500 m long, on the glacier, in the couloir and in the tree
+  line: banked walls that nobody wrecks on, skylights to drop in through, ice
+  ribs, lanterns, coins up both walls, and a hump to ride over
+  (`SnowTunnelLayout`, `SnowTunnelRide`)
+- The ice river, a thirteenth section between the boulder field and the lake,
+  2,304 m long: ice with holes to ride on, a wide glowing tunnel under it, logs
+  that lead up and down between the two, signs for both ways, and coins on both
+  (`IceRiverLayout`)
+- The ice tunnel's hanging and falling icicles, icicle showers, and clear blue
+  ice to dodge (`IcicleDirector`, `ClearIceLayout`)
+- A snow gauntlet on the ice river: a snowball fight between two gates, scored
+  and paid at the finish (`YukigassenDirector`, `YukigassenSim`)
+- Canyons on the open mountain, the first between 1.3 and 2.5 km down in or
+  beside the start's lane, and way-boards to canyons and mine shafts
+  (`CanyonShape`, `BigRideSigns`)
+- Mine shafts: twin rails through a lantern-lit tunnel, a second chance between
+  the rails, walls that wreck at speed, a hillock and winding tower to ride over
+  and under (`MineShaft`, `TwinRailRules`)
+- A game corner in every Alpine Lodge with darts against the regular, marshmallow
+  toasting at the hearth and table shuffleboard, and ice fishing on the frozen
+  lake, by keys, gamepad, mouse or touch. The run waits meanwhile
+  (`MiniGameDirector`)
+- Four more giant rocks: the Spire, up to 130 m high with a snowy path wound up
+  it; the Eye, a gate that watches you come; the Organ, a hall of basalt pipes to
+  ride through; and the Toadstool, with lit windows and room to ride under its
+  brim (`GreatRockLayout`)
+- Three sledders among the other riders: a kid on a wooden sled, someone in an
+  inflatable tube, and a parent and child on a toboggan
+- Sleigh rides with passengers on the groomed runs, and Santa's moving sleigh on
+  the light show's drive, behind reindeer (`SleighDirector`)
+- Old tracks on every groomed run, from everybody who came before (`OldTracks`)
+- The light show's colours fall on whoever rides through it, and on what is after
+  them: two soft lights go with the rider (`FestiveLamps`)
+- The sides of the light show are filled: fifteen new kinds of lit things from
+  the drive's bulbs out to the next lane (`LightShowArt.Edges`)
+- A skin tone for the rider: eight of them, on MY GEAR's HAIR & SKIN page.
+  Classic, Lost Hiker and Neon Rad wear it (`Gear.SkinTones`)
+- Six achievements, and records for the gauntlet and the mini games. Saves from
+  before still load
+- The title is drawn in letters of its own: hairy, snowed on, with something
+  living in the Q (`TitleArt`). Menu buttons and panels are snow-topped slabs, and
+  the row you are on grows hair (`RowDress`)
+- **A new Sasquatch**: smooth limbs under shaggy fur, hands with fingers, bare
+  feet, a face, a mouth that opens, and a painted coat for each of its four skins
+  (`SasquatchBodyArt`, `SasquatchCoat`)
+- **Goggles, gloves and hair** to pick on MY GEAR, with a page and colours each: six
+  choices of goggles (NONE among them), five of gloves, and a ponytail, pigtails or
+  long hair that stream back with speed, lift in the air and bounce on landings. The
+  Classic, Lost Hiker and Neon Rad outfits wear them (`GoggleArt`, `GloveArt`,
+  `HairArt`, `HairSwing`)
+- Six more board tops (KOI, DRAGON, TROPIC, YETI, STAINED, COMET) and six more bases
+  (SWIRL, SUNBURST, SCALES, TIGER, SHARK, DONUTS)
+- **Two outfits**, both free: Yule Grump, a mossy grouch in a red coat, and Scrooge,
+  with a top hat, a cane and a cape that flies out behind him. At speed he holds on
+  to his hat, on the board and on the snow bike (`RiderCape`, `HatHold`)
+- **The mountain resort**, between the Alpine Lodge and the moguls: tall
+  apartment houses in four looks with a way straight through the middle, 44
+  shops, busy streets with signals, wide pavements with little folding signs to
+  dodge or to knock flat with a snowball (150 points), and hot springs with
+  steam, bathers and real drag. With planter kickers, handrails and a roof to
+  ride (`ResortLayout`, `HotSpringLayout`, `FoldingSigns`)
+- **The light show**, between the glacier and the boulder field, always at
+  night: a lit drive in every lane, nine hedge figures wrapped in bulbs, three
+  tunnels of light, and Santa's North Pole with a toy workshop, a sleigh and a
+  29 m tree. Families, elves and Santa have lines of their own, and coins lead
+  the way (`LightShowLayout`, `LightShowLamps`)
+- A carol over the light show, "Jingle Bells" (1857) in an arrangement of its own
+- **Traffic lights** at every crossing in Hollypine, four to a crossing, and
+  cars both ways on the cross streets that keep to them: nothing crosses while
+  your light is green or yellow. With stop lines, crosswalks and brake lights
+  (`StreetPlan`, `CrossTraffic`)
+- Six styles of shop front in Hollypine, with icicles, shutters, bays and signs
+- Six new shapes of crag (ledges to ride over, slabs that kick you into the air,
+  tunnels, basalt pipes, balanced tors and blue seracs) and four huge rocks: the
+  Great Table with three decks to hop down, the Bridge, the Narrows and the Prow
+  (`CragStyle`, `GreatRockLayout`)
+- Four new kinds of crevasse: snakes, forks, ladders of short rungs, and bowls
+  with a snow bridge and a line of coins over it. The foot of the ice is no
+  longer empty (`CrevasseKind`)
+- A fast board skims over a gap too short to fall into (`CrevasseCarry`)
+- Twelve kinds of small plants in patches over the open mountain, the banks and
+  the shores. They puff and rustle as you ride through; only a tall dwarf pine
+  is solid (`PlantLayout`)
+- A few clouds that drift in the colours of the hour, and wisps of fog in the
+  hollows, over the creeks, along the lake, at the foot of the couloir and by the
+  hot springs, blue against the snow of the hour. They come and go gently, can
+  always be seen through, and keep clear of thin ice (`SkyClouds`, `FogWisps`)
+- The trick park has four more long rails a lane, a line of its own down each
+  edge, a snow cat to ride over, a two-tier box, a 40 m box, a stair rail, a
+  rail that climbs, and padded barrels to tap in the air (`TrickParkLayout`,
+  `BonkBarrel`)
+- Tree stumps and broken trunks stand behind the trick park's fences
+- A hiker in red and white stripes hides somewhere along the course. There is an
+  achievement for tagging him with a snowball, a pellet or your board
+  (`HikerLayout`, `HikerAchievements`)
+- **Your run is saved while you ride**, every few seconds. Close the page, or
+  have it closed for you, and the title says CONTINUE with how far you had
+  come: ride on from the same place with your distance, time, score, coins, gold
+  skis and the Sasquatch where it was. Start a new run instead and the old one
+  still counts (`KeptRun`, `KeptRunKeeper`, `CutOffText`)
+- **Progress that follows you** in the web build, where the page around it has
+  an account to save to: runs, coins, bests, boards, achievements, unlocks and
+  looks. What two devices have is added together and nothing counts twice.
+  Board pictures, volumes and display settings stay on each device
+  (`AccountSave`, `SaveMerge`)
 - **A frozen lake** between the boulder field and the couloir, the first
   12.6 km down: 1.3 km, nearly flat, and most of it ice. Pale ice is thick. Dark
   ice with orange flags is thin: it holds a fast rider and gives way under a
@@ -367,9 +494,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   saved, and shows at once on a turning picture of the rider that goes to the
   board, the feet, the head or the clothes as the cursor does
   (`GameFlowUI.Gear`, `Gear`, `GearSettings`, `GearLook`)
-- Ten designs for the top of the board (ALIBI, SUNRISE, PINES, BIGFOOT, TOPO,
-  RETRO, SPLATTER, AURORA, WOODGRAIN, HEARTS) and ten for its base (ALIBI,
-  RACING, FLAMES, DOTS, WAVES, PAWS, PLAID, NIGHT, MELT, BOLT), all painted in
+- Designs for the top of the board (SUNRISE, PINES, BIGFOOT, TOPO,
+  RETRO, SPLATTER, AURORA, WOODGRAIN, HEARTS) and for its base (RACING, FLAMES,
+  DOTS, WAVES, PAWS, PLAID, NIGHT, MELT, BOLT), all painted in
   code (`BoardGraphics`)
 - **Your own picture** on the top, the base or both: a JPG or a PNG of up to
   25 MB, or a WebP in a browser, dragged, zoomed, turned and flipped into
@@ -1299,8 +1426,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ground cover (`GroundScatter`, `GroundDetail`): snow drifts, grass tufts,
   pebbles and twigs on every chunk, kept off the park lines, chute floors
   and drop landings, and drawn only near the camera
-- The Sasquatch has a face, a crest and beard, a shoulder mane and claws
-  (`SasquatchArt`), worn by its animated body and recoloured by its skin
 - A total run score with its multipliers: the longest stretch without a
   crash (x1.1 per whole kilometre, up to x2), an average speed of 100 km/h
   or more on a run of at least a kilometre (x1.5), and ten coins doubling
@@ -1425,6 +1550,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A lap of the course, and a day, are 15,736 m long. A run kept from before cannot
+  be ridden on from; its coins and distance count all the same
+- The Sasquatch follows a rider down a canyon's floor, through a snow tunnel, and
+  over or under the ice of the river, and changes over through a hole
+- In a tunnel the view stays under the roof, the light turns blue in snow and ice
+  and warm in a mine, and whoever falls gets up inside
+- The hearth's flames in the Alpine Lodge stay in their niche
+- Boots, bindings and straps have a page of their own in MY GEAR. A board nobody
+  has picked is SUNRISE on top and RACING on the base
+- The voices of the Toy Soldier, Spiky Merc, Lost Hiker and Neon Rad moved a
+  little apart to make room for two more (`RiderVoices`)
+- A lap of the course is 13,432 m with twelve sections, and the day is one lap
+  long, so every section keeps its hour. Night Owl unlocks at 13.4 km. A run
+  saved before this update is counted but cannot be ridden on
+- Nobody comes off a rail without a warning any more: the meter flashes red with
+  a large arrow, knocks speed up, the view tips and the pad rumbles for at least
+  0.6 s, and steering back in that time works. Bends tip you over a moment
+  instead of in one frame, and a sharp one ticks before you reach it (`GrindTilt`,
+  `GrindWarning`)
+- On Hard, a rider steering against the fall slips off beside the rail up to
+  120 km/h instead of 95 (`GrindFallRules`)
+- Rodeos turn more slowly: a Rodeo 360 and a Double Rodeo 720 take the places of
+  the 540 and the 1080, for the same points (`FlipRules`)
+- **Repellent Cloud** lasts 5 seconds (was 15)
+- The snow bike pulls away from a stand on flat ground (`RideProfile`)
+- The banners of the slalom's arches hang higher, over a full jump
+- The CREVASSE warning comes earlier the faster you ride
 - Rails and lift cables have to be balanced on Normal and Hard. The rider leans
   further and further until you push the other way, early and a little at a
   time, and an arrow by the meter shows which way. A hop helps only after some

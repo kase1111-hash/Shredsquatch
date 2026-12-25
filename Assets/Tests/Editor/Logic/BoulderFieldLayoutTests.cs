@@ -377,7 +377,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (int seed in Seeds)
             {
                 // Whole chunks inside the section's thick of it
-                for (int cz = 46; cz <= 47; cz++)
+                for (int cz = CourseRows.First(CourseSection.Boulders) + 1; cz <= CourseRows.First(CourseSection.Boulders) + 2; cz++)
                 {
                     for (int cx = -2; cx <= 2; cx++)
                     {

@@ -23,7 +23,7 @@ namespace Shredsquatch.Progression
 
         // Local leaderboard storage
         private LocalLeaderboardData _localData;
-        private const int MaxLocalEntries = 100;    // of each difficulty
+        private const int MaxLocalEntries = LeaderboardRules.Most;    // of each difficulty
 
         // Status
         public bool IsConnected { get; private set; }
@@ -72,8 +72,9 @@ namespace Shredsquatch.Progression
             if (!GameModes.CountsForBests(GameManager.Instance.CurrentMode)) return;
 
             var run = GameManager.Instance.CurrentRun;
-            SubmitScore(LeaderboardType.Distance, run.Distance);
-            SubmitScore(LeaderboardType.TrickScore, run.TrickScore);
+            DateTime ended = GameManager.Instance.RunEndedAt;
+            Submit(LeaderboardType.Distance, run.Distance, ended);
+            Submit(LeaderboardType.TrickScore, run.TrickScore, ended);
         }
 
         /// <summary>
@@ -81,11 +82,16 @@ namespace Shredsquatch.Progression
         /// </summary>
         public void SubmitScore(LeaderboardType type, float score)
         {
+            Submit(type, score, DateTime.Now);
+        }
+
+        private void Submit(LeaderboardType type, float score, DateTime at)
+        {
             var entry = new LeaderboardEntry
             {
                 PlayerName = GetLocalPlayerName(),
                 Score = score,
-                Timestamp = DateTime.Now,
+                Timestamp = at,
                 GameMode = GameManager.Instance?.CurrentMode ?? GameMode.Standard,
                 Difficulty = GameManager.Instance?.CurrentDifficulty ?? Difficulty.Normal
             };
@@ -198,6 +204,12 @@ namespace Shredsquatch.Progression
             {
                 _localData = new LocalLeaderboardData();
             }
+        }
+
+        /// <summary>Read the boards from PlayerPrefs again, for whoever changed them there (AccountSave).</summary>
+        internal void Reload()
+        {
+            LoadLocalLeaderboard();
         }
 
         /// <summary>

@@ -27,7 +27,11 @@ namespace Shredsquatch.Terrain
         /// <summary>The big board on the near bank, on snow.</summary>
         Board = 8,
         /// <summary>One tall rock (CragLayout), on snow, its uphill point at CentreX, StartZ: index 0 the arch on the near bank, the rest down the two points.</summary>
-        Rocks = 9
+        Rocks = 9,
+        /// <summary>The snow a rider brakes on beside the lower village, the ice fishing's mat at its foot. Its cells are snow, not ice.</summary>
+        FishingApron = 10,
+        /// <summary>The ice fishing's own hole with its stool, windbreak and sign (MiniGames.LakeGamePlace). Nothing solid.</summary>
+        FishingSpot = 11
     }
 
     /// <summary>One place kept on the lake: a rectangle square to the course, in course metres.</summary>
@@ -262,7 +266,7 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// 1 where the lake is ice at (x, z), thin ice too, 0 where it is snow: one answer to a 4 m cell
         /// (GlacierLayout.Quad), judged at its middle, so the grip and the drawn surface agree. The snow on the lake
-        /// is the drifts the wind left, the curling's apron and the trodden middle of each village.
+        /// is the drifts the wind left, the curling's and the fishing's aprons and the trodden middle of each village.
         /// </summary>
         public static double IceAt(int seed, double x, double z) => CellAt(seed, x, z) == Snow ? 0 : 1;
 
@@ -447,13 +451,29 @@ namespace Shredsquatch.Terrain
             return plan.NearTree(x, z, 3);
         }
 
+        /// <summary>
+        /// True on the strip of snow between the ice (from near metres off it) and ShoreClear where only that strip is
+        /// reserved: off every place kept here, the signs and the trunks. Reeds may stand there (PlantLayout).
+        /// </summary>
+        public static bool OpenShore(int seed, TerrainFeatureSettings s, double x, double z, double near)
+        {
+            if (!On(s) || !TryGetPlace(x, z, out int cycle, out int lane, out double u, out double v)) return false;
+            double shore = ShoreAcross(seed, cycle, lane, u, v);
+            if (shore < near || shore > ShoreClear) return false;
+
+            LakePlan plan = PlanAt(seed, cycle, lane);
+            foreach (LakeArea a in plan.Areas) if (a.Contains(x, z, 2)) return false;
+            foreach (LakeSign sign in plan.Signs) if (Near(sign.X, sign.Z, x, z, 4)) return false;
+            return !plan.NearTree(x, z, 1.5);
+        }
+
         /// <summary>The whole section: the mountain's own park lines keep off.</summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double x, double z)
         {
             return On(s) && TryGetPlace(x, z, out _, out _, out _, out _);
         }
 
-        /// <summary>True where no pickup may go: over thin ice, in or against a shack, on the rink, the curling sheet or under the rail.</summary>
+        /// <summary>True where no pickup may go: over thin ice, in or against a shack, on the rink, the curling sheet, at the fishing's hole or under the rail.</summary>
         public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z)
         {
             if (!On(s) || !TryGetPlace(x, z, out int cycle, out int lane, out double u, out double v)) return false;
@@ -461,7 +481,7 @@ namespace Shredsquatch.Terrain
             if (plan.CellAt(u, v) == Thin || plan.NearShack(x, z, 1.5) || plan.NearTree(x, z, 1.5)) return true;
             foreach (LakeArea a in plan.Areas)
             {
-                if ((a.Kind == LakeAreaKind.Hockey || a.Kind == LakeAreaKind.CurlingSheet || a.Kind == LakeAreaKind.RailSlot) && a.Contains(x, z)) return true;
+                if ((a.Kind == LakeAreaKind.Hockey || a.Kind == LakeAreaKind.CurlingSheet || a.Kind == LakeAreaKind.RailSlot || a.Kind == LakeAreaKind.FishingSpot) && a.Contains(x, z)) return true;
             }
             return false;
         }

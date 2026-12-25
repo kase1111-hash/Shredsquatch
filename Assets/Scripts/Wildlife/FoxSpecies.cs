@@ -17,7 +17,7 @@ namespace Shredsquatch.Wildlife
     public sealed class FoxSpecies : WildlifeSpecies
     {
         /// <summary>Room for the foxes placed on their own and one more placed by a script.</summary>
-        private const int PoolSize = FoxRules.MaxAlive + 1;
+        internal const int PoolSize = FoxRules.MaxAlive + 1;
 
         private readonly SnowFox[] _foxes = new SnowFox[PoolSize];
         private readonly FoxSchedule _schedule = new FoxSchedule();
@@ -69,6 +69,13 @@ namespace Shredsquatch.Wildlife
             uint seed = (uint)_scripted * 2654435761u;
             fox.Activate(at, facingYaw, seed != 0u ? seed : 1u, false, ++_order);
             return fox;
+        }
+
+        /// <summary>One of the PoolSize foxes, or null where none has been built or it is not out.</summary>
+        internal SnowFox FoxAt(int index)
+        {
+            SnowFox fox = _foxes[index];
+            return fox != null && fox.IsActive ? fox : null;
         }
 
         /// <summary>A fox is out within range metres of (x, z).</summary>

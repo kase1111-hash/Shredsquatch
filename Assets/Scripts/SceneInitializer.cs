@@ -47,20 +47,28 @@ namespace Shredsquatch.Core
         private AvalancheDirector _avalanche;
         private StormDirector _storm;
         private CouloirRockfall _rockfall;
+        private IcicleDirector _icicles;
         private GhostRace _ghost;
         private RescueDirector _rescue;
         private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
         private Npc.PeopleDirector _people;
         private Lake.LakeLifeDirector _lakeLife;
+        private Sleighs.SleighDirector _sleighs;
         private Props.PropDirector _props;
         private Wildlife.WildlifeDirector _wildlife;
         private Tracks.SnowTrackSystem _tracks;
         private Modes.TownTraffic _townTraffic;
         private Town.TownFires _townFires;
+        private Modes.StreetSignalLamps _signalLamps;
+        private Modes.FoldingSigns _foldingSigns;
+        private Toys.PeelDirector _peels;
+        private Modes.LightShowLamps _showLamps;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
         private Lake.Curling.CurlingDirector _curling;
+        private Yukigassen.YukigassenDirector _gauntlet;
+        private MiniGames.MiniGameDirector _miniGames;
         private SweatBonus _sweat;
         private ViewSurface _viewSurface;
 
@@ -99,6 +107,9 @@ namespace Shredsquatch.Core
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
                 GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
+                GameManager.Instance.OnRunContinued += HandleRunContinued;
+                GameManager.Instance.OnRunKept += CoffeeMat.Keep;
+                GameManager.Instance.OnRunContinued += CoffeeMat.Restore;
             }
 
             Debug.Log("[SceneInitializer] Scene initialization complete");
@@ -110,6 +121,9 @@ namespace Shredsquatch.Core
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
                 GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
+                GameManager.Instance.OnRunKept -= CoffeeMat.Keep;
+                GameManager.Instance.OnRunContinued -= CoffeeMat.Restore;
             }
         }
 
@@ -119,8 +133,24 @@ namespace Shredsquatch.Core
             _mountainRidden = true;
         }
 
+        // The Sasquatch is made half a minute after the page has loaded. A kept run ridden on before that may have
+        // had one on the hunt already: it is made now, and handed the run, which it was not there to hear of itself
+        private void HandleRunContinued(KeptRun run)
+        {
+            if (!_initializeSasquatch || _sasquatchInstance != null) return;
+            SpawnSasquatch();
+            var sasquatchAI = _sasquatchInstance != null ? _sasquatchInstance.GetComponent<SasquatchAI>() : null;
+            if (sasquatchAI != null) sasquatchAI.TakeUp(run);
+        }
+
         private void HandleReturnedToMenu()
         {
+            // The film goes all over the mountain and makes it as it goes: it is the start's again after that
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Film)
+            {
+                _mountainRidden = true;
+                return;
+            }
             ResetToStartLine();
             _mountainRidden = false;
         }
@@ -261,9 +291,14 @@ namespace Shredsquatch.Core
             _avalanche = modes.AddComponent<AvalancheDirector>();
             _storm = modes.AddComponent<StormDirector>();
             _rockfall = modes.AddComponent<CouloirRockfall>();
+            _icicles = modes.AddComponent<IcicleDirector>();               // what comes down from the ceiling under the ice river
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
             _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
             _townFires = modes.AddComponent<Town.TownFires>();             // and the fires in its alleys
+            _signalLamps = modes.AddComponent<StreetSignalLamps>();        // and the lamps of its traffic signals
+            _foldingSigns = modes.AddComponent<FoldingSigns>();            // the little signs on the resort's pavements
+            _peels = modes.AddComponent<Toys.PeelDirector>();              // what is left lying on the snow to slip on
+            _showLamps = modes.AddComponent<LightShowLamps>();             // the bulbs of the light show, and the glow round them
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _rescue = modes.AddComponent<RescueDirector>();                // hurt skiers, and the sled to bring them down on
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
@@ -302,6 +337,13 @@ namespace Shredsquatch.Core
             if (_lakeLife == null)
             {
                 _lakeLife = new GameObject("LakeLife").AddComponent<Lake.LakeLifeDirector>();
+            }
+
+            // Sleigh rides on the groomed runs, and Santa's down the light show
+            _sleighs = Sleighs.SleighDirector.Instance;
+            if (_sleighs == null)
+            {
+                _sleighs = new GameObject("Sleighs").AddComponent<Sleighs.SleighDirector>();
             }
 
             // Snowmen, signs, decorated trees and balloons near the rider
@@ -350,6 +392,20 @@ namespace Shredsquatch.Core
             if (_curling == null)
             {
                 _curling = new GameObject("CurlingDirector").AddComponent<Lake.Curling.CurlingDirector>();
+            }
+
+            // The snow gauntlet on top of the ice river: the forts, the two teams and the snowballs
+            _gauntlet = Yukigassen.YukigassenDirector.Instance;
+            if (_gauntlet == null)
+            {
+                _gauntlet = new GameObject("SnowGauntlet").AddComponent<Yukigassen.YukigassenDirector>();
+            }
+
+            // The games in the lodge's corner, and the fishing on the lake
+            _miniGames = MiniGames.MiniGameDirector.Instance;
+            if (_miniGames == null)
+            {
+                _miniGames = new GameObject("MiniGameDirector").AddComponent<MiniGames.MiniGameDirector>();
             }
 
             // The settings page's picture of the chosen rider skin
@@ -495,6 +551,11 @@ namespace Shredsquatch.Core
             if (thinIce == null) thinIce = _playerInstance.AddComponent<Player.ThinIceWatcher>();
             thinIce.SetTerrain(_terrainGenerator);
 
+            // And the water of the resort's hot springs
+            var springs = _playerInstance.GetComponent<Player.HotSpringWatcher>();
+            if (springs == null) springs = _playerInstance.AddComponent<Player.HotSpringWatcher>();
+            springs.SetTerrain(_terrainGenerator);
+
             // Smooth edges for the player's camera
             if (_viewSurface != null) _viewSurface.SetCamera(_playerInstance.GetComponentInChildren<Camera>());
 
@@ -524,6 +585,9 @@ namespace Shredsquatch.Core
                 Debug.LogWarning("[SceneInitializer] Cannot spawn Sasquatch - no player");
                 return;
             }
+
+            // Made early (a kept run ridden on at once), there is no second one when its time comes
+            CancelInvoke(nameof(SpawnSasquatch));
 
             // Spawn behind and above player
             Vector3 spawnPos = _playerInstance.transform.position + new Vector3(0, 10, -50);
@@ -578,6 +642,18 @@ namespace Shredsquatch.Core
             if (_lakeLife != null && sasquatchAI != null)
             {
                 _lakeLife.SetSasquatch(sasquatchAI);
+            }
+
+            // The two teams in the snow gauntlet duck behind their walls from it
+            if (_gauntlet != null && sasquatchAI != null)
+            {
+                _gauntlet.SetSasquatch(sasquatchAI);
+            }
+
+            // It slips as well as anybody
+            if (_peels != null && sasquatchAI != null)
+            {
+                _peels.SetSasquatch(sasquatchAI);
             }
 
             // The animals scatter from it, and a chased bear breaks off
@@ -650,20 +726,27 @@ namespace Shredsquatch.Core
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
                 if (_rockfall != null) _rockfall.SetPlayer(_playerInstance);
+                if (_icicles != null) _icicles.SetPlayer(_playerInstance);
                 if (_ghost != null) _ghost.SetPlayer(_playerInstance);
                 if (_rescue != null) _rescue.SetPlayer(_playerInstance);
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_people != null) _people.SetPlayer(_playerInstance);
                 if (_lakeLife != null) _lakeLife.SetPlayer(_playerInstance);
+                if (_sleighs != null) _sleighs.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
                 if (_townTraffic != null) _townTraffic.SetPlayer(_playerInstance);
                 if (_townFires != null) _townFires.SetPlayer(_playerInstance);
+                if (_signalLamps != null) _signalLamps.SetPlayer(_playerInstance);
+                if (_foldingSigns != null) _foldingSigns.SetPlayer(_playerInstance);
+                if (_peels != null) _peels.SetPlayer(_playerInstance);
                 if (_lifts != null) _lifts.SetPlayer(_playerInstance);
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
                 if (_curling != null) _curling.SetPlayer(_playerInstance);
+                if (_gauntlet != null) _gauntlet.SetPlayer(_playerInstance);
+                if (_miniGames != null) _miniGames.SetPlayer(_playerInstance);
             }
 
             if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
@@ -671,22 +754,29 @@ namespace Shredsquatch.Core
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
             if (_people != null) _people.SetTerrain(_terrainGenerator);
             if (_lakeLife != null) _lakeLife.SetTerrain(_terrainGenerator);
+            if (_sleighs != null) _sleighs.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);
             if (_townFires != null) _townFires.SetTerrain(_terrainGenerator);
+            if (_signalLamps != null) _signalLamps.SetTerrain(_terrainGenerator);
+            if (_foldingSigns != null) _foldingSigns.SetTerrain(_terrainGenerator);
+            if (_peels != null) _peels.SetTerrain(_terrainGenerator);
+            if (_showLamps != null) _showLamps.SetTerrain(_terrainGenerator);
             if (_ghost != null)
             {
                 _ghost.SetTerrain(_terrainGenerator);
                 TerrainGenerator terrain = _terrainGenerator;
                 _ghost.Blocked = (x, courseZ, room) => terrain != null
                     && (CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || AFrameLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room)
-                        || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room));
+                        || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || BigRideLayout.BlocksStone(terrain.Seed, terrain.Features, x, courseZ, room));
             }
             if (_rescue != null) _rescue.SetTerrain(_terrainGenerator);
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
             if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
             if (_curling != null) _curling.SetTerrain(_terrainGenerator);
+            if (_gauntlet != null) _gauntlet.SetTerrain(_terrainGenerator);
+            if (_miniGames != null) _miniGames.SetTerrain(_terrainGenerator);
 
             Debug.Log("[SceneInitializer] Managers wired");
         }

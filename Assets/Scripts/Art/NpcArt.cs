@@ -23,13 +23,13 @@ namespace Shredsquatch.Art
             public float Metallic;
         }
 
-        private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs, DinoHood, FlatCap, BakerCap, HockeyHelmet }
+        private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs, DinoHood, FlatCap, BakerCap, HockeyHelmet, StripedCap, SteamHat, SantaHat, ElfHat }
 
         private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts, Slicked, Bun, Curls, LowTail }
 
-        private enum Eyewear { None, Aviators, Shades, Goggles }
+        private enum Eyewear { None, Aviators, Shades, Goggles, Round }
 
-        private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy, SuitAndTie, Bib, DuckRing, SpeedSuit, Dinosaur, Patrol, Scarf, Puffy, Apron, Towel, SkateDress, Jersey, GoaliePads }
+        private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy, SuitAndTie, Bib, DuckRing, SpeedSuit, Dinosaur, Patrol, Scarf, Puffy, Apron, Towel, SkateDress, Jersey, GoaliePads, Stripes, Santa, Elf }
 
         private sealed class Outfit
         {
@@ -45,7 +45,7 @@ namespace Shredsquatch.Art
             /// <summary>A briefcase hangs from the left glove by its handle.</summary>
             public bool Briefcase;
 
-            /// <summary>The helmet's own colour; null: the top's.</summary>
+            /// <summary>The helmet's own colour (null: the top's), or the bobble cap's (null: the accent's).</summary>
             public Finish HatColour;
 
             /// <summary>The bobble cap's band and bobble; null: the top's.</summary>
@@ -144,6 +144,9 @@ namespace Shredsquatch.Art
                 case NpcBone.Board:
                     if (gear && o.Style == NpcStyle.Boarder) Board(b, o);
                     else if (gear && sled) Snowmobile(b, o);
+                    else if (gear && o.Style == NpcStyle.Sled) WoodenSled(b, o);
+                    else if (gear && o.Style == NpcStyle.Tube) InflatableTube(b, o);
+                    else if (gear && o.Style == NpcStyle.Toboggan) Toboggan(b, o);
                     break;
             }
             return b.Build();
@@ -178,6 +181,9 @@ namespace Shredsquatch.Art
                 case NpcArchetype.Beginner: return Beginner();
                 case NpcArchetype.RetroRacer: return RetroRacer();
                 case NpcArchetype.Dinosaur: return Dinosaur();
+                case NpcArchetype.SledKid: return SledKid();
+                case NpcArchetype.TubeRider: return TubeRider();
+                case NpcArchetype.TobogganPair: return TobogganPair();
                 case NpcArchetype.BusinessMogul: return BusinessMogul();
                 case NpcArchetype.PatrolSkier: return Patroller(NpcStyle.Skier);
                 case NpcArchetype.PatrolSled: return Patroller(NpcStyle.Snowmobile);
@@ -698,7 +704,8 @@ namespace Shredsquatch.Art
                 b.Push().Translate(-0.055f, c + 0.025f, r - 0.01f).Box(0.032f, 0.048f, 0.02f).Pop();
                 b.Push().Translate(0.055f, c + 0.025f, r - 0.01f).Box(0.032f, 0.048f, 0.02f).Pop();
             }
-            b.Push().Translate(0f, c - 0.065f, r - 0.022f).Box(0.06f, 0.016f, 0.02f).Pop();
+            // The hiker's mouth is under his beard
+            if (o.Detail != Detail.Stripes) b.Push().Translate(0f, c - 0.065f, r - 0.022f).Box(0.06f, 0.016f, 0.02f).Pop();
             if (o.Smile)
             {
                 b.Push().Translate(-0.036f, c - 0.055f, r - 0.024f).RotateZ(-35f).Box(0.024f, 0.016f, 0.02f).Pop();
@@ -812,7 +819,7 @@ namespace Shredsquatch.Art
                     break;
 
                 case Hat.BobbleCap:
-                    Paint(b, o.Accent);
+                    Paint(b, o.HatColour ?? o.Accent);
                     b.Push().Translate(0f, c + 0.05f, 0f).Cone(0.168f, 0.1f, 0.13f, 8).Pop();
                     Paint(b, o.HatBand ?? o.Top);
                     b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.085f, 0f), 0.174f, 0.172f, 8, false, false);
@@ -900,6 +907,10 @@ namespace Shredsquatch.Art
                     b.Push().Translate(0f, c + 0.025f, 0.19f).Box(0.24f, 0.078f, 0.03f).Pop();
                     b.Pop();
                     break;
+
+                case Eyewear.Round:
+                    RoundGlasses(b, o, c, r);
+                    break;
             }
         }
 
@@ -923,6 +934,10 @@ namespace Shredsquatch.Art
                 case Detail.FairIsle:
                     Paint(b, o.Accent);
                     b.Tube(P(0f, 0.1f, 0f), P(0f, 0.15f, 0f), 0.081f * k, 0.079f * k, 6);
+                    break;
+                case Detail.Stripes:
+                    SleeveStripe(b, o, 0.05f, 0.081f * k);
+                    SleeveStripe(b, o, 0.18f, 0.0765f * k);
                     break;
                 case Detail.SpeedSuit:
                 case Detail.Patrol:
@@ -950,6 +965,7 @@ namespace Shredsquatch.Art
             b.Push().Translate(0f, length, 0f).Scale(1f, 1.15f, 0.9f).Ball(0.068f, 0).Pop();
             b.Push().Translate(0f, length - 0.02f, 0.055f).Box(0.035f, 0.055f, 0.035f).Pop();
 
+            if (o.Detail == Detail.Stripes) SleeveStripe(b, o, 0.075f, 0.0665f * k);
             if (left && o.Briefcase) Briefcase(b, o, length);
             if (o.Detail == Detail.GoaliePads) GoalieHand(b, o, left);
         }

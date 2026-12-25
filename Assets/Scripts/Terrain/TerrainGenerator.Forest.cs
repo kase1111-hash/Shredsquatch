@@ -103,6 +103,7 @@ namespace Shredsquatch.Terrain
         private GameObject ForestDetail(ArtModel model, int layer, bool castShadows)
         {
             GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, layer, ForestShowDistance, castShadows);
+            model.Release();
             if (detail == null) return null;
 
             detail.gameObject.name = model.Name;

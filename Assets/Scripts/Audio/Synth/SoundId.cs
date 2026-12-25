@@ -156,6 +156,39 @@ namespace Shredsquatch.Audio.Synth
         RabbitThump,        // a hind foot drumming twice on the snow: it has heard the board
         RabbitDash,         // little feet scurrying off
 
+        // The small plants
+        PlantRustle,        // the board runs through one: a dry swish
+
+        // The resort's hot springs
+        SpringSplash,       // a board into knee-deep water: a slap, a sheet of water and its drops
+
+        // The end of a chase, and the slippery things
+        SasquatchMunch,     // the Sasquatch at its meal: cracks and crunches, unevenly, a few seconds
+        SecretJingle,       // two square voices and a tick of noise: something has been found
+        BananaSplat,        // a banana that has hit something: a wet slap
+        PeelSlip,           // somebody on a peel: a slide whistle going up, and a squeak
+
+        // The sleighs, heard where they are
+        SleighBells,        // four steps of a trot in bells: played end to end it runs on (SoundSynth.TrotSeconds)
+
+        // Under the ice river's ceiling
+        IcicleCrack,        // an icicle about to let go: ticks running up to a snap, up in the vault
+        IcicleShatter,      // it has hit the floor: a thump, and splinters ringing away
+
+        // The mini games on the lake and in the lodge
+        DartThrow,          // a dart leaving the hand: a short flick of air
+        DartThud,           // it sticks: a tight knock in a bristle board
+        FishBite,           // the float goes under and the little bell on the rod rings
+        ReelClick,          // one click of the reel, played in a run
+        FishSplash,         // a fish comes up through the hole, flapping
+        LineSnap,           // the line breaks: a twang that falls and whips away
+        ToastFlare,         // a marshmallow catches fire: "fwoomp"
+        PuckSlide,          // a puck let go on the long table: a hiss over sand and wood
+        PuckKnock,          // two steel pucks meet
+
+        // The snow gauntlet
+        GauntletHorn,       // it is on: a shell horn, low and then a fifth up
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,
@@ -171,8 +204,8 @@ namespace Shredsquatch.Audio.Synth
 
     /// <summary>
     /// The music loops. All are in A minor so they can be crossfaded. The day rides to Morning
-    /// (dawn), Ride (midday), Evening (dusk) and Night; Chase is for the Sasquatch. Appended
-    /// only: AudioManager keeps one source per value, in this order. Nothing saves these numbers.
+    /// (dawn), Ride (midday), Evening (dusk) and Night; Chase is for the Sasquatch, Carol for the
+    /// light show, and made only on the way there. Appended only: AudioManager keeps one source per value, in this order. Nothing saves these numbers.
     /// </summary>
     public enum MusicTrack
     {
@@ -181,6 +214,7 @@ namespace Shredsquatch.Audio.Synth
         Chase,
         Morning,
         Evening,
-        Night
+        Night,
+        Carol
     }
 }

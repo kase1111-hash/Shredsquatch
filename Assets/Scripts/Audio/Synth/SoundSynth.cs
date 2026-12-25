@@ -132,6 +132,7 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.FoxHide: return FoxHide(ref rng);
                 case SoundId.RabbitThump: return RabbitThump(ref rng);
                 case SoundId.RabbitDash: return RabbitDash(ref rng);
+                case SoundId.PlantRustle: return PlantRustle(ref rng);
 
                 case SoundId.EscapeRoar: return EscapeRoar(ref rng);
                 case SoundId.Stomp: return Stomp(ref rng);
@@ -152,6 +153,26 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.IceCrack: return IceCrack(ref rng);
                 case SoundId.IceBreak: return IceBreak(ref rng);
                 case SoundId.WaterBob: return WaterBob(ref rng);
+                case SoundId.SpringSplash: return SpringSplash(ref rng);
+
+                case SoundId.SasquatchMunch: return SasquatchMunch(ref rng);
+                case SoundId.SecretJingle: return SecretJingle(ref rng);
+                case SoundId.BananaSplat: return BananaSplat(ref rng);
+                case SoundId.PeelSlip: return PeelSlip(ref rng);
+
+                case SoundId.SleighBells: return SleighBells(ref rng);
+                case SoundId.IcicleCrack: return IcicleCrack(ref rng);
+                case SoundId.IcicleShatter: return IcicleShatter(ref rng);
+                case SoundId.DartThrow: return DartThrow(ref rng);
+                case SoundId.DartThud: return DartThud(ref rng);
+                case SoundId.FishBite: return FishBite(ref rng);
+                case SoundId.ReelClick: return ReelClick(ref rng);
+                case SoundId.FishSplash: return FishSplash(ref rng);
+                case SoundId.LineSnap: return LineSnap(ref rng);
+                case SoundId.ToastFlare: return ToastFlare(ref rng);
+                case SoundId.PuckSlide: return PuckSlide(ref rng);
+                case SoundId.PuckKnock: return PuckKnock(ref rng);
+                case SoundId.GauntletHorn: return GauntletHorn(ref rng);
 
                 case SoundId.WindLoop: return WindLoop(ref rng);
                 case SoundId.SnowLoop: return SnowLoop(ref rng);

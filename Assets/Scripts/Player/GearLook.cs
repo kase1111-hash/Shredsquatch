@@ -27,7 +27,7 @@ namespace Shredsquatch.Player
         // A face being fitted may be drawn smaller, to keep up with the finger; never this small
         private const int MinFitWidth = 16;
 
-        private const int SurfaceCount = (int)GearSurface.BikeSeat + 1;
+        private const int SurfaceCount = (int)GearSurface.Lips + 1;
 
         // What is on a face's texture, where it is not the number of a design
         private const int Nothing = -1;
@@ -74,6 +74,7 @@ namespace Shredsquatch.Player
         private static Face _base = new Face(false);
         private static Garment _jacket = new Garment(true);
         private static Garment _pants = new Garment(false);
+        private static readonly ArtTexture[] _cloths = new ArtTexture[SurfaceCount];    // of the surfaces SetCloth is for
         private static bool _plainClothes;
         private static bool _dyeFailed;
         private static bool _listening;
@@ -93,6 +94,7 @@ namespace Shredsquatch.Player
         {
             GearSettings.Changed -= Apply;
             Array.Clear(_materials, 0, _materials.Length);
+            Array.Clear(_cloths, 0, _cloths.Length);
             _top = new Face(true);
             _base = new Face(false);
             _jacket = new Garment(true);
@@ -128,8 +130,8 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Which surface a part of BoardArt, BindingArt, BootArt, HatArt or the player's clothes (RiderLayer.Clothes)
-        /// is, by its name. False for the parts that keep their own colour. Only for those models: an outfit's own gear has parts called
+        /// Which surface a part of BoardArt, BindingArt, BootArt, HatArt, GoggleArt, GloveArt, HairArt or the player's
+        /// clothes (RiderLayer.Clothes) is, by its name. False for the parts that keep their own colour. Only for those models: an outfit's own gear has parts called
         /// "Metal" and "Top" as well, which are no surface of these.
         /// </summary>
         public static bool TryGetSurface(string partName, out GearSurface surface)
@@ -155,8 +157,25 @@ namespace Shredsquatch.Player
                 case SnowBikeArt.SkiPart: surface = GearSurface.BikeSkis; return true;
                 case SnowBikeArt.SeatPart: surface = GearSurface.BikeSeat; return true;
                 case SnowBikeArt.MetalPart: surface = GearSurface.Metal; return true;
+                case GoggleArt.FramePart: surface = GearSurface.GoggleFrame; return true;
+                case GoggleArt.LensPart: surface = GearSurface.GoggleLens; return true;
+                case GloveArt.GlovePart: surface = GearSurface.Glove; return true;
+                case GloveArt.CuffPart: surface = GearSurface.GloveTrim; return true;
+                case HairArt.HairPart: surface = GearSurface.Hair; return true;
+                case HairArt.TiePart: surface = GearSurface.HatTrim; return true;
+                case GloveArt.SkinPart: surface = GearSurface.Skin; return true;    // only who takes these gloves takes a skin tone
                 default: surface = GearSurface.Metal; return false;
             }
+        }
+
+        /// <summary>
+        /// The same for the face of an outfit that takes the player's skin tone (RiderOutfitArt.TakesSkin), and
+        /// for no other: a costume's face has parts of these names in a colour of its own.
+        /// </summary>
+        public static bool TryGetFaceSurface(string partName, out GearSurface surface)
+        {
+            surface = partName == RiderGearArt.LipsPart ? GearSurface.Lips : GearSurface.Skin;
+            return partName == RiderGearArt.LipsPart || partName == RiderGearArt.SkinPart;
         }
 
         /// <summary>
@@ -181,6 +200,20 @@ namespace Shredsquatch.Player
             _outfitBoots = color;
             if (_materials[(int)GearSurface.Boots] != null) Update(GearSurface.Boots);
             if (_materials[(int)GearSurface.BootTrim] != null) Update(GearSurface.BootTrim);
+        }
+
+        /// <summary>
+        /// What the goggles, the gloves or the hair now worn are made of: one style is knit, another leather. A
+        /// surface whose cloth is always the same is not for this, and is left as it is.
+        /// </summary>
+        public static void SetCloth(GearSurface surface, ArtTexture cloth)
+        {
+            int i = (int)surface;
+            if (surface < GearSurface.GoggleFrame || i >= SurfaceCount || _cloths[i] == cloth) return;
+            _cloths[i] = cloth;
+            if (_materials[i] == null) return;
+            ArtMeshFactory.SetTexture(_materials[i], ArtTextureCache.Get(cloth));
+            Update(surface);
         }
 
         /// <summary>
@@ -219,6 +252,13 @@ namespace Shredsquatch.Player
                 case GearSurface.BikeFrame: smoothness = 0.55f; break;
                 case GearSurface.BikeSkis: smoothness = 0.45f; break;
                 case GearSurface.BikeSeat: smoothness = 0.3f; break;
+                case GearSurface.GoggleFrame: smoothness = 0.35f; break;
+                case GearSurface.GoggleLens: smoothness = 0.9f; metallic = 0.3f; break;
+                case GearSurface.Glove:
+                case GearSurface.GloveTrim: smoothness = 0.2f; break;
+                case GearSurface.Hair: smoothness = 0.3f; break;
+                case GearSurface.Skin: smoothness = 0.25f; break;
+                case GearSurface.Lips: smoothness = 0.2f; break;
                 default: smoothness = 0.1f; break;
             }
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
@@ -243,7 +283,7 @@ namespace Shredsquatch.Player
                 case GearSurface.Jacket: return ArtTexture.Knit;
                 case GearSurface.JacketTrim: return ArtTexture.Rib;
                 case GearSurface.Pants: return ArtTexture.Weave;
-                default: return ArtTexture.None;
+                default: return _cloths[(int)surface];
             }
         }
 
@@ -273,6 +313,16 @@ namespace Shredsquatch.Player
                 case GearSurface.BikeFrame: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.BikeFrame))); return;
                 case GearSurface.BikeSkis: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.BikeSkis))); return;
                 case GearSurface.BikeSeat: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.BikeSeat))); return;
+                case GearSurface.GoggleFrame: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.GoggleFrame))); return;
+                case GearSurface.GoggleLens: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.GoggleLens))); return;
+                case GearSurface.Glove: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Glove))); return;
+                case GearSurface.GloveTrim: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.GloveTrim))); return;
+                case GearSurface.Hair: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Hair))); return;
+                case GearSurface.Skin: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Skin))); return;
+                case GearSurface.Lips:
+                    CosmeticColor lips = Gear.LipsOf(CosmeticColor.FromHex(GearSettings.GetColor(GearSlot.Skin)));
+                    SetColor(surface, new Color(lips.R, lips.G, lips.B));
+                    return;
             }
         }
 
@@ -377,7 +427,7 @@ namespace Shredsquatch.Player
         /// <summary>
         /// The player's own picture for a face: FaceWidth x FaceHeight pixels of R, G, B, A, the bottom row
         /// (the tail) first, laid out as BoardArt says. Kept, not copied. It shows while the setting is
-        /// Picture; until there is one, that setting shows ALIBI.
+        /// Picture; until there is one, that setting shows the default design.
         /// </summary>
         public static void SetPicture(bool top, byte[] rgba)
         {
@@ -468,7 +518,7 @@ namespace Shredsquatch.Player
         private static Texture2D Drawn(Face face)
         {
             int design = Chosen(face);
-            if (IsPicture(design) && face.Picture == null) design = (int)BoardTop.Alibi;
+            if (IsPicture(design) && face.Picture == null) design = face.Top ? (int)Gear.DefaultTop : (int)Gear.DefaultBase;
             if (face.Drawn == design && face.Texture != null) return face.Texture;
             if (_paintFailed) return face.Texture;
 

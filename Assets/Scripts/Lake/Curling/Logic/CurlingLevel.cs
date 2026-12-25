@@ -36,12 +36,18 @@ namespace Shredsquatch.Lake.Curling
             FillSeconds = 1.3f, LineShown = 0.18f, StopShown = false, StartAim = 0.05f, KeeperAim = 0.014f, KeeperSpeed = 0.022f
         };
 
+        public static readonly CurlingLevel Extreme = new CurlingLevel
+        {
+            FillSeconds = 1.05f, LineShown = 0.08f, StopShown = false, StartAim = 0.06f, KeeperAim = 0.01f, KeeperSpeed = 0.016f
+        };
+
         public static CurlingLevel For(Difficulty difficulty)
         {
             switch (difficulty)
             {
                 case Difficulty.Easy: return Easy;
                 case Difficulty.Hard: return Hard;
+                case Difficulty.Extreme: return Extreme;
                 default: return Normal;
             }
         }

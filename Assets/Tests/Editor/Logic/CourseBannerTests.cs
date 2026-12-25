@@ -16,12 +16,12 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class CourseBannerTests
     {
-        private const double SweepTo = 43900;
+        private const double SweepTo = CourseMap.HighCountryZ + 3 * CourseMap.CycleLength - 20;
 
         private static readonly CourseSection[] Announced =
         {
-            CourseSection.Town, CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir, CourseSection.TreeLine,
-            CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
+            CourseSection.Town, CourseSection.LightShow, CourseSection.Boulders, CourseSection.IceRiver, CourseSection.Lake, CourseSection.Couloir, CourseSection.TreeLine,
+            CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Resort, CourseSection.Moguls
         };
 
         // The first whole metre of a section where it is a quarter there
@@ -52,8 +52,8 @@ namespace Shredsquatch.Tests.Editor
                 last = key;
             }
 
-            // Three whole cycles before 43.9 km, a banner for each of their nine announced sections, at its first due metre
-            Assert.AreEqual(27, shown.Count);
+            // Three whole cycles, a banner for each of their eleven announced sections, at its first due metre
+            Assert.AreEqual(3 * Announced.Length, shown.Count);
             for (int cycle = 0; cycle < 3; cycle++)
             {
                 foreach (CourseSection section in Announced)
@@ -88,7 +88,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(announced ? CourseBanner.Key(span.Section, span.Cycle) : -1, key, $"z {z}");
                 if (expected) due++;
             }
-            Assert.Greater(due, 27 * 300);
+            Assert.Greater(due, 3 * Announced.Length * 300);
         }
 
         [Test]

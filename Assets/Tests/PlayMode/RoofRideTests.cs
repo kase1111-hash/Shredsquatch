@@ -409,7 +409,8 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // The line built on level snow round (x, z), with the rider waiting high above that place
-        private IEnumerator Lift(LiftLine line, float x, float z)
+        // (all of it, or until the station of that name stands)
+        private IEnumerator Lift(LiftLine line, float x, float z, string station = null)
         {
             Snow(0f);
             _made[_made.Count - 1].transform.position = new Vector3(x, 0f, z);
@@ -422,8 +423,10 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 Put(new Vector3(x, 60f, z), 0f);
                 yield return null;
-                if (director.TryGetBuiltLine(line, seats) && seats.Count == line.SupportZ.Count) break;
+                if (!director.TryGetBuiltLine(line, seats)) continue;
+                if (seats.Count == line.SupportZ.Count || (station != null && director.RootOf(line).Find(station) != null)) break;
             }
+            if (station != null) Assert.IsNotNull(director.RootOf(line).Find(station), station + " stands");
             Assert.GreaterOrEqual(seats.Count, 2, "the line is built");
         }
 
@@ -452,6 +455,49 @@ namespace Shredsquatch.Tests.PlayMode
             DropOn(top.position, kmh);
             yield return RideOff(roof + " at " + kmh, 10f, new float[1]);
             Assert.AreEqual(roof, _landedOn.name);
+        }
+
+        [UnityTest]
+        public IEnumerator RidingBetweenAStationsLegs_NothingIsInTheWay(
+            [Values(false, true)] bool gondola, [Values("TopTerminal", "BottomTerminal")] string station, [Values(40f, 90f)] float kmh)
+        {
+            LiftLine line = Line(gondola);
+            float x = (float)line.X, z = (float)(station == "TopTerminal" ? line.TopZ : line.BottomZ);
+            yield return Lift(line, x, z, station);
+            int grazes = 0;
+            _crash.OnGraze += () => grazes++;
+
+            Put(new Vector3(x, 0.1f, z - 12f), kmh);
+            string way = "";
+            bool through = false;
+            for (int i = 0; i < 180 && !through; i++)
+            {
+                yield return null;
+                Vector3 at = _rider.transform.position;
+                if (i % 6 == 0) way += $" ({at.x - x:F2}, {at.y:F2}, {at.z - z:F1})";
+                Assert.IsFalse(_crash.IsDown, "a wipeout, x, y, z:" + way);
+                through = at.z > z + LiftArt.LegZ(line.Kind) + 2f;
+            }
+            Assert.IsTrue(through, "stopped on the way, x, y, z:" + way);
+            Assert.AreEqual(0, grazes, "nothing was touched");
+            Assert.AreEqual(x, _rider.transform.position.x, 0.3f, "nor turned aside");
+            Assert.Greater(_physics.CurrentSpeedKmh, 0.8f * kmh, "and the speed kept, but for the drift back to cruising");
+        }
+
+        [UnityTest]
+        public IEnumerator RidingStraightIntoAStationsLeg_IsStillAWipeout([Values(false, true)] bool gondola)
+        {
+            LiftLine line = Line(gondola);
+            float x = (float)line.X, z = (float)line.TopZ;
+            yield return Lift(line, x, z, "TopTerminal");
+            Put(new Vector3(x + LiftArt.LegX(line.Kind), 0.1f, z - 12f), 90f);
+            bool down = false;
+            for (int i = 0; i < 90 && !down; i++)
+            {
+                yield return null;
+                down = _crash.IsDown;
+            }
+            Assert.IsTrue(down, "went on to " + _rider.transform.position);
         }
 
         [UnityTest]

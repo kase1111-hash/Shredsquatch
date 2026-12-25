@@ -88,6 +88,7 @@ namespace Shredsquatch.Terrain
         private void Start()
         {
             EnsureInitialized();
+            RideLevels.Meet(this);
 
             // Register with error recovery system
             if (ErrorRecoveryManager.Instance != null)
@@ -174,7 +175,9 @@ namespace Shredsquatch.Terrain
 
         private void Update()
         {
-            if (GameManager.Instance?.CurrentState == GameState.Playing)
+            // The closing film rides it too, with the player's rider going along unseen
+            GameState? state = GameManager.Instance?.CurrentState;
+            if (state == GameState.Playing || state == GameState.Film)
             {
                 UpdateChunks();
                 Fences_Continue();
@@ -189,12 +192,18 @@ namespace Shredsquatch.Terrain
                     Ws0_ContinueTown();
                     Sections_Continue();
                     RailLines_Continue();
+                    BigRides_Continue();
+                    SnowTunnels_Continue();
+                    GreatRocks_Continue();
                     Crags_Continue();
                     AFrames_Continue();
                     Belts_Continue();
                 }
             }
         }
+
+        /// <summary>Everything within reach of the rider is made (as of the last Update).</summary>
+        public bool IsSettled => _chunksToGenerate.Count == 0;
 
         private void UpdateChunks()
         {
@@ -354,6 +363,8 @@ namespace Shredsquatch.Terrain
                 if (_groundDetail) AddGroundDetail(chunk, coord);
                 AddForest(chunk, coord);
                 AddGroundItems(chunk, coord);
+                AddPlants(chunk, coord);
+                Fog_AddChunk(chunk, coord);
                 AddCourseDressing(chunk, coord);
                 AddRunLining(chunk, coord);
                 AddGlacierDetail(chunk, coord);
@@ -366,6 +377,9 @@ namespace Shredsquatch.Terrain
                 // The boulder field, the cliffs, the trick park and the Alpine Lodge
                 Sections_Add(chunk, coord);
                 RailLines_AddChunk(chunk, coord);
+                BigRides_AddChunk(chunk, coord);
+                SnowTunnels_AddChunk(chunk, coord);
+                GreatRocks_AddChunk(chunk, coord);
                 Crags_AddChunk(chunk, coord);
                 AFrames_AddChunk(chunk, coord);
                 Belts_AddChunk(chunk, coord);
@@ -601,8 +615,8 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// The coins of the course's trails that stand in this chunk (TerrainFeatures.CoinTrailsInRect):
         /// down the middle of the couloir's gully floors, along the tree line's tunnels and across the frozen
-        /// lake, CoinLift over the snow as drawn, each kept off reserved ground (all but the lake's, which is
-        /// all reserved and lays its own) and noted as a coin spot. Hash placed,
+        /// lake, the light show and the resort, CoinLift over the snow as drawn, each kept off reserved ground (all but those
+        /// a section's own layout laid, TerrainFeatures.LaysOwnCoins) and noted as a coin spot. Hash placed,
         /// after every draw from the seeded stream, so nothing else moves.
         /// </summary>
         private void SpawnCoinTrails(TerrainChunk chunk, Vector2Int coord)
@@ -622,7 +636,7 @@ namespace Shredsquatch.Terrain
                 {
                     float x = (float)(_trailCoins[i].X - originX);
                     float z = (float)(_trailCoins[i].Z - originZ);
-                    if (CourseMap.SectionAt(_trailCoins[i].Z) == CourseSection.Lake ? !LakeLayout.On(_features) : IsReserved(chunk, x, z)) continue;
+                    if (TerrainFeatures.LaysOwnCoins(CourseMap.SectionAt(_trailCoins[i].Z)) ? !LakeLayout.On(_features) : IsReserved(chunk, x, z)) continue;
 
                     var localPos = new Vector3(x, chunk.SampleSurfaceHeight(x, z) + Constants.Powerup.CoinLift, z);
                     chunk.SpawnObject(_coinPrefab, localPos, Quaternion.identity, Vector3.one);
@@ -656,6 +670,7 @@ namespace Shredsquatch.Terrain
                 // Nothing in the scatter is tall enough for a shadow that reads: they only shimmer
                 GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, chunk.gameObject.layer,
                     GroundDetail.DefaultShowDistance, castShadows: false);
+                model.Release();
                 if (detail != null) chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
             }
             catch (System.Exception ex)
@@ -1042,9 +1057,13 @@ namespace Shredsquatch.Terrain
                 Sections_Forget(chunk);
                 RailLines_ForgetChunk(chunk);
                 Fences_ForgetChunk(chunk);
+                BigRides_ForgetChunk(chunk);
+                SnowTunnels_ForgetChunk(chunk);
+                GreatRocks_ForgetChunk(chunk);
                 Crags_ForgetChunk(chunk);
                 AFrames_ForgetChunk(chunk);
                 Belts_ForgetChunk(chunk);
+                Fog_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);
                 _chunks.Remove(coord);

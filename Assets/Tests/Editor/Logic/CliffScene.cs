@@ -46,12 +46,14 @@ namespace Shredsquatch.Tests.Editor
             return found;
         }
 
-        /// <summary>The first drop of this height, of any seed.</summary>
+        /// <summary>The first drop of this height, of any seed. Those the canyons and mine shafts would have left out count too: it is the shape that is looked at.</summary>
         public static CliffScene WithDrop(double height, out DropFeature drop)
         {
             for (int seed = 1; seed < 60; seed++)
             {
                 var scene = new CliffScene(seed);
+                scene.Settings.BigRides = false;
+                scene.Settings.SnowTunnels = false;
                 foreach (DropFeature d in scene.Drops())
                 {
                     if (Math.Abs(d.Height - height) > 1e-6) continue;

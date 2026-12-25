@@ -878,7 +878,8 @@ namespace Shredsquatch.Terrain
         /// few metres past the chunk's edges, where wood and spans reach over them); cover and
         /// blocked are as for Plan. Fences go in first, then the wood, then the outcrops, each
         /// item only while the chunk stays within MaxTriangles. Every part keeps one colour, so
-        /// the two models have at most MaxParts parts between them.
+        /// the two models have at most MaxParts parts between them. The caller releases both once they are
+        /// meshes.
         /// </summary>
         public static ChunkModels Build(int seed, TerrainFeatureSettings s, int chunkX, int chunkZ, float chunkSize,
             Func<double, double, double> height, Func<double, double, double> cover, Func<double, double, bool> blocked)
@@ -1171,7 +1172,7 @@ namespace Shredsquatch.Terrain
                     if (parts[i].Name == like.Name) return i;
                 }
 
-                parts.Add(like.CopyFinish());
+                parts.Add(like.CopyFinish().Borrow());
                 _room.Add(0);
                 return parts.Count - 1;
             }
@@ -1198,8 +1199,8 @@ namespace Shredsquatch.Terrain
                 {
                     ArtPart part = _model.Parts[i];
                     if (part.Vertices.Count > 0) continue;
-                    part.Vertices.Capacity = _room[i];
-                    part.Normals.Capacity = _room[i];
+                    if (part.Vertices.Capacity < _room[i]) part.Vertices.Capacity = _room[i];
+                    if (part.Normals.Capacity < _room[i]) part.Normals.Capacity = _room[i];
                 }
             }
 
@@ -1254,7 +1255,12 @@ namespace Shredsquatch.Terrain
             /// <summary>Once everything is copied: takes out the parts nothing went into, and rounds the soft ones.</summary>
             public void Finish()
             {
-                _model.Parts.RemoveAll(part => part.Vertices.Count == 0);
+                for (int i = _model.Parts.Count - 1; i >= 0; i--)
+                {
+                    if (_model.Parts[i].Vertices.Count > 0) continue;
+                    _model.Parts[i].Release();
+                    _model.Parts.RemoveAt(i);
+                }
                 for (int i = 0; i < _model.Parts.Count; i++)
                 {
                     ArtPart part = _model.Parts[i];

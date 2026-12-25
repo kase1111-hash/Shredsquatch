@@ -78,6 +78,7 @@ namespace Shredsquatch.Wildlife
         // Its pose and its marks
         private float _slide;
         private bool _sliding;
+        private float _skid = -1f;      // seconds since it slipped, below 0 for not at all
         private int _stroke = -1;
         private float _fade;
 
@@ -149,12 +150,27 @@ namespace Shredsquatch.Wildlife
                 return true;
             }
 
-            if (_chase.TryStumble())
-            {
-                Vector3 chest = transform.position + transform.forward * (0.4f * _size.Length) + Vector3.up * 0.3f;
-                _director.Puff(chest, _velocity * 0.5f + Vector3.up, 12, 2.6f, 0.1f, _groundY);
-                _director.Tell(new WildlifeNews(WildlifeMoment.BearStumbled, transform.position, transform));
-            }
+            Trip();
+            return true;
+        }
+
+        /// <summary>
+        /// Something slippery under its paws: it goes round once and trips, as after a throw. False when it cannot trip
+        /// now (BearChase.TryStumble).
+        /// </summary>
+        internal bool Slip()
+        {
+            if (!_inUse || _director == null || !Trip()) return false;
+            _skid = 0f;
+            return true;
+        }
+
+        private bool Trip()
+        {
+            if (!_chase.TryStumble()) return false;
+            Vector3 chest = transform.position + transform.forward * (0.4f * _size.Length) + Vector3.up * 0.3f;
+            _director.Puff(chest, _velocity * 0.5f + Vector3.up, 12, 2.6f, 0.1f, _groundY);
+            _director.Tell(new WildlifeNews(WildlifeMoment.BearStumbled, transform.position, transform));
             return true;
         }
 
@@ -206,6 +222,7 @@ namespace Shredsquatch.Wildlife
             _airTime = 0f;
             _slide = 0f;
             _sliding = false;
+            _skid = -1f;
             _fade = 0f;
             CloseStroke();
 
@@ -265,6 +282,7 @@ namespace Shredsquatch.Wildlife
             _time += dt;
             See();
 
+            if (_skid >= 0f && (_skid += dt) >= SlipRules.AnimalSeconds) _skid = -1f;
             BearState before = _chase.State;
             BearEnd end = _chase.Step(dt, _view);
             if (before == BearState.Waiting && _chase.State == BearState.Startled) Appeared();
@@ -286,6 +304,7 @@ namespace Shredsquatch.Wildlife
 
             _time += dt;
             See();
+            _skid = -1f;
             if (_chase.Stop(BearEnd.RunOver)) Leave(_director.RiderPosition.x);
             if (_chase.State != BearState.Waiting) _chase.Step(dt, _view);
 
@@ -590,7 +609,8 @@ namespace Shredsquatch.Wildlife
             }
 
             if (forward.sqrMagnitude < 1e-6f) forward = flat;
-            return Quaternion.LookRotation(forward, up);
+            Quaternion facing = Quaternion.LookRotation(forward, up);
+            return _skid >= 0f ? facing * Quaternion.Euler(0f, SlipRules.Skid(_skid, SlipRules.AnimalSeconds, 1, 1), 0f) : facing;
         }
 
         private Vector3 Ground()

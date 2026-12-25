@@ -10,6 +10,7 @@ namespace Shredsquatch.Npc
     /// from the tip to the grip, with the grip at the bone's origin. A snowmobile is all on the
     /// Board bone (+Y up, +Z ahead, the snow at its origin); its rider has no poles, so their
     /// bones carry what moves on it: PoleL the flag, PoleR the turning beacon, each from its own foot up +Y.
+    /// A sled, a tube and a toboggan are on the Board bone the same way, the toboggan's front passenger with it.
     /// </summary>
     public enum NpcBone
     {
@@ -110,10 +111,55 @@ namespace Shredsquatch.Npc
         /// <summary>It rests on the snow by its track and its skis, this far behind and ahead of its middle.</summary>
         public const float SledReach = 0.95f;
 
+        // The sledders' sleds, from the snow under their middles
+
+        /// <summary>The wooden sled: its runners' middles, how far they lie flat either way, its seat and where its rider's pelvis is over it.</summary>
+        public const float SledRunnerX = 0.21f;
+        public const float SledRunnerReach = 0.46f;
+        public const float SledDeck = 0.20f;
+        public const float SledDeckZ = -0.20f;
+
+        /// <summary>Its front bar, where the boots push, and where the rope's two ends are held.</summary>
+        public const float SledBarX = 0.17f;
+        public const float SledBarY = 0.27f;
+        public const float SledBarZ = 0.47f;
+        public const float SledRopeX = 0.12f;
+        public const float SledRopeY = 0.56f;
+        public const float SledRopeZ = 0.16f;
+
+        /// <summary>The tube: the middle of its ring from its own, the ring's thickness (radii), and how far out it lies on the snow.</summary>
+        public const float TubeRing = 0.40f;
+        public const float TubeThick = 0.17f;
+        public const float TubeRest = 0.40f;
+
+        /// <summary>The tube's handles, one each side on top of the ring.</summary>
+        public const float TubeHandleX = 0.42f;
+        public const float TubeHandleY = 0.35f;
+        public const float TubeHandleZ = 0.04f;
+
+        /// <summary>The toboggan: half its width, how far it lies flat either way, and its boards' top.</summary>
+        public const float TobogganHalfWidth = 0.24f;
+        public const float TobogganReach = 0.80f;
+        public const float TobogganDeck = 0.06f;
+
+        /// <summary>Where the one at the back sits on it, the child's seat in front, and the rope's two hand holds, one each side of the child.</summary>
+        public const float TobogganSeatZ = -0.52f;
+        public const float TobogganChildZ = 0.02f;
+        public const float TobogganRopeX = 0.25f;
+        public const float TobogganRopeY = 0.46f;
+        public const float TobogganRopeZ = -0.10f;
+
         /// <summary>How far ahead of and behind the middle a style's gear rests on the snow.</summary>
         public static float RestReach(NpcStyle style)
         {
-            return style == NpcStyle.Snowmobile ? SledReach : GearReach;
+            switch (style)
+            {
+                case NpcStyle.Snowmobile: return SledReach;
+                case NpcStyle.Sled: return SledRunnerReach;
+                case NpcStyle.Tube: return TubeRest;
+                case NpcStyle.Toboggan: return TobogganReach;
+                default: return GearReach;
+            }
         }
 
         /// <summary>

@@ -286,12 +286,14 @@ namespace Shredsquatch.Terrain
             return 1 - TerrainFeatures.Smooth(RunLayout.HalfWidth - GroomedInside, RunLayout.HalfWidth + GroomedOutside, distance);
         }
 
-        /// <summary>How groomed the snow at world (x, z) is, 0 to 1: packed on an open, fenced or lit run, along a town's streets and between the trick park's fences.</summary>
+        /// <summary>How groomed the snow at world (x, z) is, 0 to 1: packed on an open, fenced or lit run, along a town's or the resort's streets, down the light show's drives and between the trick park's fences.</summary>
         public static double Groomed(int seed, TerrainFeatureSettings s, double x, double z)
         {
             double groomed = TrackRow.At(seed, s, RunLayout.TrackOf(x), z).GroomedAt(x);
             CourseSection section = CourseMap.SectionAt(z);
             if (section == CourseSection.TrickPark) groomed = Math.Max(groomed, TrickParkLayout.Packed(x, z));
+            if (section == CourseSection.LightShow) groomed = Math.Max(groomed, LightShowLayout.Packed(seed, x, z));
+            if (section == CourseSection.Resort) groomed = Math.Max(groomed, ResortLayout.Packed(seed, x, z));
             return section == CourseSection.Town ? Math.Max(groomed, TownLayout.Packed(seed, x, z)) : groomed;
         }
 
@@ -371,6 +373,9 @@ namespace Shredsquatch.Terrain
                 bool couloir = section == CourseSection.Couloir;
                 bool town = section == CourseSection.Town;
                 bool park = section == CourseSection.TrickPark;
+                bool show = section == CourseSection.LightShow;
+                bool resort = section == CourseSection.Resort;
+                bool river = section == CourseSection.IceRiver;
                 bool treeless = iced || CourseMap.HasFlag(section, SectionFlags.Treeless);
                 for (int t = 0; t < tracks.Length; t++)
                 {
@@ -414,6 +419,13 @@ namespace Shredsquatch.Terrain
                         laplacian = 0;
                     }
 
+                    // The river's banks and bed are snow all through, and the bed under the ice lies in its shade
+                    if (river)
+                    {
+                        slope = 0;
+                        laplacian = 0;
+                    }
+
                     // Wherever trees may stand (TerrainGenerator.IsTreeCleared: not on or beside a run,
                     // nor where there is any ice, nor in the course's treeless sections)
                     // the groves' share of the forest floor and the thickets' floor and litter
@@ -439,6 +451,7 @@ namespace Shredsquatch.Terrain
                         }
                     }
                     forest = Math.Max(forest, bandCover * run.BandAt(wx));
+                    if (river) forest = Math.Max(forest, IceRiverLayout.BedShade(seed, s, wx, wz));
 
                     // Broken rock shows through the snow round the foot of the couloir's faces, as the litter does
                     if (couloir) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));
@@ -448,9 +461,11 @@ namespace Shredsquatch.Terrain
                     double groomed = run.GroomedAt(wx);
                     if (town) groomed = Math.Max(groomed, TownLayout.Packed(seed, wx, wz));
                     if (park) groomed = Math.Max(groomed, TrickParkLayout.Packed(wx, wz));
+                    if (show) groomed = Math.Max(groomed, LightShowLayout.Packed(seed, wx, wz));
+                    if (resort) groomed = Math.Max(groomed, ResortLayout.Packed(seed, wx, wz));
 
-                    // A town's streets are packed by its traffic, and ice takes no comb
-                    double combed = town ? 0 : groomed * (1 - ice);
+                    // A town's and the resort's streets are packed by their traffic, and ice takes no comb
+                    double combed = town || resort ? 0 : groomed * (1 - ice);
                     uv[2 * i] = Combed(U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift)), combed);
                     uv[2 * i + 1] = V(Tone(forest, laplacian, groomed));
                 }

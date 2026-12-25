@@ -74,6 +74,73 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ASlopingBox_LeansWithItsRoof_AndTheNextOneTakesOverWithoutAStep([Values(0f, 0.1f, 0.42f, 0.45f)] float grade)
+        {
+            // Boxes 32 m long, each at its own height on the slope: at the join they agree, however far past it one is asked
+            const float length = 32f;
+            for (float past = -6f; past <= 6f; past += 1.5f)
+            {
+                float before = RoofLine.At(7f, grade, 0f, length * 0.5f + past);
+                float after = RoofLine.At(7f - grade * length, grade, 0f, -length * 0.5f + past);
+                Assert.That(after, Is.EqualTo(before).Within(1e-3f));
+            }
+
+            // The floor is in the box from end to end, and what is on the tunnel's back is not
+            for (float z = -length * 0.5f; z <= length * 0.5f; z += 1f)
+            {
+                float floor = -3.5f - grade * z;
+                Assert.That(RoofLine.Holds(0f, floor + 0.9f, z, 9f, 4.5f, length * 0.5f, grade), Is.True);
+                Assert.That(RoofLine.Holds(0f, floor + 9.2f, z, 9f, 4.5f, length * 0.5f, grade), Is.False);
+            }
+            Assert.That(RoofLine.Holds(9.1f, 0f, 0f, 9f, 4.5f, 16f, grade), Is.False);
+            Assert.That(RoofLine.Holds(0f, 0f, 16.1f, 9f, 60f, 16f, grade), Is.False);
+        }
+
+        [Test]
+        public void TheWayToABox_IsMeasuredAlongTheRidersOwn()
+        {
+            Assert.That(RoofLine.Ahead(0f, -20f, 0f, 2f, 5f, 10f), Is.EqualTo(10f).Within(1e-3f));
+            Assert.That(RoofLine.Ahead(1f, 2f, 0f, 1f, 5f, 10f), Is.EqualTo(0f), "in it");
+            Assert.That(RoofLine.Ahead(0f, -20f, 0f, -1f, 5f, 10f), Is.EqualTo(float.PositiveInfinity), "behind the rider");
+            Assert.That(RoofLine.Ahead(9f, -20f, 0f, 1f, 5f, 10f), Is.EqualTo(float.PositiveInfinity), "beside the way");
+            Assert.That(RoofLine.Ahead(-15f, -20f, 1f, 1f, 5f, 10f), Is.EqualTo(10f * (float)Math.Sqrt(2)).Within(1e-3f));
+            Assert.That(RoofLine.Ahead(9f, 0f, 0f, 0f, 5f, 10f), Is.EqualTo(float.PositiveInfinity), "no way at all");
+        }
+
+        [Test]
+        public void TheLens_ComesDownAheadOfARoof_NeverAboveIt_AndRisesGentlyAfterIt()
+        {
+            var view = new IndoorView();
+            const float want = 5f, roof = 3f, step = 0.5f;      // 30 m/s
+            float last = view.Duck(want, float.PositiveInfinity, true, Dt);
+            Assert.That(last, Is.EqualTo(want), "the open sky takes nothing");
+
+            for (float to = 20f; to > 0f; to -= step)
+            {
+                float ceiling = to <= IndoorView.MouthAhead ? roof + IndoorView.MouthSlack * to : float.PositiveInfinity;
+                float y = view.Duck(want, ceiling, false, Dt);
+                Assert.That(last - y, Is.LessThan(0.3f), "no pop on the way in, " + to + " m before it");
+                last = y;
+            }
+            for (int i = 0; i < 30; i++)
+            {
+                last = view.Duck(want, roof, false, Dt);
+                Assert.That(last, Is.LessThanOrEqualTo(roof - IndoorView.UnderRoof + 1e-4f));
+            }
+            int frames = 0;
+            while (last < want - 1e-3f && frames++ < 600)
+            {
+                float y = view.Duck(want, float.PositiveInfinity, false, Dt);
+                Assert.That(y - last, Is.InRange(0f, IndoorView.RiseSpeed * Dt + 1e-4f));
+                last = y;
+            }
+            Assert.That(frames * Dt, Is.LessThan(1f), "and it is up again soon");
+
+            view.Duck(want, roof, false, Dt);
+            Assert.That(view.Duck(want, float.PositiveInfinity, true, Dt), Is.EqualTo(want), "a cut view starts where it is");
+        }
+
+        [Test]
         public void ARiderHeldUp_ForFourSeconds_IsRescuedOnce()
         {
             var rescue = new IndoorRescue();

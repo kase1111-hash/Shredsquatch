@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 using Shredsquatch.Player;
+using Shredsquatch.Audio;
 using Shredsquatch.Procedural;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Tricks;
@@ -401,6 +402,36 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Wipeout_ASlip_SitsDown_GoesRoundFlat_AndStandsUp([Values(false, true)] bool hastened)
+        {
+            Run(_rider, Riding, 1f);
+            TumblePlan plan = WipeoutRules.PlanSlip(60f, 1);
+            if (hastened) plan = WipeoutRules.Hasten(plan, WipeoutRules.HastenedShare);
+
+            float turned = 0f, facing = 0f, lowest = float.MaxValue;
+            bool begun = false;
+            Wipeout(_rider, plan, 15f, 0.5f, (p, phase, u) =>
+            {
+                if (phase != WipeoutPhase.Tumble) return;
+                Vector3 across = p.RigRotation * Vector3.right;
+                float yaw = Mathf.Atan2(across.x, across.z) * Mathf.Rad2Deg;
+                if (begun) turned += Mathf.DeltaAngle(facing, yaw);
+                facing = yaw;
+                begun = true;
+
+                if (u < 0.6f) return;
+                float seat = OverSlope(p, p.Pelvis, 15f);
+                lowest = Mathf.Min(lowest, seat);
+                Assert.Less(seat, 0.45f, "on the seat");
+                Assert.Greater(seat, 0f, "and not in the snow");
+                Assert.Greater(OverSlope(p, p.Head, 15f), seat + 0.25f, "sitting up, not lying");
+            });
+            Assert.AreEqual(720f, Mathf.Abs(turned), 60f, "round twice");
+            Assert.Less(lowest, 0.35f);
+            Assert.Greater(ToRoot(_rider.Pose, _rider.Pose.Head).y, 1.2f, "standing on the board again");
+        }
+
+        [Test]
         public void Wipeout_LimbsMoveDuringTheTumble()
         {
             Run(_rider, Riding, 1f);
@@ -652,6 +683,77 @@ namespace Shredsquatch.Tests.Editor
             float reach = 0f;
             for (int frame = 0; frame < 45; frame++) reach = Mathf.Max(reach, gait.Step(0f, false, Dt).HandRight.z);
             Assert.Greater(reach, 1.2f, "arms should reach out for the rider");
+        }
+
+        [Test]
+        public void SasquatchGait_EatsAfterACatch_InTimeWithTheSound_AndThenStandsStill()
+        {
+            var gait = new SasquatchGait();
+            float standing = gait.Step(0f, false, Dt).Pelvis.y;
+            gait.Munch();
+
+            float reach = 0f, highest = 0f, time = 0f;
+            SasquatchPose pose = gait.Pose;
+            while (time < CatchMeal.StartsAt)
+            {
+                pose = gait.Step(0f, false, Dt);
+                time += Dt;
+                reach = Mathf.Max(reach, pose.HandRight.z);
+                highest = Mathf.Max(highest, pose.HandRight.y);
+            }
+            Assert.Greater(reach, 1.2f, "it lunges first");
+
+            // Down on its haunches, both feet on the snow and both hands at its mouth, for every bite
+            for (int bite = 0; bite < CatchMeal.BiteCount; bite++)
+            {
+                float up = 0f, open = 0f;
+                while (time < CatchMeal.StartsAt + CatchMeal.Bite(bite).At)
+                {
+                    pose = gait.Step(0f, false, Dt);
+                    time += Dt;
+                    up = Mathf.Max(up, pose.Head.y);
+                    open = Mathf.Max(open, pose.Jaw);
+                    highest = Mathf.Max(highest, pose.HandRight.y);
+                }
+
+                Vector3 mouth = pose.Head + pose.HeadRotation * new Vector3(0f, -0.15f, 0.38f);
+                Assert.Less(Vector3.Distance(mouth, (pose.HandLeft + pose.HandRight) * 0.5f), 0.4f, "food to the mouth, bite " + bite);
+                Assert.Less(pose.Pelvis.y, standing - 0.5f, "sitting to it");
+                Assert.AreEqual(SasquatchGait.AnkleHeight, pose.FootLeft.y, 0.01f);
+                Assert.AreEqual(SasquatchGait.AnkleHeight, pose.FootRight.y, 0.01f);
+                Assert.Less(pose.Jaw, 0.4f, "shut on it");
+                if (bite > 0) Assert.Greater(open, 0.6f, "the mouth opens for bite " + bite);
+                if (bite > 0) Assert.Less(pose.Head.y, up - 0.02f, "the head goes down with bite " + bite);
+            }
+
+            while (time < CatchMeal.StingAt + 1f)
+            {
+                pose = gait.Step(0f, false, Dt);
+                time += Dt;
+                highest = Mathf.Max(highest, pose.HandRight.y);
+            }
+            Assert.AreEqual(standing, pose.Pelvis.y, 0.05f, "on its feet again");
+            Assert.AreEqual(0f, pose.Jaw, 0.001f, "mouth shut");
+            Assert.Less(highest, 1.8f, "it does not roar as well");
+        }
+
+        [Test]
+        public void SasquatchGait_AMealKeepsTheSoundsTime_OnSlowFrames_AndAResetEndsIt()
+        {
+            var gait = new SasquatchGait();
+            float standing = gait.Pose.Pelvis.y;
+
+            // Six frames a second: slower than a step of the gait may be
+            gait.Munch();
+            for (int frame = 0; frame < 12; frame++) gait.Step(0f, false, 1f / 6f);
+            Assert.Less(gait.Pose.Pelvis.y, standing - 0.5f, "two seconds in, it eats");
+            for (int frame = 0; frame < 24; frame++) gait.Step(0f, false, 1f / 6f);
+            Assert.AreEqual(standing, gait.Pose.Pelvis.y, 0.05f, "and six seconds in, it has eaten");
+
+            gait.Munch();
+            for (int frame = 0; frame < 120; frame++) gait.Step(0f, false, Dt);
+            gait.Reset();
+            Assert.AreEqual(standing, gait.Step(0f, false, Dt).Pelvis.y, 0.05f);
         }
     }
 }

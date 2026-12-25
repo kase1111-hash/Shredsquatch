@@ -14,6 +14,20 @@ namespace Shredsquatch.UI
         public const string Balance = "Sliding! Tap A / D (or the stick) a little and early to stay up";
         public const string Boxes = "Ride straight onto a coloured box to slide it\nChain tricks within a second of landing to build a combo";
 
+        /// <summary>Kilometres down the run from which each of its steps is due, in order: steering, the hop, the air, the trees, the boxes.</summary>
+        public static readonly float[] StepsFromKm = { 0f, 0.12f, 0.35f, 0.9f, 1.4f };
+
+        /// <summary>
+        /// The first step still ahead of a run taken up this far down (StepsFromKm.Length: none). The ones behind it
+        /// had their moment before, and would all come at once.
+        /// </summary>
+        public static int FirstStepAhead(float km)
+        {
+            int step = 0;
+            while (step < StepsFromKm.Length && km >= StepsFromKm[step]) step++;
+            return step;
+        }
+
         /// <summary>The panel holds lines this long (the longest they have always held).</summary>
         public const int LineLength = 68;
 

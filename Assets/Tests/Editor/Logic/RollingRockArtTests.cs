@@ -180,6 +180,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(RollingRockArt.Build(0, true, RockTone.Pale).Parts[0].Color.G, RollingRockArt.Build(0, true, RockTone.Dark).Parts[0].Color.G + 0.1f);
             Assert.AreEqual(RollingRockArt.Build(3, false, RockTone.Pale).TriangleCount, RollingRockArt.Build(3 - RollingRockArt.Variants, false, RockTone.Pale).TriangleCount);
 
+            ArtModel splinter = RollingRockArt.Chip(RockTone.Ice);
+            Assert.AreEqual(IcicleArt.PalePart, splinter.Parts[0].Name, "an icicle's splinters are ice");
+            Assert.AreEqual(ArtTexture.None, splinter.Parts[0].Texture);
             ArtModel chip = RollingRockArt.Chip(RockTone.Pale);
             Assert.AreEqual(1, chip.Parts.Count);
             Assert.AreEqual(4, chip.TriangleCount);

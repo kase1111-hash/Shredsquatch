@@ -54,6 +54,8 @@ namespace Shredsquatch.Terrain
                     ItemsAddSolids(items.WoodSolids, ground.transform);
                     Fences_Add(chunk, items.FenceSolids, FenceMaterial.Wood);
                 }
+                items.Rocks.Release();
+                items.Ground.Release();
             }
             catch (Exception ex)
             {

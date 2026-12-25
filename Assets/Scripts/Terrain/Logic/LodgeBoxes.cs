@@ -100,7 +100,7 @@ namespace Shredsquatch.Terrain
         private static bool Low(LodgeSolidKind kind)
         {
             return kind == LodgeSolidKind.Ledge || kind == LodgeSolidKind.Planter || kind == LodgeSolidKind.Bench
-                || kind == LodgeSolidKind.Porch || kind == LodgeSolidKind.FrontDesk;
+                || kind == LodgeSolidKind.Porch || kind == LodgeSolidKind.FrontDesk || kind == LodgeSolidKind.GameTable;
         }
 
         private static bool In(double v, double v0, double v1) => v >= v0 && v < v1;

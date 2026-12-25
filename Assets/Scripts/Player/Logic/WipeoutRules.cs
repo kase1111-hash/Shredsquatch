@@ -28,7 +28,9 @@ namespace Shredsquatch.Player
         /// <summary>An edge caught on the snow.</summary>
         EdgeCatch = 3,
         /// <summary>Through the frozen lake's thin ice, too slow for it (CrashHandler.Dunk).</summary>
-        Dunk = 4
+        Dunk = 4,
+        /// <summary>Slipped on something lying on the snow (CrashHandler.Slip): down on the seat, spinning flat.</summary>
+        Slip = 5
     }
 
     /// <summary>
@@ -37,6 +39,9 @@ namespace Shredsquatch.Player
     /// less than a whole number of turns). Side +1/-1: rolled about the rig's forward axis onto its
     /// right/left side, |Turn| degrees (90, or 450 with a roll first). Seconds: the tumble's length.
     /// Sink over 0 is a dunk: no turn, the body drops in upright and bobs that many metres down.
+    /// Spin other than 0 is a slip: no turn either, the body sits down and goes round flat on the snow that many
+    /// degrees (whole turns, + clockwise from above).
+    /// Settle and GetUp: seconds lying still and getting up; 0 for the usual (WipeoutRules).
     /// </summary>
     public struct TumblePlan
     {
@@ -44,9 +49,21 @@ namespace Shredsquatch.Player
         public float Turn;
         public float Seconds;
         public float Sink;
+        public float Spin;
+        public float Settle;
+        public float GetUp;
 
         /// <summary>Whole bounces off the snow the body makes (at least 1): one per whole turn, rounded.</summary>
         public int Bounces => Math.Max(1, (int)Math.Round(Math.Abs(Turn) / 360.0));
+
+        /// <summary>Seconds lying still after the tumble.</summary>
+        public float SettleFor => Settle > 0f ? Settle : WipeoutRules.SettleSeconds;
+
+        /// <summary>Seconds getting up.</summary>
+        public float GetUpFor => GetUp > 0f ? GetUp : WipeoutRules.GetUpSeconds;
+
+        /// <summary>Seconds from the impact until the controls come back.</summary>
+        public float LockedFor => Seconds + SettleFor + GetUpFor;
     }
 
     /// <summary>What happened in one WipeoutTimeline.Step. Several can happen in one long step.</summary>
@@ -106,6 +123,21 @@ namespace Shredsquatch.Player
         private const float DunkBob = 0.14f;                // metres up and down after that
         private const float DunkBobs = 2.25f;
 
+        // Slipped (CrashHandler.Slip): sat down, round and round on the seat, and up again. The shortest wipeout
+        // there is: nobody has to be turned over first, so the get-up is quick
+        public const float SlipSeconds = 1.3f;
+        public const float SlipSettleSeconds = 0.05f;
+        public const float SlipGetUpSeconds = 0.4f;
+        public const float SlipMinKmh = 8f;                 // slower than this the board only wobbles
+        public const float SlipCarry = 0.8f;                // of the rider's speed: it is a slide, not a stop
+        public const float SlipMaxSpeed = 15f;
+        public const int SlipTurns = 2;                     // whole turns, and one more from SecondRollKmh
+        private const float SlipSit = 0.22f;                // share of it: sat down by here
+        private const float SlipHop = 0.16f;                // metres the feet fly up as they go
+
+        // While the old button sequence is on (SecretCode) every wipeout is over in this share of the time
+        public const float HastenedShare = 0.5f;
+
         // The tumble's shape
         public const float SecondRollKmh = 95f;             // a second somersault from this speed
         public const float SideRollKmh = 60f;               // a side slam rolls over once first from this speed
@@ -113,7 +145,7 @@ namespace Shredsquatch.Player
         public const float SideLie = 90f;                   // degrees rolled: lying on the side
         public const float BounceHeight = 0.3f;             // metres the body bounces off the snow per roll, fading
 
-        // The get-up's stages, as shares of GetUpSeconds
+        // The get-up's stages, as shares of its length
         public const float KneesEnd = 0.35f;                // push (or roll) onto the knees
         public const float PushEnd = 0.6f;                  // push up off the hands into a crouch
         public const float StandEnd = 0.85f;                // stand and turn side-on
@@ -163,7 +195,7 @@ namespace Shredsquatch.Player
         /// travel reflected off the contact and turned aside; a head-on hit on the fall line goes aside.
         /// Knockdown: some of the rider's own speed plus a share of the impact along the push.
         /// Landing: on down the way of travel at most of the landing speed. Edge catch: half the speed on.
-        /// Dunk: a metre or two on at most, to the middle of the hole.
+        /// Dunk: a metre or two on at most, to the middle of the hole. Slip: on, at most of the speed.
         /// </summary>
         public static void SlideStart(WipeoutCause cause, float travelX, float travelZ, float riderKmh,
             float pushX, float pushZ, float impactKmh, out float vx, out float vz)
@@ -190,6 +222,11 @@ namespace Shredsquatch.Player
                     vx = travelX * rider;
                     vz = travelZ * rider;
                     cap = DunkMaxSpeed;
+                    break;
+                case WipeoutCause.Slip:
+                    vx = travelX * rider * SlipCarry;
+                    vz = travelZ * rider * SlipCarry;
+                    cap = SlipMaxSpeed;
                     break;
                 case WipeoutCause.EdgeCatch:
                     vx = travelX * rider * EdgeCarry;
@@ -301,6 +338,49 @@ namespace Shredsquatch.Player
             return 1f - (1f - u) * (1f - u);
         }
 
+        /// <summary>Whether somebody on a board at kmh goes down on something slippery: at any speed over a crawl.</summary>
+        public static bool Slips(float kmh) => kmh > SlipMinKmh;     // NaN reads as standing
+
+        /// <summary>
+        /// The tumble for a slip at kmh: down on the seat and round flat two or three times to the side given
+        /// (0 or more clockwise from above, less the other way).
+        /// </summary>
+        public static TumblePlan PlanSlip(float kmh, int side)
+        {
+            int turns = SlipTurns + (Finite(kmh) >= SecondRollKmh ? 1 : 0);
+            return new TumblePlan
+            {
+                Seconds = SlipSeconds,
+                Settle = SlipSettleSeconds,
+                GetUp = SlipGetUpSeconds,
+                Spin = (side < 0 ? -360f : 360f) * turns
+            };
+        }
+
+        /// <summary>The same wipeout in share of the time: the tumble, the beat lying still and the get-up alike.</summary>
+        public static TumblePlan Hasten(TumblePlan plan, float share)
+        {
+            if (!(share > 0f) || share >= 1f) return plan;
+            float settle = plan.SettleFor * share, getUp = plan.GetUpFor * share;
+            plan.Seconds = (plan.Seconds > 0f ? plan.Seconds : TumbleMinSeconds) * share;
+            plan.Settle = settle;
+            plan.GetUp = getUp;
+            return plan;
+        }
+
+        /// <summary>The share of a slip's spin made by progress u: quick at first, still going round for most of the slide.</summary>
+        public static float SpinShare(float u) => 1f - (float)Math.Pow(1.0 - Clamp01(u), 1.4);
+
+        /// <summary>How far the body has sat down at progress u of a slip: 0 on the feet, 1 on the seat.</summary>
+        public static float Sat(float u) => Ease(Stage(u, 0f, SlipSit));
+
+        /// <summary>Metres the body is off the snow at progress u of a slip: once, as the feet fly out ahead.</summary>
+        public static float SlipBounce(float u)
+        {
+            float s = Stage(u, 0f, SlipSit * 1.4f);
+            return SlipHop * (float)Math.Sin(Math.PI * s);
+        }
+
         /// <summary>The tumble for a dunk: no turn, straight down into the water and a bob.</summary>
         public static TumblePlan PlanDunk() => new TumblePlan { Seconds = DunkSeconds, Sink = DunkDepth };
 
@@ -409,8 +489,8 @@ namespace Shredsquatch.Player
                 switch (Phase)
                 {
                     case WipeoutPhase.Tumble: return Clamp01(PhaseTime / Tumble.Seconds);
-                    case WipeoutPhase.Settle: return Clamp01(PhaseTime / WipeoutRules.SettleSeconds);
-                    case WipeoutPhase.GetUp: return Clamp01(PhaseTime / WipeoutRules.GetUpSeconds);
+                    case WipeoutPhase.Settle: return Clamp01(PhaseTime / Tumble.SettleFor);
+                    case WipeoutPhase.GetUp: return Clamp01(PhaseTime / Tumble.GetUpFor);
                     default: return 0f;
                 }
             }
@@ -493,7 +573,7 @@ namespace Shredsquatch.Player
                     }
                     case WipeoutPhase.Settle:
                     {
-                        float need = WipeoutRules.SettleSeconds - PhaseTime;
+                        float need = Tumble.SettleFor - PhaseTime;
                         if (left < need)
                         {
                             PhaseTime += left;
@@ -508,7 +588,7 @@ namespace Shredsquatch.Player
                     }
                     case WipeoutPhase.GetUp:
                     {
-                        float need = WipeoutRules.GetUpSeconds - PhaseTime;
+                        float need = Tumble.GetUpFor - PhaseTime;
                         if (left < need)
                         {
                             PhaseTime += left;

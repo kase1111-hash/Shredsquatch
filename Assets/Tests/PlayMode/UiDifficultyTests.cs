@@ -197,6 +197,53 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(4f, _gameManager.Progress.BestDistanceOn(Difficulty.Hard));
         }
 
+        [UnityTest]
+        public IEnumerator OneThatIsNotOpen_IsNowhereOnTheTitle_NotEvenAsTheLastChoice()
+        {
+            yield return null;
+            Object.DestroyImmediate(_menusObj);
+            PlayerPrefs.SetInt(DifficultyKey, (int)Difficulty.Extreme);
+            MakeMenus();
+            yield return null;
+            Assert.AreEqual(Difficulty.Hard, _menus.SelectedDifficulty, "the hardest there is for them");
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.AreNotEqual(Difficulty.Extreme, _menus.SelectedDifficulty);
+                Assert.IsFalse(AnyTextSays("extreme"));
+                Click(MenuLayout.TitleDifficulty, 0.8f);
+            }
+            Assert.AreEqual(Difficulty.Easy, _menus.SelectedDifficulty, "four steps on, the round being three");
+        }
+
+        [UnityTest]
+        public IEnumerator Open_ItIsTheLastStep_WithARowAndABoardOfItsOwn()
+        {
+            yield return null;
+            _gameManager.Progress.BeatenHard = true;
+            Ride(Difficulty.Extreme, 4f);
+            yield return null;
+            Click(MenuLayout.TitleDifficulty, 0.8f);
+            Click(MenuLayout.TitleDifficulty, 0.8f);
+            Assert.AreEqual(Difficulty.Extreme, _menus.SelectedDifficulty);
+            Assert.AreEqual("<  EXTREME  >", Label(MenuLayout.TitleDifficulty));
+            Assert.AreEqual(Difficulties.Hint(Difficulty.Extreme), Words(MenuLayout.TitleModeHint));
+            Assert.AreEqual("TOP RUNS: EXTREME", Words(MenuLayout.TitleBoardTitle));
+            StringAssert.Contains(UiText.Km(4f), Words(MenuLayout.TitleBoardRuns));
+
+            Click(MenuLayout.TitlePlay);
+            Assert.AreEqual(Difficulty.Extreme, _gameManager.CurrentDifficulty);
+            Assert.AreEqual((int)Difficulty.Extreme, PlayerPrefs.GetInt(DifficultyKey, 0));
+        }
+
+        private static bool AnyTextSays(string word)
+        {
+            foreach (Text text in GameObject.Find("Menu Canvas").GetComponentsInChildren<Text>(true))
+            {
+                if (text.text.ToLowerInvariant().Contains(word)) return true;
+            }
+            return false;
+        }
+
         private void Ride(Difficulty difficulty, float km)
         {
             _gameManager.StartRun(GameMode.Standard, difficulty);

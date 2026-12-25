@@ -67,7 +67,8 @@ namespace Shredsquatch.Tests.PlayMode
             _game.StartRun(GameMode.Standard);
             yield return null;
 
-            Assert.IsTrue(MogulRules.TryGetSection(19980f, out _start, out _, out _), "19.98 km is in the first mogul section");
+            float inside = (float)CourseMap.SectionStart(CourseSection.Moguls, 0) + 540f;
+            Assert.IsTrue(MogulRules.TryGetSection(inside, out _start, out _, out _), "the first mogul section");
             _rider.transform.position = new Vector3(0f, 0f, _start + 10f);
             yield return null;      // the director places him
             yield return null;

@@ -50,8 +50,8 @@ namespace Shredsquatch.Player
     /// </summary>
     public static class BounceFenceRules
     {
-        /// <summary>km/h into it that wrecks on Easy, on Normal (a wall's own number, WallRules.CrashKmh) and on Hard.</summary>
-        public const float EasyWreckKmh = 55f, NormalWreckKmh = WallRules.CrashKmh, HardWreckKmh = 35f;
+        /// <summary>km/h into it that wrecks on Easy, on Normal (a wall's own number, WallRules.CrashKmh), on Hard and on Extreme.</summary>
+        public const float EasyWreckKmh = 55f, NormalWreckKmh = WallRules.CrashKmh, HardWreckKmh = 35f, ExtremeWreckKmh = 28f;
         /// <summary>km/h into it under which it is only leant on.</summary>
         public const float SlideKmh = 4f;
         /// <summary>The bounce leaves at this share of the angle it came in at, within these limits (degrees).</summary>
@@ -86,6 +86,7 @@ namespace Shredsquatch.Player
             {
                 case Difficulty.Easy: return EasyWreckKmh;
                 case Difficulty.Hard: return HardWreckKmh;
+                case Difficulty.Extreme: return ExtremeWreckKmh;
                 default: return NormalWreckKmh;
             }
         }

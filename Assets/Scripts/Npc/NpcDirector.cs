@@ -101,6 +101,7 @@ namespace Shredsquatch.Npc
         private bool _templateSearched;
         private int _warmed;
         private Material _snowBits;
+        private Material _mushBits;
         private Material _plasticBits;
         private Color _plasticTint;
         private bool _splatsOff;
@@ -125,6 +126,7 @@ namespace Shredsquatch.Npc
         private PowerupManager _powerups;
         private NpcRider _mogul;
         private int _mogulCycle = -1;           // the last mogul section (cycle) that had him this run
+        private int _muggedCycle = -1;          // ...and the last where he was mugged
         private float _mogulWaitSince = -1f;    // when he first found only spots in view
         private float _nextMogulTry;
         private Vector3 _lastMogulOffset;       // the player against him last frame, for the swept bump
@@ -216,6 +218,8 @@ namespace Shredsquatch.Npc
             {
                 _manager.OnRunStarted -= HandleRunStarted;
                 _manager.OnReturnedToMenu -= HandleReturnedToMenu;
+                _manager.OnRunKept -= HandleRunKept;
+                _manager.OnRunContinued -= HandleRunContinued;
                 _manager = null;
             }
             if (_tricks != null) _tricks.OnTrickCompleted -= HandleTrickCompleted;
@@ -263,6 +267,8 @@ namespace Shredsquatch.Npc
             {
                 _manager.OnRunStarted -= HandleRunStarted;
                 _manager.OnReturnedToMenu -= HandleReturnedToMenu;
+                _manager.OnRunKept -= HandleRunKept;
+                _manager.OnRunContinued -= HandleRunContinued;
             }
 
             _manager = manager;
@@ -270,6 +276,8 @@ namespace Shredsquatch.Npc
             {
                 _manager.OnRunStarted += HandleRunStarted;
                 _manager.OnReturnedToMenu += HandleReturnedToMenu;
+                _manager.OnRunKept += HandleRunKept;
+                _manager.OnRunContinued += HandleRunContinued;
             }
         }
 
@@ -281,6 +289,17 @@ namespace Shredsquatch.Npc
         private void HandleReturnedToMenu()
         {
             ResetRun();
+        }
+
+        private void HandleRunKept(KeptRun run)
+        {
+            run.MogulCycle = _muggedCycle;
+        }
+
+        // The business mogul is mugged once on a slope, also by a rider who takes a kept run up again on it
+        private void HandleRunContinued(KeptRun run)
+        {
+            _mogulCycle = _muggedCycle = run.MogulCycle;
         }
 
         /// <summary>A clean slope: every rider gone, the gate open and the rolls back at the start.</summary>
@@ -297,7 +316,7 @@ namespace Shredsquatch.Npc
             _playerSpeed = 0f;
             _sasquatchActive = false;
             _mogul = null;
-            _mogulCycle = -1;
+            _mogulCycle = _muggedCycle = -1;
             _mogulWaitSince = -1f;
             _nextMogulTry = 0f;
             _hasMogulOffset = false;
@@ -518,21 +537,25 @@ namespace Shredsquatch.Npc
                 height = 0f;
                 return true;
             }
-            if (!_terrain.TryGetSurfaceHeight(x, z, out height)) return false;
+            // On the ice river they are on top of the ice, whatever is under it
+            if (!RideLevels.TryOpen(_terrain, x, z, out height)) return false;
 
             // A snow belt lies on the snow, and they ride over it
             height += (float)SnowBeltLayout.RiseAt(Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
+
+            // And up a snow tunnel's banks
+            height += (float)SnowTunnelLayout.BankAt(Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
             return true;
         }
 
         /// <summary>A terrain chunk's own collider, or a snow belt's deck: what the riders ride on, never something to steer round.</summary>
         internal static bool IsSnow(Collider collider)
         {
-            return collider.TryGetComponent(out TerrainChunk _) || collider.TryGetComponent(out SnowBeltDeck _);
+            return collider.TryGetComponent(out TerrainChunk _) || collider.TryGetComponent(out SnowBeltDeck _) || collider.TryGetComponent(out SnowTunnelBank _);
         }
 
         /// <summary>
-        /// A shot's hit on a rider: a puff of snow, or a few chips of a pellet's plastic, knocked
+        /// A shot's hit on a rider: a puff of snow (mush, off a banana), or a few chips of a pellet's plastic, knocked
         /// off where it struck. They fly on with the rider (velocity) and drop into the snow
         /// wherever it has carried them, so they get no floor of their own.
         /// </summary>
@@ -549,7 +572,7 @@ namespace Shredsquatch.Npc
                 }
                 else
                 {
-                    PropDirector.Burst(shot.Point, velocity + shot.Direction * 1.5f, SnowBits(), 9, 2.2f, 0.08f,
+                    PropDirector.Burst(shot.Point, velocity + shot.Direction * 1.5f, shot.Ammo == AmmoKind.Banana ? MushBits() : SnowBits(), 9, 2.2f, 0.08f,
                         float.NegativeInfinity, 1.5f);
                 }
             }
@@ -599,15 +622,16 @@ namespace Shredsquatch.Npc
             detour.Update(Seed, _terrain.Features, rider.X, CourseOrigin.CourseZ(rider.Z), rider.Heading, rider.LookAhead, homeX);
         }
 
-        /// <summary>Is a point something was touched at on a crag, or at an A-frame cabin?</summary>
+        /// <summary>Is a point something was touched at on a crag, or at a mine shaft or an A-frame cabin?</summary>
         internal bool IsCrag(Vector3 point)
         {
             if (_terrain == null) return false;
             double courseZ = CourseOrigin.CourseZ(point.z);
-            return CragLayout.Blocks(Seed, _terrain.Features, point.x, courseZ, 1.0) || AFrameLayout.Blocks(Seed, _terrain.Features, point.x, courseZ, 1.0);
+            return CragLayout.Blocks(Seed, _terrain.Features, point.x, courseZ, 1.0) || BigRideLayout.BlocksStone(Seed, _terrain.Features, point.x, courseZ, 1.0)
+                || AFrameLayout.Blocks(Seed, _terrain.Features, point.x, courseZ, 1.0);
         }
 
-        /// <summary>Heading change that keeps a rider off the riders ahead of it.</summary>
+        /// <summary>Heading change that keeps a rider off the riders ahead of it, and off a sleigh.</summary>
         internal float Separation(NpcRider self, float preferSide)
         {
             float bias = 0f;
@@ -617,7 +641,8 @@ namespace Shredsquatch.Npc
                 if (other == null || other == self || !other.IsActive) continue;
                 bias += NpcSteering.GiveWay(other.X - self.X, other.Z - self.Z, 3f, 12f, preferSide);
             }
-            return bias;
+            // A sleigh is longer and slower than a rider: seen from further off
+            return bias + Sleighs.SleighDirector.GiveWay(self.X, self.Z, preferSide);
         }
 
         /// <summary>A roll in [0, 1) from the run's seed, the next of the run's sequence.</summary>
@@ -637,6 +662,36 @@ namespace Shredsquatch.Npc
 
             _lastLine[slot] = index;
             return NpcLines.Get(archetype, mood, index);
+        }
+
+        #endregion
+
+        #region Something slippery
+
+        /// <summary>The places for riders; many of them are empty (RiderAt null, or one that is not active).</summary>
+        internal int RiderCount => _riders.Length;
+
+        internal NpcRider RiderAt(int index) => _riders[index];
+
+        /// <summary>
+        /// A rider went over something slippery: round on the seat, a moment in the snow, up and on. The business mogul
+        /// falls as when he is mugged, skis and all, but nobody is paid for it. False when it did nothing to them.
+        /// </summary>
+        internal bool Slip(NpcRider rider)
+        {
+            if (rider == null || !rider.IsActive || _failed) return false;
+            float now = Time.time;
+            if (!rider.IsBusinessMogul) return rider.Slip(now);
+            if (rider.IsMugged || rider.IsHidden) return false;
+
+            if (!_bodies.TryGetMugged(Template(), out Mesh body, out Material[] materials))
+            {
+                body = null;
+                materials = null;
+            }
+            rider.Mug(now, body, materials, null);
+            rider.RequestLine(NpcMood.Angry, now);
+            return true;
         }
 
         #endregion
@@ -742,7 +797,7 @@ namespace Shredsquatch.Npc
                 if (!NpcSpawnRules.TryPlace(CourseOrigin.CourseZ(z), behind, out float stopZ, out float topSpeed)) continue;
 
                 float x = SpawnX(seed, serial, attempt, behind, z);
-                if (!_terrain.TryGetGroundHeight(x, z, out float ground)) continue;
+                if (!RideLevels.TryOpen(_terrain, x, z, out float ground)) continue;
 
                 var position = new Vector3(x, ground, z);
                 if (TooCloseToOthers(position)) continue;
@@ -784,7 +839,8 @@ namespace Shredsquatch.Npc
 
         private void Spawn(NpcRider rider, int seed, int serial, bool behind, float x, float z, float stopZ, float topSpeed, int busy)
         {
-            NpcArchetype archetype = NpcArchetypes.Pick(TerrainFeatures.U01(seed, serial, 0, SaltArchetype), busy);
+            NpcArchetype archetype = NpcArchetypes.Pick(TerrainFeatures.U01(seed, serial, 0, SaltArchetype), busy,
+                sledders: CourseOrigin.CourseZ(z) < CourseMap.HighCountryZ);
             NpcArchetypeInfo info = NpcArchetypes.Get(archetype);
             if (!_bodies.TryGet(archetype, Template(), out Mesh mesh, out Material[] materials)) return;
 
@@ -834,6 +890,7 @@ namespace Shredsquatch.Npc
             // A crag's collider is only a skin, and an A-frame's: well inside, the sphere below touches nothing
             if (_terrain != null && CragLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), room)) return true;
             if (_terrain != null && AFrameLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), room)) return true;
+            if (_terrain != null && BigRideLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), room)) return true;
 
             int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up, room, _overlaps, NpcRider.ObstacleMask,
                 QueryTriggerInteraction.Ignore);
@@ -933,6 +990,13 @@ namespace Shredsquatch.Npc
                 if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetPlainMaterial(snowball.Parts[0], Template());
             }
             return _snowBits;
+        }
+
+        // What a banana bursts into, likewise
+        private Material MushBits()
+        {
+            if (_mushBits == null) _mushBits = ArtMeshFactory.GetPlainMaterial(ProjectileArt.BananaSplat().Parts[0], Template());
+            return _mushBits;
         }
 
         // A pellet's plastic in the shot's colour (one per outfit), likewise the thrower's own
@@ -1252,6 +1316,7 @@ namespace Shredsquatch.Npc
             GameManager manager = GameManager.Instance;
             Vector3 top = _mogul.transform.position + _mogul.transform.up * 2.1f;
             if (manager == null || !manager.ScoreTarget(ScoreTargetKind.Mogul, MogulRules.MugPoints, top, MogulText.MuggedLabel)) return;
+            _muggedCycle = _mogulCycle;
 
             // The prize and the news are others' code: a fault there must not take the riders off the slope
             bool skis = false;

@@ -34,16 +34,16 @@ namespace Shredsquatch.Tricks
         {
             float t = timeLeft > 0f ? timeLeft : 0f;
             float pitch = flip.Pitch, yaw = rotation;
+            float turn = FlipRules.RateOf(in flip, flipRate, t) * t;
             if (flip.Phase == FlipPhase.Driving)
             {
-                pitch += flip.Direction * flipRate * t;
-                yaw += spin * t;
-                if (flip.IsRodeo) yaw += flip.RodeoSide * FlipRules.RodeoYawShare * flipRate * t;
+                pitch += flip.Direction * turn;
+                yaw += flip.IsRodeo ? flip.RodeoSide * FlipRules.RodeoYawShare * turn : spin * t;
             }
             else if (flip.Phase == FlipPhase.Finishing)
             {
-                pitch = Toward(pitch, flip.PitchTarget, flipRate * t);
-                yaw = flip.IsRodeo ? Toward(yaw, yaw + flip.YawLeft, flip.YawFinishRate * t) : yaw + spin * t;
+                pitch = Toward(pitch, flip.PitchTarget, turn);
+                yaw = flip.IsRodeo ? Toward(yaw, yaw + flip.YawLeft, flip.YawFinishShare * turn) : yaw + spin * t;
             }
             else
             {

@@ -8,7 +8,7 @@ using Shredsquatch.Rendering;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// The smoke over the A-frames' stovepipes (ChimneySmokeRules), all of it in one draw: only over the few nearest to
+    /// The smoke over the A-frames' stovepipes (ChimneySmokeRules) and the steam over the resort's hot springs (HotSpringSteam), all of it in one draw: only over the few nearest to
     /// the camera, in the wind and the light of the hour. The terrain tells it which stovepipes stand. Looks only: a fault switches
     /// the smoke off with one warning.
     /// </summary>
@@ -21,6 +21,8 @@ namespace Shredsquatch.Terrain
             public Transform Chunk;
             public Vector3 Top;
             public int Id;
+            /// <summary>Not a stovepipe but a hot spring, Top the middle of its water.</summary>
+            public bool Steam;
         }
 
         private readonly List<Pipe> _pipes = new List<Pipe>();
@@ -42,7 +44,7 @@ namespace Shredsquatch.Terrain
         {
             try
             {
-                _view = new SoftMeshView("ChimneySmokeMesh", ChimneySmokeRules.Vertices, ChimneySmokeRules.Indices, SoftTrailMaterial.DustQueue, 0, null);
+                _view = new SoftMeshView("ChimneySmokeMesh", Mathf.Max(ChimneySmokeRules.Vertices, HotSpringSteam.Vertices), Mathf.Max(ChimneySmokeRules.Indices, HotSpringSteam.Indices), SoftTrailMaterial.DustQueue, 0, null);
             }
             catch (Exception e)
             {
@@ -62,6 +64,12 @@ namespace Shredsquatch.Terrain
         public void Add(Transform chunk, Vector3 top)
         {
             if (chunk != null) _pipes.Add(new Pipe { Chunk = chunk, Top = top, Id = _next++ });
+        }
+
+        /// <summary>A hot spring steams on chunk, the snow in its middle at middle in the chunk's space.</summary>
+        public void AddSteam(Transform chunk, Vector3 middle)
+        {
+            if (chunk != null) _pipes.Add(new Pipe { Chunk = chunk, Top = middle, Id = _next++, Steam = true });
         }
 
         /// <summary>A chunk goes, and its cabins with it.</summary>
@@ -104,7 +112,9 @@ namespace Shredsquatch.Terrain
                 {
                     Pipe pipe = _pipes[_near[k]];
                     Vector3 top = pipe.Chunk.TransformPoint(pipe.Top);
-                    ChimneySmokeRules.Draw(_view.Mesh, in eye, new Vec3(top.x, top.y, top.z), _time, pipe.Id, wind, light, ChimneySmokeRules.Share(Mathf.Sqrt(_far[k])));
+                    float share = ChimneySmokeRules.Share(Mathf.Sqrt(_far[k]));
+                    if (pipe.Steam) HotSpringSteam.Draw(_view.Mesh, in eye, new Vec3(top.x, top.y, top.z), _time, pipe.Id, wind, light, share);
+                    else ChimneySmokeRules.Draw(_view.Mesh, in eye, new Vec3(top.x, top.y, top.z), _time, pipe.Id, wind, light, share);
                 }
                 _view.Upload(eye);
             }

@@ -35,12 +35,12 @@ namespace Shredsquatch.Art
         /// <summary>
         /// Build a chunk's ground cover. x and z run from -chunkSize / 2 to +chunkSize / 2;
         /// height gives the snow's height at a point, and blocked (optional) says where nothing
-        /// may be put (park features, landings).
+        /// may be put (park features, landings). The caller releases the model once it is a mesh.
         /// </summary>
         public static ArtModel Build(int seed, int chunkX, int chunkZ, float chunkSize,
             Func<float, float, float> height, Func<float, float, bool> blocked = null)
         {
-            var b = new ModelBuilder("Ground_" + chunkX + "_" + chunkZ);
+            var b = new ModelBuilder("Ground_" + chunkX + "_" + chunkZ, true);
             if (height == null || !(chunkSize > 0f)) return b.Build();
 
             var random = new ArtRandom(unchecked(seed * 73856093 ^ chunkX * 19349663 ^ chunkZ * 83492791));

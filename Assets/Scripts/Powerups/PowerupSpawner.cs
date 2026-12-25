@@ -3,6 +3,7 @@ using UnityEngine.Serialization;
 using System.Collections.Generic;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Powerups
@@ -68,6 +69,7 @@ namespace Shredsquatch.Powerups
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += Reset;
+                GameManager.Instance.OnRunContinued += HandleRunContinued;
 
                 // Nothing from the last run is left lying around the start line under the title
                 GameManager.Instance.OnReturnedToMenu += Reset;
@@ -93,6 +95,7 @@ namespace Shredsquatch.Powerups
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= Reset;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
                 GameManager.Instance.OnReturnedToMenu -= Reset;
             }
         }
@@ -171,7 +174,7 @@ namespace Shredsquatch.Powerups
             {
                 // Repellent only spawns after Sasquatch, and where there is one
                 GameManager gm = GameManager.Instance;
-                if (gm.CurrentRun.Distance >= Constants.Sasquatch.SpawnDistance && GameModes.HasSasquatch(gm.CurrentMode, gm.CurrentDifficulty))
+                if (gm.CurrentRun.Distance >= ChaseTuning.For(gm.CurrentDifficulty).SpawnKm && GameModes.HasSasquatch(gm.CurrentMode, gm.CurrentDifficulty))
                 {
                     prefab = _repellentPrefab;
                 }
@@ -299,6 +302,7 @@ namespace Shredsquatch.Powerups
                 || TownLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ)
                 || SectionLayouts.Blocks(terrain.Seed, terrain.Features, x, courseZ)
                 || CragLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
+                || BigRideLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0)
                 || AFrameLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || RailLineLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0);
@@ -354,6 +358,15 @@ namespace Shredsquatch.Powerups
         public bool OnSurface(float x, float z, float lift, out Vector3 at)
         {
             at = new Vector3(x, 0f, z);
+
+            // What the ice river's layout lays lies on its bed: from above the ray would meet the ice
+            TerrainGenerator terrain = FindTerrain();
+            if (RideLevels.TryIce(terrain, x, z, out _))
+            {
+                if (!terrain.TryGetSurfaceHeight(x, z, out float bed)) return false;
+                at.y = bed + lift;
+                return true;
+            }
 
             // The generated mountain spans hundreds of metres vertically, so cast from far above
             float fromY = _player != null ? _player.position.y : 0f;
@@ -432,6 +445,12 @@ namespace Shredsquatch.Powerups
 
             // A terrain that was missing is looked for again
             if (_terrain == null) _terrainSought = false;
+        }
+
+        // The way behind a kept run has had its power-ups: the next is as far off as after any other
+        private void HandleRunContinued(KeptRun run)
+        {
+            _lastPowerupDistance = GameManager.Instance.CurrentRun.Distance;
         }
 
         public void SetPlayerReference(Transform player)

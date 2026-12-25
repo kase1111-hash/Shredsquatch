@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Art;
 using Shredsquatch.Procedural;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Npc
 {
@@ -15,12 +16,13 @@ namespace Shredsquatch.Npc
     public sealed class PersonBodyCache
     {
         /// <summary>The palette: a column a colour, a row a look, with room to spare in both.</summary>
-        public const int PaletteWidth = 16, PaletteHeight = 32;
+        public const int PaletteWidth = 16, PaletteHeight = 64;
 
         private readonly string _name;
         private readonly System.Func<int, int> _shapeOf;
         private readonly System.Func<int, PersonTone, ArtColor> _toneOf;
         private readonly System.Func<int, ArtModel[]> _build;
+        private readonly System.Func<int, float> _litOf;   // the share of a look's colours that shines at night; null for none
         private readonly Mesh[] _meshes;
         private readonly Material[] _materials;
         private Texture2D _palette;
@@ -28,21 +30,24 @@ namespace Shredsquatch.Npc
         /// <summary>The people of the town and the lodge.</summary>
         public PersonBodyCache()
             : this("Person", PersonLooks.ShapeCount, PersonLooks.Count, look => (int)PersonLooks.Get(look).Shape,
-                (look, tone) => PersonLooks.Get(look).Tone(tone), shape => NpcArt.BuildPerson((PersonShape)shape))
+                (look, tone) => PersonLooks.Get(look).Tone(tone), shape => NpcArt.BuildPerson((PersonShape)shape),
+                look => PersonLooks.IsLampLit(look) ? PersonLooks.LampLit : 0f)
         {
         }
 
         /// <summary>
         /// Anybody else drawn the same way: how many shapes and looks (PaletteHeight at most), the shape of a look, its
-        /// colours, and a shape's models, one a bone, their parts named after the tones.
+        /// colours, and a shape's models, one a bone, their parts named after the tones. litOf: the share of a look's colours that
+        /// shines at night (null: none).
         /// </summary>
         public PersonBodyCache(string name, int shapes, int looks, System.Func<int, int> shapeOf, System.Func<int, PersonTone, ArtColor> toneOf,
-            System.Func<int, ArtModel[]> build)
+            System.Func<int, ArtModel[]> build, System.Func<int, float> litOf = null)
         {
             _name = name;
             _shapeOf = shapeOf;
             _toneOf = toneOf;
             _build = build;
+            _litOf = litOf;
             _meshes = new Mesh[shapes];
             _materials = new Material[looks];
         }
@@ -155,6 +160,14 @@ namespace Shredsquatch.Npc
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
             material.DisableKeyword("_EMISSION");
             if (material.HasProperty("_EmissionColor")) material.SetColor("_EmissionColor", Color.black);
+
+            float lit = _litOf != null ? _litOf(look) : 0f;
+            if (lit > 0f && material.HasProperty("_EmissionMap"))
+            {
+                // It is read at the same place as the palette. Brighter at night than by day, as every lamp's light
+                material.SetTexture("_EmissionMap", _palette);
+                TownBuilder.RegisterGlow(material, Color.white * lit);
+            }
             return material;
         }
 

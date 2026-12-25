@@ -68,6 +68,24 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Straight_AtTheHiker_AlwaysGetsHim([Values(4f, 12f, 25f, 40f)] float speed, [Values(-0.6f, 0f, 0.6f)] float off, [Values(PersonActivity.Stand, PersonActivity.Sit)] PersonActivity activity)
+        {
+            // No room either way (HikerLayout): he may jump, but he comes down where he was
+            var mind = new PersonMind();
+            mind.Place(Stood(activity, 0f, 0f));
+            int touched = 0;
+            double z = mind.Z - speed * 3.0;
+            for (int i = 0; i < 480; i++)
+            {
+                mind.Step(Dt, Seen(mind, 100 + off, z, 0f, speed));
+                z += speed * Dt;
+                if (mind.JustTouched) touched++;
+                Assert.AreEqual(100, mind.X, 1.0, "nowhere to go");
+            }
+            Assert.AreEqual(1, touched);
+        }
+
+        [Test]
         public void Straight_AtSomebodyWithRoom_NeverTouchesThem_AtAnySpeed([Values(4f, 12f, 25f, 40f)] float speed, [Values(-0.6f, 0f, 0.5f)] float off,
             [Values(PersonActivity.Stand, PersonActivity.Sit)] PersonActivity activity)
         {

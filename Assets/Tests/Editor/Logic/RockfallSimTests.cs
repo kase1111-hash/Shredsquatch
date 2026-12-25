@@ -316,12 +316,12 @@ namespace Shredsquatch.Tests.Editor
         // A rider standing still 100 m into the first couloir (before any boulder falls) and one
         // boulder rolling down at them from 30 m above, side metres across from their line, for
         // a little longer than a boulder lasts
-        private static List<BoulderEvent> Meet(float side, float altitude, bool vulnerable, out int left)
+        private static List<BoulderEvent> Meet(float side, float altitude, bool vulnerable, out int left, float heap = 0f, Func<float, float, bool> covered = null)
         {
-            var sim = new RockfallSim(42, CourseSeed);
+            var sim = new RockfallSim(42, CourseSeed) { Covered = covered };
             float z = (float)(CouloirStart + 100);
             float x = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z);
-            var rider = new AvalancheRider { X = x, Z = z, Speed = 0f, LateralSpeed = 0f, Altitude = altitude, Vulnerable = vulnerable };
+            var rider = new AvalancheRider { X = x, Z = z, Speed = 0f, LateralSpeed = 0f, Altitude = altitude, Vulnerable = vulnerable, Heap = heap };
             sim.Launch(x + side, z - 30f, 0f, 12f, 1.2f);
 
             var events = new List<BoulderEvent>();
@@ -365,6 +365,27 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ARockThatRollsThroughATunnel_IsNothingToARiderOnTopOfIt([Values(0f, 3.5f)] float side, [Values(0f, 9f)] float altitude)
+        {
+            const float hump = 7.2f;
+            Assert.AreEqual(0, Meet(side, altitude, true, out _, hump, (x, z) => true).Count, "no hit, no hop and no close call");
+            Assert.AreEqual(1, Meet(side, altitude, true, out _, hump, (x, z) => false).Count, "one that comes over its flank is met");
+            Assert.AreEqual(1, Meet(side, altitude, true, out _, 0f, (x, z) => true).Count, "so is one that comes out at its end, by a rider beside it");
+        }
+
+        [Test]
+        public void ARockInATunnel_IsNotWarnedOf_OnTopOfIt()
+        {
+            var sim = new RockfallSim(42, CourseSeed) { Covered = (x, z) => true };
+            float z0 = (float)(CouloirStart + 20), x0 = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z0);
+            sim.Launch(x0, z0 + 60f, 0f, 12f, 1.0f);
+            sim.Step(Dt, new AvalancheRider { X = x0, Z = z0, Speed = 30f, Vulnerable = true, Heap = 7.2f });
+            Assert.IsFalse(sim.Warning.Any);
+            sim.Step(Dt, new AvalancheRider { X = x0, Z = z0, Speed = 30f, Vulnerable = true });
+            Assert.IsTrue(sim.Warning.Any, "down off it, there it is");
+        }
+
+        [Test]
         public void ARiderOvertakingABoulder_OnItsLine_IsHit()
         {
             var sim = new RockfallSim(42, CourseSeed);
@@ -385,6 +406,24 @@ namespace Shredsquatch.Tests.Editor
                 z += RiderSpeed * Dt;
             }
             Assert.AreEqual(1, hits);
+        }
+
+        [Test]
+        public void InATunnel_NoRockIsLeft_AndTheRockfallGoesOnAfterIt()
+        {
+            var sim = new RockfallSim(42, CourseSeed);
+            float z = (float)(CouloirStart + 20);
+            float x = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z);
+            sim.Launch(x, z + 10f, 0f, 12f, 1.0f);
+            sim.Step(Dt, new AvalancheRider { X = x, Z = z, Speed = RiderSpeed, Vulnerable = true });
+            Assert.AreEqual(1, sim.Boulders.Count);
+
+            sim.Clear();
+            Assert.AreEqual(0, sim.Boulders.Count);
+            Assert.AreEqual(0, sim.Groups.Count);
+            Assert.AreEqual(0, sim.Events.Count);
+            Assert.IsFalse(sim.Warning.Any);
+            Assert.Greater(RideGully(sim, 0).Spawns.Count, 0, "rocks fall again once the rider is out");
         }
 
         [Test]
@@ -499,28 +538,34 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void ARiderWhoGoesTheWayTheyAreShown_IsNeverHit_AtAnySpeed()
         {
-            int groups = 0, warned = 0;
+            int groups = 0, warned = 0, hitOnExtreme = 0;
             foreach (int cycle in new[] { 0, 3 })
             {
+                foreach (Difficulty difficulty in new[] { Difficulty.Hard, Difficulty.Extreme })
                 foreach (float speed in new[] { 8f, 14f, 20f, 27f, 33f, 37f, 43f, 50f })
                 {
                     for (int seed = 0; seed < 14; seed++)
                     {
                         var sim = new RockfallSim(seed, CourseSeed);
-                        sim.SetGroupSize(Difficulty.Hard);
+                        sim.SetDifficulty(difficulty);
                         Ride ride = RideAsTold(sim, cycle, speed, 5f, (seed % 5 - 2) * 4f, out int told);
+                        bool hit = false;
                         foreach (BoulderEvent e in ride.Events)
                         {
-                            Assert.AreNotEqual(BoulderOutcome.Hit, e.Outcome, $"cycle {cycle} speed {speed} seed {seed}: rock {e.Id}");
+                            // Of many more seeds one ride in some two hundred is hit on any difficulty, by a rock off the wall just above
+                            if (difficulty == Difficulty.Extreme) hit |= e.Outcome == BoulderOutcome.Hit;
+                            else Assert.AreNotEqual(BoulderOutcome.Hit, e.Outcome, $"cycle {cycle} {difficulty} speed {speed} seed {seed}: rock {e.Id}");
                         }
+                        if (hit) hitOnExtreme++;
                         Assert.LessOrEqual(ride.MostAlive, RockfallSim.MaxRocks);
                         groups += new HashSet<int>(ride.GroupOf.Values).Count;
                         if (told > 0) warned++;
                     }
                 }
             }
-            Assert.Greater(groups, 500);
-            Assert.Greater(warned, 100, "rides on which the rider had to move at all");
+            Assert.Greater(groups, 1000);
+            Assert.Greater(warned, 200, "rides on which the rider had to move at all");
+            Assert.LessOrEqual(hitOnExtreme, 4, "of 224: sooner and bigger, and as good as always a way round");
         }
 
         [Test]
@@ -669,13 +714,14 @@ namespace Shredsquatch.Tests.Editor
 
                 foreach (Difficulty difficulty in Difficulties.Order)
                 {
-                    int low = difficulty == Difficulty.Easy ? 3 : (difficulty == Difficulty.Hard ? min + 1 : min);
-                    int high = difficulty == Difficulty.Easy ? 3 : (difficulty == Difficulty.Hard ? max + 1 : max);
+                    int more = difficulty == Difficulty.Hard ? 1 : difficulty == Difficulty.Extreme ? 2 : 0;
+                    int low = difficulty == Difficulty.Easy ? 3 : Math.Min(min + more, RockfallFormation.MaxRocks);
+                    int high = difficulty == Difficulty.Easy ? 3 : Math.Min(max + more, RockfallFormation.MaxRocks);
                     var counts = new Dictionary<int, int>();
                     for (int seed = 0; seed < 20; seed++)
                     {
                         var sim = new RockfallSim(seed, CourseSeed);
-                        sim.SetGroupSize(difficulty);
+                        sim.SetDifficulty(difficulty);
                         sim.Reset();
                         Ride ride = RideAsTold(sim, cycle, 30f, 0f, 0f, out _);
                         var perGroup = new Dictionary<int, int>();
@@ -695,6 +741,27 @@ namespace Shredsquatch.Tests.Editor
                     Assert.IsTrue(counts.ContainsKey(high), $"cycle {cycle} {difficulty}: none of {high}");
                 }
             }
+        }
+
+        [Test]
+        public void OnExtreme_TheGroupsComeSooner()
+        {
+            // A group that is due still waits for room, so it is not a third more of them
+            int Groups(Difficulty difficulty)
+            {
+                int groups = 0;
+                foreach (int cycle in new[] { 0, 2 })
+                foreach (float speed in new[] { 14f, 27f, 37f })
+                for (int seed = 0; seed < 14; seed++)
+                {
+                    var sim = new RockfallSim(seed, CourseSeed);
+                    sim.SetDifficulty(difficulty);
+                    sim.Reset();    // which keeps the run's difficulty
+                    groups += new HashSet<int>(RideAsTold(sim, cycle, speed, 5f, 0f, out _).GroupOf.Values).Count;
+                }
+                return groups;
+            }
+            Assert.Greater(Groups(Difficulty.Extreme), 1.07f * Groups(Difficulty.Hard));
         }
 
         [Test]

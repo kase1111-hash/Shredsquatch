@@ -38,7 +38,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildGameOver, MenuLayout.BuildSettings, MenuLayout.BuildDisplay, TouchLayout.Build,
                 MenuLayout.BuildReceipt, MenuLayout.BuildCredits,
                 MenuLayout.BuildGear, MenuLayout.BuildHat, MenuLayout.BuildClothes, MenuLayout.BuildTint, MenuLayout.BuildPicture,
-                MenuLayout.BuildCurling, MenuLayout.BuildRide, MenuLayout.BuildShop
+                MenuLayout.BuildCurling, MenuLayout.BuildRide, MenuLayout.BuildShop, MenuLayout.BuildFilm,
+                MenuLayout.BuildHair, MenuLayout.BuildGoggle, MenuLayout.BuildGlove, MenuLayout.BuildBoots, MenuLayout.BuildMiniGame
             };
         }
 
@@ -51,7 +52,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildGameOver, MenuLayout.BuildSettings, MenuLayout.BuildDisplay,
                 MenuLayout.BuildReceipt, MenuLayout.BuildCredits,
                 MenuLayout.BuildGear, MenuLayout.BuildHat, MenuLayout.BuildClothes, MenuLayout.BuildTint, MenuLayout.BuildPicture,
-                MenuLayout.BuildCurling, MenuLayout.BuildRide, MenuLayout.BuildShop
+                MenuLayout.BuildCurling, MenuLayout.BuildRide, MenuLayout.BuildShop, MenuLayout.BuildFilm,
+                MenuLayout.BuildHair, MenuLayout.BuildGoggle, MenuLayout.BuildGlove, MenuLayout.BuildBoots, MenuLayout.BuildMiniGame
             };
         }
 
@@ -89,6 +91,23 @@ namespace Shredsquatch.Tests.Editor
                     UiScreen screen = layout(format, phone);
                     UiFactory.Relayout(view, screen);
                     AssertPlacedAlike(view, UiFactory.Build(layout(format, phone), _root.transform), screen);
+                }
+            }
+        }
+
+        [Test]
+        public void Relayout_MakesRoomForContinue_AndTakesItBack()
+        {
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            foreach (bool phone in new[] { false, true })
+            {
+                UiView view = UiFactory.Build(MenuLayout.BuildTitle(format, phone), _root.transform);
+                Assert.IsFalse(view.IsActive(MenuLayout.TitleContinue), "hidden until there is a run to ride on");
+                foreach (bool cutOff in new[] { true, false })
+                {
+                    UiScreen screen = MenuLayout.BuildTitle(format, phone, cutOff);
+                    UiFactory.Relayout(view, screen);
+                    AssertPlacedAlike(view, UiFactory.Build(MenuLayout.BuildTitle(format, phone, cutOff), _root.transform), screen);
                 }
             }
         }

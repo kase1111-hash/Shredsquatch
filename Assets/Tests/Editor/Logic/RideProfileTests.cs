@@ -8,7 +8,7 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// What is ridden changes how it rides: the board exactly as it always did, the snow bike steadier and
-    /// stronger but slower to turn, to spin and to flip, and never faster.
+    /// stronger but slower to turn, to spin and to flip, away from a stand by itself, and never faster.
     /// </summary>
     [TestFixture]
     public class RideProfileTests
@@ -29,6 +29,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(TreeBump.CostKmh, Board.BumpCostKmh);
             Assert.AreEqual(WallRules.CrashKmh, Board.WallCrashKmh);
             Assert.IsTrue(Board.HasSwitch);
+            Assert.AreEqual(0f, Board.StartPush, "nobody pushes it");
             for (float x = -1f; x <= 1f; x += 0.1f)
             {
                 Assert.AreEqual(x, Board.Steer(0.3f, x, 0.016f), "the stick at once");
@@ -51,6 +52,90 @@ namespace Shredsquatch.Tests.Editor
             Assert.Less(Bike.FlipShare, 1f);
             Assert.Less(Bike.JumpShare, 1f);
             Assert.IsFalse(Bike.HasSwitch);
+        }
+
+        // A frame of riding as SnowboardPhysics does it, on snow of this grade
+        private static float Frame(RideProfile ride, ref bool pushing, float speed, float grade, bool tucked, bool braking, float dt)
+        {
+            float angle = BoardSpeed.SlopeAngle(grade);
+            float after = BoardSpeed.Step(speed, angle, 15f, tucked, 1.5f, braking, 0.5f, false, 120f / 3.6f, 1f, dt, 1f);
+            return ride.Started(ref pushing, speed, after, angle, braking, dt);
+        }
+
+        // Seconds from a stand to a speed (km/h), or infinity when it is not there within a minute
+        private static float SecondsTo(RideProfile ride, float kmh, float grade, bool tucked = false, float dt = 1f / 60f)
+        {
+            float speed = 0f;
+            bool pushing = false;
+            for (int i = 0; i * dt < 60f; i++)
+            {
+                if (speed * 3.6f >= kmh - 0.001f) return i * dt;
+                speed = Frame(ride, ref pushing, speed, grade, tucked, false, dt);
+            }
+            return float.PositiveInfinity;
+        }
+
+        [Test]
+        public void OnFlatGround_TheBikeGetsAwayFromAStand_AndTheBoardAsItAlwaysDid()
+        {
+            Assert.IsTrue(float.IsInfinity(SecondsTo(Board, 1f, 0f)), "a board on level ground stands");
+            Assert.That(SecondsTo(Bike, 30f, 0f), Is.InRange(1.6f, 2.1f), "0-30 on level ground");
+            Assert.That(SecondsTo(Bike, 50f, 0f), Is.InRange(4f, 5f), "0-50 on level ground");
+            foreach (float grade in new[] { 0.04f, 0.08f, 0.15f, 0.23f })
+            {
+                Assert.Less(SecondsTo(Bike, 30f, grade), 2.1f, "0-30 at " + grade);
+                Assert.Less(SecondsTo(Bike, 50f, grade), 5f, "0-50 at " + grade);
+                Assert.Less(SecondsTo(Bike, 50f, grade), SecondsTo(Board, 50f, grade), "and sooner than the board at " + grade);
+            }
+            Assert.Greater(SecondsTo(Board, 30f, 0.04f), 20f, "on the lake's flat it took the bike this long too");
+            Assert.AreEqual(SecondsTo(Bike, 50f, 0f, false, 1f / 30f), SecondsTo(Bike, 50f, 0f, false, 1f / 120f), 0.1f, "at any frame rate");
+        }
+
+        [Test]
+        public void ThePush_EndsAtCruisingSpeed_AndNeverHoldsTheBikeBack()
+        {
+            bool pushing = false;
+            float speed = 0f, most = 0f;
+            for (int i = 0; i < 60 * 60; i++)
+            {
+                speed = Frame(Bike, ref pushing, speed, 0f, true, false, 1f / 60f);
+                most = Math.Max(most, speed);
+            }
+            Assert.AreEqual(RideProfile.StartPushKmh, most * 3.6f, 0.01f, "no faster on the flat than anybody cruises");
+            Assert.IsFalse(pushing);
+
+            // At speed it is the board, bit for bit; and where the slope pulls harder that is what counts
+            for (float kmh = 50f; kmh <= 120f; kmh += 7f)
+            {
+                pushing = true;
+                Assert.AreEqual(1.234f, Bike.Started(ref pushing, kmh / 3.6f, 1.234f, 5f, false, 1f / 60f));
+            }
+            pushing = true;
+            Assert.AreEqual(9f, Bike.Started(ref pushing, 5f, 9f, 20f, false, 1f / 60f));
+            foreach (float dt in new[] { 0f, -1f, float.NaN }) Assert.AreEqual(1f, Bike.Started(ref pushing, 1f, 1f, 0f, false, dt));
+        }
+
+        [Test]
+        public void ThePush_IsNeverFeltByABrakingRider_NorByOneWhoRollsSlowlyOn_NorUpAClimb()
+        {
+            // Braking on the flat: exactly what the brake alone does, down to a halt
+            bool pushing = true;
+            float speed = 30f / 3.6f, alone = speed;
+            for (int i = 0; i < 1200; i++)
+            {
+                speed = Frame(Bike, ref pushing, speed, 0f, false, true, 1f / 60f);
+                alone = BoardSpeed.Step(alone, 0f, 15f, false, 1.5f, true, 0.5f, false, 120f / 3.6f, 1f, 1f / 60f, 1f);
+                Assert.AreEqual(alone, speed);
+                Assert.IsFalse(pushing);
+            }
+
+            // Slowed down to 20 and let go: rolling on, not pushed
+            speed = 20f / 3.6f;
+            for (int i = 0; i < 120; i++) speed = Frame(Bike, ref pushing, speed, 0f, false, false, 1f / 60f);
+            Assert.AreEqual(20f / 3.6f, speed, 1e-4f);
+
+            Assert.AreEqual(2f, Bike.Started(ref pushing, 2f, 2f, -10f, false, 1f / 60f), "not up a face");
+            Assert.Greater(Bike.Started(ref pushing, 2f, 2f, -1f, false, 1f / 60f), 2f, "but over a wrinkle");
         }
 
         [Test]

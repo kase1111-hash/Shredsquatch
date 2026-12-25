@@ -13,7 +13,8 @@ namespace Shredsquatch.Npc
         Flinch,     // hands up to the face: just got hit
         Wave,       // one arm waving: hello down there
         Warm,       // both hands held out low ahead: at a fire
-        Talk        // one hand up in front, going with the words
+        Talk,       // one hand up in front, going with the words
+        Throw       // a snowball: arm back, over and through (NpcPoseInput.Throw says how far)
     }
 
     /// <summary>What the rider is doing this frame, for the pose solver.</summary>
@@ -49,8 +50,17 @@ namespace Shredsquatch.Npc
         /// <summary>The arm a one-armed gesture uses: -1 left, +1 right.</summary>
         public float GestureSide;
 
+        /// <summary>The Throw gesture: 0 the ball held at the chest, ThrowBack the arm right back, ThrowOver it lets go, 1 the arm has come through (NpcPose.Throw.cs).</summary>
+        public float Throw;
+
+        /// <summary>A skier's poles hang from their wrists while they gesture, and do not go up with the hands (a snapshot has no room for them there).</summary>
+        public bool PolesHang;
+
         /// <summary>Head turn from the travel direction, radians, positive toward +X.</summary>
         public float LookYaw;
+
+        /// <summary>In a tube: how far round it is turned from its travel, radians, positive toward +X. The head still looks at LookYaw, as far as a neck goes.</summary>
+        public float Spin;
 
         /// <summary>
         /// 0..1 down in the snow: a skier sat on the snow with the knees up and the boots flat,
@@ -92,7 +102,7 @@ namespace Shredsquatch.Npc
     /// Procedural riding poses: legs reach the skis or the board through two-bone reaches,
     /// the body leans into turns with the upper body counter-leaning a little (angulation),
     /// skiers plant their poles, boarders ride sideways with their arms out for balance, a
-    /// snowmobile's rider sits astride it with the hands on the bars, someone on foot stands,
+    /// snowmobile's rider sits astride it with the hands on the bars, sledders sit low on theirs (Sleds), someone on foot stands,
     /// walks, sits or lies, and gestures blend over the arms. Output per bone in the rider's own space: the joint
     /// position, the bone's axis (its +Y) and its front (its +Z), square to each other.
     /// </summary>
@@ -174,6 +184,9 @@ namespace Shredsquatch.Npc
                 case NpcStyle.Boarder: SolveBoarder(input); break;
                 case NpcStyle.Snowmobile: SolveSnowmobile(input); break;
                 case NpcStyle.OnFoot: SolveOnFoot(input); break;
+                case NpcStyle.Sled:
+                case NpcStyle.Tube:
+                case NpcStyle.Toboggan: SolveSledder(input); break;
                 default: SolveSkier(input); break;
             }
         }
@@ -272,6 +285,7 @@ namespace Shredsquatch.Npc
                 hand = NpcMath.Lerp(hand, sitHand, down);
                 tip = NpcMath.Lerp(tip, new Vec3(side * 0.75f, 0f, sitHand.Z + 0.75f), down);
 
+                Vec3 lowTip = tip;
                 ApplyGesture(input, side, shoulder, ref hand, ref tip);
 
                 Vec3 elbowHint = _torsoRight * side - _torsoFront * 0.35f - _torsoAxis * 0.5f;
@@ -282,6 +296,11 @@ namespace Shredsquatch.Npc
                 SetLimb(left ? NpcBone.UpperArmL : NpcBone.UpperArmR, shoulder, elbow, _torsoFront);
                 SetLimb(left ? NpcBone.ForearmL : NpcBone.ForearmR, elbow, reached, _torsoFront);
 
+                if (input.PolesHang)
+                {
+                    Vec3 hanging = reached + new Vec3(side * 0.22f, -1f, -0.12f);
+                    tip = NpcMath.Lerp(lowTip, hanging, NpcMath.Clamp01(input.GestureWeight));
+                }
                 Vec3 poleAxis = PoleAxis(reached, tip);
                 Set(left ? NpcBone.PoleL : NpcBone.PoleR, reached, poleAxis, NpcMath.Square(_torsoFront, poleAxis, Fwd));
             }
@@ -487,7 +506,7 @@ namespace Shredsquatch.Npc
             NpcMath.TwoBone(hipR, ankleR, NpcRig.ThighLength, NpcRig.ShinLength, kneeHint, out Vec3 kneeR, out Vec3 footR);
 
             // The shoulders turn against the hips as the legs swing
-            float twist = -0.35f * (zR - zL) / (2f * StepHalf) * 0.4f;
+            float twist = -0.35f * (zR - zL) / (2f * StepHalf) * 0.4f + ThrowTwist(input);
             SetTorso(NpcMath.PitchX(Up, pitch), NpcMath.YawY(NpcMath.PitchX(Fwd, pitch), twist * (1f - lie)));
             _raise = NpcMath.Normalize(NpcMath.Lerp(_torsoAxis, _torsoFront + _torsoAxis * 0.25f, lie), Up);
 
@@ -614,6 +633,7 @@ namespace Shredsquatch.Npc
                 case NpcGesture.Flinch: return -0.35f * weight;
                 case NpcGesture.Cheer: return -0.15f * weight;
                 case NpcGesture.Flail: return -0.1f * weight;
+                case NpcGesture.Throw: return ThrowPitch(input) * weight;
                 default: return 0f;
             }
         }
@@ -660,6 +680,10 @@ namespace Shredsquatch.Npc
                     targetHand = shoulder - _raise * (0.15f + 0.05f * MathF.Sin(t * 6.3f)) + _torsoFront * 0.29f
                         + _torsoRight * (side * (0.09f + 0.06f * MathF.Sin(t * 4.1f)));
                     targetTip = targetHand + _torsoFront * 0.9f + Up * 0.3f;
+                    break;
+                case NpcGesture.Throw:
+                    targetHand = ThrowHand(input, side, shoulder);
+                    targetTip = targetHand + Up * 0.9f;
                     break;
                 default:
                     targetHand = shoulder + _raise * 0.46f

@@ -570,8 +570,9 @@ namespace Shredsquatch.Tests.Editor
             // As the brief measured them: seed 42, chunks x -6 to 6, its stand-in for the grove
             // noise, and Relief off. The terrain relief is still a stub in this workstream's tree
             // (TerrainFeatures.Relief.cs), so the crests come from the drops and chutes alone. The long
-            // rails are off as well: one that runs along a run stands in the place of its fence.
-            var s = new TerrainFeatureSettings { Relief = false, RailLines = false };
+            // rails are off as well: one that runs along a run stands in the place of its fence. So are the
+            // great rocks, which came later and take room of their own.
+            var s = new TerrainFeatureSettings { Relief = false, RailLines = false, GreatRocks = false };
             const int seed = 42;
             var zones = new[]
             {
@@ -806,7 +807,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (int cx = -4; cx <= 4; cx++)
                 {
-                    for (int cz = 40; cz <= 80; cz++)
+                    for (int cz = CourseRows.First(CourseSection.Glacier); cz <= CourseRows.Last(CourseSection.Moguls); cz++)
                     {
                         foreach (GroundItemsLayout.Item item in PlanChunk(seed, s, cx, cz))
                         {
@@ -840,7 +841,7 @@ namespace Shredsquatch.Tests.Editor
                 var seen = new HashSet<string>();
                 for (int cx = -4; cx <= 4; cx++)
                 {
-                    for (int cz = 54; cz <= 60; cz++)
+                    for (int cz = CourseRows.First(CourseSection.Couloir); cz <= CourseRows.Last(CourseSection.Couloir); cz++)
                     {
                         double minX = (cx - 0.5) * ChunkSize, maxX = (cx + 0.5) * ChunkSize;
                         double minZ = (cz - 0.5) * ChunkSize, maxZ = (cz + 0.5) * ChunkSize;

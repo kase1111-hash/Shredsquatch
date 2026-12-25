@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Rendering;
 using Shredsquatch.Terrain;
+using Shredsquatch.Tracks;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -162,7 +163,9 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(plain.GetColor("_BaseColor"), snow.GetColor("_BaseColor"));
             Assert.AreEqual(SnowTile.GrainSize, snow.GetTexture("_SnowGrain").width);
             Assert.AreEqual(SnowTile.WindSize, snow.GetTexture("_SnowWind").width);
+            Assert.AreEqual(OldTracks.Width, snow.GetTexture("_SnowTracks").width);
             Assert.Greater(Shader.GetGlobalVector("_SnowPattern").x, 0f);
+            Assert.Greater(Shader.GetGlobalVector("_SnowTracksPattern").x, 0f, "and the tracks of those who came before show");
 
             int ground = 0;
             Material shared = null;

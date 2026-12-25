@@ -471,18 +471,19 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void NoForest_InTheCourseSections()
         {
-            Assert.IsTrue(ForestLayout.InCourseSection(9500), "the town");
-            Assert.IsFalse(ForestLayout.InCourseSection(10700), "the glacier");
-            Assert.IsTrue(ForestLayout.InCourseSection(11700), "the boulder field");
-            Assert.IsTrue(ForestLayout.InCourseSection(13200), "the frozen lake");
-            Assert.IsTrue(ForestLayout.InCourseSection(14000), "the couloir");
-            Assert.IsTrue(ForestLayout.InCourseSection(15900), "the tree line");
-            Assert.IsTrue(ForestLayout.InCourseSection(17300), "the cliffs");
-            Assert.IsTrue(ForestLayout.InCourseSection(18300), "the trick park");
-            Assert.IsTrue(ForestLayout.InCourseSection(19100), "the Alpine Lodge");
-            Assert.IsTrue(ForestLayout.InCourseSection(19600), "the moguls");
-            Assert.IsTrue(ForestLayout.InCourseSection(20700), "the next cycle's town");
-            Assert.IsFalse(ForestLayout.InCourseSection(21900), "the next cycle's glacier");
+            // Every section but the glacier is dressed by the course itself, in every cycle
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                for (int order = 0; order < CourseMap.SectionsPerCycle; order++)
+                {
+                    CourseSection section = CourseMap.SectionInOrder(order);
+                    double start = CourseMap.SectionStart(section, cycle), end = CourseMap.SectionEnd(section, cycle);
+                    foreach (double z in new[] { start, 0.5 * (start + end), end - 1e-6 })
+                    {
+                        Assert.AreEqual(section != CourseSection.Glacier, ForestLayout.InCourseSection(z), $"{section} of cycle {cycle}, at {z}");
+                    }
+                }
+            }
             Assert.IsFalse(ForestLayout.InCourseSection(5000), "the mountain");
 
             // Thick groves everywhere, from the extreme slopes down through the first cycle: not a
@@ -491,7 +492,7 @@ namespace Shredsquatch.Tests.Editor
             int above = 0;
             foreach (int seed in Seeds)
             {
-                for (int cz = 31; cz <= 81; cz++)
+                for (int cz = 31; cz <= CourseRows.At(CourseMap.CycleStart(1)); cz++)
                 {
                     for (int cx = -4; cx <= 4; cx++)
                     {

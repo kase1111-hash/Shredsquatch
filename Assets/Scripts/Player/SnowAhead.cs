@@ -57,7 +57,8 @@ namespace Shredsquatch.Player
         }
 
         // The x riders belong at down there (a gully's floor, a line between the trunks, a sidewalk, a creek,
-        // a gate through the thin ice).
+        // a gate through the thin ice, clear of what stands in the light show and the resort, off the ice river's walls, beside
+        // a mine shaft, on a canyon's floor).
         // only: nowhere but round it will do, the gully having walls
         private static bool Line(TerrainGenerator terrain, float x, double fromZ, double z, out float line, out bool only)
         {
@@ -65,6 +66,12 @@ namespace Shredsquatch.Player
             only = false;
             if (terrain == null) return false;
             int seed = terrain.Seed;
+            double beside = SnowTunnelLayout.NearestOpenX(seed, terrain.Features, x, z, IndoorZone.Tunnel == UnderKind.SnowTunnel);
+            if (beside != x)
+            {
+                line = (float)beside;
+                return true;
+            }
             switch (CourseMap.SectionAt(z))
             {
                 case CourseSection.Couloir:
@@ -88,6 +95,22 @@ namespace Shredsquatch.Player
                     if (!LakeLayout.On(terrain.Features)) return false;
                     line = (float)LakeLayout.NearestOpenX(seed, x, z);
                     return true;
+                case CourseSection.LightShow:
+                    if (!LightShowLayout.On(terrain.Features)) return false;
+                    line = (float)LightShowLayout.NearestOpenX(seed, x, z);
+                    return true;
+                case CourseSection.Resort:
+                    if (!ResortLayout.On(terrain.Features)) return false;
+                    line = (float)ResortLayout.NearestOpenX(seed, x, z);
+                    return true;
+                case CourseSection.IceRiver:
+                    if (!IceRiverLayout.On(terrain.Features)) return false;
+                    line = (float)IceRiverLayout.NearestOpenX(seed, x, z);
+                    return true;
+                case CourseSection.Mountain:
+                    only = CanyonLayout.OnFloor(seed, terrain.Features, x, fromZ, out _) && CanyonLayout.OnFloor(seed, terrain.Features, CanyonLayout.Along(seed, terrain.Features, x, fromZ, z), z, out _);
+                    line = (float)BigRideLayout.NearestOpenX(seed, terrain.Features, CanyonLayout.Along(seed, terrain.Features, x, fromZ, z), z);
+                    return only || line != x;
                 default:
                     return false;
             }

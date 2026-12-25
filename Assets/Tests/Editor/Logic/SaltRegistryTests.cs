@@ -33,17 +33,32 @@ namespace Shredsquatch.Tests.Editor
         };
 
         private const int NewFirst = 180;
-        private const int NewLast = 509;
+        private const int NewLast = 749;
 
         /// <summary>
         /// Who owns a type's salts, by the type's namespace and name, and the owner's block
         /// (inclusive). The first match wins; a type that matches none salts from the shared block
-        /// (250-255). From 256 to 409 the blocks are the lodge and cliffs batch's, from 410 the frozen lake batch's:
+        /// (250-255). From 256 to 409 the blocks are the lodge and cliffs batch's, from 410 the frozen lake batch's, from 510 the resort batch's, from 660 the ice river batch's:
         /// those stand first, for some of their names start like an older owner's. What belongs to them salts
         /// from a type whose name starts so, or not at all: a long rail's own rolls from a LongRail type, say.
         /// </summary>
         private static readonly (string Owner, Func<Type, bool> Match, int First, int Last)[] Blocks =
         {
+            ("ice river", t => Starts(t, "IceRiver"), 660, 679),
+            ("canyons and mine shafts", t => Starts(t, "BigRide", "Canyon", "MineShaft"), 680, 699),
+            ("sleighs, sledders and old tracks", t => Starts(t, "Sleigh", "Sledder", "Reindeer", "OldTracks"), 700, 709),
+            ("snow gauntlet", t => Starts(t, "Yukigassen"), 710, 719),
+            ("mini games", t => Starts(t, "MiniGame", "Fishing", "Darts", "Toast", "Shuffle"), 720, 729),
+            ("snow tunnels", t => Starts(t, "SnowTunnel"), 730, 739),
+            ("icicles and clear ice", t => Starts(t, "Icicle", "ClearIce"), 740, 749),
+            ("plants", t => Starts(t, "Plant"), 510, 529),
+            ("fog wisps and clouds", t => Starts(t, "FogWisp", "SkyCloud"), 530, 539),
+            ("great rocks", t => Starts(t, "GreatRock"), 540, 559),
+            ("resort", t => Starts(t, "Resort"), 560, 589),
+            ("hot springs", t => Starts(t, "HotSpring"), 590, 599),
+            ("light show", t => Starts(t, "LightShow", "NorthPole", "Santa"), 600, 639),
+            ("street signals and cross traffic", t => Starts(t, "StreetPlan", "StreetSignal", "CrossTraffic"), 640, 649),
+            ("sasquatch film", t => Starts(t, "SasquatchFilm"), 650, 659),
             ("curling", t => Starts(t, "Curling"), 445, 449),
             ("skaters and hockey", t => Starts(t, "Skat", "Hockey", "Rink"), 430, 444),
             ("frozen lake", t => Starts(t, "Lake", "ThinIce", "Ice", "Shack"), 410, 429),

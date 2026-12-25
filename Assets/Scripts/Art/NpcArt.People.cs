@@ -112,6 +112,34 @@ namespace Shredsquatch.Art
                     o.HatBand = o.Bottom;
                     o.Bulk = 0.92f;
                     break;
+                case PersonShape.Soaker:
+                    o.Detail = Detail.Towel;
+                    o.Hat = Hat.SteamHat;
+                    o.Beard = true;
+                    o.Bulk = 0.98f;
+                    break;
+                case PersonShape.Hiker:
+                    // The Lost Hiker's clothes (RiderGearArt), red over white
+                    o.Detail = Detail.Stripes;
+                    o.Hat = Hat.StripedCap;
+                    o.Hair = Hair.Tufts;
+                    o.Eyewear = Eyewear.Round;
+                    o.Beard = true;
+                    o.Smile = false;
+                    o.Cuffs = accent;
+                    break;
+                case PersonShape.Santa:
+                    o.Detail = Detail.Santa;
+                    o.Hat = Hat.SantaHat;
+                    o.Hair = Hair.SideTufts;
+                    o.Beard = o.Moustache = true;
+                    o.Bulk = 1.42f;
+                    break;
+                case PersonShape.Elf:
+                    o.Detail = Detail.Elf;
+                    o.Hat = Hat.ElfHat;
+                    o.Hair = Hair.Tufts;
+                    break;
                 default:
                     o.Detail = Detail.Scarf;
                     o.Hat = Hat.BobbleCap;
@@ -171,6 +199,63 @@ namespace Shredsquatch.Art
                     for (int side = -1; side <= 1; side += 2) b.Push().Translate(side * 0.095f, 0.37f, front + 0.012f).Box(0.09f, 0.2f, 0.028f).Pop();
                     break;
 
+                case Detail.Stripes:
+                    // Red rings round a white jumper and a red roll neck; a rucksack, and a stick strapped behind it
+                    Paint(b, o.Accent);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float y = 0.075f + 0.107f * i, up = Math.Min(1f, (y - 0.04f) / 0.34f);
+                        b.Push().Scale((0.352f + 0.095f * up) * k, 1f, (0.256f + 0.014f * up) * k).RotateY(45f);
+                        b.Tube(P(0f, y, 0f), P(0f, y + 0.046f, 0f), SquareRadius, SquareRadius, 4, false, false);
+                        b.Pop();
+                    }
+                    b.Tube(P(0f, 0.475f, 0f), P(0f, 0.545f, 0f), 0.084f, 0.077f, 6, false, false);
+                    Paint(b, o.Stripe);
+                    b.Push().Translate(0f, 0.27f, -front - 0.075f).Box(0.27f, 0.30f, 0.13f).Pop();
+                    Paint(b, o.Gloves);
+                    b.Push().Translate(0f, 0.40f, -front - 0.076f).Box(0.28f, 0.065f, 0.142f).Pop();
+                    for (int side = -1; side <= 1; side += 2) Panel(b, side * 0.13f, 0.29f, front + 0.016f, 0.018f, 0.17f, 4, 45f);
+                    Paint(b, o.HairColour);
+                    b.Tube(P(0.17f, -0.10f, -front - 0.165f), P(-0.17f, 0.74f, -front - 0.165f), 0.018f, 0.016f, 3);
+                    break;
+
+                case Detail.Santa:
+                    // White fur down the front, round the hem and the neck, a wide belt with a gold buckle, and a beard to the chest
+                    Paint(b, o.Stripe);
+                    b.Tube(P(0f, 0.455f, 0f), P(0f, 0.555f, 0f), 0.135f, 0.115f, 6, false, true);
+                    b.Push().Translate(0f, 0.27f, front + 0.008f).Box(0.07f, 0.36f, 0.03f).Pop();
+                    b.Push().Translate(0f, -0.06f, 0f).Box(0.365f * k, 0.085f, 0.275f * k).Pop();
+                    Paint(b, o.Dark);
+                    b.Push().Translate(0f, 0.1f, 0f).Box(0.375f * k, 0.075f, 0.28f * k).Pop();
+                    Paint(b, o.Accent);
+                    b.Push().Translate(0f, 0.1f, front + 0.018f).Box(0.13f, 0.105f, 0.02f).Pop();
+                    Paint(b, o.HairColour);
+                    b.Push().Translate(0f, 0.475f, front - 0.01f).Scale(1.2f, 1.25f, 0.6f).Ball(0.13f, 0).Pop();
+                    break;
+
+                case Detail.Elf:
+                    // A jagged collar and a jagged hem in the other colour, a belt and two gold buttons
+                    Paint(b, o.Accent);
+                    b.Tube(P(0f, 0.47f, 0f), P(0f, 0.535f, 0f), 0.1f, 0.08f, 8);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        b.Push().RotateY(45f * i);
+                        Vec3 outward = P(0f, 0.2f, 1f).Normalized();
+                        Vec3 tip = P(0f, 0.43f, 0.225f), l = P(-0.07f, 0.505f, 0.1f), r = P(0.07f, 0.505f, 0.1f);
+                        b.Triangle(l, r, tip, outward);
+                        l = P(-0.085f, 0.06f, 0.17f); r = P(0.085f, 0.06f, 0.17f); tip = P(0f, -0.13f, 0.235f);
+                        b.Triangle(l, r, tip, outward);
+                        // Its inside, for who looks up at it from behind
+                        b.Triangle(l, r, tip, P(0f, -0.2f, -1f).Normalized());
+                        b.Pop();
+                    }
+                    Paint(b, o.Dark);
+                    b.Push().Translate(0f, 0.085f, 0f).Box(0.35f * k, 0.05f, 0.25f * k).Pop();
+                    Paint(b, o.Stripe);
+                    for (int i = 0; i < 2; i++) b.Push().Translate(0f, 0.22f + 0.11f * i, front + 0.012f).RotateZ(45f).Box(0.036f, 0.036f, 0.016f).Pop();
+                    b.Push().Translate(0f, 0.085f, front + 0.008f).Box(0.07f, 0.065f, 0.016f).Pop();
+                    break;
+
                 default:
                     SkaterDetail(b, o, front);
                     break;
@@ -225,10 +310,89 @@ namespace Shredsquatch.Art
                     b.Push().Translate(0f, c + 0.195f, 0f).Scale(1f, 0.55f, 1f).Ball(0.19f, 0).Pop();
                     break;
 
+                case Hat.SteamHat:
+                    // A tall felt bell with a turned-up brim, tipped back a little, a loop on top to hang it up by
+                    b.Push().Translate(0f, c + 0.06f, -0.005f).RotateX(-7f);
+                    Paint(b, o.Accent);
+                    b.Tube(P(0f, 0f, 0f), P(0f, 0.13f, 0f), 0.18f, 0.15f, 8, false, false);
+                    b.Push().Translate(0f, 0.13f, 0f).Cone(0.15f, 0.045f, 0.16f, 8, false).Pop();
+                    Paint(b, o.Stripe);
+                    b.Tube(P(0f, -0.02f, 0f), P(0f, 0.035f, 0f), 0.2f, 0.212f, 8, false, false);
+                    b.Push().Translate(0f, 0.31f, 0f).Ball(0.035f, 0).Pop();
+                    b.Pop();
+                    break;
+
+                case Hat.StripedCap:
+                    // Knitted in rings, red, white and red again, with a red bobble
+                    Paint(b, o.Top);
+                    b.Push().Translate(0f, c + 0.05f, 0f).Cone(0.172f, 0.045f, 0.175f, 8, false).Pop();
+                    Paint(b, o.Accent);
+                    b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.09f, 0f), 0.178f, 0.170f, 8, false, false);
+                    b.Tube(P(0f, c + 0.132f, 0f), P(0f, c + 0.172f, 0f), 0.120f, 0.090f, 8, false, false);
+                    b.Push().Translate(0f, c + 0.245f, 0f).Ball(0.058f, 0).Pop();
+                    break;
+
+                case Hat.SantaHat:
+                    // Fur round the brim, the top flopped over to one side with its bobble
+                    Paint(b, o.Top);
+                    b.Tube(P(0f, c + 0.08f, 0f), P(0.03f, c + 0.225f, -0.02f), 0.158f, 0.095f, 8, false, true);
+                    b.Tube(P(0.025f, c + 0.205f, -0.02f), P(0.175f, c + 0.2f, -0.05f), 0.085f, 0.03f, 5, false, false);
+                    Paint(b, o.Stripe);
+                    b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.105f, 0f), 0.183f, 0.183f, 8, false, true);
+                    b.Push().Translate(0.2f, c + 0.175f, -0.055f).Ball(0.058f, 0).Pop();
+                    break;
+
+                case Hat.ElfHat:
+                    // Tall and pointed, bent at the top, a bell on the end; the ears stick out from under it
+                    Paint(b, o.Top);
+                    b.Tube(P(0f, c + 0.075f, 0f), P(0f, c + 0.25f, -0.015f), 0.16f, 0.085f, 8, false, false);
+                    b.Tube(P(0f, c + 0.25f, -0.015f), P(0.06f, c + 0.385f, -0.06f), 0.085f, 0.018f, 6, false, true);
+                    Paint(b, o.Accent);
+                    b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.095f, 0f), 0.176f, 0.17f, 8, false, true);
+                    Paint(b, o.Stripe);
+                    b.Push().Translate(0.07f, c + 0.405f, -0.07f).Ball(0.034f, 0).Pop();
+                    Paint(b, o.Skin);
+                    for (int side = -1; side <= 1; side += 2) b.Tube(P(side * 0.135f, c - 0.005f, 0f), P(side * 0.265f, c + 0.055f, -0.03f), 0.04f, 0.006f, 4, false, false);
+                    break;
+
                 default:
                     SkaterHat(b, o, c);
                     break;
             }
+        }
+
+        // A square of this radius is a metre a side
+        private const float SquareRadius = 0.70710678f;
+
+        // Round dark lenses in rims, on the bridge of the nose
+        private static void RoundGlasses(ModelBuilder b, Outfit o, float c, float r)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Paint(b, o.Dark);
+                Panel(b, side * 0.056f, c + 0.024f, r + 0.006f, 0.052f, 0.052f, 8, 22.5f);
+                Paint(b, o.Lens);
+                Panel(b, side * 0.056f, c + 0.024f, r + 0.011f, 0.038f, 0.038f, 8, 22.5f);
+            }
+        }
+
+        // A flat piece that looks ahead, cut with this many corners, halfWide by halfHigh (a square's by its sides, not its corners)
+        private static void Panel(ModelBuilder b, float x, float y, float z, float halfWide, float halfHigh, int corners, float turnDegrees)
+        {
+            float reach = corners == 4 ? 2f * SquareRadius : 1f, turn = turnDegrees * MathF.PI / 180f;
+            Vec3 At(int i)
+            {
+                float a = turn + 2f * MathF.PI * i / corners;
+                return P(x + halfWide * reach * MathF.Cos(a), y + halfHigh * reach * MathF.Sin(a), z);
+            }
+            for (int i = 1; i + 1 < corners; i++) b.Triangle(At(0), At(i), At(i + 1), P(0f, 0f, 1f));
+        }
+
+        // A red ring round a white sleeve, at metres along it
+        private static void SleeveStripe(ModelBuilder b, Outfit o, float at, float radius)
+        {
+            Paint(b, o.Accent);
+            b.Tube(P(0f, at, 0f), P(0f, at + 0.05f, 0f), radius, radius - 0.002f, 6, false, false);
         }
     }
 }

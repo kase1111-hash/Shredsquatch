@@ -154,6 +154,25 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.BeltOn, 0.5f, 0.6f, 0.45f),
             new Spec(SoundId.RabbitThump, 0.2f, 0.28f, 0.5f),
             new Spec(SoundId.RabbitDash, 0.32f, 0.4f, 0.45f),
+            new Spec(SoundId.PlantRustle, 0.25f, 0.35f, 0.4f),
+            new Spec(SoundId.SpringSplash, 0.55f, 0.7f, 0.65f),
+            new Spec(SoundId.SasquatchMunch, 2.8f, 3.1f, 0.85f),
+            new Spec(SoundId.SecretJingle, 1.4f, 1.6f, 0.5f),
+            new Spec(SoundId.BananaSplat, 0.28f, 0.34f, 0.65f),
+            new Spec(SoundId.PeelSlip, 0.65f, 0.75f, 0.42f),
+            new Spec(SoundId.SleighBells, 1.6f, 1.75f, 0.5f),
+            new Spec(SoundId.IcicleCrack, 0.8f, 0.9f, 0.7f),
+            new Spec(SoundId.IcicleShatter, 1f, 1.2f, 0.8f),
+            new Spec(SoundId.DartThrow, 0.15f, 0.2f, 0.35f),
+            new Spec(SoundId.DartThud, 0.2f, 0.28f, 0.7f),
+            new Spec(SoundId.FishBite, 0.5f, 0.65f, 0.6f),
+            new Spec(SoundId.ReelClick, 0.04f, 0.06f, 0.35f),
+            new Spec(SoundId.FishSplash, 0.8f, 1f, 0.7f),
+            new Spec(SoundId.LineSnap, 0.45f, 0.55f, 0.6f),
+            new Spec(SoundId.ToastFlare, 0.9f, 1f, 0.6f),
+            new Spec(SoundId.PuckSlide, 1.1f, 1.2f, 0.4f),
+            new Spec(SoundId.PuckKnock, 0.3f, 0.4f, 0.7f),
+            new Spec(SoundId.GauntletHorn, 1.85f, 2.05f, 0.75f),
 
             new Spec(SoundId.WindLoop, 4f, 4f, 0.5f),
             new Spec(SoundId.SnowLoop, 2f, 2f, 0.5f),
@@ -530,6 +549,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning, 112, 16)]
         [TestCase(MusicTrack.Evening, 116, 16)]
         [TestCase(MusicTrack.Night, 96, 16)]
+        [TestCase(MusicTrack.Carol, 192, 32)]
         public void Music_LengthIsAWholeNumberOfBarsAtTheTempo(MusicTrack track, int bpm, int bars)
         {
             int expected = (int)Math.Round(bars * 4 * 60.0 / bpm * MusicRenderer.SampleRate);
@@ -544,6 +564,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning)]
         [TestCase(MusicTrack.Evening)]
         [TestCase(MusicTrack.Night)]
+        [TestCase(MusicTrack.Carol)]
         public void Music_StepRunsToCompletionReportingProgress(MusicTrack track)
         {
             var renderer = new MusicRenderer(track);
@@ -583,6 +604,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning)]
         [TestCase(MusicTrack.Evening)]
         [TestCase(MusicTrack.Night)]
+        [TestCase(MusicTrack.Carol)]
         public void Music_TerminatesWithANonPositiveBudget(MusicTrack track)
         {
             var renderer = new MusicRenderer(track);
@@ -601,6 +623,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning, 0.65f)]
         [TestCase(MusicTrack.Evening, 0.7f)]
         [TestCase(MusicTrack.Night, 0.62f)]
+        [TestCase(MusicTrack.Carol, 0.66f)]
         public void Music_SitsAtItsMixLevel(MusicTrack track, float peak)
         {
             float[] samples = Music(track);
@@ -619,6 +642,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning)]
         [TestCase(MusicTrack.Evening)]
         [TestCase(MusicTrack.Night)]
+        [TestCase(MusicTrack.Carol)]
         public void Music_WrapsSeamlessly(MusicTrack track)
         {
             string problem = DescribeSeam(Music(track), MusicRenderer.SampleRate);
@@ -631,6 +655,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning)]
         [TestCase(MusicTrack.Evening)]
         [TestCase(MusicTrack.Night)]
+        [TestCase(MusicTrack.Carol)]
         public void Music_IsDeterministicWhateverTheStepBudget(MusicTrack track)
         {
             float[] reference = Music(track);
@@ -644,6 +669,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning)]
         [TestCase(MusicTrack.Evening)]
         [TestCase(MusicTrack.Night)]
+        [TestCase(MusicTrack.Carol)]
         public void Music_HasNoSilentGap(MusicTrack track)
         {
             float[] samples = Music(track);
@@ -658,6 +684,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning)]
         [TestCase(MusicTrack.Evening)]
         [TestCase(MusicTrack.Night)]
+        [TestCase(MusicTrack.Carol)]
         public void Music_TheDaysTracksSitWithTheRidingTrack(MusicTrack track)
         {
             // They take over from one another over seconds: a jump in loudness would show
@@ -673,6 +700,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Morning, false)]
         [TestCase(MusicTrack.Evening, false)]
         [TestCase(MusicTrack.Night, false)]
+        [TestCase(MusicTrack.Carol, false)]
         public void Music_KeepsToTheKey(MusicTrack track, bool gSharp)
         {
             // A minor's white keys, so any two can be crossfaded, and the pitch ladders and

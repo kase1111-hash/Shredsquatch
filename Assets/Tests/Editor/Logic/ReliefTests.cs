@@ -169,11 +169,11 @@ namespace Shredsquatch.Tests.Editor
                         if (with != Bits(TerrainFeatures.HeightOffset(seed, off, x, z))) Assert.Fail($"seed {seed}: height changed at ({x}, {z})");
                     }
 
-                    // Nothing where the chutes have filled in above the glacier, nor on it
-                    for (double z = 8900; z < 13000; z += 11)
+                    // Nothing where the chutes have filled in above the town, nor from there to the end of the lap
+                    for (double z = 8900; z < CourseMap.CycleStart(1); z += 11)
                     {
                         double relief = TerrainFeatures.Relief(seed, s, x, z);
-                        if (relief != 0) Assert.Fail($"seed {seed}: relief {relief} on the glacier at ({x}, {z})");
+                        if (relief != 0) Assert.Fail($"seed {seed}: relief {relief} down the course at ({x}, {z})");
                     }
                 }
             }
@@ -248,6 +248,7 @@ namespace Shredsquatch.Tests.Editor
                         if (GlacierLayout.NearCrevasse(seed, s, x, z, 0.6)) continue;     // over a hole there is no snow to ride
                         // A drop's own step is an edge under its cap, not a slope: CliffStepTests checks it
                         if (CliffStep.InStep(seed, s, x, z, 0.5)) continue;
+                        if (CanyonLayout.TryAt(seed, s, x, z, 1, out _)) continue;     // steps behind its rock: CanyonShapeTests
 
                         double gx = TerrainFeatures.HeightOffset(seed, s, x + 0.5, z) - TerrainFeatures.HeightOffset(seed, s, x - 0.5, z);
                         double gz = TerrainFeatures.HeightOffset(seed, s, x, z + 0.5) - TerrainFeatures.HeightOffset(seed, s, x, z - 0.5);

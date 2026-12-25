@@ -508,6 +508,7 @@ namespace Shredsquatch.Wildlife
             {
                 case CritterKind.ElkBull:
                 case CritterKind.ElkCow:
+                case CritterKind.Reindeer:
                     return new Bounds(new Vector3(0f, 1.45f, 0.25f), new Vector3(3.2f, 3.4f, 4.4f));
                 case CritterKind.Bear:
                     return new Bounds(new Vector3(0f, 1.15f, 0f), new Vector3(2.6f, 2.9f, 3.6f));

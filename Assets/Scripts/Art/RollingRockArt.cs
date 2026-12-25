@@ -3,11 +3,12 @@ using System.Collections.Generic;
 
 namespace Shredsquatch.Art
 {
-    /// <summary>The stone a rolling rock is made of: pale for the couloir's rockfall, dark for the avalanche.</summary>
+    /// <summary>The stone a rolling rock is made of: pale for the couloir's rockfall, dark for the avalanche. Ice is for splinters only: what an icicle leaves (Chip).</summary>
     public enum RockTone
     {
         Pale = 0,
-        Dark = 1
+        Dark = 1,
+        Ice = 2
     }
 
     /// <summary>
@@ -114,13 +115,15 @@ namespace Shredsquatch.Art
         /// <summary>A splinter of the same stone, one metre long: four faces, one part.</summary>
         public static ArtModel Chip(RockTone tone)
         {
-            ArtColor stone = ArtColor.Lerp(tone == RockTone.Dark ? DarkStone : PaleStone, Dust, SmallPaler);
+            bool ice = tone == RockTone.Ice;
+            ArtColor stone = ice ? IcicleArt.Pale : ArtColor.Lerp(tone == RockTone.Dark ? DarkStone : PaleStone, Dust, SmallPaler);
             var a = new Vec3(-0.5f, -0.12f, -0.2f);
             var b = new Vec3(0.5f, -0.18f, -0.05f);
             var c = new Vec3(-0.1f, -0.1f, 0.38f);
             var d = new Vec3(-0.05f, 0.3f, 0.02f);
             var builder = new ModelBuilder("RockChip");
-            builder.Paint(StonePart, stone, stone.Scaled(StoneGlow), StoneSmoothness).Texture(ArtTexture.Rock);
+            if (ice) builder.Paint(IcicleArt.PalePart, stone, IcicleArt.PaleGlow, IcicleArt.Smoothness);
+            else builder.Paint(StonePart, stone, stone.Scaled(StoneGlow), StoneSmoothness).Texture(ArtTexture.Rock);
             Vec3 middle = (a + b + c + d) * 0.25f;
             builder.Triangle(a, b, c, (a + b + c) * (1f / 3f) - middle);
             builder.Triangle(a, b, d, (a + b + d) * (1f / 3f) - middle);

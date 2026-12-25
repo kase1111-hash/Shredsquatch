@@ -1,3 +1,5 @@
+using Shredsquatch.Core;
+
 namespace Shredsquatch.Lake.Curling
 {
     /// <summary>
@@ -22,6 +24,20 @@ namespace Shredsquatch.Lake.Curling
 
         /// <summary>A new run.</summary>
         public void Forget() => _played = false;
+
+        /// <summary>Write down the lake that has had its game.</summary>
+        public void Keep(KeptRun run)
+        {
+            run.CurledCycle = _played ? _cycle : -1;
+            run.CurledLane = _played ? _lane : -1;
+        }
+
+        /// <summary>A kept run is ridden on: the lake it was played on asks no second time.</summary>
+        public void Restore(KeptRun run)
+        {
+            if (run.CurledCycle >= 0) Note(run.CurledCycle, run.CurledLane);
+            else Forget();
+        }
     }
 
     /// <summary>What the mat answers a rider.</summary>

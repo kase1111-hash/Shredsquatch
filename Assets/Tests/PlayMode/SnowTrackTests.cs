@@ -261,6 +261,37 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ASled_LeavesTwoGrooves_AndNothingBetweenThem()
+        {
+            // Off to one side of the rider, straight down the hill
+            const float x = 8f;
+            int stroke = _tracks.OpenStroke(TrackProfile.NpcMinSpacing, TrackProfile.NpcMaxSpacing);
+            Assert.GreaterOrEqual(stroke, 0);
+            var look = new TrackLook(TrackKind.Runners, 0.6f, 0.8f, 0f, 20f);
+            for (float z = StartZ; z < StartZ + 12f; z += 0.25f) _tracks.Mark(stroke, new Vector3(x, 0f, z), 0f, look, true);
+            _tracks.CloseStroke(stroke);
+            yield return null;
+
+            int laid = _tracks.CountOf(TrackKind.Runners);
+            Assert.Greater(laid, 8);
+            Assert.AreEqual(0, laid % 2, "one groove under each runner");
+
+            // Only what is drawn: past it the buffer holds whatever was in that memory before
+            int drawn = ReadDrawn() * TrackRing.VerticesPerSegment;
+            int left = 0, right = 0;
+            for (int i = 0; i < drawn; i++)
+            {
+                Vector3 v = _vertices[i];
+                float off = v.x - x;
+                if (Mathf.Abs(off) > 0.4f || v.z < StartZ || v.z > StartZ + 12f) continue;
+                Assert.Greater(Mathf.Abs(off), 0.15f, "the snow between them is left alone");
+                if (off < 0f) left++; else right++;
+            }
+            Assert.Greater(left, 0);
+            Assert.AreEqual(left, right);
+        }
+
+        [UnityTest]
         public IEnumerator ARunStart_AndTheTitle_ClearEveryMark()
         {
             // At the title the board lays nothing: only what is marked here is on the snow

@@ -304,6 +304,31 @@ namespace Shredsquatch.Wildlife
             return s;
         }
 
+        /// <summary>
+        /// A reindeer: the elk at a smaller size, its head carried low and forward over a thick neck, on wide hooves.
+        /// It is a trotter: before a sleigh it only breaks into a gallop where an elk of its size would long have.
+        /// </summary>
+        internal static CritterShape Reindeer(CritterShape elk, float size, float headTop)
+        {
+            CritterShape s = elk.Scaled(CritterKind.Reindeer, size, headTop);
+            s.NeckPitch = 24f;
+            s.HeadDown = 26f;
+            s.PawToe = 0.085f;
+            s.PawHeel = 0.045f;
+            s.PawWidth = 0.12f;
+            s.WalkTop = 1.4f;
+            s.TrotFrom = 2f;
+            s.TrotTop = 6.2f;
+            s.GallopFrom = 7.2f;
+            Gaits(s,
+                new[] { 0.66f, 0.46f, 0.36f },
+                new[] { 0.55f, 0.92f, 1.1f },
+                new[] { 0.75f, 1.5f, 1.8f },
+                new[] { 0.12f, 0.22f, 0.3f },
+                new[] { 0.013f, 0.035f, 0.07f });
+            return s;
+        }
+
         /// <summary>The bear: round and low, short strong legs, a short neck.</summary>
         internal static CritterShape Bear()
         {
@@ -430,8 +455,14 @@ namespace Shredsquatch.Wildlife
 
         private static readonly CritterShape ElkBullShape = CritterShape.Elk();
         private static readonly CritterShape ElkCowShape = ElkBullShape.Scaled(CritterKind.ElkCow, CowScale, CowHeadTop);
+
+        /// <summary>A reindeer's size against a bull elk's.</summary>
+        public const float ReindeerScale = 0.86f;
+        private const float ReindeerHeadTop = 0.98f;
+
         private static readonly CritterShape BearShape = CritterShape.Bear();
         private static readonly CritterShape FoxShape = CritterShape.Fox();
+        private static readonly CritterShape ReindeerShape = CritterShape.Reindeer(ElkBullShape, ReindeerScale, ReindeerHeadTop);
 
         public static CritterShape Shape(CritterKind kind)
         {
@@ -440,6 +471,7 @@ namespace Shredsquatch.Wildlife
                 case CritterKind.ElkBull: return ElkBullShape;
                 case CritterKind.ElkCow: return ElkCowShape;
                 case CritterKind.Bear: return BearShape;
+                case CritterKind.Reindeer: return ReindeerShape;
                 default: return FoxShape;
             }
         }

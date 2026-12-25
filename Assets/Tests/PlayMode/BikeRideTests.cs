@@ -14,8 +14,8 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// A rider put together in code on the bare mountain, on the snow bike: the bike is under them and the
-    /// board gone, it turns less than the board, a wipeout throws it and gives it back, and the board comes
-    /// back whole. Every frame is 1/60 s of game time.
+    /// board gone, it turns less than the board, gets away from a stand by itself, a wipeout throws it and
+    /// gives it back, and the board comes back whole. Every frame is 1/60 s of game time.
     /// </summary>
     [TestFixture]
     public class BikeRideTests : InputTestFixture
@@ -172,6 +172,36 @@ namespace Shredsquatch.Tests.PlayMode
             Release(_keyboard.dKey, queueEventOnly: true);
             turned(Mathf.Abs(Mathf.DeltaAngle(before, _rider.transform.eulerAngles.y)));
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator FromAStand_TheBikeIsAwayBeforeTheBoard_ButNotWithTheBrakeOn()
+        {
+            yield return SetOff(RideKind.SnowBike, 0f);
+            Press(_keyboard.sKey, queueEventOnly: true);
+            yield return Frames(120);
+            _physics.SetSpeedAfterRecovery(0f);
+            float highest = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                highest = Mathf.Max(highest, _physics.CurrentSpeedKmh);
+            }
+            Assert.Less(highest, 10f, "braking, it creeps at the most");
+            Release(_keyboard.sKey, queueEventOnly: true);
+            yield return Frames(2);
+
+            _physics.SetSpeedAfterRecovery(0f);
+            yield return Frames(120);
+            Assert.Greater(_physics.CurrentSpeedKmh, 28f, "30 km/h in about two seconds");
+            float bike = _physics.CurrentSpeedKmh;
+
+            // The same place on the board, whose start is the slope's alone
+            _rider.GetComponent<PlayerController>().StartFrom(new Vector3(0f, _rider.transform.position.y, _rider.transform.position.z), Quaternion.identity);
+            _physics.Ride = RideProfile.Board;
+            _physics.SetSpeedAfterRecovery(0f);
+            yield return Frames(120);
+            Assert.Less(_physics.CurrentSpeedKmh, bike);
         }
 
         [UnityTest]

@@ -46,6 +46,30 @@ namespace Shredsquatch.UI.Layout
         public const string CreditsNavHint = "creditsNavHint";
         public static readonly string[] CreditsItems = { CreditsSkip };
 
+        // One card of the credits' cast (CreditsCast): a view of its own, as many times over as there are people
+        public const string CastFrame = "castFrame";
+        public const string CastPicture = "castPicture";
+        public const string CastFlash = "castFlash";
+        public const string CastName = "castName";
+        public const string CastSky = "castSky";
+        public const string CastSun = "castSun";
+        public const string CastShade = "castShade";
+        public const string CastBubble = "castBubble";
+        public const string CastTail = "castTail";
+        public const string CastCaption = "castCaption";
+        public const string CastEpilogue = "castEpilogue";
+
+        // The snapshot's white edge, the room between it and the words, and the words' own spacing
+        private const float CastEdge = 10f;
+        private const float CastGap = 40f;
+        /// <summary>The room over and under a caption in its bubble, together.</summary>
+        public const float CastBubblePad = 24f;
+
+        /// <summary>Between the bubble and what became of them.</summary>
+        public const float CastTaleGap = 14f;
+        private const float CastTailWidth = 20f;
+        private const float CastTailLength = 26f;
+
         /// <summary>What the credits' button says while they roll, and once they have come to rest.</summary>
         public const string CreditsSkipLabel = "SKIP";
         public const string CreditsDoneLabel = "CONTINUE";
@@ -275,6 +299,86 @@ namespace Shredsquatch.UI.Layout
             s.Move(CreditsSkip, UiPlace.BottomCenter(0f, 100f, 520f, TallPhoneRow)).Sized(TallPhoneRowFont);
             s.Move(CreditsNavHint, UiPlace.BottomStretch(TallSide, 20f, 72f)).Sized(TallPhoneText);
             CreditsTextSize(s, TallPhoneText + 1);
+        }
+
+        /// <summary>How wide and how high a card of the cast is: the page's width, CreditsCast.CardLines of its lines.</summary>
+        public static void CastCardSize(UiFormat format, bool phone, out float width, out float height)
+        {
+            width = format == UiFormat.Tall ? 820f : 1000f;
+            height = CreditsCast.CardLines * LineHeight * CreditsFont(format, phone);
+        }
+
+        /// <summary>The credits' text size in each version.</summary>
+        private static int CreditsFont(UiFormat format, bool phone)
+        {
+            return !phone ? 30 : format == UiFormat.Tall ? TallPhoneText + 1 : WidePhoneText + 2;
+        }
+
+        private static int CastFont(UiFormat format, bool phone)
+        {
+            return !phone ? 28 : format == UiFormat.Tall ? TallPhoneText : WidePhoneText;
+        }
+
+        /// <summary>The most a bubble may take: all the room beside the snapshot, and two lines upright or one lying down.</summary>
+        public static void CastBubbleSize(UiFormat format, bool phone, out float width, out float height)
+        {
+            CastCardSize(format, phone, out float card, out float snapshot);
+            width = card - snapshot - CastGap;
+            height = CastFont(format, phone) * LineHeight * (format == UiFormat.Tall ? 2f : 1f) + CastBubblePad;
+        }
+
+        /// <summary>
+        /// One of the cast's cards, laid out in a box of CastCardSize: a square snapshot at one side (the
+        /// right when mirrored) with a sky, a striped sun and snow for the figure to stand on, and beside it
+        /// the name, what they say and what became of them. GameFlowUI fits the bubble to its words.
+        /// </summary>
+        public static UiScreen BuildCastCard(UiFormat format, bool phone, bool mirrored)
+        {
+            CastCardSize(format, phone, out float width, out float height);
+            CastBubbleSize(format, phone, out float words, out float bubble);
+            int font = CastFont(format, phone);
+            float line = font * LineHeight;
+            bool tall = format == UiFormat.Tall;
+            UiAlign side = mirrored ? UiAlign.TopRight : UiAlign.TopLeft;
+
+            var s = new UiScreen("CastCard");
+            s.Panel(CastFrame, null, Beside(mirrored, 0f, 0f, height, height), UiColors.Paper);
+            s.Panel(CastSky, CastFrame, UiPlace.Stretch(CastEdge, CastEdge, CastEdge, CastEdge), UiColors.Ice);
+            s.Image(CastSun, CastSky, UiPlace.BottomCenter(0f, height * 0.2f, height * 0.62f, height * 0.62f), ToySprites.RetroSun, 0xFFE27AFF);
+            s.Panel("castSnow", CastSky, UiPlace.BottomStretch(0f, 0f, height * 0.3f), 0xEAF4FFFF);
+            s.Image(CastShade, CastSky, UiPlace.BottomCenter(0f, height * 0.05f, height * 0.7f, height * 0.13f), ToySprites.Glow, 0x1E3A5F90);
+            s.Group(CastPicture, CastSky, UiPlace.Stretch());
+            s.Panel(CastFlash, CastSky, UiPlace.Stretch(), UiColors.White);
+
+            // The words, from the top: the bubble has room for two lines upright, one lying down
+            int title = font + (tall ? 6 : 8);
+            float name = title * LineHeight;
+            float tale = line * (tall ? 4f : 3f);
+            float top = (height - name - bubble - tale - 22f) * 0.5f;
+            float x = height + CastGap;
+            s.Text(CastName, null, Beside(mirrored, x, top, words, name), "", title, UiColors.Gold, side, true).NoShadow();
+            float y = top + name + 8f;
+            s.Image(CastBubble, null, Beside(mirrored, x, y, words, bubble), ToySprites.Bubble, UiColors.White);
+            float edge = mirrored ? 1f : 0f;
+            s.Image(CastTail, CastBubble, new UiPlace
+            {
+                // Its sprite points down: GameFlowUI turns it to the picture about its middle
+                AnchorMinX = edge, AnchorMaxX = edge, AnchorMinY = 0.5f, AnchorMaxY = 0.5f, PivotX = 0.5f, PivotY = 0.5f,
+                X = (mirrored ? 1f : -1f) * (CastTailLength * 0.5f - 3f), W = CastTailWidth, H = CastTailLength
+            }, ToySprites.Tail, UiColors.White);
+            s.Text(CastCaption, CastBubble, UiPlace.Stretch(CastBubblePad * 0.75f, 4f, CastBubblePad * 0.75f, 4f), "", font, UiColors.Ink, UiAlign.Center, true)
+                .NoShadow().Wrapped();
+            y += bubble + CastTaleGap;
+            s.Text(CastEpilogue, null, Beside(mirrored, x, y, words, tale), "", font, UiColors.White, side).NoShadow().Wrapped();
+            return s;
+        }
+
+        /// <summary>The room a caption has in its bubble, over what its words take.</summary>
+        public const float CastCaptionPad = CastBubblePad * 1.5f;
+
+        private static UiPlace Beside(bool mirrored, float x, float y, float w, float h)
+        {
+            return mirrored ? UiPlace.TopRight(x, y, w, h) : UiPlace.TopLeft(x, y, w, h);
         }
     }
 }

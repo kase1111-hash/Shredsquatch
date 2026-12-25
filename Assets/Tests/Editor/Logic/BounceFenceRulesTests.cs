@@ -27,6 +27,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(Difficulty.Hard, 60f, 36f)]
         [TestCase(Difficulty.Hard, 80f, 26f)]
         [TestCase(Difficulty.Hard, 120f, 17f)]
+        [TestCase(Difficulty.Extreme, 60f, 28f)]
+        [TestCase(Difficulty.Extreme, 80f, 20f)]
+        [TestCase(Difficulty.Extreme, 120f, 13f)]
         public void TheAngleThatWrecks(Difficulty difficulty, float kmh, float angle)
         {
             Assert.AreEqual(angle, BounceFenceRules.WreckAngle(difficulty, kmh), 1f);
@@ -43,6 +46,8 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(90f, BounceFenceRules.WreckAngle(difficulty, 30f));
                 Assert.AreEqual(FenceHit.Bounce, Meet(difficulty, 34f, 89f).Hit);
             }
+            Assert.AreEqual(90f, BounceFenceRules.WreckAngle(Difficulty.Extreme, 25f), "nor on Extreme, more slowly");
+            Assert.AreEqual(FenceHit.Bounce, Meet(Difficulty.Extreme, 27f, 89f).Hit);
         }
 
         [Test]

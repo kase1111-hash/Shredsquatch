@@ -600,7 +600,10 @@ namespace Shredsquatch.Tests.Editor
                 Slalom = false,
                 Crags = false,
                 AFrames = false,
-                SnowBelts = false
+                SnowBelts = false,
+                GreatRocks = false,
+                BigRides = false,
+                SnowTunnels = false
             };
         }
 

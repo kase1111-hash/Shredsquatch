@@ -217,13 +217,15 @@ namespace Shredsquatch.Tests.Editor
                 var sim = new AvalancheSim(seed);
 
                 // A rider doing what the warnings ask: get out of the way of whatever arrives next
+                foreach (Difficulty difficulty in new[] { Difficulty.Normal, Difficulty.Extreme })
                 foreach (float speed in new[] { 8f, 25f, 33f })
                 {
+                    sim.SetDifficulty(difficulty);
                     sim.Reset();
                     List<BoulderEvent> events = RideStraight(sim, 90f, speed, 9f, (s, x) => SafestSpot(s, x));
                     foreach (BoulderEvent e in events)
                     {
-                        Assert.AreNotEqual(BoulderOutcome.Hit, e.Outcome, $"seed {seed} at {speed} m/s");
+                        Assert.AreNotEqual(BoulderOutcome.Hit, e.Outcome, $"seed {seed} at {speed} m/s on {difficulty}");
                     }
                 }
             }
@@ -373,6 +375,36 @@ namespace Shredsquatch.Tests.Editor
                 max = Math.Max(max, sim.Boulders.Count);
             }
             Assert.LessOrEqual(max, 3 * AvalancheSim.MaxWaveSize, "old boulders are removed");
+        }
+
+        [Test]
+        public void Avalanche_ComesSoonerOnExtreme_AndTheSameOnTheRest()
+        {
+            // Far down a wave often waits for room (MaxActive), so there it is not by much
+            foreach ((float km, float least) in new[] { (1f, 1.2f), (20f, 1.04f) })
+            {
+                int normal = Waves(Difficulty.Normal, km);
+                Assert.AreEqual(normal, Waves(Difficulty.Easy, km));
+                Assert.AreEqual(normal, Waves(Difficulty.Hard, km));
+                Assert.That(Waves(Difficulty.Extreme, km), Is.InRange(least * normal, 1.4f * normal), km + " km");
+            }
+
+            int Waves(Difficulty difficulty, float km)
+            {
+                var sim = new AvalancheSim(7);
+                sim.SetDifficulty(difficulty);
+                sim.Reset();    // which keeps the run's difficulty
+                float z = 0f;
+                int count = 0;
+                for (float t = 0f; t < 600f; t += Dt)
+                {
+                    z += 25f * Dt;
+                    sim.Step(Dt, Rider(0f, z), km);
+                    if (sim.Spawned.Count > 0) count++;
+                    Assert.LessOrEqual(sim.Boulders.Count, AvalancheSim.MaxActive, difficulty.ToString());
+                }
+                return count;
+            }
         }
 
         [Test]
@@ -621,7 +653,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Wind_IsHarderFurtherDown_AndOnAHarderDifficulty()
         {
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard })
+            foreach (Difficulty difficulty in Difficulties.Order)
             {
                 WindTuning t = WindTuning.For(difficulty);
                 Assert.AreEqual(t.GustPush * WindTuning.StartShare, t.PeakPush(0f), 0.001f);
@@ -632,16 +664,17 @@ namespace Shredsquatch.Tests.Editor
                 Assert.GreaterOrEqual(t.GustTurn, 2f * t.SteadyTurn);
             }
 
-            WindTuning easy = WindTuning.Easy, normal = WindTuning.Normal, hard = WindTuning.Hard;
+            WindTuning easy = WindTuning.Easy, normal = WindTuning.Normal, hard = WindTuning.Hard, extreme = WindTuning.Extreme;
             foreach (Func<WindTuning, float> of in new Func<WindTuning, float>[]
                 { t => t.SteadyPush, t => t.GustPush, t => t.SteadyTurn, t => t.GustTurn, t => t.NoseLimit })
             {
                 Assert.Less(of(easy), of(normal));
                 Assert.Less(of(normal), of(hard));
+                Assert.Less(of(hard), of(extreme));
             }
 
             // Short of where steering hard starts to store a pull, so letting go as a gust drops throws nobody
-            Assert.Less(hard.GustTurn, Shredsquatch.Player.CarveRules.PullHard - 0.05f);
+            Assert.Less(extreme.GustTurn, Shredsquatch.Player.CarveRules.PullHard - 0.05f);
         }
 
         // The wind over a rider, from the same seed: the same gust, whatever they do

@@ -6,7 +6,8 @@ namespace Shredsquatch.Toys
     public enum AmmoKind
     {
         Snowball,   // every outfit but the toy soldier: lobbed, it arcs and bursts into powder
-        Pellet      // the toy soldier: a small plastic bullet in its own colour, fast and nearly flat
+        Pellet,     // the toy soldier: a small plastic bullet in its own colour, fast and nearly flat
+        Banana      // every outfit once SecretCode is on: flies as a snowball does, and leaves a peel on the snow
     }
 
     /// <summary>One projectile arriving at something.</summary>

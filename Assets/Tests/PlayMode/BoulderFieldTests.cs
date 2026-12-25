@@ -105,6 +105,9 @@ namespace Shredsquatch.Tests.PlayMode
             Physics.SyncTransforms();
         }
 
+        // The row of chunks in the middle of the first boulder field
+        private static int Middle => Mathf.RoundToInt((float)(CourseMap.SectionStart(CourseSection.Boulders, 0) + 0.5 * CourseMap.BouldersLength) / ChunkSize);
+
         private static TerrainChunk ChunkAt(int cx, int cz)
         {
             foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None))
@@ -125,7 +128,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AChunk_GetsItsBouldersRampsAndIce_AndLetsThemGo()
         {
-            const int cz = 47;
+            int cz = Middle;
             yield return Build(0, cz, cz);
             TerrainChunk chunk = ChunkAt(0, cz);
             double minZ = cz * ChunkSize - 128.0;
@@ -272,8 +275,9 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AThroughCreek_IsIceFromBankToBank_WithNothingInTheWay()
         {
-            yield return Build(0, 46, 48);
+            yield return Build(0, Middle - 1, Middle + 1);
             double start = CourseMap.SectionStart(CourseSection.Boulders, 0);
+            int places = 0, banked = 0;
             for (double z = start + 120; z < start + 700; z += 6)
             {
                 double x = BoulderFieldLayout.NearestCreekX(Seed, 0, z);
@@ -285,11 +289,14 @@ namespace Shredsquatch.Tests.PlayMode
                 }
                 Assert.IsTrue(GlacierLayout.IceAmount(Seed, _terrain.Features, x, z) > 0, $"no ice at v {z - start:F0}");
 
-                // The banks stand higher than the bed
+                // The banks stand higher than the bed, but where the creek runs over a rise of the slope's own
+                places++;
                 float bed = Down(x, z).point.y;
                 double half = BoulderCreeks.MaxWidth * 0.5 + BoulderCreeks.Bank;
-                Assert.Greater(Mathf.Max(Down(x - half, z).point.y, Down(x + half, z).point.y), bed + 0.5f, $"no bank at v {z - start:F0}");
+                if (Mathf.Max(Down(x - half, z).point.y, Down(x + half, z).point.y) > bed + 0.5f) banked++;
             }
+            Assert.Greater(places, 50);
+            Assert.GreaterOrEqual(banked, places * 0.9, "it lies in a bed of its own");
         }
     }
 }

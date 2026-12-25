@@ -78,11 +78,11 @@ namespace Shredsquatch.UI
             if (_framesUp == FirstFrames - 1)
             {
                 // Without its file (a browser that cleared its storage) the choice would name what is not there
-                if (GearSettings.Top == BoardTop.Picture && !GearPictures.Load(true)) GearSettings.Top = BoardTop.Alibi;
+                if (GearSettings.Top == BoardTop.Picture && !GearPictures.Load(true)) GearSettings.Top = Gear.DefaultTop;
             }
             else if (_framesUp == FirstFrames)
             {
-                if (GearSettings.Base == BoardBase.Picture && !GearPictures.Load(false)) GearSettings.Base = BoardBase.Alibi;
+                if (GearSettings.Base == BoardBase.Picture && !GearPictures.Load(false)) GearSettings.Base = Gear.DefaultBase;
             }
         }
 

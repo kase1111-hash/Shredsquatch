@@ -26,6 +26,14 @@ namespace Shredsquatch.Terrain
             s_visit.Forget();
         }
 
+        /// <summary>Which lodge has sold the run its last coffee, into and out of a kept run (wired by SceneInitializer: there is a mat only near a lodge).</summary>
+        public static void Keep(KeptRun run)
+        {
+            if (GameManager.Instance != null) s_visit.Keep(run, GameManager.Instance.CurrentRun);
+        }
+
+        public static void Restore(KeptRun run) => s_visit.Restore(run);
+
         /// <summary>The rider has been served, or turned away, since they came on to the mat.</summary>
         public bool Asked => _asked;
 
@@ -48,7 +56,11 @@ namespace Shredsquatch.Terrain
             _asked = true;
             double z = CourseOrigin.CourseZ(transform.position.z);
             if (!s_visit.MaySell(transform.position.x, z, game.CurrentRun)) return;
-            s_visit.Note(transform.position.x, z, game.BuyCoffee(), game.CurrentRun);
+            CoffeeSale sale = game.BuyCoffee();
+            s_visit.Note(transform.position.x, z, sale, game.CurrentRun);
+
+            // The run was written down as the sale paused it, before this lodge was known to have made one
+            if (sale == CoffeeSale.Sold) game.KeepRun();
         }
 
         private void OnTriggerExit(Collider other)

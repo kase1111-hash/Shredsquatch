@@ -53,10 +53,12 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Picture_IsPaintedAsAlibi()
+        public void Picture_IsPaintedAsTheDefault_AndAnUnknownNumberAsWhatItResolvesTo()
         {
-            CollectionAssert.AreEqual(BoardGraphics.PaintTop(BoardTop.Alibi, W, H), BoardGraphics.PaintTop(BoardTop.Picture, W, H));
-            CollectionAssert.AreEqual(BoardGraphics.PaintBase(BoardBase.Alibi, W, H), BoardGraphics.PaintBase((BoardBase)77, W, H));
+            CollectionAssert.AreEqual(BoardGraphics.PaintTop(BoardTop.Sunrise, W, H), BoardGraphics.PaintTop(BoardTop.Picture, W, H));
+            CollectionAssert.AreEqual(BoardGraphics.PaintBase(BoardBase.Racing, W, H), BoardGraphics.PaintBase(BoardBase.Picture, W, H));
+            CollectionAssert.AreEqual(BoardGraphics.PaintTop(Gear.Resolve((BoardTop)57), W, H), BoardGraphics.PaintTop((BoardTop)57, W, H));
+            CollectionAssert.AreEqual(BoardGraphics.PaintBase(Gear.Resolve((BoardBase)77), W, H), BoardGraphics.PaintBase((BoardBase)77, W, H));
         }
 
         [Test]

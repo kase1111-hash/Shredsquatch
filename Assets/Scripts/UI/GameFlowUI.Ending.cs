@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.MiniGames;
 using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
@@ -60,13 +61,14 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// The page for a paused run: the curling it stopped for, the receipt of the coffee just sold, the bike
+        /// The page for a paused run: the curling or the mini game it stopped for, the receipt of the coffee just sold, the bike
         /// shop, or the pause menu.
         /// </summary>
         private Page PausedPage()
         {
             GameManager gm = GameManager.Instance;
             if (gm != null && gm.AtCurling) return Page.Curling;
+            if (gm != null && gm.AtGame != MiniGameKind.None) return Page.MiniGame;
 
             bool sold = _saleToPrint, shop = _shopToOpen;
             _saleToPrint = false;
@@ -74,11 +76,11 @@ namespace Shredsquatch.UI
             return sold ? Page.Receipt : shop ? Page.Shop : Page.Pause;
         }
 
-        /// <summary>The first page of a finished run: the credits before the results of a finished game.</summary>
+        /// <summary>The first page of a finished run: the credits before the results of a finished game, unless they and the film have been.</summary>
         private static Page EndPage()
         {
             GameManager gm = GameManager.Instance;
-            return gm != null && gm.LastEndReason == RunEndReason.Coffee ? Page.Credits : Page.GameOver;
+            return gm != null && gm.LastEndReason == RunEndReason.Coffee && !gm.FilmSeen ? Page.Credits : Page.GameOver;
         }
 
         /// <summary>What these two pages place over their layouts, after they are built or laid out anew.</summary>
@@ -95,6 +97,7 @@ namespace Shredsquatch.UI
             CutPaper();
 
             _creditLineHeight = 0f;
+            LayOutCast();
             if (_screen == Page.Credits) PlaceCredits();
         }
 
@@ -269,7 +272,7 @@ namespace Shredsquatch.UI
             GameManager gm = GameManager.Instance;
             if (gm == null) return;
 
-            var credits = new CreditsText(gm.CurrentRun);
+            var credits = new CreditsText(gm.CurrentRun, gm.CurrentDifficulty);
             UiView view = _views[Page.Credits];
             view.SetText(MenuLayout.CreditsCentre, credits.Centre);
             view.SetText(MenuLayout.CreditsLabels, credits.Labels);
@@ -280,6 +283,7 @@ namespace Shredsquatch.UI
             _creditLines = credits.Lines;
             _creditLineHeight = 0f;
             _roll.Start(credits.Lines, credits.LastBlock);
+            OpenCast(credits.CastLine);
             PlaceCredits();
         }
 
@@ -329,15 +333,16 @@ namespace Shredsquatch.UI
             Vector2 at = page.anchoredPosition;
             at.y = (float)(_roll.Line * _creditLineHeight) - roll.rect.height * 0.5f;
             page.anchoredPosition = at;
+            UpdateCast(roll.rect.height * 0.5f / _creditLineHeight);
         }
 
-        /// <summary>SKIP goes to the thank-you at the end, and from there (CONTINUE) on to the results.</summary>
+        /// <summary>SKIP goes to the thank-you at the end, and from there (CONTINUE) on to what follows the credits.</summary>
         private void SkipCredits()
         {
             PlayUi(SoundId.UiSelect);
             if (_roll.Done)
             {
-                Show(Page.GameOver);
+                AfterCredits(GameManager.Instance);
                 return;
             }
 
@@ -345,6 +350,17 @@ namespace Shredsquatch.UI
             PlaceCredits();
             _views[Page.Credits].SetText(MenuLayout.CreditsSkip, MenuLayout.CreditsDoneLabel);
             _inputLockedUntil = Time.unscaledTime + HurriedInputDelay;
+        }
+
+        /// <summary>
+        /// The one way out of the credits, whether they were read to their end, skipped or left with Back: the
+        /// film of a run it is the thank-you for, and otherwise the results.
+        /// </summary>
+        private void AfterCredits(GameManager gm)
+        {
+            bool film = gm != null && SasquatchFilmGate.Wanted(gm.CurrentDifficulty, gm.LastEndReason == RunEndReason.Coffee);
+            if (film && OpenFilm(gm)) return;
+            Show(Page.GameOver);
         }
 
         #endregion

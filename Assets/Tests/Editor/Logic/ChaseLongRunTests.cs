@@ -13,16 +13,15 @@ namespace Shredsquatch.Tests.Editor
     /// Whole runs to 100 km, ridden by models of four riders against the real chase (ChaseRules,
     /// ChaseCycle), the real board (BoardSpeed) and the real wipeouts (WipeoutRules): a hundred
     /// kilometres can be done, needs skill, and a rider who falls a lot is caught well before.
-    /// Hard hunts from close all the way and takes the second of two close falls, Easy lets nearly
-    /// everybody through. Each run is the same every time (its seed), and they take some ten seconds together.
+    /// Hard hunts from close all the way and takes the second of two close falls, on Extreme nearly every
+    /// fall past the start is the end, Easy lets nearly everybody through. Each run is the same every time (its seed), and they take some ten seconds together.
     /// </summary>
     [TestFixture]
     public class ChaseLongRunTests
     {
         private const float Dt = 1f / 30f;
         private const float KmhToMs = 1f / 3.6f;
-        private const double StartZ = 5000.0;   // where the first Sasquatch comes
-        private const double EndKm = 100.9;     // past the lodge
+        private const double EndKm = 100.9;     // a little past the goal
         private const int Seeds = 30;
 
         private delegate double Slope(double z);
@@ -98,13 +97,46 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void OnHard_OneFallIsSurvived_AndASecondCloseBehindItIsTheEnd()
         {
-            // Not on a lodge's flat, where the ride goes indoors: this model has no lodges
-            foreach (double km in new[] { 8.0, 15.0, 30.0, 45.0, 60.0, 75.0, 88.0, 95.0 })
+            // Not on a lodge's flat, where the ride goes indoors: this model has no lodges. Nor on a frozen lake's (94.6 to
+            // 95.9 km), where getting under way again takes longest
+            foreach (double km in new[] { 8.0, 15.0, 30.0, 45.0, 58.0, 75.0, 88.0, 93.0 })
             {
                 var once = new Rider { FallAt = new[] { km } };
                 var twice = new Rider { FallAt = new[] { km, km + 0.3 } };
                 Assert.Greater(Ride(once, 3, CourseMap.Grade, ChaseTuning.Hard), 100.0, "a fall at " + km);
                 if (km > 40.0) Assert.Less(Ride(twice, 3, CourseMap.Grade, ChaseTuning.Hard), km + 5.0, "two at " + km);
+            }
+        }
+
+        [Test]
+        public void OnExtreme_ItIsClearlyWorseThanHard_AndAPerfectRunCanStillBeRidden()
+        {
+            foreach (Slope slope in Slopes())
+            {
+                Assert.Greater(Ride(Flawless, 1, slope, ChaseTuning.Extreme), 100.0);
+                double expert = Share(Expert, slope, ChaseTuning.Extreme);
+                Assert.That(expert, Is.InRange(0.05, 0.6));
+                Assert.Less(expert, Share(Expert, slope, ChaseTuning.Hard) - 0.25);
+                Assert.Less(Share(Good, slope, ChaseTuning.Extreme), 0.15);
+
+                // Not absurd at its start: half of those who fall every other minute still see their tenth kilometre, or nearly
+                double average = MedianKm(Average, slope, ChaseTuning.Extreme);
+                Assert.Less(average, 0.9 * MedianKm(Average, slope, ChaseTuning.Hard));
+                Assert.Greater(average, 8.0);
+                Assert.Less(MedianGap(Expert, slope, ChaseTuning.Extreme), 0.8 * MedianGap(Expert, slope, ChaseTuning.Hard));
+            }
+        }
+
+        [Test]
+        public void OnExtreme_AFallInTheFirstTenKilometresIsRiddenAway_AndALateOneIsTheEnd()
+        {
+            foreach (double km in new[] { 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 })
+            {
+                Assert.Greater(Ride(new Rider { FallAt = new[] { km } }, 3, CourseMap.Grade, ChaseTuning.Extreme), 100.0, "a fall at " + km);
+            }
+            foreach (double km in new[] { 30.0, 45.0, 60.0, 75.0, 95.0 })
+            {
+                Assert.Less(Ride(new Rider { FallAt = new[] { km } }, 3, CourseMap.Grade, ChaseTuning.Extreme), 100.0, "a fall at " + km);
             }
         }
 
@@ -124,8 +156,8 @@ namespace Shredsquatch.Tests.Editor
             return new Slope[] { CourseMap.Grade, SteepCourse };
         }
 
-        private static readonly double[] Lengths = { 1200, 1440, 1000, 1280, 1400, 1400, 1200, 800, 720, 1200 };
-        private static readonly double[] Grades = { 0.20, 0.23, 0.22, 0.04, 0.42, 0.23, 0.45, 0.20, 0.08, 0.20 };
+        private static readonly double[] Lengths = { 1200, 1440, 1024, 1000, 2304, 1280, 1400, 1400, 1200, 800, 720, 768, 1200 };
+        private static readonly double[] Grades = { 0.20, 0.23, 0.16, 0.22, 0.20, 0.04, 0.42, 0.23, 0.45, 0.20, 0.08, 0.15, 0.20 };
 
         private static double SteepCourse(double z)
         {
@@ -186,9 +218,9 @@ namespace Shredsquatch.Tests.Editor
 
             var cycle = new ChaseCycle(seed, tuning);
             cycle.Begin();
-            double rider = StartZ;
-            double sasquatch = StartZ - cycle.StartGap;
-            float chase = ChaseRules.Pace(5f, 0, cycle.StartGap, false, 0.23f, tuning);
+            double rider = tuning.SpawnKm * 1000.0;    // where the first Sasquatch comes
+            double sasquatch = rider - cycle.StartGap;
+            float chase = ChaseRules.Pace(tuning.SpawnKm, 0, cycle.StartGap, false, 0.23f, tuning);
 
             float speed = 30f;
             float held = 120f * KmhToMs;
@@ -236,7 +268,7 @@ namespace Shredsquatch.Tests.Editor
                         }
                         else
                         {
-                            repellent = 15f;
+                            repellent = Constants.Powerup.RepellentDuration;
                         }
                         powerup = t + Next(who.PowerupEvery);
                     }
@@ -275,7 +307,7 @@ namespace Shredsquatch.Tests.Editor
                 if (OnLakeIce(sasquatch)) target *= ChaseRules.IceScale;
                 if (repellent > 0f) target *= 0.5f;
 
-                // A snowball stuns it for a second, and not again for a few
+                // A snowball stuns it for a moment, and not again for a few seconds
                 stunned -= Dt;
                 immune -= Dt;
                 if (who.HitEvery > 0.0 && gap < 120f && !down && immune <= 0f && stunned <= 0f)
@@ -284,8 +316,8 @@ namespace Shredsquatch.Tests.Editor
                     if (throwing >= who.HitEvery)
                     {
                         throwing = 0.0;
-                        stunned = 1f;
-                        immune = stunned + Constants.Targets.StunImmunitySeconds;
+                        stunned = tuning.StunSeconds;
+                        immune = stunned + tuning.StunRest;
                         chase *= 0.2f;
                     }
                 }

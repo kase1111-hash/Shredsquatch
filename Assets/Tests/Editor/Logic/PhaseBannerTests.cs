@@ -86,8 +86,9 @@ namespace Shredsquatch.Tests.Editor
             var shown = new System.Collections.Generic.List<string>();
             float now = 0f;
 
-            // Down the mountain, put back over 3 km and over 12 km on the way
-            float[] distances = { 0f, 1f, 2.99f, 3.05f, 2.98f, 3.02f, 5f, 6.2f, 9f, 10.1f, 11f, 12.01f, 11.95f, 12.2f, 15.1f };
+            // Down the mountain, put back over 3 km and over the end of the day on the way
+            const float day2 = DayCycle.DayKm;
+            float[] distances = { 0f, 1f, 2.99f, 3.05f, 2.98f, 3.02f, 5f, 6.2f, 9f, 10.1f, 11f, day2 + 0.01f, day2 - 0.05f, day2 + 0.2f, day2 + 3.1f };
             foreach (float km in distances)
             {
                 now += 1f;

@@ -86,6 +86,9 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(1, rockfalls.Length, "one rockfall");
             Assert.AreEqual(1, announcers.Length, "one banner announcer");
             Assert.IsTrue(rockfalls[0].HasPlayer, "the rockfall has the rider");
+            IcicleDirector[] icicles = Object.FindObjectsByType<IcicleDirector>(FindObjectsSortMode.None);
+            Assert.AreEqual(1, icicles.Length, "one for the ice river's icicles");
+            Assert.IsTrue(icicles[0].HasPlayer, "the icicles have the rider");
             Assert.IsTrue(announcers[0].HasPlayer, "the announcer has the rider");
             Assert.AreSame(rockfalls[0].gameObject, announcers[0].gameObject, "both on the game modes object");
         }

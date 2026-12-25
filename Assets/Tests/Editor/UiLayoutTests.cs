@@ -41,11 +41,18 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildGear(),
                 MenuLayout.BuildHat(),
                 MenuLayout.BuildClothes(),
+                MenuLayout.BuildHair(),
+                MenuLayout.BuildGoggle(),
+                MenuLayout.BuildGlove(),
+                MenuLayout.BuildBoots(),
                 MenuLayout.BuildTint(),
                 MenuLayout.BuildPicture(),
                 MenuLayout.BuildCurling(),
                 MenuLayout.BuildRide(),
-                MenuLayout.BuildShop()
+                MenuLayout.BuildShop(),
+                MenuLayout.BuildTitle(UiFormat.Wide, false, true),
+                MenuLayout.BuildFilm(),
+                MenuLayout.BuildMiniGame()
             };
         }
 
@@ -247,7 +254,7 @@ namespace Shredsquatch.Tests.Editor
                 Dictionary<string, UiRect> rects = Solve(screen, ScreenSizes[0], out _);
                 foreach (UiNode node in screen.Nodes)
                 {
-                    if (node.Parent == null || node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle) continue;
+                    if (node.Parent == null || node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle || node.Id == MenuLayout.MiniNeedle) continue;
 
                     // Groups are only layout boxes; what they hold may be laid out relative to them
                     UiNode parent = screen.Find(node.Parent);
@@ -317,7 +324,7 @@ namespace Shredsquatch.Tests.Editor
                 HudLayout.ChaseDistance, HudLayout.ChaseBar, HudLayout.BearPanel, HudLayout.BearLabel, HudLayout.BearDistance,
                 HudLayout.BearBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
                 HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.BalancePushLeft,
-                HudLayout.BalancePushRight, HudLayout.JumpCue,
+                HudLayout.BalancePushRight, HudLayout.BalanceTeeter, HudLayout.BalanceLabel, HudLayout.JumpCue,
                 HudLayout.JumpCueText, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
                 HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
                 HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel, HudLayout.Crosshair,
@@ -430,6 +437,7 @@ namespace Shredsquatch.Tests.Editor
         public void Menus_ListOnlyButtonsThatExistAndDoNotOverlap()
         {
             AssertMenuItems(MenuLayout.BuildTitle(), MenuLayout.TitleItems);
+            AssertMenuItems(MenuLayout.BuildTitle(UiFormat.Wide, false, true), MenuLayout.TitleItemsCutOff);
             AssertMenuItems(MenuLayout.BuildPause(), MenuLayout.PauseItems);
             AssertMenuItems(MenuLayout.BuildGameOver(), MenuLayout.OverItems);
             AssertMenuItems(MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
@@ -439,6 +447,10 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
             AssertMenuItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
             AssertMenuItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
+            AssertMenuItems(MenuLayout.BuildHair(), MenuLayout.HairItems);
+            AssertMenuItems(MenuLayout.BuildGoggle(), MenuLayout.GoggleItems);
+            AssertMenuItems(MenuLayout.BuildGlove(), MenuLayout.GloveItems);
+            AssertMenuItems(MenuLayout.BuildBoots(), MenuLayout.BootsItems);
             AssertMenuItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertMenuItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
             // The curling's take turns: the buttons of one layer at a time
@@ -446,8 +458,15 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlGameItems);
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlAskItems);
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlEndItems);
+            // ...and the mini games' too
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniCardItems);
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniTabItems);
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniGameItems);
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniAskItems);
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniEndItems);
             AssertMenuItems(MenuLayout.BuildRide(), MenuLayout.RideItems);
             AssertMenuItems(MenuLayout.BuildShop(), MenuLayout.ShopItems);
+            AssertMenuItems(MenuLayout.BuildFilm(), MenuLayout.FilmItems);
         }
 
         private static void AssertMenuItems(UiScreen screen, string[] items)
@@ -476,6 +495,7 @@ namespace Shredsquatch.Tests.Editor
         public void Menus_KeepTheirTextsClearOfTheButtons()
         {
             AssertTextsClearOfItems(MenuLayout.BuildTitle(), MenuLayout.TitleItems);
+            AssertTextsClearOfItems(MenuLayout.BuildTitle(UiFormat.Wide, false, true), MenuLayout.TitleItemsCutOff);
             AssertTextsClearOfItems(MenuLayout.BuildPause(), MenuLayout.PauseItems);
             AssertTextsClearOfItems(MenuLayout.BuildGameOver(), MenuLayout.OverItems);
             AssertTextsClearOfItems(MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
@@ -485,10 +505,15 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
             AssertTextsClearOfItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
             AssertTextsClearOfItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
+            AssertTextsClearOfItems(MenuLayout.BuildHair(), MenuLayout.HairItems);
+            AssertTextsClearOfItems(MenuLayout.BuildGoggle(), MenuLayout.GoggleItems);
+            AssertTextsClearOfItems(MenuLayout.BuildGlove(), MenuLayout.GloveItems);
+            AssertTextsClearOfItems(MenuLayout.BuildBoots(), MenuLayout.BootsItems);
             AssertTextsClearOfItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertTextsClearOfItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
             AssertTextsClearOfItems(MenuLayout.BuildRide(), MenuLayout.RideItems);
             AssertTextsClearOfItems(MenuLayout.BuildShop(), MenuLayout.ShopItems);
+            AssertTextsClearOfItems(MenuLayout.BuildFilm(), MenuLayout.FilmItems);
         }
 
         /// <summary>
@@ -780,9 +805,10 @@ namespace Shredsquatch.Tests.Editor
             string[] footer = { MenuLayout.TitleControls, MenuLayout.TitleToyControls, MenuLayout.TitleNavHint, MenuLayout.TitleVersion };
             string[] above = { MenuLayout.TitleModeHint, "titleRecordsPanel", "titleBoardPanel" };
 
+            foreach (UiScreen version in new[] { title, MenuLayout.BuildTitle(UiFormat.Wide, false, true) })
             foreach (float[] size in ScreenSizes)
             {
-                Dictionary<string, UiRect> rects = Solve(title, size, out _);
+                Dictionary<string, UiRect> rects = Solve(version, size, out _);
                 string at = $" at {size[0]}x{size[1]}";
                 for (int i = 0; i < footer.Length; i++)
                 {

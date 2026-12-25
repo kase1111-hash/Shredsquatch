@@ -25,6 +25,7 @@ namespace Shredsquatch.UI
         [SerializeField] private float _promptSeconds = 5f;
         [SerializeField] private float _gapSeconds = 1.5f;
 
+        // In the order of TutorialText.StepsFromKm
         private enum Step
         {
             Steer,
@@ -84,13 +85,18 @@ namespace Shredsquatch.UI
 
         private void Start()
         {
+            ReadHintsSeen();
+            Subscribe();
+            WildlifeEvents.Happened += HandleWildlife;
+            ControlScheme.Changed += HandleSchemeChanged;
+        }
+
+        private void ReadHintsSeen()
+        {
             _throwHintSeen = PlayerPrefs.GetInt(ToyHints.ThrowSeenKey, 0) != 0;
             _stunHintSeen = PlayerPrefs.GetInt(ToyHints.StunSeenKey, 0) != 0;
             _bearHintSeen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0) != 0;
             _beltHintSeen = PlayerPrefs.GetInt(ToyHints.BeltSeenKey, 0) != 0;
-            Subscribe();
-            WildlifeEvents.Happened += HandleWildlife;
-            ControlScheme.Changed += HandleSchemeChanged;
         }
 
         private void OnDestroy()
@@ -101,6 +107,7 @@ namespace Shredsquatch.UI
             if (_gameManager != null)
             {
                 _gameManager.OnRunStarted -= HandleRunStarted;
+                _gameManager.OnRunContinued -= HandleRunContinued;
                 _gameManager.OnReturnedToMenu -= HandleReturnedToMenu;
                 _gameManager.OnTargetScored -= HandleTargetScored;
                 _gameManager = null;
@@ -116,6 +123,7 @@ namespace Shredsquatch.UI
 
             _gameManager = gm;
             gm.OnRunStarted += HandleRunStarted;
+            gm.OnRunContinued += HandleRunContinued;
             gm.OnReturnedToMenu += HandleReturnedToMenu;
             gm.OnTargetScored += HandleTargetScored;
         }
@@ -138,8 +146,16 @@ namespace Shredsquatch.UI
 
         private void HandleRunStarted()
         {
+            // Another device's can have come in at the title (AccountSave)
+            ReadHintsSeen();
             GameManager gm = GameManager.Instance;
             ResetRun(gm != null && gm.Progress.TotalRuns < _runsWithPrompts);
+        }
+
+        /// <summary>Ridden on from far down: the steps it has passed are not shown again, one after another.</summary>
+        private void HandleRunContinued(KeptRun run)
+        {
+            _step = (Step)TutorialText.FirstStepAhead(_gameManager.CurrentRun.Distance);
         }
 
         private void HandleReturnedToMenu()
@@ -301,7 +317,7 @@ namespace Shredsquatch.UI
                     return true;
 
                 case Step.Jump:
-                    if (distance < 0.12f) return false;
+                    if (distance < TutorialText.StepsFromKm[(int)Step.Jump]) return false;
                     if (!_hasJumped)
                     {
                         Show(TutorialText.Jump, TouchText.TutorialJump);
@@ -310,7 +326,7 @@ namespace Shredsquatch.UI
                     return true;
 
                 case Step.Tricks:
-                    if (distance < 0.35f) return false;
+                    if (distance < TutorialText.StepsFromKm[(int)Step.Tricks]) return false;
                     if (!_hasTricked)
                     {
                         Show(TutorialText.Air, TouchText.TutorialAir);
@@ -319,13 +335,13 @@ namespace Shredsquatch.UI
                     return true;
 
                 case Step.Obstacles:
-                    if (distance < 0.9f) return false;
+                    if (distance < TutorialText.StepsFromKm[(int)Step.Obstacles]) return false;
                     Show(TutorialText.Trees, TouchText.TutorialTrees);
                     _step = Step.Boxes;
                     return true;
 
                 case Step.Boxes:
-                    if (distance < 1.4f) return false;
+                    if (distance < TutorialText.StepsFromKm[(int)Step.Boxes]) return false;
                     if (!_shownBalance)
                     {
                         Show(TutorialText.Boxes);

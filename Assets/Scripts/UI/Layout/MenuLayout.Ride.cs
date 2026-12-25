@@ -52,14 +52,14 @@ namespace Shredsquatch.UI.Layout
         {
             var s = new UiScreen("Ride");
             GearPage(s, "ride", RideTitle, "RIDE", RideHint, RideNavHint);
-            s.Group("rideMenu", null, UiPlace.Center(SettingsRowsX, SettingsCentreY, SettingsRowsWidth, HatRowsHeight));
+            s.Group("rideMenu", null, UiPlace.Center(SettingsRowsX, SettingsCentreY, SettingsRowsWidth, ItemRowsHeight(RideRows)));
             ChoiceRow(s, "rideMenu", RideWhat, "RIDE");
             ColourRow(s, "rideMenu", RideFrame, "FRAME COLOUR");
             ColourRow(s, "rideMenu", RideSkis, "SKI COLOUR");
             ColourRow(s, "rideMenu", RideSeat, "SEAT COLOUR");
             PlainRow(s, "rideMenu", RideBack, "BACK");
             RiderPanel(s, "ridePreviewPanel", RidePreview, RideCaption);
-            PlaceFiveRows(s, "ride", RideRows, RideBack, RideHint, format, phone);
+            PlaceFewRows(s, "ride", RideRows, RideBack, RideHint, format, phone);
             return s;
         }
 

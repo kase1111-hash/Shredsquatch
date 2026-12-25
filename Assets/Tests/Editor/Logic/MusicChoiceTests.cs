@@ -3,6 +3,7 @@ using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Rendering;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -50,7 +51,7 @@ namespace Shredsquatch.Tests.Editor
             day.Reach(10.1f);
             Assert.AreEqual(MusicTrack.Night, MusicChoice.ForRide(day.Phase, false));
             Assert.AreEqual(MusicTrack.Chase, MusicChoice.ForRide(day.Phase, true));
-            day.Reach(12.1f);
+            day.Reach(DayCycle.DayKm + 0.1f);
             Assert.AreEqual(MusicTrack.Morning, MusicChoice.ForRide(day.Phase, false), "the next dawn");
         }
 
@@ -82,10 +83,57 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheLightShow_HasItsCarol_UnlessTheChaseIsOn()
+        {
+            foreach (TimeOfDay phase in new[] { TimeOfDay.Dawn, TimeOfDay.Midday, TimeOfDay.Dusk, TimeOfDay.Night })
+            {
+                Assert.AreEqual(MusicTrack.Carol, MusicChoice.ForRide(phase, false, true), phase.ToString());
+                Assert.AreEqual(MusicTrack.Chase, MusicChoice.ForRide(phase, true, true), phase.ToString());
+                foreach (bool chase in new[] { false, true }) Assert.AreEqual(MusicChoice.ForRide(phase, chase), MusicChoice.ForRide(phase, chase, false), phase.ToString());
+
+                // Into the lights and out of them as slowly as the light changes
+                MusicTrack day = MusicChoice.ForPhase(phase);
+                Assert.AreEqual(MusicChoice.DayFadeSeconds, MusicChoice.FadeFor(day, MusicTrack.Carol));
+                Assert.AreEqual(MusicChoice.DayFadeSeconds, MusicChoice.FadeFor(MusicTrack.Carol, day));
+            }
+            Assert.AreEqual(MusicChoice.FadeSeconds, MusicChoice.FadeFor(MusicTrack.Chase, MusicTrack.Carol));
+            Assert.AreEqual(MusicChoice.FadeSeconds, MusicChoice.FadeFor(MusicTrack.Carol, MusicTrack.Chase));
+            Assert.AreEqual(MusicChoice.FadeSeconds, MusicChoice.FadeFor(MusicTrack.Carol, MusicTrack.Menu));
+            Assert.IsFalse(MusicChoice.IsDayTrack(MusicTrack.Carol));
+        }
+
+        [Test]
+        public void TheCarol_IsMadeOnTheWay_AndHeardInTheShowOnly()
+        {
+            foreach (MusicTrack track in System.Enum.GetValues(typeof(MusicTrack)))
+            {
+                Assert.AreEqual(track == MusicTrack.Carol, MusicChoice.IsMadeOnTheWay(track), track.ToString());
+            }
+
+            // Down the first two laps: never heard outside the show, always begun half a minute or more before it
+            int shows = 0;
+            bool inside = false;
+            for (double z = 0; z < CourseMap.CycleStart(2); z += 8)
+            {
+                bool hears = LightShowSounds.Hears(z);
+                Assert.AreEqual(CourseMap.SectionAt(z) == CourseSection.LightShow, hears, z + " m");
+                if (hears && !inside)
+                {
+                    shows++;
+                    Assert.IsTrue(LightShowSounds.IsNear(z - LightShowSounds.ReadyAhead + 16), z + " m");
+                    Assert.IsFalse(LightShowSounds.IsNear(z - LightShowSounds.ReadyAhead - 16), z + " m");
+                }
+                inside = hears;
+            }
+            Assert.AreEqual(2, shows);
+            Assert.IsFalse(LightShowSounds.IsNear(0), "not at the start");
+        }
+
+        [Test]
         public void TheMenuTheme_SitsUnderTheRest()
         {
             Assert.AreEqual(0.85f, MusicChoice.Gain(MusicTrack.Menu), 0f);
-            foreach (MusicTrack track in new[] { MusicTrack.Ride, MusicTrack.Chase, MusicTrack.Morning, MusicTrack.Evening, MusicTrack.Night })
+            foreach (MusicTrack track in new[] { MusicTrack.Ride, MusicTrack.Chase, MusicTrack.Morning, MusicTrack.Evening, MusicTrack.Night, MusicTrack.Carol })
             {
                 Assert.AreEqual(1f, MusicChoice.Gain(track), 0f, track.ToString());
             }
@@ -101,7 +149,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(3, (int)MusicTrack.Morning);
             Assert.AreEqual(4, (int)MusicTrack.Evening);
             Assert.AreEqual(5, (int)MusicTrack.Night);
-            Assert.AreEqual(6, System.Enum.GetValues(typeof(MusicTrack)).Length);
+            Assert.AreEqual(6, (int)MusicTrack.Carol);
+            Assert.AreEqual(7, System.Enum.GetValues(typeof(MusicTrack)).Length);
         }
     }
 }

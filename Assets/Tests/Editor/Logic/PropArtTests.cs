@@ -52,6 +52,11 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (string text in PropLayout.InfoTexts) yield return text;
             yield return PropLayout.HalfpipeText;
+            for (int side = -1; side <= 1; side++)
+            {
+                yield return BigRideSigns.TextOf(BigRideKind.Canyon, side);
+                yield return BigRideSigns.TextOf(BigRideKind.MineShaft, side);
+            }
         }
 
         private static IEnumerable<string> TrailWords()
@@ -192,6 +197,13 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(PropArt.InfoSignTop, max.Y, 0.01f);
             Assert.Less(min.Y, 0f);
             Assert.AreEqual(PropArt.InfoSignWidth("HOT COCOA") + 0.05f, max.X - min.X, 0.01f);
+
+            // A way-board is read from further off
+            string way = BigRideSigns.TextOf(BigRideKind.Canyon, -1);
+            PropArt.InfoSign(way, BigRideSigns.CanyonStyle).Bounds(out min, out max);
+            Assert.AreEqual(PropArt.InfoTopOf(way), max.Y, 0.01f);
+            Assert.AreEqual(PropArt.InfoSignWidth(way) + 0.05f, max.X - min.X, 0.01f);
+            Assert.Greater(PropArt.InfoTopOf(way), PropArt.InfoSignTop);
         }
 
         [Test]

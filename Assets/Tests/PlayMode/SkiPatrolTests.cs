@@ -75,6 +75,8 @@ namespace Shredsquatch.Tests.PlayMode
             _game = GameManager.Instance != null ? GameManager.Instance : Make("GameManager").AddComponent<GameManager>();
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
             _terrain.SetSeed(Seed);
+            // A canyon lies on this very stretch of the seed, and nobody is set down in one
+            _terrain.Features.BigRides = false;
             yield return null;
 
             MethodInfo generate = typeof(TerrainGenerator).GetMethod("GenerateChunk", BindingFlags.Instance | BindingFlags.NonPublic,

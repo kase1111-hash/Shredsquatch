@@ -17,7 +17,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private static readonly NpcGesture[] Gestures =
         {
-            NpcGesture.None, NpcGesture.FistShake, NpcGesture.Flail, NpcGesture.Cheer, NpcGesture.Flinch, NpcGesture.Wave
+            NpcGesture.None, NpcGesture.FistShake, NpcGesture.Flail, NpcGesture.Cheer, NpcGesture.Flinch, NpcGesture.Wave, NpcGesture.Throw
         };
 
         private static NpcPoseInput Riding(NpcStyle style, float lean = 0f, float crouch = 0.3f)
@@ -244,6 +244,99 @@ namespace Shredsquatch.Tests.Editor
             board.LookYaw = -1.4f;
             Vec3 face = Solve(board).Front[(int)NpcBone.Head];
             Assert.Greater(face.Z, 0.85f, "a regular boarder does not twist round to its tail side");
+        }
+
+        // Each sledder at work: leaning, cheering, turned round in a tube
+        private static System.Collections.Generic.IEnumerable<(NpcArchetype, NpcPoseInput)> Sledding()
+        {
+            foreach (NpcArchetype kind in new[] { NpcArchetype.SledKid, NpcArchetype.TubeRider, NpcArchetype.TobogganPair })
+            foreach (float lean in new[] { -0.8f, 0f, 0.5f })
+            foreach (float crouch in new[] { 0f, 0.6f })
+            foreach (float spin in new[] { 0f, 2.5f })
+            foreach (NpcGesture gesture in Gestures)
+            {
+                yield return (kind, new NpcPoseInput
+                {
+                    Style = NpcArchetypes.Get(kind).Style, Lean = lean, Crouch = crouch, Spin = spin, Time = 0.7f + lean,
+                    Gesture = gesture, GestureWeight = 1f, GestureSide = 1f, LookYaw = lean
+                });
+            }
+        }
+
+        [Test]
+        public void Sledders_SitOnTheirSleds_OnTheSnow_WithEveryLimbWhole()
+        {
+            foreach ((NpcArchetype kind, NpcPoseInput input) in Sledding())
+            {
+                NpcPose pose = Solve(input);
+                string what = $"{kind} lean {input.Lean} spin {input.Spin} {input.Gesture}";
+                for (int i = 0; i < NpcRig.BoneCount; i++)
+                {
+                    Assert.IsTrue(Finite(pose.Position[i]), what);
+                    Assert.AreEqual(1f, pose.Axis[i].Length, 1e-3f, what);
+                    Assert.AreEqual(1f, pose.Front[i].Length, 1e-3f, what);
+                    Assert.AreEqual(0f, Vec3.Dot(pose.Axis[i], pose.Front[i]), 1e-3f, what);
+                }
+                Assert.AreEqual(NpcRig.ThighLength, Distance(P(pose, NpcBone.ShinL), P(pose, NpcBone.ThighL)), 2e-3f, what);
+                Assert.AreEqual(NpcRig.ShinLength, Distance(P(pose, NpcBone.FootR), P(pose, NpcBone.ShinR)), 2e-3f, what);
+                Assert.That(P(pose, NpcBone.Torso).Y, Is.InRange(0.12f, 0.40f), what + ": sat low");
+                Assert.Greater(P(pose, NpcBone.Head).Y, P(pose, NpcBone.Torso).Y + 0.35f, what + ": and up straight");
+            }
+
+            // Nobody and nothing goes into the snow, but for a runner's edge in a hard turn
+            foreach (NpcArchetype kind in new[] { NpcArchetype.SledKid, NpcArchetype.TubeRider, NpcArchetype.TobogganPair })
+            {
+                ArtModel[] body = NpcArt.BuildBody(kind);
+                foreach (float lean in new[] { -0.8f, 0f, 0.8f })
+                {
+                    NpcPose pose = Solve(new NpcPoseInput { Style = NpcArchetypes.Get(kind).Style, Lean = lean, Crouch = 0.3f });
+                    Assert.That(Lowest(pose, body, v => v, out string where), Is.InRange(-0.035f, 0.005f), $"{kind} lean {lean}: {where}");
+                }
+            }
+        }
+
+        [Test]
+        public void Sledders_HoldOn_UntilTheyWave_AndPutTheirBootsWhereTheyBelong()
+        {
+            NpcPose sled = Solve(Riding(NpcStyle.Sled)), tube = Solve(Riding(NpcStyle.Tube)), toboggan = Solve(Riding(NpcStyle.Toboggan));
+            foreach (bool left in new[] { true, false })
+            {
+                float side = left ? -1f : 1f;
+                Assert.Less(Distance(Hand(sled, left), new Vec3(side * NpcRig.SledRopeX, NpcRig.SledRopeY, NpcRig.SledRopeZ)), 0.04f, "the rope");
+                Assert.Less(Distance(Hand(tube, left), new Vec3(side * NpcRig.TubeHandleX, NpcRig.TubeHandleY, NpcRig.TubeHandleZ)), 0.06f, "the handle");
+                Assert.Less(Distance(Hand(toboggan, left), new Vec3(side * NpcRig.TobogganRopeX, NpcRig.TobogganRopeY, NpcRig.TobogganRopeZ)), 0.04f, "the rope");
+
+                Vec3 boot = P(sled, left ? NpcBone.FootL : NpcBone.FootR);
+                Assert.That(boot.Z, Is.InRange(NpcRig.SledBarZ - 0.2f, NpcRig.SledBarZ), "against the front bar");
+                Assert.Greater(P(tube, left ? NpcBone.FootL : NpcBone.FootR).Z, NpcRig.TubeRing + NpcRig.TubeThick, "over the rim");
+                Assert.Less(P(toboggan, left ? NpcBone.FootL : NpcBone.FootR).Y, 0.25f, "on the boards");
+            }
+
+            foreach (NpcStyle style in new[] { NpcStyle.Sled, NpcStyle.Tube, NpcStyle.Toboggan })
+            {
+                NpcPoseInput wave = Riding(style);
+                wave.Gesture = NpcGesture.Wave;
+                wave.GestureWeight = 1f;
+                NpcPose waving = Solve(wave);
+                Assert.Greater(Hand(waving, false).Y, P(waving, NpcBone.Head).Y, style + ": the hand goes up");
+                Assert.AreEqual(0f, Distance(Hand(waving, true), Hand(Solve(Riding(style)), true)), 1e-3f, style + ": the other holds on");
+            }
+        }
+
+        [Test]
+        public void ATube_GoesRoundWithItsRider_WhoStillLooksWhereTheyWant()
+        {
+            NpcPoseInput still = Riding(NpcStyle.Tube), turned = still;
+            turned.Spin = 0.5f * MathF.PI;
+            NpcPose a = Solve(still), b = Solve(turned);
+            Assert.Greater(b.Front[(int)NpcBone.Board].X, 0.99f, "a quarter turn to the right");
+            Assert.AreEqual(P(a, NpcBone.FootL).Z, P(b, NpcBone.FootL).X, 1e-3f);
+            Assert.AreEqual(P(a, NpcBone.FootL).Y, P(b, NpcBone.FootL).Y, 1e-3f);
+
+            // Down the hill still, as far as a neck goes; round the back it gives up and faces its own way
+            Assert.Greater(b.Front[(int)NpcBone.Head].Z, 0.2f);
+            turned.Spin = 2f * MathF.PI;
+            for (int i = 0; i < NpcRig.BoneCount; i++) Assert.Less(Distance(Solve(turned).Position[i], a.Position[i]), 1e-3f, "once round is where it began");
         }
 
         // The lowest point of a posed body, every vertex put in its bone's frame and then moved
@@ -522,6 +615,37 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Greater(Hand(talking, false).Z, 0.2f, "one hand up in front");
                 Assert.Less(Hand(talking, true).Y, shoulder - 0.4f, "the other hangs");
             }
+        }
+
+        [Test]
+        public void OnFoot_AThrow_GoesFarBack_ThenOverTheHead_AndThrough()
+        {
+            NpcPose At(float through)
+            {
+                return Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Gesture = NpcGesture.Throw, GestureWeight = 1f, GestureSide = 1f, Throw = through });
+            }
+
+            NpcPose held = At(0f), back = At(NpcPose.ThrowBack), over = At(NpcPose.ThrowOver), end = At(1f);
+            float head = P(held, NpcBone.Head).Y;
+            Assert.Greater(Hand(held, false).Z, 0.15f, "the ball at the chest");
+            Assert.Less(Hand(back, false).Z, -0.15f, "the arm right back");
+            Assert.Greater(Hand(back, true).Z, 0.2f, "the other points at who is to have it");
+            Assert.Greater(Hand(over, false).Y, head, "let go over the head");
+            Assert.Greater(Hand(over, false).Z, Hand(back, false).Z + 0.25f);
+            Assert.Less(Hand(end, false).Y, head - 0.55f, "and through");
+
+            // It goes on without a jump, back slowly and over fast
+            Vec3 last = Hand(held, false);
+            float slowest = 0f, fastest = 0f;
+            for (int i = 1; i <= 100; i++)
+            {
+                Vec3 hand = Hand(At(i / 100f), false);
+                float step = (hand - last).Length;
+                Assert.Less(step, 0.14f, "at " + i);
+                if (i <= 60) slowest = Math.Max(slowest, step); else fastest = Math.Max(fastest, step);
+                last = hand;
+            }
+            Assert.Greater(fastest, slowest * 1.5f);
         }
 
         [Test]

@@ -8,7 +8,7 @@ using Shredsquatch.Player;
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// The ghost as it is seen: the rider's own outfit, hat and clothes as one see-through figure (GhostFigure),
+    /// The ghost as it is seen: the rider's own outfit, hat, hair and clothes as one see-through figure (GhostFigure),
     /// moved by the rider's own poses (RiderPoseSolver, RiderBody). Nothing touches it and it touches
     /// nothing: it has no colliders and casts no shadow. What it is behind it shows through, faintly.
     /// </summary>
@@ -42,11 +42,15 @@ namespace Shredsquatch.Modes
         private readonly Material[] _materials;
         private readonly Transform _pom;
         private readonly Transform _ties;
+        private readonly Transform[] _strands = new Transform[HairArt.MostStrands];
         private HatBounce _bounce;
+        private HairSwing _swing;
         private Mesh _mesh;
         private RiderLook _look;
         private HatStyle _hat;
         private RiderClothes _clothes;
+        private RiderExtras _extras;
+        private bool _holdsHat;
         private float _lean;
         private float _solid = -1f;
 
@@ -88,6 +92,7 @@ namespace Shredsquatch.Modes
             for (int i = 0; i < RiderGearArt.SocketCount; i++) bones[i] = _body.Socket((RiderSocket)i);
             bones[GhostFigure.PomBone] = _pom;
             bones[GhostFigure.TiesBone] = _ties;
+            for (int i = 0; i < _strands.Length; i++) bones[GhostFigure.HairBone + i] = _strands[i] = NewChild("Strand", head);
 
             _skin = NewChild("Body", _root).gameObject.AddComponent<SkinnedMeshRenderer>();
             _skin.bones = bones;
@@ -115,26 +120,26 @@ namespace Shredsquatch.Modes
         /// <summary>Triangles in the figure, drawn three times.</summary>
         public int Triangles { get; private set; }
 
-        /// <summary>Put on this outfit and hat, in the clothes the outfit has always had.</summary>
-        public void Dress(RiderLook look, HatStyle chosen) => Dress(look, chosen, default);
-
         /// <summary>
-        /// Put on this outfit, hat, jacket and pants (of the clothes only the shape is to be seen). Does
-        /// nothing when it already wears them.
+        /// Put on this outfit, hat, clothes, goggles, gloves and hair (only their shape is to be seen); without the
+        /// last ones what the outfit has always had. Does nothing when it already wears them.
         /// </summary>
-        public void Dress(RiderLook look, HatStyle chosen, RiderClothes chosenClothes)
+        public void Dress(RiderLook look, HatStyle chosen, RiderClothes chosenClothes = default, RiderExtras chosenExtras = default)
         {
             HatStyle hat = GhostFigure.HatOf(look, chosen);
             RiderClothes clothes = GhostFigure.ClothesOf(look, chosenClothes);
-            if (_mesh != null && look == _look && hat == _hat && clothes.Equals(_clothes)) return;
+            RiderExtras extras = GhostFigure.ExtrasOf(look, chosenExtras);
+            if (_mesh != null && look == _look && hat == _hat && clothes.Equals(_clothes) && extras.Equals(_extras)) return;
 
-            GhostFigure figure = GhostFigure.Build(look, hat, clothes);
+            GhostFigure figure = GhostFigure.Build(look, hat, clothes, extras);
             Mesh mesh = MeshOf(figure);
             if (_mesh != null) Discard(_mesh);
             _mesh = mesh;
             _look = look;
             _hat = hat;
             _clothes = clothes;
+            _extras = extras;
+            _holdsHat = figure.HoldsHat;
             Triangles = figure.Triangles.Count / 3;
 
             _pom.localPosition = ToVector(figure.PomAnchor);
@@ -142,9 +147,30 @@ namespace Shredsquatch.Modes
             _ties.localPosition = ToVector(figure.TiesAnchor);
             _ties.localRotation = Quaternion.identity;
             _bounce = new HatBounce(figure.HasPom ? _pom : null, figure.HasTies ? _ties : null);
+            _swing = HangStrands(figure.Strands);
+            _swing?.OverTheBack(figure.Outfit, false);
 
             _skin.sharedMesh = mesh;
             _skin.localBounds = Reach;
+        }
+
+        // The bones of the strands hang from the head or from one another; those it has none for lie on the head
+        private HairSwing HangStrands(IReadOnlyList<HairStrand> strands)
+        {
+            Transform head = _body.Socket(RiderSocket.Head);
+            var hung = new Transform[strands.Count];
+            for (int i = 0; i < _strands.Length; i++) _strands[i].SetParent(head, false);
+            for (int i = 0; i < _strands.Length; i++)
+            {
+                bool used = i < strands.Count;
+                Transform bone = _strands[i];
+                if (used && strands[i].Parent >= 0) bone.SetParent(_strands[strands[i].Parent], false);
+                bone.localPosition = used ? ToVector(strands[i].Anchor) : Vector3.zero;
+                bone.localRotation = Quaternion.identity;
+                bone.localScale = Vector3.one;
+                if (used) hung[i] = bone;
+            }
+            return hung.Length > 0 ? new HairSwing(hung, strands) : null;
         }
 
         public void SetVisible(bool visible)
@@ -158,6 +184,7 @@ namespace Shredsquatch.Modes
             _solver.Reset(false);
             _lean = 0f;
             _bounce?.Reset();
+            _swing?.Reset();
         }
 
         /// <summary>How solid it is, of 1.</summary>
@@ -176,6 +203,7 @@ namespace Shredsquatch.Modes
         {
             _solver.Land(airTime);
             _bounce?.Kick(-2f);
+            _swing?.Kick(-2f);
         }
 
         /// <summary>
@@ -196,7 +224,8 @@ namespace Shredsquatch.Modes
                 SpeedKmh = speedKmh,
                 Lean = _lean,
                 Steer = Mathf.Clamp(_lean / MostLean, -1f, 1f),
-                Tucking = grounded && speedKmh > TuckKmh
+                Tucking = grounded && speedKmh > TuckKmh,
+                HoldsHat = _holdsHat
             };
             RiderPose pose = _solver.Step(input, dt);
             _rig.localPosition = pose.RigPosition;
@@ -205,6 +234,7 @@ namespace Shredsquatch.Modes
             _board.localRotation = pose.BoardRotation;
             _body.Place(pose);
             _bounce?.Step(_body.Socket(RiderSocket.Head), dt);
+            _swing?.Step(_body.Socket(RiderSocket.Head), _body.Socket(RiderSocket.Torso), dt);
         }
 
         private static void Discard(Object made)

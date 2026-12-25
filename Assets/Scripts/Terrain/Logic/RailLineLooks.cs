@@ -37,6 +37,7 @@ namespace Shredsquatch.Terrain
                 case RailLineLook.Pipe: return 0.9;
                 case RailLineLook.Handrail: return 0.95;
                 case RailLineLook.RoofRidge: return 0.7;
+                case RailLineLook.MineRail: return 0.6;
                 default: return 0.9;
             }
         }
@@ -64,6 +65,7 @@ namespace Shredsquatch.Terrain
                 case RailLineLook.Pipe: return RailType.PipeRail;
                 case RailLineLook.Handrail: return RailType.PipeRail;
                 case RailLineLook.RoofRidge: return RailType.CabinRidge;
+                case RailLineLook.MineRail: return RailType.MetalBarrier;
                 default: return RailType.LogPile;
             }
         }
@@ -82,11 +84,12 @@ namespace Shredsquatch.Terrain
                 case RailLineLook.Pipe: return "Long Pipe";
                 case RailLineLook.Handrail: return "Handrail";
                 case RailLineLook.RoofRidge: return "Roof Ridge";
+                case RailLineLook.MineRail: return "Mine Rail";
                 default: return "Log Line";
             }
         }
 
-        /// <summary>Half the width (m) of what a rider beside it runs into (FenceBoxes); 0 for a roof's ridge, which has the roof under it.</summary>
+        /// <summary>Half the width (m) of what a rider beside it runs into (FenceBoxes); 0 for a roof's ridge, which has the roof under it, and for a mine's rail, too low to stop anybody.</summary>
         public static float BodyHalf(RailLineLook look)
         {
             switch (look)
@@ -95,7 +98,8 @@ namespace Shredsquatch.Terrain
                 case RailLineLook.BoulderLogs: return 0.35f;
                 case RailLineLook.Pipe: return 0.25f;
                 case RailLineLook.IceFin: return 0.3f;
-                case RailLineLook.RoofRidge: return 0f;
+                case RailLineLook.RoofRidge:
+                case RailLineLook.MineRail: return 0f;
                 default: return FenceBoxes.ThinHalf;
             }
         }
@@ -107,6 +111,7 @@ namespace Shredsquatch.Terrain
             {
                 case RailLineLook.Pipe:
                 case RailLineLook.SteelCable:
+                case RailLineLook.MineRail:
                 case RailLineLook.Handrail: return FenceMaterial.Metal;
                 case RailLineLook.SnowFence:
                 case RailLineLook.RopeLine:

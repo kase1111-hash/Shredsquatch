@@ -95,6 +95,23 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void OnExtreme_ItStartsLaterStill()
+        {
+            var meter = new ChaseMeter { Gaps = ChaseGaps.For(Difficulty.Extreme) };
+            meter.Update(true, 126f, false, 0.1f);
+            Assert.AreEqual(0f, meter.Danger, "where it settles on Extreme is not the red yet");
+            Assert.That(126f, Is.InRange(meter.Gaps.Danger, meter.Gaps.Warn), "but amber");
+            Assert.That(meter.Fill, Is.InRange(0.5f, 0.75f), "with room left on the bar for what is worse");
+            meter.Update(true, 70f, false, 0.1f);
+            Assert.AreEqual(0.5f, meter.Danger, 1e-5f);
+            Assert.IsFalse(meter.Pulsing);
+            meter.Update(true, 54f, false, 0.1f);
+            Assert.IsTrue(meter.Pulsing);
+            meter.Update(true, 40f, false, 0.1f);
+            Assert.AreEqual(1f, meter.Danger, 1e-5f);
+        }
+
+        [Test]
         public void Lost_DrainsThenGoes_AndANewHuntStartsAfresh()
         {
             var meter = new ChaseMeter();

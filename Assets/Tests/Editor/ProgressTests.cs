@@ -92,6 +92,27 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ExtremesBest_IsNotTakenForNormals()
+        {
+            // Normal's can stand in the best of all alone, and that is where a longer run on Extreme goes
+            var progress = new PlayerProgress { BestDistance = 32.4f, BestTrickScore = 88000 };
+            RunResult result = progress.RecordRun(Run(80f, 900000), RunEndReason.Caught, Difficulty.Extreme);
+            Assert.AreEqual(0f, result.PreviousBestDistance);
+            Assert.IsTrue(result.NewBestDistance);
+            Assert.IsTrue(result.NewBestTrickScore);
+            Assert.AreEqual(80f, progress.BestDistance);
+            Assert.AreEqual(80f, progress.BestDistanceOn(Difficulty.Extreme));
+            Assert.AreEqual(900000, progress.BestTrickScoreOn(Difficulty.Extreme));
+            Assert.AreEqual(32.4f, progress.BestDistanceOn(Difficulty.Normal));
+            Assert.AreEqual(88000, progress.BestTrickScoreOn(Difficulty.Normal));
+
+            progress.RecordRun(Run(1f, 10));
+            Assert.AreEqual(32.4f, progress.BestDistanceOn(Difficulty.Normal), "nor is it written there by the next run");
+            Assert.AreEqual(88000, progress.BestTrickScoreOn(Difficulty.Normal));
+            Assert.AreEqual(0f, progress.BestDistanceOn(Difficulty.Hard));
+        }
+
+        [Test]
         public void ADistance_UnlocksOnAnyDifficulty_AndOnce()
         {
             float first = PlayerProgress.Unlocks[0].DistanceKm;

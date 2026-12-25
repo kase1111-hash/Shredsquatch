@@ -38,11 +38,20 @@ namespace Shredsquatch.Terrain
         /// <summary>Tall rock beside the way down, in six styles (CragLayout).</summary>
         public bool Crags = true;
 
+        /// <summary>The few very big rocks in the bare country, placed before the crags (GreatRockLayout).</summary>
+        public bool GreatRocks = true;
+
         /// <summary>The little A-frame cabins among the trees and on the lake's points (AFrameLayout).</summary>
         public bool AFrames = true;
 
         /// <summary>The moving walkways that bring riders up to speed (SnowBeltLayout).</summary>
         public bool SnowBelts = true;
+
+        /// <summary>The canyons cut into the open mountain and the mine shafts with rails through them (BigRideLayout).</summary>
+        public bool BigRides = true;
+
+        /// <summary>The snow tunnels on the glacier, in the couloir and in the tree line (SnowTunnelLayout).</summary>
+        public bool SnowTunnels = true;
 
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
@@ -327,7 +336,8 @@ namespace Shredsquatch.Terrain
                 }
             }
 
-            return true;
+            // Nor a landing in a canyon or on a mine shaft
+            return !BigRideLayout.MeetsDrop(seed, s, in d);
         }
 
         // A lip stands on a row of the snow's 4 m grid (the nearest between min and max), so that the drawn
@@ -394,6 +404,7 @@ namespace Shredsquatch.Terrain
                 double amplitude = 1.0 + 0.25 * ForestBlend(wz) + 0.35 * ExtremeBlend(wz);
                 double weight = Smooth(0.55, 0.72, ValueNoise(seed, wx / RollerNoiseScale + 0.37, wz / RollerNoiseScale + 0.61, SaltRoller));
                 double room = (s.Sections ? CourseMap.RollerRoom(wz) : 1) * GlacierLayout.RollerRoom(s, wz);
+                if (weight > 0 && room > 0) room *= BigRideLayout.GroundKeep(seed, s, wx, wz);
                 double growth = weight > 0 && room > 0 ? RollerGrowth(seed, s, wx, wz) : 1;
                 double phaseZ = wz + RollerBend * Math.Sin(2 * Math.PI * wx / RollerBendWavelength);
                 roll = amplitude * growth * room * g * weight * (1 - chuteMask) * (1 - dropMask) * Math.Sin(2 * Math.PI * phaseZ / RollerWavelength);
@@ -402,13 +413,14 @@ namespace Shredsquatch.Terrain
             double relief = s.Relief ? Relief(seed, s, wx, wz) : 0;
             double section = s.Sections ? CourseMap.SectionHeight(seed, wx, wz) : 0;
             double lip = s.Glacier ? GlacierLayout.LipRise(seed, s, wx, wz) : 0;
-            return roll + chute + drop + relief + section + lip;
+            double ride = s.BigRides ? BigRideLayout.HeightAt(seed, s, wx, wz) : 0;
+            return roll + chute + drop + relief + section + lip + ride;
         }
 
         /// <summary>
         /// True where scattered obstacles (trees, rocks, coins, rails) must not spawn:
-        /// chute floors, drop and cliff run-ups/landings, the ice around crevasses, the couloir's
-        /// walls, the cabins and lodges with their landings (StructureLayout), the towns
+        /// chute floors, drop and cliff run-ups/landings, the ice around crevasses, the canyons and mine shafts
+        /// (BigRideLayout), the couloir's walls, the cabins and lodges with their landings (StructureLayout), the towns
         /// (TownLayout), the lift lines with their stations and kickers (LiftLayout), the slalom
         /// courses (SlalomLayout), what the course's sections build (SectionLayouts), the long rails
         /// (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout) and the snow belts
@@ -443,7 +455,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// IsReserved for the terrain's own features only: chute floors, drop and cliff
-        /// run-ups/landings, the ice around crevasses and the couloir's walls. StructureLayout
+        /// run-ups/landings, the ice around crevasses, the canyons and mine shafts and the couloir's walls. StructureLayout
         /// places the cabins and lodges with this, never with IsReserved, which includes them.
         /// </summary>
         public static bool IsReservedByTerrain(int seed, TerrainFeatureSettings s, double wx, double wz)
@@ -457,7 +469,7 @@ namespace Shredsquatch.Terrain
         }
 
         // IsReservedByTerrain apart from the couloir's walls: chute floors, drop and cliff
-        // run-ups/landings and the ice around crevasses
+        // run-ups/landings, the ice around crevasses, the canyons and the mine shafts
         private static bool IsReservedByFeatures(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             int lane = LaneOf(wx);
@@ -469,6 +481,7 @@ namespace Shredsquatch.Terrain
             }
 
             if (GlacierLayout.NearCrevasse(seed, s, wx, wz, GlacierLayout.KeepOut)) return true;
+            if (BigRideLayout.IsReserved(seed, s, wx, wz)) return true;
 
             // Drops auto-launch up to 45 degrees off-axis, so the cleared landing fans out at 45 degrees;
             // that reaches into the neighbouring cells across the slope, and the runout into the next row.
@@ -498,7 +511,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True where park lines must not go: rollers, chutes, drops and cliffs (with margins),
-        /// from GlacierLayout.FeatureMargin above the glacier on, the cabins and lodges
+        /// from GlacierLayout.FeatureMargin above the glacier on, the canyons and mine shafts, the cabins and lodges
         /// (StructureLayout), the towns (TownLayout), the lift stations and kickers (LiftLayout),
         /// the slalom courses (SlalomLayout), what the course's sections build (SectionLayouts),
         /// the long rails (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout) and the snow belts
@@ -523,6 +536,7 @@ namespace Shredsquatch.Terrain
             if (s == null || !s.Enabled) return false;
 
             if (GlacierLayout.BlocksFeatures(s, wz)) return true;
+            if (BigRideLayout.BlocksPark(seed, s, wx, wz)) return true;
 
             if (s.Rollers && RollerWeight(seed, wx, wz) > 0.05) return true;
 

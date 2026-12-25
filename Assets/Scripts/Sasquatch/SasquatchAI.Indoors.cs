@@ -73,7 +73,7 @@ namespace Shredsquatch.Sasquatch
 
             Vector3 rider = _player.position;
             float z = rider.z - gap;
-            float x = RoundTheLodge(rider.x, z);
+            float x = AppearAt(rider.x, z);
             PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             _leap.Reset();
             LookAtPlayerHorizontally();
@@ -100,21 +100,30 @@ namespace Shredsquatch.Sasquatch
             if (!_lodge.Beside(CourseOrigin.CourseZ(from.z)))
             {
                 Vector3 rider = _player.position;
-                if (!FollowsGullies || !GullyChase.TrySteer(_terrain.Seed, from.x, CourseOrigin.CourseZ(from.z), rider.x,
-                    CourseOrigin.CourseZ(rider.z), out double toX, out double toZ)) return RoundWhatStands(from, rider);
+                if (TryFollowTheLevels(from, rider, out Vector3 way)) return way;
+                double toX = 0, toZ = 0;
+                bool steered = FollowsGullies && GullyChase.TrySteer(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z), IndoorZone.InTunnel(from), rider.x,
+                    CourseOrigin.CourseZ(rider.z), IndoorZone.InTunnel(rider), out toX, out toZ);
+                if (!steered && (_terrain == null || !GullyChase.TrySteerCanyon(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z), rider.x,
+                    CourseOrigin.CourseZ(rider.z), out toX, out toZ))) return RoundWhatStands(from, rider);
                 return new Vector3((float)toX, from.y, CourseOrigin.WorldZ(toZ));
             }
             return new Vector3(RoundTheLodge(from.x, from.z), from.y, from.z + RoundLookAhead);
         }
 
-        /// <summary>The rider, or beside the crag, the A-frame cabin or the fishing shack that stands between (TryWayRound of each layout): it does not run through rock or walls.</summary>
+        /// <summary>The rider, or beside the crag, the mine shaft, the A-frame cabin, the snow tunnel (or in at its mouth or up on it, after them), the fishing shack, the trick park's stump or whatever else a section built that stands between (TryWayRound of each layout): it does not run through rock or walls.</summary>
         private Vector3 RoundWhatStands(Vector3 from, Vector3 rider)
         {
             if (_terrain == null) return rider;
             double fromZ = CourseOrigin.CourseZ(from.z), riderZ = CourseOrigin.CourseZ(rider.z);
             if (!CragLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out double x, out double z)
+                && !BigRideLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, false, out x, out z)
                 && !AFrameLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
-                && !LakeLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)) return rider;
+                && !SnowTunnelLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, IndoorZone.InTunnel(from), rider.x, riderZ, IndoorZone.InTunnel(rider), out x, out z)
+                && !LakeLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
+                && !LightShowLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
+                && !ResortLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
+                && !TrickParkLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)) return rider;
             return new Vector3((float)x, from.y, CourseOrigin.WorldZ(z));
         }
     }

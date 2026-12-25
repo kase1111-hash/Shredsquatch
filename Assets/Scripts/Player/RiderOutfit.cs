@@ -11,11 +11,13 @@ namespace Shredsquatch.Player
     /// Dresses a RiderBody in one of the outfits of RiderGearArt: colours and finishes every body
     /// slot, thickens baggy or fluffy limbs, hangs the gear models on the sockets, and switches
     /// what shows: head and torso pieces only cast shadows in first person, the toy rifle moves
-    /// between the back and the hands, the snowball shows while one is held up. Wears the gold
+    /// between the back and the hands, a cane is in the right hand until that is wanted, the snowball
+    /// shows while one is held up. Wears the gold
     /// skis crossed on the back while the run holds them (ShowGoldSkis). Every look but the toy
     /// soldier, who is moulded in one piece with his boots and base, rides the player's own gear
-    /// (GearSettings, in GearLook's materials): the board, the bindings, the boots, and the hat
-    /// where the outfit lets go of its own. The Classic outfit wears the player's jacket and pants as well.
+    /// (GearSettings, in GearLook's materials): the board, the bindings, the boots, and the hat, the
+    /// goggles, the gloves and the hair where the outfit lets go of its own; there his skin has the tone the
+    /// player picked too. The Classic outfit wears the player's jacket and pants as well.
     /// On the snow bike (Ride) the board and its bindings stay at home: every look, the toy soldier
     /// without his base, has a little ski under each boot instead. The bike itself is BikeRig's.
     /// </summary>
@@ -33,11 +35,17 @@ namespace Shredsquatch.Player
         private readonly List<GameObject> _stowed = new List<GameObject>();
         private readonly List<GameObject> _drawn = new List<GameObject>();
         private readonly List<GameObject> _snowball = new List<GameObject>();
+        private readonly List<GameObject> _inHand = new List<GameObject>();
+        private readonly List<GameObject> _slung = new List<GameObject>();
         private readonly List<Renderer> _scratch = new List<Renderer>();
         private readonly List<Renderer> _goldSkiRenderers = new List<Renderer>();
 
         /// <summary>The name of the gold skis' root, under the torso socket.</summary>
         public const string GoldSkisName = "GoldSkis";
+
+        // What was slung on the back is taken in hand again once the hand has been free this long (s), so
+        // that it does not come and go between two throws
+        private const float TakeInHand = 0.3f;
 
         private bool _worn;
         private RiderOutfitArt _art;
@@ -47,13 +55,22 @@ namespace Shredsquatch.Player
         private bool _firstPerson;
         private bool _showDrawn;
         private bool _showSnowball;
+        private bool _handFree = true;
+        private float _freeFor = TakeInHand;
+        private RiderCape _cape;
+        private bool _capeFailed;
+        private bool _showBanana;               // it is a banana that is held (SecretCode)
+        private GameObject _banana;             // made the first time one is
         private GameObject _goldSkis;
         private bool _wantGoldSkis;
         private bool _goldSkisFailed;
         private HatStyle _hat;                  // the player's hat that is on; OutfitsOwn: none
         private HatBounce _bounce;
+        private RiderExtras _extras;            // the player's goggles, gloves and hair that are on
+        private HairSwing _swing;
         private bool _playerGearFailed;
         private bool _hatFailed;
+        private bool _gogglesFailed, _glovesFailed, _hairFailed;
         private RideKind _ride;                 // what this outfit was put on to ride
         private RiderClothes _clothes;          // the player's jacket and pants, as this outfit has them on
         private static bool _clothesFailed;     // for the preview as for the rider: they share the materials
@@ -93,7 +110,7 @@ namespace Shredsquatch.Player
         public bool Wear(RiderLook look, ArtColor plastic, ArtColor shade)
         {
             bool sameColour = look != RiderLook.ToySoldier || (Same(plastic, _plastic) && Same(shade, _shade));
-            if (_worn && look == _look && sameColour && Ride == _ride && !HatChanged && !ClothesChanged) return false;
+            if (_worn && look == _look && sameColour && Ride == _ride && !HatChanged && !ClothesChanged && !ExtrasChanged) return false;
 
             RiderOutfitArt art = RiderGearArt.Outfit(look, plastic, shade, ChosenClothes);
             RemoveGear();
@@ -113,10 +130,13 @@ namespace Shredsquatch.Player
             }
 
             // The player's gear takes the place of the boots and of whatever the outfit has on its own
-            // board; his hat that of the outfit's. If one cannot be built the outfit's own stays.
+            // board; his hat, goggles, gloves and hair that of the outfit's. If one cannot be built the
+            // outfit's own stays.
             bool bike = Ride == RideKind.SnowBike;
             bool playerGear = !art.CoveredBoard && WearPlayerGear(art, bike);
             _hat = WearHat(art.HatWorn(GearSettings.Hat));
+            _extras = WearExtras(art.ExtrasWorn(ChosenExtras));
+            _body.SetHandsVisible(_extras.Gloves == GloveStyle.OutfitsOwn);
             _body.SetBootsVisible(!playerGear && !art.ModelledBoots);
             _body.SetBoardVisible(!playerGear && !art.CoveredBoard && !bike);
             if (bike) WearFootSkis();
@@ -127,11 +147,13 @@ namespace Shredsquatch.Player
                 if (playerGear && (gear.Socket == RiderSocket.Board || gear.Socket == RiderSocket.FootLeft || gear.Socket == RiderSocket.FootRight)) continue;
                 if (bike && gear.Socket == RiderSocket.Board) continue;
                 if (_hat != HatStyle.OutfitsOwn && gear.Layer == RiderLayer.Hat) continue;
+                if (_extras.Replaces(gear.Layer)) continue;
 
                 Transform root = ArtMeshFactory.AttachModel(gear.Key, gear.Build, _body.Socket(gear.Socket), _template);
                 AddGear(root, gear.Socket);
                 if (gear.Layer == RiderLayer.Clothes) WearSurfaces();
-                if (playerGear && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight))
+                if (gear.Layer == RiderLayer.Face && art.TakesSkin) WearSkin();
+                if (playerGear && !gear.Fitted && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight))
                 {
                     // Down the shin is +Y
                     root.localPosition = new Vector3(0f, -BootArt.CuffLift, 0f);
@@ -143,10 +165,14 @@ namespace Shredsquatch.Player
                     case RiderGearShow.Stowed: _stowed.Add(root.gameObject); break;
                     case RiderGearShow.Drawn: _drawn.Add(root.gameObject); break;
                     case RiderGearShow.Snowball: _snowball.Add(root.gameObject); break;
+                    case RiderGearShow.InHand: _inHand.Add(root.gameObject); break;
+                    case RiderGearShow.Slung: _slung.Add(root.gameObject); break;
                 }
             }
+            if (art.HasCape) WearCape(bike);
 
             _art = art;
+            if (_swing != null) _swing.OverTheBack(art, _wantGoldSkis);
             _clothes = art.Clothes;
             _look = look;
             _ride = Ride;
@@ -177,6 +203,18 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool ClothesChanged => _worn && _art != null && _art.TakesClothes && !ChosenClothes.Equals(_clothes);
 
+        /// <summary>The same of the goggles, the gloves and the hair.</summary>
+        public bool ExtrasChanged => _worn && _art != null && !_art.ExtrasWorn(ChosenExtras).Equals(_extras);
+
+        /// <summary>Whether what is chosen now is another thing to put on than what is worn.</summary>
+        public bool GearChanged => HatChanged || ClothesChanged || ExtrasChanged;
+
+        // What could not be built once is not asked for again
+        private RiderExtras ChosenExtras => new RiderExtras(
+            _gogglesFailed ? GoggleStyle.OutfitsOwn : GearSettings.Goggles,
+            _glovesFailed ? GloveStyle.OutfitsOwn : GearSettings.Gloves,
+            _hairFailed ? HairStyle.OutfitsOwn : GearSettings.Hair);
+
         private static RiderClothes ChosenClothes => _clothesFailed ? default : new RiderClothes(GearSettings.Jacket, GearSettings.Pants);
 
         // With domain reload off in the editor, statics outlive the play they belong to
@@ -206,22 +244,68 @@ namespace Shredsquatch.Player
             }
         }
 
-        /// <summary>Swing the hat's pom-pom and braids: once a frame, when the body is where it will be drawn.</summary>
+        /// <summary>
+        /// Swing what hangs loose, the hat's pom-pom and braids, the hair and a cape, and take a cane in hand again:
+        /// once a frame, when the body is where it will be drawn.
+        /// </summary>
         public void StepHat(float dt)
         {
             if (_bounce != null) _bounce.Step(_body.Socket(RiderSocket.Head), dt);
+            if (_swing != null) _swing.Step(_body.Socket(RiderSocket.Head), _body.Socket(RiderSocket.Torso), dt);
+            if (_cape != null) _cape.Step(dt);
+            if (!_handFree || _freeFor >= TakeInHand) return;
+            _freeFor += dt;
+            if (_freeFor >= TakeInHand) ApplyGearState();
         }
 
-        /// <summary>Knock the pom-pom, in metres a second.</summary>
+        /// <summary>Whether the hat that is worn would blow off (RiderPoseInput.HoldsHat).</summary>
+        public bool HoldsHat => _worn && _art != null && _art.HoldsHat;
+
+        /// <summary>How fast a rider who stands still is meant to be going, for a cape (the world's directions, m/s).</summary>
+        public Vector3 Wind
+        {
+            set { if (_cape != null) _cape.Wind = value; }
+        }
+
+        /// <summary>Degrees the snow falls away ahead of the rider's feet, for a cape to stay out of it.</summary>
+        public float SnowPitch
+        {
+            set { if (_cape != null) _cape.SnowPitch = value; }
+        }
+
+        // It hangs from the torso like its other gear, and comes off with it
+        private void WearCape(bool bike)
+        {
+            if (_capeFailed) return;
+            try
+            {
+                _cape = new RiderCape(_body, _template) { Seated = bike };
+                AddGear(_cape.Root, RiderSocket.Torso);
+            }
+            catch (System.Exception ex)
+            {
+                _capeFailed = true;
+                _cape = null;
+                Debug.LogWarning("[RiderOutfit] Could not make the cape; riding without: " + ex.Message);
+            }
+        }
+
+        /// <summary>Knock the pom-pom and the hair, in metres a second.</summary>
         public void KickHat(float speed)
         {
             if (_bounce != null) _bounce.Kick(speed);
+            if (_swing != null) _swing.Kick(speed);
         }
 
-        /// <summary>The rider has been put somewhere else: what hangs on the hat hangs still.</summary>
+        /// <summary>The rider has been put somewhere else: what hangs from his head or shoulders hangs still.</summary>
         public void ResetHat()
         {
             if (_bounce != null) _bounce.Reset();
+            if (_swing != null) _swing.Reset();
+            if (_cape != null) _cape.Reset();
+            if (!_handFree || _freeFor >= TakeInHand) return;
+            _freeFor = TakeInHand;
+            ApplyGearState();
         }
 
         // The board, the bindings, the boots that never leave them, and the boots' shafts on the shins.
@@ -302,6 +386,96 @@ namespace Shredsquatch.Player
             }
         }
 
+        // Puts on the goggles, the gloves and the hair, and says which are on now: each fails by itself
+        private RiderExtras WearExtras(RiderExtras chosen)
+        {
+            return new RiderExtras(WearGoggles(chosen.Goggles), WearGloves(chosen.Gloves), WearHair(chosen.Hair));
+        }
+
+        private GoggleStyle WearGoggles(GoggleStyle style)
+        {
+            // None is worn too: it is what takes the outfit's own off
+            if (style == GoggleStyle.OutfitsOwn || style == GoggleStyle.None) return style;
+
+            int from = _gear.Count;
+            try
+            {
+                AttachExtra("Gear/Goggles/" + style, GoggleArt.Build(style), _body.Socket(RiderSocket.Head), RiderSocket.Head);
+                return style;
+            }
+            catch (System.Exception ex)
+            {
+                _gogglesFailed = true;
+                TakeOff(from);
+                Debug.LogWarning("[RiderOutfit] Could not build the goggles " + style + "; wearing the outfit's own: " + ex.Message);
+                return GoggleStyle.OutfitsOwn;
+            }
+        }
+
+        private GloveStyle WearGloves(GloveStyle style)
+        {
+            if (style == GloveStyle.OutfitsOwn) return style;
+
+            int from = _gear.Count;
+            try
+            {
+                AttachExtra("Gear/GloveLeft/" + style, GloveArt.Build(style, true), _body.Socket(RiderSocket.HandLeft), RiderSocket.HandLeft);
+                AttachExtra("Gear/GloveRight/" + style, GloveArt.Build(style, false), _body.Socket(RiderSocket.HandRight), RiderSocket.HandRight);
+                return style;
+            }
+            catch (System.Exception ex)
+            {
+                _glovesFailed = true;
+                TakeOff(from);
+                Debug.LogWarning("[RiderOutfit] Could not build the gloves " + style + "; wearing the outfit's own: " + ex.Message);
+                return GloveStyle.OutfitsOwn;
+            }
+        }
+
+        private HairStyle WearHair(HairStyle style)
+        {
+            if (style == HairStyle.OutfitsOwn) return style;
+
+            int from = _gear.Count;
+            try
+            {
+                Transform head = _body.Socket(RiderSocket.Head);
+                AttachExtra("Gear/Hair/" + style, HairArt.Build(style), head, RiderSocket.Head);
+
+                IReadOnlyList<HairStrand> strands = HairArt.Strands(style, _hat);
+                var hung = new Transform[strands.Count];
+                for (int i = 0; i < hung.Length; i++)
+                {
+                    HairStrand strand = strands[i];
+                    Transform root = AttachExtra("Gear/Hair/" + style + "/" + i, strand.Model, strand.Parent < 0 ? head : hung[strand.Parent], RiderSocket.Head);
+                    root.name = strand.Name;
+                    root.localPosition = new Vector3(strand.Anchor.X, strand.Anchor.Y, strand.Anchor.Z);
+                    hung[i] = root;
+                }
+                if (hung.Length > 0) _swing = new HairSwing(hung, strands);
+                return style;
+            }
+            catch (System.Exception ex)
+            {
+                _hairFailed = true;
+                _swing = null;
+                TakeOff(from);
+                Debug.LogWarning("[RiderOutfit] Could not build the hair " + style + "; wearing the outfit's own: " + ex.Message);
+                return HairStyle.OutfitsOwn;
+            }
+        }
+
+        // One of those models under parent, which is the socket itself or a strand that hangs from it. Its
+        // materials are made of what the model says
+        private Transform AttachExtra(string key, ArtModel model, Transform parent, RiderSocket socket)
+        {
+            for (int i = 0; i < model.Parts.Count; i++)
+            {
+                if (GearLook.TryGetSurface(model.Parts[i].Name, out GearSurface surface)) GearLook.SetCloth(surface, model.Parts[i].Texture);
+            }
+            return AttachPlayerGear(key, () => model, parent, socket);
+        }
+
         private Transform AttachSwinging(string key, ArtModel model, Vec3 anchor)
         {
             if (model == null) return null;
@@ -313,7 +487,12 @@ namespace Shredsquatch.Player
         // A model whose parts wear GearLook's materials by their names
         private Transform AttachPlayerGear(string key, System.Func<ArtModel> build, RiderSocket socket)
         {
-            Transform root = ArtMeshFactory.AttachModel(key, build, _body.Socket(socket), _template);
+            return AttachPlayerGear(key, build, _body.Socket(socket), socket);
+        }
+
+        private Transform AttachPlayerGear(string key, System.Func<ArtModel> build, Transform parent, RiderSocket socket)
+        {
+            Transform root = ArtMeshFactory.AttachModel(key, build, parent, _template);
             AddGear(root, socket);
             WearSurfaces();
             return root;
@@ -336,6 +515,15 @@ namespace Shredsquatch.Player
             }
         }
 
+        // The same for the face of an outfit whose skin tone is the player's
+        private void WearSkin()
+        {
+            for (int i = 0; i < _scratch.Count; i++)
+            {
+                if (GearLook.TryGetFaceSurface(_scratch[i].name, out GearSurface surface)) _scratch[i].sharedMaterial = GearLook.For(surface);
+            }
+        }
+
         #endregion
 
         /// <summary>
@@ -347,6 +535,7 @@ namespace Shredsquatch.Player
         public void ShowGoldSkis(bool show)
         {
             _wantGoldSkis = show;
+            if (_swing != null && _art != null) _swing.OverTheBack(_art, show);
             if (show)
             {
                 if (_goldSkis != null) return;
@@ -373,12 +562,20 @@ namespace Shredsquatch.Player
             ApplyView();
         }
 
-        /// <summary>Rifle in the hands (else on the back), and the held snowball. Cheap when unchanged.</summary>
-        public void SetGearState(bool drawn, bool snowball)
+        /// <summary>
+        /// Rifle in the hands (else on the back), the held snowball (a banana while SecretCode is on), and
+        /// whether the right hand is free for a cane (RiderPose.RightHandFree; else that is on the back).
+        /// Cheap when unchanged.
+        /// </summary>
+        public void SetGearState(bool drawn, bool snowball, bool handFree = true)
         {
-            if (drawn == _showDrawn && snowball == _showSnowball) return;
+            bool banana = snowball && SecretCode.On;
+            if (drawn == _showDrawn && snowball == _showSnowball && banana == _showBanana && handFree == _handFree) return;
             _showDrawn = drawn;
             _showSnowball = snowball;
+            _showBanana = banana;
+            if (handFree != _handFree) _freeFor = 0f;
+            _handFree = handFree;
             ApplyGearState();
         }
 
@@ -403,11 +600,17 @@ namespace Shredsquatch.Player
         {
             TakeOff(0);
             _bounce = null;
+            _swing = null;
             _hat = HatStyle.OutfitsOwn;
+            _extras = default;
             _headAndTorso.Clear();
             _stowed.Clear();
             _drawn.Clear();
             _snowball.Clear();
+            _inHand.Clear();
+            _slung.Clear();
+            _cape = null;
+            _banana = null;
             DetachGoldSkis();
             _worn = false;
         }
@@ -449,6 +652,9 @@ namespace Shredsquatch.Player
                     () => RiderGearArt.GoldSkis(art), _body.Socket(RiderSocket.Torso), _template);
                 root.name = GoldSkisName;
                 _goldSkis = root.gameObject;
+
+                // There is no room under them for a cape: he folds it away while he carries them
+                if (_cape != null) _cape.SetVisible(false);
                 root.GetComponentsInChildren(true, _goldSkiRenderers);
             }
             catch (System.Exception ex)
@@ -466,8 +672,10 @@ namespace Shredsquatch.Player
 
             // Destroy waits for the end of the frame: hide them now
             _goldSkis.SetActive(false);
-            Object.Destroy(_goldSkis);
+            if (Application.isPlaying) Object.Destroy(_goldSkis);
+            else Object.DestroyImmediate(_goldSkis);
             _goldSkis = null;
+            if (_cape != null) _cape.SetVisible(true);
         }
 
         private void ApplyView()
@@ -488,7 +696,20 @@ namespace Shredsquatch.Player
         {
             SetActive(_stowed, !_showDrawn);
             SetActive(_drawn, _showDrawn);
-            SetActive(_snowball, _showSnowball);
+            SetActive(_snowball, _showSnowball && !_showBanana);
+
+            if (_showBanana && _banana == null && _worn)
+            {
+                Transform root = ArtMeshFactory.AttachModel("Rider/HeldCrescent", ProjectileArt.HeldBanana, _body.Socket(RiderSocket.HandRight), _template);
+                Throwing.BananaSkin.PutOn(root);
+                AddGear(root, RiderSocket.HandRight);
+                _banana = root.gameObject;
+            }
+            if (_banana != null) _banana.SetActive(_showBanana);
+
+            bool inHand = _handFree && _freeFor >= TakeInHand;
+            SetActive(_inHand, inHand);
+            SetActive(_slung, !inHand);
         }
 
         // The slot's own finish, in the cloth its outfit is made of where the piece can show it
@@ -496,6 +717,7 @@ namespace Shredsquatch.Player
         {
             // The jacket and the pants are the player's, like the boots
             if (art.TryGetCloth(slot, out GearSurface cloth)) return GearLook.For(cloth);
+            if (slot == RiderSlot.Head && art.TakesSkin) return GearLook.For(GearSurface.Skin);
 
             RiderSurface surface = art.Surface(slot);
             var part = new ArtPart

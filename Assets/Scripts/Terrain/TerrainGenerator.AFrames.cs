@@ -66,13 +66,7 @@ namespace Shredsquatch.Terrain
                 {
                     work.Built = AFrameArt.Build(work.Cabins, chunk.ChunkCoord.x * (double)_chunkSize, chunk.ChunkCoord.y * (double)_chunkSize, RockFaces_Snow(chunk), LightTreeLine);
                     AFrameSolid.Build(work.Built, chunk);
-                    if (_chimneySmoke == null)
-                    {
-                        var smoke = new GameObject("ChimneySmoke");
-                        smoke.transform.SetParent(transform, false);
-                        _chimneySmoke = smoke.AddComponent<ChimneySmoke>();
-                    }
-                    foreach (Vec3 top in work.Built.Chimneys) _chimneySmoke.Add(chunk.transform, new Vector3(top.X, top.Y, top.Z));
+                    foreach (Vec3 top in work.Built.Chimneys) GetChimneySmoke().Add(chunk.transform, new Vector3(top.X, top.Y, top.Z));
                 }
                 else
                 {
@@ -88,6 +82,18 @@ namespace Shredsquatch.Terrain
             {
                 AFrames_Fail(ex);
             }
+        }
+
+        // The one that draws all the smoke, and the steam over the resort's springs; made for the first of either
+        private ChimneySmoke GetChimneySmoke()
+        {
+            if (_chimneySmoke == null)
+            {
+                var smoke = new GameObject("ChimneySmoke");
+                smoke.transform.SetParent(transform, false);
+                _chimneySmoke = smoke.AddComponent<ChimneySmoke>();
+            }
+            return _chimneySmoke;
         }
 
         // Drops what was still to do for a chunk that is going away, and its smoke (its finished cabins are its own)

@@ -503,7 +503,7 @@ namespace Shredsquatch.Art
 
         /// <summary>
         /// The radius at height y of one of the old capsule pieces (a Unity capsule stretched
-        /// along +Y from its joint by ProceduralRig.PlaceCapsule): length joint to joint, thickness
+        /// along +Y from its joint): length joint to joint, thickness
         /// its diameter at girth 1.
         /// </summary>
         public static float OldRadius(float length, float thickness, float girth, float y)

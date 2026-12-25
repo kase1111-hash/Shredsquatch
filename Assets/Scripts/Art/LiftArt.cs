@@ -115,28 +115,45 @@ namespace Shredsquatch.Art
         }
 
         /// <summary>
+        /// A terminal leg's radius at its foot, and how far under y 0 it starts: the snow at the downhill
+        /// legs lies up to 0.4 m under the terminal's middle.
+        /// </summary>
+        public const float LegRadius = 0.16f, LegSink = 0.6f;
+
+        /// <summary>A terminal's four legs stand at x = +-LegX and z = +-LegZ, drawn and solid alike (LiftDirector), and riders pass between them.</summary>
+        public static float LegX(LiftKind kind) => (float)(kind == LiftKind.Gondola ? LiftLayout.GondolaGauge : LiftLayout.ChairGauge) - 0.4f;
+
+        /// <summary>The legs' distance from the terminal's middle along the hill.</summary>
+        public static float LegZ(LiftKind kind) => TerminalDepth(kind) * 0.5f - 0.4f;
+
+        /// <summary>The wheel housing's size along the hill, and its height.</summary>
+        public static float TerminalDepth(LiftKind kind) => kind == LiftKind.Gondola ? 4.4f : 3.6f;
+        public static float TerminalHousing(LiftKind kind) => kind == LiftKind.Gondola ? 1.6f : 1.2f;
+
+        /// <summary>
         /// A terminal standing on y 0, its bull wheel at y = seat between the cables (x = +-gauge):
-        /// a wheel housing on four legs, an operator hut beside it (-x), two lamps on the housing's
-        /// uphill face (-z) and a beacon on its roof. Gondola terminals are wider and taller.
+        /// a wheel housing on four slim legs with room to ride between them, an operator hut beside it
+        /// (-x), two lamps on the housing's uphill face (-z) and a beacon on its roof. Gondola terminals
+        /// are wider and taller.
         /// </summary>
         public static ArtModel Terminal(LiftKind kind, float seat, int look)
         {
             bool gondola = kind == LiftKind.Gondola;
             float gauge = gondola ? (float)LiftLayout.GondolaGauge : (float)LiftLayout.ChairGauge;
             float width = 2f * gauge + 1.4f;
-            float depth = gondola ? 4.4f : 3.6f;
-            float housing = gondola ? 1.6f : 1.2f;
+            float depth = TerminalDepth(kind);
+            float housing = TerminalHousing(kind);
             var b = new ModelBuilder(gondola ? "GondolaTerminal" : "ChairTerminal");
 
-            // Legs, from the snow to under the housing
+            // Legs, from under the snow to under the housing
             b.Paint("steel", DarkSteel, 0.4f, 0.3f);
             float legTop = seat - housing * 0.5f;
             for (int sx = -1; sx <= 1; sx += 2)
             {
                 for (int sz = -1; sz <= 1; sz += 2)
                 {
-                    float lx = sx * (gauge - 0.4f), lz = sz * (depth * 0.5f - 0.4f);
-                    b.Tube(new Vec3(lx, 0f, lz), new Vec3(lx, legTop, lz), 0.16f, 0.12f, 6, false, true);
+                    float lx = sx * LegX(kind), lz = sz * LegZ(kind);
+                    b.Tube(new Vec3(lx, -LegSink, lz), new Vec3(lx, legTop, lz), LegRadius, 0.12f, 6, false, true);
                 }
             }
 

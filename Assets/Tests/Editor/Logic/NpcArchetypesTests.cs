@@ -14,13 +14,13 @@ namespace Shredsquatch.Tests.Editor
     public class NpcArchetypesTests
     {
         [Test]
-        public void FourteenArchetypes_EachWithItsOwnTitleAndColour_AndAVoice()
+        public void SeventeenArchetypes_EachWithItsOwnTitleAndColour_AndAVoice()
         {
-            Assert.AreEqual(14, NpcArchetypes.Count);
+            Assert.AreEqual(17, NpcArchetypes.Count);
             Assert.AreEqual(NpcArchetypes.Count, Enum.GetValues(typeof(NpcArchetype)).Length);
 
             // The business mogul and the ski patrol come last, outside the archetypes the slope rolls for
-            Assert.AreEqual(11, NpcArchetypes.RoamingCount);
+            Assert.AreEqual(14, NpcArchetypes.RoamingCount);
             Assert.AreEqual(NpcArchetype.BusinessMogul, (NpcArchetype)NpcArchetypes.RoamingCount);
             Assert.AreEqual(NpcArchetype.PatrolSkier, (NpcArchetype)(NpcArchetypes.RoamingCount + 1));
             Assert.AreEqual(NpcArchetype.PatrolSled, (NpcArchetype)(NpcArchetypes.RoamingCount + 2));
@@ -34,7 +34,7 @@ namespace Shredsquatch.Tests.Editor
                 NpcArchetypeInfo info = NpcArchetypes.Get(kind);
                 Assert.AreEqual(kind, info.Kind);
 
-                // There are eight voices for fourteen characters: every one is heard, some from two of them
+                // There are eight voices for seventeen characters: every one is heard, some from two of them
                 Assert.That(info.Voice, Is.InRange(0, NpcVoices.Count - 1), kind.ToString());
                 voices.Add(info.Voice);
                 Assert.AreEqual(kind == NpcArchetype.PatrolSkier || kind == NpcArchetype.PatrolSled, info.IsPatrol, kind.ToString());
@@ -62,7 +62,7 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.AreEqual(NpcVoices.Count, voices.Count, "every voice is heard");
             Assert.GreaterOrEqual(skiers, 2, "some skiers");
-            Assert.GreaterOrEqual(NpcArchetypes.Count - skiers, 3, "some boarders and the snowmobile");
+            Assert.GreaterOrEqual(NpcArchetypes.Count - skiers, 3, "some boarders, the sledders and the snowmobile");
             Assert.AreEqual(NpcStyle.Snowmobile, NpcArchetypes.Get(NpcArchetype.PatrolSled).Style);
             Assert.Less(NpcArchetypes.Get(NpcArchetype.SchoolKid).Size, 0.8f, "the kid is small");
             Assert.Greater(NpcArchetypes.Get(NpcArchetype.Beginner).Wobble, 0.5f, "the beginner wobbles");
@@ -107,7 +107,42 @@ namespace Shredsquatch.Tests.Editor
             }
 
             Assert.AreEqual(NpcArchetype.HotDogger, NpcArchetypes.Pick(-1.0, 0));
-            Assert.AreEqual(NpcArchetype.Dinosaur, NpcArchetypes.Pick(2.0, 0));
+            Assert.AreEqual(NpcArchetype.TobogganPair, NpcArchetypes.Pick(2.0, 0));
+        }
+
+        [Test]
+        public void ThreeOfThem_SitLowOnSleds_EachOnItsOwnKind()
+        {
+            Assert.AreEqual(NpcStyle.Sled, NpcArchetypes.Get(NpcArchetype.SledKid).Style);
+            Assert.AreEqual(NpcStyle.Tube, NpcArchetypes.Get(NpcArchetype.TubeRider).Style);
+            Assert.AreEqual(NpcStyle.Toboggan, NpcArchetypes.Get(NpcArchetype.TobogganPair).Style);
+            int sledders = 0;
+            for (int i = 0; i < NpcArchetypes.Count; i++)
+            {
+                NpcArchetypeInfo info = NpcArchetypes.Get((NpcArchetype)i);
+                if (!info.IsSledder) continue;
+                sledders++;
+                Assert.IsTrue(info.IsSeated, info.Title);
+                Assert.IsFalse(info.IsSkier || info.IsPatrol, info.Title);
+                Assert.LessOrEqual(info.Pace, 0.95f, info.Title + " is no racer");
+                Assert.LessOrEqual(info.Swing, 4f, info.Title + " hardly steers");
+            }
+            Assert.AreEqual(3, sledders);
+            Assert.IsTrue(NpcArchetypes.Get(NpcArchetype.PatrolSled).IsSeated);
+            Assert.IsFalse(NpcArchetypes.Get(NpcArchetype.PatrolSled).IsSledder, "a snowmobile has a throttle");
+            Assert.IsFalse(NpcArchetypes.Get(NpcArchetype.PowderBro).IsSeated);
+        }
+
+        [Test]
+        public void Pick_WithoutSledders_NeverPicksOne_EvenWhenAllTheOthersAreBusy()
+        {
+            for (int busy = 0; busy < 1 << NpcArchetypes.RoamingCount; busy += 7)
+            {
+                for (int r = 0; r <= 20; r++) Assert.IsFalse(NpcArchetypes.Get(NpcArchetypes.Pick(r / 20.0, busy, false)).IsSledder, $"busy {busy}");
+            }
+            var reached = new HashSet<NpcArchetype>();
+            for (int r = 0; r <= 60; r++) reached.Add(NpcArchetypes.Pick(r / 60.0, (1 << NpcArchetypes.RoamingCount) - 1, false));
+            Assert.AreEqual(NpcArchetypes.RoamingCount - 3, reached.Count, "all the others still come up");
         }
 
         [Test]

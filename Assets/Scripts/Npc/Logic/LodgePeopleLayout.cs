@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Npc
@@ -212,7 +213,7 @@ namespace Shredsquatch.Npc
             }
         }
 
-        // A place on the open floor: nothing solid, no line, no coin near, and not the mat at the counter or the bike shop's. x from the
+        // A place on the open floor: nothing solid, no line, no coin near, and not the mat at the counter, the bike shop's or the game corner's. x from the
         // lane's centre, mirrored as the plan is; within a hop of where LookAround looked
         private static bool Clear(LodgePlan plan, double x, double v)
         {
@@ -237,6 +238,7 @@ namespace Shredsquatch.Npc
             }
             double inner = x * plan.Side;
             if (inner > LodgePlan.BikeMatOuter - 1 && inner < LodgePlan.BikeMatInner + 1 && v > LodgePlan.BikeMatV0 - 4 && v < LodgePlan.BikeMatV1 + 1) return false;
+            if (LodgeGamePlace.InTheWay(inner, v)) return false;
             return !(inner > LodgePlan.MatInner - 1 && inner < LodgePlan.MatOuter + 1 && v > LodgePlan.MatV0 - 4 && v < LodgePlan.MatV1 + 2);
         }
 

@@ -7,6 +7,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Props;
 using Shredsquatch.Terrain;
 using PlayerInput = Shredsquatch.Player.PlayerInput;
 
@@ -15,7 +16,8 @@ namespace Shredsquatch.Tests.PlayMode
     /// <summary>
     /// The trick park on real chunks, with a rider on a simulated keyboard: up and over a wallride, the spine and
     /// the half pipe's lip and down again on the board, off a kicker onto its landing with the next one in
-    /// front, and along the fence instead of into it. A generator that builds only the chunks it is asked
+    /// front, along the fence instead of into it, into a stump behind it, over the snow cat and past a barrel in the air
+    /// and on the snow. A generator that builds only the chunks it is asked
     /// for; every frame is 1/60 s.
     /// </summary>
     [TestFixture]
@@ -69,6 +71,14 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         private static float Start => (float)CourseMap.SectionStart(CourseSection.TrickPark, 0);
+
+        private static List<TrickParkItem> All(TrickParkItemKind kind)
+        {
+            var items = new List<TrickParkItem>();
+            TrickParkLayout.ItemsInRect(Seed, new TerrainFeatureSettings(), -256, Start, 256, Start + CourseMap.TrickParkLength, items);
+            items.RemoveAll(i => i.Kind != kind);
+            return items;
+        }
 
         private static TrickParkItem First(TrickParkItemKind kind)
         {
@@ -325,6 +335,81 @@ namespace Shredsquatch.Tests.PlayMode
             }
             Assert.IsTrue(touched, "it rode into the fence");
             Assert.GreaterOrEqual(_rider.transform.position.z, Start + 720f, "and on down to the lodge");
+        }
+
+        [UnityTest]
+        public IEnumerator AStump_BehindTheFence_ThrowsWhoeverRidesIntoIt([Values(0, 1)] int snag)
+        {
+            // One in the right-hand column of chunks with nothing above it on its line
+            List<TrickParkItem> stumps = All(TrickParkItemKind.Stump);
+            TrickParkItem stump = stumps.Find(s => s.Size == snag && s.X > 200 && s.X < 250 && s.Z > Start + 135 && s.Z < Start + 170
+                && !stumps.Exists(o => o.Z < s.Z - 0.1 && o.Z > s.Z - 15.5 && Mathf.Abs((float)(o.X - s.X)) < 1.9f));
+            Assert.Greater(stump.Half, 0, "one to ride into");
+            yield return Build(100f, 200f, 1);
+
+            float x = (float)stump.X, z = (float)stump.Z;
+            Assert.AreEqual((float)stump.Height, Down(x, z).point.y - Snow(x, z), 0.05f, "it stands there");
+            yield return Ride(x, z - 14f, 0f, 60f);
+            for (int i = 0; i < 120 && !_crash.IsDown; i++) yield return null;
+            Assert.IsTrue(_crash.IsDown, "a stump is no jump");
+            Assert.Less(_rider.transform.position.z, z + 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator TheSnowCat_IsRiddenOver()
+        {
+            TrickParkItem cat = First(TrickParkItemKind.SnowCat);
+            float x = (float)cat.X, z = (float)cat.Z, length = (float)cat.Length;
+            yield return Build(z - Start - 30f, z - Start + 80f, 1);
+            yield return Ride(x, z - 12f, 0f, 60f);
+            float highest = 0f;
+            for (int i = 0; i < 60 * 5 && _rider.transform.position.z < z + length + 15f; i++)
+            {
+                yield return null;
+                Vector3 feet = _rider.transform.position;
+                Assert.IsFalse(_crash.IsDown, $"a fall at {feet.z - z:F1} m along it");
+                if (feet.z > z + 5f && feet.z < z + 11f) highest = Mathf.Max(highest, feet.y - Snow(feet.x, feet.z));
+            }
+            Assert.Greater(_rider.transform.position.z, z + length + 15f, "and away from it");
+            Assert.Greater(highest, 1.2f, "over its roof");
+        }
+
+        [UnityTest]
+        public IEnumerator ABarrel_PaysInTheAir_AndGoesOverOnTheSnow([Values(false, true)] bool hop)
+        {
+            // The one after the split rail fence stands on plain snow
+            TrickParkItem item = All(TrickParkItemKind.Bonk).Find(b => b.X < -50);
+            float x = (float)item.X, z = (float)item.Z;
+            yield return Build(z - Start - 20f, z - Start + 40f);
+            BonkBarrel barrel = null;
+            foreach (BonkBarrel b in Object.FindObjectsByType<BonkBarrel>(FindObjectsSortMode.None))
+            {
+                if (Mathf.Abs(b.transform.position.x - x) < 0.5f && Mathf.Abs(b.transform.position.z - z) < 0.5f) barrel = b;
+            }
+            Assert.IsNotNull(barrel);
+
+            yield return Ride(x + 0.6f, z - 10f, 0f, 50f, true);
+            float before = _manager.CurrentRun.TrickScore;
+            bool tapped = false;
+            for (int i = 0; i < 120 && !barrel.Tapped && !barrel.Over; i++)
+            {
+                if (hop && !tapped && _rider.transform.position.z > z - 5.5f)
+                {
+                    tapped = true;
+                    Press(_keyboard.spaceKey, queueEventOnly: true);
+                    yield return null;
+                    Release(_keyboard.spaceKey, queueEventOnly: true);
+                }
+                yield return null;
+            }
+            Assert.AreEqual(hop, barrel.Tapped, "a tap in the air");
+            Assert.AreEqual(!hop, barrel.Over, "ridden down on the snow");
+            if (hop) Assert.GreaterOrEqual(_manager.CurrentRun.TrickScore, before + BonkBarrel.Points);
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                Assert.IsFalse(_crash.IsDown, "nobody falls over a barrel");
+            }
         }
 
         // Knocks the rider down where they ride and waits for them to be up again: wherever the game moves them on the

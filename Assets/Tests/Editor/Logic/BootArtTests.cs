@@ -65,6 +65,8 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(RiderLook.SnowBunny)]
         [TestCase(RiderLook.LostHiker)]
         [TestCase(RiderLook.NeonRad)]
+        [TestCase(RiderLook.YuleGrump)]
+        [TestCase(RiderLook.Scrooge)]
         public void TheShaft_GoesOverTheTrousers(RiderLook look)
         {
             float girth = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black).Girth(RiderSlot.Shin);

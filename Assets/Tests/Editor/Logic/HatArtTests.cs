@@ -161,7 +161,22 @@ namespace Shredsquatch.Tests.Editor
             return reach;
         }
 
-        // Every outfit that takes a hat keeps its face, its hair and its goggles under every one of them
+        // Above the ears a hat is all round: whatever it crosses there has to be outside
+        private static void AssertUnder(ArtModel hat, ArtModel worn, string what)
+        {
+            foreach (ArtPart part in worn.Parts)
+            {
+                foreach (Vec3 v in part.Vertices)
+                {
+                    if (v.Y < 0.045f) continue;
+                    float reach = Reach(hat, v.Normalized());
+                    if (reach > 0f) Assert.Less(v.Length, reach + 0.001f, what + " " + part.Name + " shows through at " + v.X + ", " + v.Y + ", " + v.Z);
+                }
+            }
+        }
+
+        // Every outfit that takes a hat keeps its face, its hair and its goggles under every one of them, and
+        // so do the goggles and the hair the player picks
         [TestCaseSource(nameof(Hats))]
         public void Hat_CoversWhatIsUnderIt(HatStyle style)
         {
@@ -179,18 +194,13 @@ namespace Shredsquatch.Tests.Editor
             var shade = new ArtColor(0.2f, 0.3f, 0.1f);
             foreach (RiderLook look in new[] { RiderLook.Classic, RiderLook.LostHiker, RiderLook.NeonRad })
             {
-                RiderGear face = RiderGearArt.Outfit(look, shade, shade).Gear.Find(g => g.Layer == RiderLayer.Face);
-                foreach (ArtPart part in face.Build().Parts)
+                foreach (RiderGear gear in RiderGearArt.Outfit(look, shade, shade).Gear)
                 {
-                    foreach (Vec3 v in part.Vertices)
-                    {
-                        // Above the ears a hat is all round: whatever it crosses there has to be outside
-                        if (v.Y < 0.045f) continue;
-                        float reach = Reach(hat, v.Normalized());
-                        if (reach > 0f) Assert.Less(v.Length, reach + 0.001f, look + " " + part.Name + " shows through at " + v.X + ", " + v.Y + ", " + v.Z);
-                    }
+                    if (gear.Socket == RiderSocket.Head && gear.Layer != RiderLayer.Hat) AssertUnder(hat, gear.Build(), gear.Key);
                 }
             }
+            foreach (GoggleStyle goggles in Enum.GetValues(typeof(GoggleStyle))) AssertUnder(hat, GoggleArt.Build(goggles), goggles.ToString());
+            foreach (HairStyle hair in Enum.GetValues(typeof(HairStyle))) AssertUnder(hat, HairArt.Build(hair), hair.ToString());
         }
 
         [Test]
@@ -241,7 +251,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(outfit.Surface(RiderSlot.Foot).Color, outfit.BootColor, look.ToString());
                 foreach (RiderGear gear in outfit.Gear)
                 {
-                    Assert.AreEqual(gear.Socket == RiderSocket.Head, gear.Layer == RiderLayer.Face || gear.Layer == RiderLayer.Hat, gear.Key);
+                    Assert.AreEqual(gear.Socket == RiderSocket.Head, gear.Layer != RiderLayer.Clothes && gear.Layer != RiderLayer.Body, gear.Key);
                     if (gear.Layer == RiderLayer.Clothes) Assert.IsTrue(outfit.TakesClothes, gear.Key);
                 }
             }

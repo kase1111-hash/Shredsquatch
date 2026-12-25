@@ -81,5 +81,53 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.AreEqual(33.0, GullyChase.SpawnX(Seed, 33, 5000, 4850), "straight up the course elsewhere");
         }
+
+        [Test]
+        public void DownACanyon_ItFollowsTheFloor_AndNeverRunsThroughTheRock()
+        {
+            foreach (int seed in new[] { 1, 2, 5, 7, 42, 777 })
+            {
+                foreach (BigRide r in CanyonShapeTests.Canyons(seed, 3))
+                {
+                    CanyonShape.Canyon c = CanyonShape.Of(in r);
+                    foreach (double gap in new[] { 90.0, 45, 18 })
+                    {
+                        foreach (double weave in new[] { 0.0, 4 })
+                        {
+                            double riderZ = r.Z + 62, x = r.X + 3, z = riderZ - gap;
+                            const double dt = 1 / 30.0, pace = 26;
+                            for (int step = 0; step < 1200 && z < r.End; step++)
+                            {
+                                double middle = CanyonShape.MiddleAt(in c, r.V(riderZ));
+                                double rider = r.X + CanyonShape.NearestFloor(in c, middle + weave * Math.Sin(riderZ / 17), r.V(riderZ), 1.5);
+                                if (!GullyChase.TrySteerCanyon(seed, CanyonShapeTests.On, x, z, rider, riderZ, out double toX, out double toZ))
+                                {
+                                    toX = rider;
+                                    toZ = riderZ;
+                                }
+                                double dx = toX - x, dz = toZ - z, length = Math.Max(0.01, Math.Sqrt(dx * dx + dz * dz));
+                                x += dx / length * pace * dt;
+                                z += dz / length * pace * dt;
+                                riderZ += pace * dt;
+                                double u = r.U(x), v = r.V(z);
+                                if (v < 70 || v > CanyonShape.RockIn) continue;
+                                Assert.AreEqual(u, CanyonShape.NearestFloor(in c, u, v, 0), 0.01, $"seed {seed}, {gap} m behind: in the rock at {u:F1}, {v:F1}");
+                                Assert.IsTrue(CanyonShape.OnFloor(in c, u, v), $"seed {seed}, {gap} m behind: off the floor at {u:F1}, {v:F1}");
+                            }
+                            Assert.GreaterOrEqual(z, r.End, $"seed {seed}, {gap} m behind: it gets out");
+                        }
+                    }
+
+                    // On the rim with the rider below: along the rim. It appears on the floor behind a rider who is down there
+                    double at = r.Z + 200;
+                    Assert.IsTrue(GullyChase.TrySteerCanyon(seed, CanyonShapeTests.On, r.X + 34, at, r.X + CanyonShape.MiddleAt(in c, 230), r.Z + 230, out double rimX, out double rimZ));
+                    Assert.AreEqual(r.X + 34, rimX, 1e-9);
+                    Assert.Greater(rimZ, at);
+                    double riderAt = r.X + CanyonShape.MiddleAt(in c, 330), spawn = GullyChase.SpawnXInCanyon(seed, CanyonShapeTests.On, riderAt, r.Z + 330, r.Z + 250);
+                    Assert.IsTrue(CanyonLayout.OnFloor(seed, CanyonShapeTests.On, spawn, r.Z + 250, out _));
+                    Assert.AreEqual(500.0, GullyChase.SpawnXInCanyon(seed, CanyonShapeTests.On, 500, 700, 600), "elsewhere straight up from them");
+                }
+            }
+        }
     }
 }

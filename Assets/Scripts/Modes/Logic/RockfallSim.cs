@@ -104,6 +104,10 @@ namespace Shredsquatch.Modes
         private int _nextGroup;
         private int _sizeMost = RockfallFormation.MaxRocks;
         private int _sizeExtra;
+        private float _intervalScale = 1f;
+
+        /// <summary>On Extreme the groups come this much of the time after one another that they do elsewhere.</summary>
+        public const float ExtremeInterval = 0.75f;
 
         public RockfallSim(int seed, int courseSeed)
         {
@@ -111,6 +115,12 @@ namespace Shredsquatch.Modes
             _courseSeed = courseSeed;
             Reset();
         }
+
+        /// <summary>
+        /// Whether a rock at (x, z) rolls through a snow tunnel, under its roof: a rider who is up on the hump there never meets it.
+        /// Null: there are no tunnels.
+        /// </summary>
+        public Func<float, float, bool> Covered { get; set; }
 
         /// <summary>The seed the course's gullies are found with (the terrain's).</summary>
         public int CourseSeed => _courseSeed;
@@ -168,6 +178,21 @@ namespace Shredsquatch.Modes
             _nextGroup = 1;
         }
 
+        /// <summary>
+        /// The rider is in a tunnel: every rock out is gone, with nothing to pay and nothing to warn of, and the clock of the next
+        /// group stands still until Step is called again.
+        /// </summary>
+        public void Clear()
+        {
+            _boulders.Clear();
+            _groups.Clear();
+            _events.Clear();
+            _spawned.Clear();
+            _spawnedGroups.Clear();
+            _landed.Clear();
+            Warning = default;
+        }
+
         /// <summary>Groups of extra rocks more than the cycle's own number, but of at most most: for the groups still to come. Reset keeps it.</summary>
         public void SetGroupSize(int most, int extra = 0)
         {
@@ -175,10 +200,26 @@ namespace Shredsquatch.Modes
             _sizeExtra = extra;
         }
 
-        /// <summary>A run's difficulty: at most MinGroup rocks at once on Easy, one more than usual on Hard.</summary>
-        public void SetGroupSize(Difficulty difficulty)
+        /// <summary>A run's difficulty: at most MinGroup rocks at once on Easy, one more than usual on Hard, two more and sooner on Extreme. Reset keeps it.</summary>
+        public void SetDifficulty(Difficulty difficulty)
         {
-            SetGroupSize(difficulty == Difficulty.Easy ? MinGroup : RockfallFormation.MaxRocks, difficulty == Difficulty.Hard ? 1 : 0);
+            _intervalScale = 1f;
+            switch (difficulty)
+            {
+                case Difficulty.Easy:
+                    SetGroupSize(MinGroup);
+                    break;
+                case Difficulty.Hard:
+                    SetGroupSize(RockfallFormation.MaxRocks, 1);
+                    break;
+                case Difficulty.Extreme:
+                    SetGroupSize(RockfallFormation.MaxRocks, 2);
+                    _intervalScale = ExtremeInterval;
+                    break;
+                default:
+                    SetGroupSize(RockfallFormation.MaxRocks);
+                    break;
+            }
         }
 
         /// <summary>Seconds between groups in a cycle's couloir, before jitter: MaxInterval in the first, MinInterval from the fourth.</summary>
@@ -406,7 +447,7 @@ namespace Shredsquatch.Modes
             int room = MaxRocks - _boulders.Count;
             if (_groups.Count < MaxGroups && room >= MinGroup && Spawn(rider, gully, cycle, room))
             {
-                _nextIn = Interval(cycle) + _random.Range(-IntervalJitter, IntervalJitter);
+                _nextIn = Interval(cycle) * _intervalScale + _random.Range(-IntervalJitter, IntervalJitter);
             }
             else
             {
@@ -602,7 +643,7 @@ namespace Shredsquatch.Modes
                 for (int k = 0; k < _boulders.Count; k++)
                 {
                     RockfallBoulder b = _boulders[k];
-                    if (b.GroupId != g.Id || b.Resolved || !WillPass(b, rider, out float along, out float offset)) continue;
+                    if (b.GroupId != g.Id || b.Resolved || PassesBelow(b, rider) || !WillPass(b, rider, out float along, out float offset)) continue;
                     if (Math.Abs(along) > WarnSeconds * Math.Abs(b.Pace - rider.Speed) || Math.Abs(offset) >= WarnAcross) continue;
 
                     if (Math.Abs(offset) < Reach(b) + OnLineMargin) onLine = true;
@@ -672,6 +713,9 @@ namespace Shredsquatch.Modes
             return CourseMap.TryGetGully(_courseSeed, centre, z, out floor) && floor.Index == gully.Index && floor.Cycle == gully.Cycle;
         }
 
+        // Under the hump of a snow tunnel the rider is on
+        private bool PassesBelow(in RockfallBoulder b, in AvalancheRider rider) => rider.Heap > 0f && Covered != null && Covered(b.X, b.Z);
+
         // Once, true: the rock touches the rider during this step (a hit, or a hop over it), or
         // draws level with them along the slope without touching (close or not)
         private bool Resolve(ref RockfallBoulder b, in AvalancheRider rider, float dx, float dz, float wx, float wz, float dt)
@@ -688,6 +732,7 @@ namespace Shredsquatch.Modes
             if (cx * cx + cz * cz < reach * reach && b.Fall < OverHead)
             {
                 b.Resolved = true;
+                if (PassesBelow(b, rider)) return true;
                 if (rider.Altitude >= 2f * b.Radius * AvalancheSim.HopClearance)
                 {
                     g.Hopped = true;
@@ -708,7 +753,7 @@ namespace Shredsquatch.Modes
             if ((dz > 0f && after <= 0f) || (dz < 0f && after >= 0f))
             {
                 b.Resolved = true;
-                if (!rider.Vulnerable) return true;
+                if (!rider.Vulnerable || PassesBelow(b, rider)) return true;
                 float offset = dx + wx * (-dz / wz);
                 if (offset < 0f) g.PassedLeft = true;
                 else g.PassedRight = true;

@@ -25,6 +25,9 @@ namespace Shredsquatch.Tests.Editor
             yield return ProjectileArt.Snowball();
             yield return ProjectileArt.SnowPuff();
             yield return ProjectileArt.DizzyStars();
+            yield return ProjectileArt.Banana();
+            yield return ProjectileArt.HeldBanana();
+            yield return ProjectileArt.BananaSplat();
             foreach (ToyColor color in Enum.GetValues(typeof(ToyColor)))
             {
                 yield return ProjectileArt.Pellet(Plastic(color));
@@ -112,7 +115,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Splats_SitOnTheSurfaceTheyHit_AndSpreadOverIt()
         {
-            foreach (ArtModel splat in new[] { ProjectileArt.SnowPuff(), ProjectileArt.PlasticTick(Plastic(ToyColor.Tan)) })
+            foreach (ArtModel splat in new[] { ProjectileArt.SnowPuff(), ProjectileArt.BananaSplat(), ProjectileArt.PlasticTick(Plastic(ToyColor.Tan)) })
             {
                 Assert.IsTrue(splat.Bounds(out Vec3 min, out Vec3 max));
                 Assert.GreaterOrEqual(min.Y, -0.05f, splat.Name + " barely sinks into what it hit");
@@ -150,6 +153,45 @@ namespace Shredsquatch.Tests.Editor
             Assert.Less(furthest, ProjectileArt.StarRingRadius + 0.15f);
             Assert.Greater(lowest, -0.2f, "the ring lies level");
             Assert.Less(highest, 0.2f);
+        }
+
+        [Test]
+        public void TheBanana_IsLongAndBent_WithBrownEnds()
+        {
+            foreach (ArtModel banana in new[] { ProjectileArt.Banana(), ProjectileArt.HeldBanana() })
+            {
+                ArtPart skin = banana.Parts[0];
+                Assert.AreEqual(skin.Vertices.Count, skin.Uvs.Count, banana.Name + ": every corner has its place on the strip");
+                Assert.Greater(skin.Color.R, 0.9f);
+                Assert.Greater(skin.Color.G, 0.6f);
+                Assert.Less(skin.Color.B, 0.3f, "yellow");
+
+                // Both ends of the strip are on it, and the strip's ends are on its ends
+                float least = 1f, most = 0f;
+                foreach (Vec2 uv in skin.Uvs)
+                {
+                    least = Math.Min(least, uv.X);
+                    most = Math.Max(most, uv.X);
+                }
+                Assert.AreEqual(0f, least, 1e-4f);
+                Assert.AreEqual(1f, most, 1e-4f);
+            }
+
+            ArtModel flying = ProjectileArt.Banana();
+            Assert.IsTrue(flying.Bounds(out Vec3 min, out Vec3 max));
+            Assert.Greater(max.Z - min.Z, 2.2f * (max.X - min.X), "long along the way it leaves");
+            Assert.Greater(max.X - min.X, 1.3f * (max.Y - min.Y), "and bent to one side");
+            Assert.That(max.Z - min.Z, Is.InRange(0.25f, 0.4f));
+            Assert.AreEqual(0f, (min.Z + max.Z) * 0.5f, 0.02f, "it tumbles about its middle");
+
+            for (int i = 0; i < ProjectileArt.BananaShades; i++)
+            {
+                ArtColor shade = ProjectileArt.BananaShade(i);
+                float at = (i + 0.5f) / ProjectileArt.BananaShades;
+                Assert.That(Math.Max(shade.R, Math.Max(shade.G, shade.B)), Is.InRange(0f, 1f));
+                if (at < 0.05f || at > 0.95f) Assert.Less(shade.R, 0.45f, "brown at " + at);
+                if (at > 0.15f && at < 0.65f) Assert.AreEqual(1f, shade.G, 1e-4f, "plain yellow at " + at);
+            }
         }
 
         [Test]

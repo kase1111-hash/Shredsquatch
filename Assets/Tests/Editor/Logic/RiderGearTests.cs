@@ -180,12 +180,24 @@ namespace Shredsquatch.Tests.Editor
             {
                 // Both of a pair are drawn, so both count. The hat has a budget of its own, as the one
                 // the player picks in its place has.
-                int triangles = 0, hat = 0;
+                int triangles = 0, hat = 0, renderers = 0, snowball = 0;
                 foreach (RiderGear gear in outfit.Gear)
                 {
-                    if (gear.Layer == RiderLayer.Hat) hat += gear.Build().TriangleCount;
-                    else triangles += gear.Build().TriangleCount;
+                    // What is on the back while the hand is busy is the same thing again, never both at once
+                    if (gear.Show == RiderGearShow.Slung) continue;
+                    ArtModel model = gear.Build();
+                    if (gear.Show != RiderGearShow.Snowball) renderers += model.Parts.Count;
+                    else snowball = model.TriangleCount;
+                    if (gear.Layer == RiderLayer.Hat) hat += model.TriangleCount;
+                    else triangles += model.TriangleCount;
                 }
+                if (outfit.HasCape)
+                {
+                    triangles += CapeArt.Build().TriangleCount;
+                    renderers++;
+                }
+                Assert.LessOrEqual(renderers, 22, outfit.Look + " has " + renderers + " renderers of its own");
+                Assert.LessOrEqual(triangles + hat - snowball, 2900, outfit.Look + " has " + (triangles + hat - snowball) + " triangles with its hat");
                 Assert.LessOrEqual(triangles, RiderGearArt.TriangleBudget, outfit.Look + " has " + triangles + " triangles");
                 Assert.LessOrEqual(hat, HatArt.TriangleBudget, outfit.Look + "'s hat has " + hat + " triangles");
                 Assert.Greater(triangles + hat, 300, outfit.Look + " is more than a recolour");
@@ -244,7 +256,12 @@ namespace Shredsquatch.Tests.Editor
                 List<RiderGear> head = GearOn(outfit, RiderSocket.Head);
                 Assert.AreEqual(1, head.FindAll(g => g.Layer == RiderLayer.Face).Count, look + " face");
                 Assert.AreEqual(1, head.FindAll(g => g.Layer == RiderLayer.Hat).Count, look + " hat");
-                Assert.AreEqual(2, head.Count, look + " head");
+
+                // Where the player may pick goggles and hair of his own, the outfit's come off one by one
+                int extras = outfit.TakesExtras ? 1 : 0;
+                Assert.AreEqual(extras, head.FindAll(g => g.Layer == RiderLayer.Eyewear).Count, look + " eyewear");
+                Assert.AreEqual(extras, head.FindAll(g => g.Layer == RiderLayer.Hair).Count, look + " hair");
+                Assert.AreEqual(2 + 2 * extras, head.Count, look + " head");
             }
         }
 
@@ -290,10 +307,12 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(knit ? ArtTexture.Knit : woven ? ArtTexture.Weave : ArtTexture.None, classic.Fabric(slot), slot.ToString());
             }
 
-            // The face under its goggles and the hat, the jacket's collar, hem and zip, its cuffs, the seat of the pants, and the snowball
+            // The face, its goggles, its hair and the hat, the jacket's collar, hem and zip, its cuffs, the seat of the pants, and the snowball
             var expected = new (string Key, RiderSocket Socket, RiderGearShow Show)[]
             {
                 ("Rider/Classic/Face", RiderSocket.Head, RiderGearShow.Always),
+                ("Rider/Classic/Goggles", RiderSocket.Head, RiderGearShow.Always),
+                ("Rider/Classic/Hair", RiderSocket.Head, RiderGearShow.Always),
                 ("Rider/Classic/Hat", RiderSocket.Head, RiderGearShow.Always),
                 ("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always),
                 ("Rider/Classic/Cuff", RiderSocket.ForearmLeft, RiderGearShow.Always),
@@ -309,13 +328,89 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(expected[i].Show, classic.Gear[i].Show, "gear " + i);
             }
 
-            var parts = new HashSet<string>();
-            foreach (ArtPart part in classic.Gear[0].Build().Parts) parts.Add(part.Name);
-            Assert.IsTrue(parts.SetEquals(new[] { "Frame", "Lens", "Skin", "Mouth", "Hair", "Gaiter" }), string.Join(", ", parts));
+            var names = new[]
+            {
+                new[] { "Eyes", "Skin", "Mouth", "Gaiter" }, new[] { "Frame", "Lens" }, new[] { "Hair" }, new[] { "OwnHat", "OwnHatTrim", "OwnHatPom" }
+            };
+            for (int i = 0; i < names.Length; i++)
+            {
+                List<string> parts = classic.Gear[i].Build().Parts.ConvertAll(p => p.Name);
+                CollectionAssert.AreEquivalent(names[i], parts, classic.Gear[i].Key);
+            }
+        }
 
-            parts.Clear();
-            foreach (ArtPart part in classic.Gear[1].Build().Parts) parts.Add(part.Name);
-            Assert.IsTrue(parts.SetEquals(new[] { "OwnHat", "OwnHatTrim", "OwnHatPom" }), string.Join(", ", parts));
+        // Until a tone is picked nobody sees that it can be: the art is painted in the default
+        [Test]
+        public void WhoTakesASkinTone_HasAFaceOfItsParts_InTheDefault()
+        {
+            CosmeticColor tone = CosmeticColor.FromHex(Gear.DefaultColor(GearSlot.Skin)), red = Gear.LipsOf(tone);
+            var skin = new ArtColor(tone.R, tone.G, tone.B);
+            var lips = new ArtColor(red.R, red.G, red.B);
+            var takers = new List<RiderLook>();
+            foreach (RiderOutfitArt outfit in AllOutfits())
+            {
+                if (!outfit.TakesSkin) continue;
+                takers.Add(outfit.Look);
+                Assert.IsTrue(Close(skin, outfit.Surface(RiderSlot.Head).Color), outfit.Look.ToString());
+                Assert.AreEqual(0.25f, outfit.Surface(RiderSlot.Head).Smoothness, 1e-5f, outfit.Look + ": as GearLook makes it");
+
+                ArtModel face = outfit.Gear.Find(g => g.Layer == RiderLayer.Face).Build();
+                ArtPart nose = face.Parts.Find(p => p.Name == RiderGearArt.SkinPart), mouth = face.Parts.Find(p => p.Name == RiderGearArt.LipsPart);
+                Assert.IsNotNull(nose, outfit.Look.ToString());
+                Assert.IsTrue(Close(skin, nose.Color), outfit.Look.ToString());
+                if (mouth != null) Assert.IsTrue(Close(lips, mouth.Color), outfit.Look.ToString());
+
+                // Nothing else on him is of that colour, or it would stay as it is
+                foreach (RiderGear gear in outfit.Gear)
+                {
+                    foreach (ArtPart part in gear.Build().Parts)
+                    {
+                        if (Close(skin, part.Color)) Assert.IsTrue(gear.Layer == RiderLayer.Face && part.Name == RiderGearArt.SkinPart, gear.Key + ": " + part.Name);
+                    }
+                }
+            }
+            CollectionAssert.AreEquivalent(new[] { RiderLook.Classic, RiderLook.LostHiker, RiderLook.NeonRad }, takers);
+
+            ArtPart fingers = GloveArt.Build(GloveStyle.Fingerless, true).Parts.Find(p => p.Name == GloveArt.SkinPart);
+            Assert.IsTrue(Close(skin, fingers.Color), "and his fingertips");
+        }
+
+        private static bool Close(ArtColor a, ArtColor b)
+        {
+            return Math.Abs(a.R - b.R) < 0.005f && Math.Abs(a.G - b.G) < 0.005f && Math.Abs(a.B - b.B) < 0.005f;
+        }
+
+        [Test]
+        public void AFaceWhoseGogglesComeOff_HasEyes_BehindThem()
+        {
+            foreach (RiderOutfitArt outfit in AllOutfits())
+            {
+                if (!outfit.TakesExtras) continue;
+
+                ArtModel face = outfit.Gear.Find(g => g.Layer == RiderLayer.Face).Build();
+                ArtModel glasses = outfit.Gear.Find(g => g.Layer == RiderLayer.Eyewear).Build();
+                ArtPart eyes = face.Parts.Find(p => p.Name == "Eyes");
+                Assert.IsNotNull(eyes, outfit.Look + " has eyes");
+                int left = 0, right = 0;
+                Vec3 low = eyes.Vertices[0], high = low;
+                foreach (Vec3 v in eyes.Vertices)
+                {
+                    low = new Vec3(Math.Min(low.X, v.X), Math.Min(low.Y, v.Y), Math.Min(low.Z, v.Z));
+                    high = new Vec3(Math.Max(high.X, v.X), Math.Max(high.Y, v.Y), Math.Max(high.Z, v.Z));
+                    if (v.X < 0f) left++;
+                    else right++;
+                    Assert.Greater(v.Z, 0.08f, outfit.Look + "'s eyes look ahead");
+                }
+                Assert.AreEqual(left, right, outfit.Look + " has two of them");
+
+                // Seen from in front, all that is looked at is the glasses
+                glasses.Bounds(out Vec3 min, out Vec3 max);
+                Assert.Greater(low.X, min.X, outfit.Look.ToString());
+                Assert.Less(high.X, max.X, outfit.Look.ToString());
+                Assert.Greater(low.Y, min.Y - 0.002f, outfit.Look.ToString());
+                Assert.Less(high.Y, max.Y + 0.002f, outfit.Look.ToString());
+                Assert.Less(high.Z, max.Z, outfit.Look.ToString());
+            }
         }
 
         [Test]
@@ -438,6 +533,68 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ACane_IsInTheHandOrOnTheBack_AndIsTheSameCane()
+        {
+            foreach (RiderLook look in Looks())
+            {
+                RiderOutfitArt outfit = RiderGearArt.Outfit(look, Green, GreenShade);
+                List<RiderGear> held = outfit.Gear.FindAll(g => g.Show == RiderGearShow.InHand);
+                List<RiderGear> slung = outfit.Gear.FindAll(g => g.Show == RiderGearShow.Slung);
+                bool cane = look == RiderLook.Scrooge;
+                Assert.AreEqual(cane ? 1 : 0, held.Count, look.ToString());
+                Assert.AreEqual(cane ? 1 : 0, slung.Count, look.ToString());
+                if (!cane) continue;
+
+                Assert.AreEqual(RiderSocket.HandRight, held[0].Socket);
+                Assert.AreEqual(RiderSocket.Torso, slung[0].Socket);
+                ArtModel inHand = held[0].Build(), onBack = slung[0].Build();
+                Assert.AreEqual(inHand.TriangleCount, onBack.TriangleCount);
+
+                // It goes through the fist, and lies behind him from hip to shoulder
+                inHand.Bounds(out Vec3 min, out Vec3 max);
+                Assert.That(0f, Is.InRange(min.X, max.X));
+                Assert.That(0f, Is.InRange(min.Y, max.Y));
+                onBack.Bounds(out min, out max);
+                Assert.Less(max.Z, -0.08f, "behind his back");
+                Assert.Greater(max.Y, RiderProportions.ShoulderHeight, "over the shoulder");
+                Assert.Less(min.Y, 0f, "to the hip");
+            }
+        }
+
+        [Test]
+        public void TheNewcomers_AreDressedAsTheyAre()
+        {
+            RiderOutfitArt grump = RiderGearArt.Outfit(RiderLook.YuleGrump, Green, GreenShade);
+            RiderOutfitArt scrooge = RiderGearArt.Outfit(RiderLook.Scrooge, Green, GreenShade);
+            Assert.IsFalse(grump.TakesHat);
+            Assert.IsFalse(scrooge.TakesHat);
+            Assert.IsFalse(grump.HoldsHat, "a cap that is pulled down stays on");
+            Assert.IsTrue(scrooge.HoldsHat);
+            Assert.IsFalse(grump.HasCape);
+            Assert.IsTrue(scrooge.HasCape);
+
+            // Fur on every limb that the coat leaves bare, and under it
+            foreach (RiderSlot slot in new[] { RiderSlot.Head, RiderSlot.Hand, RiderSlot.Thigh, RiderSlot.Shin })
+            {
+                ArtColor fur = grump.Surface(slot).Color;
+                Assert.IsTrue(fur.G > fur.R && fur.G > fur.B, slot + " is mossy");
+            }
+
+            // The place a hand takes the tall hat by is on its brim, all the way round
+            ArtModel hat = GearOn(scrooge, RiderSocket.Head).Find(g => g.Layer == RiderLayer.Hat).Build();
+            for (int azimuth = -180; azimuth < 180; azimuth += 20)
+            {
+                Vec3 brim = RiderGearArt.TopHatBrim(azimuth);
+                float nearest = float.MaxValue;
+                foreach (ArtPart part in hat.Parts)
+                {
+                    foreach (Vec3 v in part.Vertices) nearest = Math.Min(nearest, (v - brim).Length);
+                }
+                Assert.Less(nearest, 0.035f, azimuth + " degrees");
+            }
+        }
+
+        [Test]
         public void HeadGear_SitsOnTheHead()
         {
             foreach (RiderLook look in Looks())
@@ -456,6 +613,22 @@ namespace Shredsquatch.Tests.Editor
                         Assert.Greater(max.Z, RiderProportions.HeadRadius, where + " is in front");
                         Assert.Less(max.Z, 0.2f, where);
                         Assert.Greater(min.Y, -0.2f, where);
+                        Assert.Less(max.Y, RiderProportions.HeadRadius, where + " leaves the top of the head to the hat");
+                        continue;
+                    }
+
+                    if (gear.Layer == RiderLayer.Eyewear)
+                    {
+                        Assert.Greater(max.Z, RiderProportions.HeadRadius, where + " is in front");
+                        Assert.Less(max.Z, 0.2f, where);
+                        Assert.That(max.Y - min.Y, Is.InRange(0.03f, 0.1f), where + " is over the eyes, not the face");
+                        continue;
+                    }
+                    if (gear.Layer == RiderLayer.Hair)
+                    {
+                        Assert.Less(min.Z, -RiderProportions.HeadRadius * 0.9f, where + " is at the back");
+                        Assert.Less(max.Z, 0.05f, where + " is off the face");
+                        Assert.Greater(min.Y, -0.26f, where);
                         Assert.Less(max.Y, RiderProportions.HeadRadius, where + " leaves the top of the head to the hat");
                         continue;
                     }

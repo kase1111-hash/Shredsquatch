@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Art;
+using Shredsquatch.Player;
 using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Terrain
@@ -21,16 +22,25 @@ namespace Shredsquatch.Terrain
 
         private readonly List<Mesh> _meshes = new List<Mesh>();
 
-        /// <summary>The face's root on the chunk with its cap's collider: do this first, so there is always an edge to ride off.</summary>
-        public static RockFaceBuilder Begin(RockFaceArt.Built built, TerrainChunk chunk)
+        /// <summary>
+        /// The face's root on the chunk with its cap's collider: do this first, so there is always an edge to ride off. roof: the cap
+        /// is the top of something that stands on the snow, not the snow itself (RoofDeck), so what looks for the snow looks through it. It pulls like
+        /// snow all the same, and who falls on it gets up on it (SignedDeck).
+        /// </summary>
+        public static RockFaceBuilder Begin(RockFaceArt.Built built, TerrainChunk chunk, bool roof = false)
         {
-            if (built == null || chunk == null || built.Model == null || built.Model.TriangleCount == 0) return null;
+            if (built == null || chunk == null || built.Model == null || built.Model.TriangleCount == 0 && built.Solid.Count == 0) return null;
 
             var root = new GameObject("RockFace");
             root.layer = chunk.gameObject.layer;
             var face = root.AddComponent<RockFaceBuilder>();
             chunk.AdoptObject(root, Vector3.zero, Quaternion.identity);
-            face.AddCollider(CapName, "Ground", null, built.Cap);
+            GameObject cap = face.AddCollider(CapName, "Ground", null, built.Cap);
+            if (roof && cap != null)
+            {
+                RoofDeck.Mark(cap, 0f);
+                cap.AddComponent<SignedDeck>();
+            }
             return face;
         }
 
@@ -51,9 +61,9 @@ namespace Shredsquatch.Terrain
             for (int i = 0; i < built.MoreSolids.Count; i++) AddCollider(SolidName, "Obstacles", "Rock", built.MoreSolids[i]);
         }
 
-        private void AddCollider(string name, string layerName, string tagName, List<Vec3> points)
+        private GameObject AddCollider(string name, string layerName, string tagName, List<Vec3> points)
         {
-            if (points.Count < 3) return;
+            if (points.Count < 3) return null;
 
             var vertices = new Vector3[points.Count];
             var triangles = new int[points.Count];
@@ -76,6 +86,7 @@ namespace Shredsquatch.Terrain
             if (tagName != null) solid.tag = tagName;
             solid.transform.SetParent(transform, false);
             solid.AddComponent<MeshCollider>().sharedMesh = mesh;
+            return solid;
         }
 
         private void OnDestroy()

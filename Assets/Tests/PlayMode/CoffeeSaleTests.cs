@@ -1,10 +1,12 @@
 using System.Collections;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Shredsquatch.Core;
+using Shredsquatch.Npc;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
 using Shredsquatch.Wildlife;
@@ -28,8 +30,10 @@ namespace Shredsquatch.Tests.PlayMode
         private GameManager _gameManager;
         private GameFlowUI _menus;
         private GameObject _eventSystemObj;
+        private static readonly string[] TapeKeys = { GhostTapeStore.Key, GhostTapeStore.HardKey, GhostTapeStore.ExtremeKey };
+
+        private readonly string[] _savedTapes = new string[TapeKeys.Length];
         private string _savedProgress;
-        private string _savedTape;
         private int _runsRecorded;
         private int _sales;
 
@@ -38,7 +42,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             // A hundred kilometres here must not become the machine's best run
             _savedProgress = PlayerPrefs.HasKey(ProgressKey) ? PlayerPrefs.GetString(ProgressKey) : null;
-            _savedTape = PlayerPrefs.HasKey(GhostTapeStore.Key) ? PlayerPrefs.GetString(GhostTapeStore.Key) : null;
+            for (int i = 0; i < TapeKeys.Length; i++) _savedTapes[i] = PlayerPrefs.HasKey(TapeKeys[i]) ? PlayerPrefs.GetString(TapeKeys[i]) : null;
             ControlScheme.SetTouch(false);
 
             bool hadEventSystem = Object.FindAnyObjectByType<EventSystem>() != null;
@@ -70,8 +74,11 @@ namespace Shredsquatch.Tests.PlayMode
 
             if (_savedProgress != null) PlayerPrefs.SetString(ProgressKey, _savedProgress);
             else PlayerPrefs.DeleteKey(ProgressKey);
-            if (_savedTape != null) PlayerPrefs.SetString(GhostTapeStore.Key, _savedTape);
-            else PlayerPrefs.DeleteKey(GhostTapeStore.Key);
+            for (int i = 0; i < TapeKeys.Length; i++)
+            {
+                if (_savedTapes[i] != null) PlayerPrefs.SetString(TapeKeys[i], _savedTapes[i]);
+                else PlayerPrefs.DeleteKey(TapeKeys[i]);
+            }
             PlayerPrefs.Save();
         }
 
@@ -227,6 +234,72 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheCredits_BringBackTheSlopesPeople_AndLetThemGoAgain()
+        {
+            Has(100, 100.5f, CoffeeRules.FinishScore);
+            _gameManager.BuyCoffee();
+            yield return new WaitForSecondsRealtime(0.7f);
+            Click(MenuLayout.ReceiptContinue);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.ReceiptContinue);
+
+            Transform page = Node(MenuLayout.CreditsPage);
+            Transform card = page.Find("CastCard");
+            Assert.IsNotNull(card, "the first card");
+            Assert.AreEqual(CreditsCast.Count, Cards(page));
+            Assert.AreEqual(CreditsCast.Get(0).Name, Find(card, MenuLayout.CastName).GetComponent<Text>().text);
+            Assert.IsFalse(Find(card, MenuLayout.CastBubble).gameObject.activeSelf, "nothing said before the picture");
+
+            // In the picture, and then their line and what became of them
+            RawImage picture = Find(card, MenuLayout.CastPicture).GetComponentInChildren<RawImage>(true);
+            var tale = Find(card, MenuLayout.CastEpilogue).GetComponent<CanvasGroup>();
+            float until = Time.realtimeSinceStartup + 20f;
+            while (tale.alpha < 1f && Time.realtimeSinceStartup < until) yield return null;
+            Assert.AreEqual(1f, tale.alpha);
+            Assert.IsTrue(picture.enabled);
+            Assert.IsNotNull(picture.texture);
+            Assert.IsTrue(Find(card, MenuLayout.CastBubble).gameObject.activeInHierarchy);
+            Assert.AreEqual(CreditsCast.Get(0).Caption, Find(card, MenuLayout.CastCaption).GetComponent<Text>().text);
+            Assert.IsNotNull(Object.FindAnyObjectByType<CastStage>());
+
+            // A card that comes back into sight (a turned phone sees more of the roll) has its picture taken again
+            var update = typeof(GameFlowUI).GetMethod("UpdateCast", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(update);
+            update.Invoke(_menus, new object[] { -100f });
+            Assert.IsFalse(picture.enabled, "out of sight");
+            Assert.IsTrue(picture.texture == null);
+            update.Invoke(_menus, new object[] { 100f });
+            Assert.IsTrue(picture.enabled, "back again");
+            Assert.IsNotNull(picture.texture);
+            yield return null;
+
+            // Past them all, the pictures are let go; on the results the stage is gone
+            Click(MenuLayout.CreditsSkip);
+            yield return null;
+            Assert.IsFalse(picture.enabled);
+            Assert.IsTrue(picture.texture == null);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.CreditsSkip);
+            yield return null;
+            Assert.IsTrue(IsUp(MenuLayout.OverAgain));
+            Assert.IsNull(Object.FindAnyObjectByType<CastStage>());
+        }
+
+        private static int Cards(Transform page)
+        {
+            int cards = 0;
+            foreach (Transform child in page) if (child.name == "CastCard") cards++;
+            return cards;
+        }
+
+        private static Transform Find(Transform card, string id)
+        {
+            foreach (Transform child in card.GetComponentsInChildren<Transform>(true)) if (child.name == id) return child;
+            Assert.Fail("no " + id);
+            return null;
+        }
+
+        [UnityTest]
         public IEnumerator TheLastCoffee_OpensTheGhostsMode_AndOnlyTheResultsSaySo()
         {
             _gameManager.Progress.GhostModeUnlocked = false;
@@ -246,6 +319,84 @@ namespace Shredsquatch.Tests.PlayMode
             Click(MenuLayout.CreditsSkip);
             Assert.IsTrue(IsUp(MenuLayout.OverNews));
             StringAssert.Contains(PlayerProgress.GhostUnlock, Label(MenuLayout.OverNews).text);
+        }
+
+        [UnityTest]
+        public IEnumerator OnHard_TheLastCoffeeAsksForMore_AndTheResultsSayWhatItOpened()
+        {
+            PlayerProgress progress = _gameManager.Progress;
+            progress.GhostModeUnlocked = false;
+            progress.BeatenHard = progress.BeatenExtreme = false;
+            _gameManager.StartRun(GameMode.Standard, Difficulty.Hard);
+            _runsRecorded = 0;
+            Has(250, 100.5f, CoffeeRules.FinishScore);
+            Assert.AreEqual(CoffeeSale.Sold, _gameManager.BuyCoffee(), "Normal's score is a coffee like any other");
+            Assert.AreEqual(0, _runsRecorded);
+            Assert.IsFalse(progress.IsDifficultyUnlocked(Difficulty.Extreme));
+
+            _gameManager.ResumeGame();
+            Has(250, 100.6f, CoffeeRules.HardFinishScore);
+            Assert.AreEqual(CoffeeSale.SoldAndDone, _gameManager.BuyCoffee());
+            Assert.AreEqual(1, _runsRecorded);
+            Assert.IsTrue(progress.HasBeaten(Difficulty.Hard));
+            Assert.IsTrue(progress.IsDifficultyUnlocked(Difficulty.Extreme));
+            Assert.IsFalse(AnyTextShowing("extreme"), "the receipt says nothing");
+
+            yield return ToTheCredits();
+            StringAssert.Contains(CreditsText.HardNote[CreditsText.HardNote.Length - 1], Label(MenuLayout.CreditsCentre).text, "a note from the hunters");
+            StringAssert.DoesNotContain(CreditsText.ThankYou[0], Label(MenuLayout.CreditsCentre).text);
+            Assert.IsFalse(AnyTextShowing("extreme"), "nor do the credits");
+            Assert.IsFalse(AnyTextShowing("ghost"));
+
+            yield return SkipTheCredits();
+            Assert.IsTrue(IsUp(MenuLayout.OverNews));
+            StringAssert.Contains(PlayerProgress.ExtremeUnlock, Label(MenuLayout.OverNews).text);
+            StringAssert.Contains(PlayerProgress.GhostUnlock, Label(MenuLayout.OverNews).text);
+        }
+
+        // Whichever way the credits are left, what follows them is the same (AfterCredits)
+        [UnityTest]
+        public IEnumerator OnExtreme_TheCreditsAreLeftForTheSamePage_ByTheirButtonAndByBack([Values] bool back)
+        {
+            _gameManager.Progress.BeatenHard = true;
+            _gameManager.StartRun(GameMode.Standard, Difficulty.Extreme);
+            Has(150, 100.5f, CoffeeRules.HardFinishScore);
+            Assert.AreEqual(CoffeeSale.SoldAndDone, _gameManager.BuyCoffee());
+            Assert.IsTrue(_gameManager.Progress.HasBeaten(Difficulty.Extreme));
+
+            yield return ToTheCredits();
+            StringAssert.Contains(CreditsText.ExtremeNote[0], Label(MenuLayout.CreditsCentre).text);
+            if (back)
+            {
+                MethodInfo leave = typeof(GameFlowUI).GetMethod("Back", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(leave);
+                leave.Invoke(_menus, null);
+                yield return null;
+            }
+            else
+            {
+                yield return SkipTheCredits();
+            }
+            Assert.IsFalse(IsUp(MenuLayout.CreditsRoll));
+            Assert.IsTrue(IsUp(MenuLayout.OverAgain), "the results");
+            Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState);
+        }
+
+        private IEnumerator ToTheCredits()
+        {
+            yield return new WaitForSecondsRealtime(0.7f);
+            Click(MenuLayout.ReceiptContinue);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.ReceiptContinue);
+            Assert.IsTrue(IsUp(MenuLayout.CreditsRoll));
+        }
+
+        private IEnumerator SkipTheCredits()
+        {
+            yield return new WaitForSecondsRealtime(1.2f);      // they take no press at first
+            Click(MenuLayout.CreditsSkip);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.CreditsSkip);
         }
 
         [UnityTest]

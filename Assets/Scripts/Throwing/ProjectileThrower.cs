@@ -11,11 +11,13 @@ using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
 using Shredsquatch.Wildlife;
+using Shredsquatch.Yukigassen;
 
 namespace Shredsquatch.Throwing
 {
     /// <summary>
-    /// The rider's throwing arm: snowballs, or plastic pellets in the toy soldier's colour. Throw
+    /// The rider's throwing arm: snowballs, or plastic pellets in the toy soldier's colour (bananas,
+    /// which go as snowballs do, from any of them while SecretCode is on). Throw
     /// lobs one, holding aim narrows the view and steadies the throw, and the crosshair key shows
     /// or hides the crosshair. Targets react through IShotTarget; the Sasquatch is dazed by
     /// SasquatchAI.Stun.
@@ -60,6 +62,9 @@ namespace Shredsquatch.Throwing
         private const float TickSplatSeconds = 0.22f;
         private const float SnowSplatSize = 1.15f;
         private const float TickSplatSize = 1.1f;
+        private const float BananaWobble = 0.12f;       // how far its tumble leans from straight over its ends
+        private const float PeelMinUp = 0.5f;           // snow steeper than 60 degrees keeps no peel
+        private const float PeelVolume = 0.6f;          // on snow it is a flop beside its splat on anything hard
 
         // The Sasquatch's trigger is far wider than its fur: a burst on it is drawn on the fur
         private const float FurDepth = 0.8f;
@@ -80,6 +85,8 @@ namespace Shredsquatch.Throwing
         private const int StruckMemory = 4;
 
         private static readonly Color SnowWhite = new Color(0.94f, 0.97f, 1f);
+        private static readonly Color BananaYellow = new Color(1f, 0.82f, 0.2f);
+        private const int BananaLook = 100;             // of _look: no toy colour's number
 
         /// <summary>One throw in the air.</summary>
         private struct Shot
@@ -137,6 +144,9 @@ namespace Shredsquatch.Throwing
         /// <summary>The rider's thrower, for the HUD's crosshair.</summary>
         public static ProjectileThrower Local { get; private set; }
 
+        /// <summary>How many times as wide as it is the cone that helps a quick throw onto a target is: 1, but in a snow gauntlet (its director sets it).</summary>
+        public float ConeWide { get; set; } = 1f;
+
         /// <summary>True while aim is held.</summary>
         public bool IsAiming { get; private set; }
 
@@ -184,6 +194,8 @@ namespace Shredsquatch.Throwing
         private Transform _pool;
         private int _look = -1;
         private bool _lookDirty = true;
+        private bool _bananas;      // thrown the way snowballs are, whatever the outfit throws by itself
+        private bool _rifle;        // the outfit fires a rifle, whatever comes out of it
         private string _shotKey;
         private string _splatKey;
         private ArtColor _plastic;
@@ -257,6 +269,7 @@ namespace Shredsquatch.Throwing
             FindParts();
             ResolveAmmo();
             CourseOrigin.Shifted += HandleShifted;
+            SecretCode.Changed += ResolveAmmo;
         }
 
         private void OnEnable()
@@ -285,6 +298,7 @@ namespace Shredsquatch.Throwing
         {
             CourseOrigin.Shifted -= HandleShifted;
             GameSettings.Changed -= HandleSettingsChanged;
+            SecretCode.Changed -= ResolveAmmo;
             Hook(null);
             if (_pool != null) Destroy(_pool.gameObject);
         }
@@ -405,7 +419,7 @@ namespace Shredsquatch.Throwing
             }
 
             // The rider may have fallen back to the classic outfit after the ammo was picked
-            if (UsesPellets && _rider != null && _rider.OutfitFailed) ResolveAmmo();
+            if (_rifle && _rider != null && _rider.OutfitFailed) ResolveAmmo();
 
             if (_lookDirty) EnsureViews();
 
@@ -608,6 +622,7 @@ namespace Shredsquatch.Throwing
         private Vector3 MarkAlong(Vector3 origin, Vector3 heading, float distance, float speed)
         {
             bool pellets = UsesPellets;
+            _aimLevel = RideLevels.RiderWay;    // on to the ice from on top of it, along the bed from under it
             Vector3 mark = ToVector3(QuickAim.Mark(ToFloat3(origin), ToFloat3(_root.position), ToFloat3(heading),
                 distance, pellets ? QuickAim.PelletAboveSnow : QuickAim.MarkAboveSnow,
                 pellets ? ThrowTuning.PelletRadius : ThrowTuning.SnowballRadius, _snowHeight,
@@ -636,7 +651,7 @@ namespace Shredsquatch.Throwing
             float kick = UsesPellets ? ThrowTuning.PelletKick : ThrowTuning.SnowballKick;
             if (_view != null) _view.AddKick(IsAiming ? kick * AimedKickShare : kick);
 
-            if (UsesPellets) ToyAudio.Play(ToyCue.PelletShot, 0.55f);
+            if (_rifle) ToyAudio.Play(ToyCue.PelletShot, 0.55f);
             else ToyAudio.Play(ToyCue.SnowballThrow, 0.8f);
             return true;
         }
@@ -860,7 +875,7 @@ namespace Shredsquatch.Throwing
             float pitch = slope.magnitude;                                    // sqrt(1 + lineRise^2)
             Vector3 centre = origin + slope * (QuickAim.ConeRange * 0.5f);
             var half = new Vector3(
-                QuickAim.ConeMaxWidth + ConeBoxSlack,
+                QuickAim.ConeMaxWidth * ConeWide + ConeBoxSlack,
                 QuickAim.ConeMaxHeight + ConeBoxSlack,
                 QuickAim.ConeRange * 0.5f * pitch + QuickAim.ConeMaxHeight * Mathf.Abs(lineRise) / pitch + ConeBoxSlack);
             int count = Physics.OverlapBoxNonAlloc(centre, half, _nearHits, Quaternion.LookRotation(slope),
@@ -870,7 +885,7 @@ namespace Shredsquatch.Throwing
                 Collider c = _nearHits[i];
                 if (c == null || !c.isTrigger || IsMine(c)) continue;
                 Bounds b = c.bounds;
-                if (!QuickAim.InCone(from, line3, lineRise, ToFloat3(b.center), QuickAim.ConeRange, out float angle, out float along)) continue;
+                if (!QuickAim.InCone(from, line3, lineRise, ToFloat3(b.center), QuickAim.ConeRange, out float angle, out float along, ConeWide)) continue;
                 IShotTarget target = c.GetComponentInParent<IShotTarget>();
                 if (!(target is Component who) || !InPlay(target)) continue;   // coins, power-ups, the Sasquatch's own volume
                 Keep(ref kept, new Candidate
@@ -935,6 +950,7 @@ namespace Shredsquatch.Throwing
         {
             if (target is NpcRider rider) return rider.IsActive;
             if (target is PropBehaviour prop) return prop.IsShown;
+            if (target is YukigassenWall) return false;    // only there for a throw to break on
             if (target is RabbitActor) return false;    // right in front of whatever the rider means to hit; a throw still hits it
             return true;    // its hit volume is on, or the box would not have found it
         }
@@ -1012,6 +1028,7 @@ namespace Shredsquatch.Throwing
             if (mode != LaunchMode.Along && lead.sqrMagnitude > 0.01f)
             {
                 Vector3 middle = IsFinite(quarry.Middle) ? quarry.Middle : target;
+                _aimLevel = RideLevels.WayAt(Terrain, middle.x, middle.y, middle.z);
                 Vector3 followed = ToVector3(Ballistics.LeadOverSnow(ToFloat3(origin), ToFloat3(target), ToFloat3(middle),
                     ToFloat3(lead), speed, gravity, ToFloat3(carry), _snowHeight, quarry.LikeABoard, radius));
                 if (IsFinite(followed)) lead = followed;
@@ -1049,7 +1066,7 @@ namespace Shredsquatch.Throwing
             _shots[slot] = new Shot
             {
                 Live = true,
-                Ammo = pellets ? AmmoKind.Pellet : AmmoKind.Snowball,
+                Ammo = pellets ? AmmoKind.Pellet : _bananas ? AmmoKind.Banana : AmmoKind.Snowball,
                 Position = origin,
                 Velocity = velocity,
                 Gravity = gravity,
@@ -1058,10 +1075,10 @@ namespace Shredsquatch.Throwing
                 Lifetime = pellets ? ThrowTuning.PelletLifetime : ThrowTuning.SnowballLifetime,
                 Shooter = _root.position,
                 Tint = AmmoColor,
-                SpinAxis = SpinAxisAcross(velocity)
+                SpinAxis = SpinAxisAcross(velocity, _bananas ? BananaWobble : 0.5f)
             };
 
-            view.SetPositionAndRotation(origin, pellets ? Quaternion.LookRotation(velocity) : Random.rotationUniform);
+            view.SetPositionAndRotation(origin, pellets || _bananas ? Quaternion.LookRotation(velocity) : Random.rotationUniform);
             view.gameObject.SetActive(true);
             PoseShot(slot, 0f);
             launched = velocity;
@@ -1069,13 +1086,21 @@ namespace Shredsquatch.Throwing
         }
 
         // The snow at (x, z) as the terrain has it, the heights the animals run on: for a led throw
-        // to follow a running target over (none before the rider's terrain is found)
+        // to follow a running target over (none before the rider's terrain is found). On the ice river that is the floor
+        // of the way the target is on, or the rider for a mark: settled before it is asked, for a height is good for its own place alone
         private bool SnowHeightAt(float x, float z, out float height)
         {
             height = 0f;
-            TerrainGenerator terrain = _crevasse != null ? _crevasse.Terrain : null;
-            return terrain != null && terrain.TryGetGroundHeight(x, z, out height);
+            TerrainGenerator terrain = Terrain;
+            if (terrain == null) return false;
+            return _aimLevel == RiverLevel.Top && RideLevels.TryIce(terrain, x, z, out _)
+                ? RideLevels.TryOpen(terrain, x, z, out height)
+                : terrain.TryGetGroundHeight(x, z, out height);
         }
+
+        private RiverLevel _aimLevel;
+
+        private TerrainGenerator Terrain => _crevasse != null ? _crevasse.Terrain : null;
 
         /// <summary>Turn a throw a little off its line, up to degrees in any direction.</summary>
         private static Vector3 Wobble(Vector3 velocity, float degrees)
@@ -1086,9 +1111,9 @@ namespace Shredsquatch.Throwing
         }
 
         // Mostly end over end, which reads as a throw; never twice the same
-        private static Vector3 SpinAxisAcross(Vector3 velocity)
+        private static Vector3 SpinAxisAcross(Vector3 velocity, float wobble)
         {
-            Vector3 axis = Vector3.Cross(velocity, Vector3.up + Random.insideUnitSphere * 0.5f);
+            Vector3 axis = Vector3.Cross(velocity, Vector3.up + Random.insideUnitSphere * wobble);
             return axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.right;
         }
 
@@ -1210,7 +1235,10 @@ namespace Shredsquatch.Throwing
             view.localScale = new Vector3(scale, scale, scale);
         }
 
-        /// <summary>A throw arrived: the target reacts, the Sasquatch is dazed, or it just bursts.</summary>
+        /// <summary>
+        /// A throw arrived: the target reacts, the Sasquatch is dazed (or angered, by a banana), or it just
+        /// bursts. A banana on the snow leaves its peel there instead.
+        /// </summary>
         private void Land(int i, Collider collider, Vector3 point, Vector3 normal, Vector3 direction, float speed)
         {
             Shot shot = _shots[i];
@@ -1218,6 +1246,8 @@ namespace Shredsquatch.Throwing
 
             bool reacted = false;
             bool splat = true;
+            bool banana = shot.Ammo == AmmoKind.Banana;
+            float loud = 1f;
             int paid = TargetsPaid();
 
             IShotTarget target = collider != null ? collider.GetComponentInParent<IShotTarget>() : null;
@@ -1225,7 +1255,7 @@ namespace Shredsquatch.Throwing
             {
                 var info = new ShotInfo(shot.Ammo, point, normal, direction, speed, shot.Tint, shot.Shooter);
                 reacted = Strike(target, info);
-                splat = !reacted;               // a target that reacts shows its own hit
+                splat = !reacted || banana;     // a target that reacts shows its own hit, in snow
                 Remember(target as Object);     // landed on, whether it reacted or not
             }
             else
@@ -1234,7 +1264,14 @@ namespace Shredsquatch.Throwing
                 if (sasquatch != null)
                 {
                     point = OntoFur(sasquatch, point);
-                    reacted = Daze(sasquatch);  // its fur still gets the burst
+                    // Its fur gets the burst either way. Its anger is no hit to be proud of, but it is a hit
+                    reacted = banana ? Anger(sasquatch) : Daze(sasquatch);
+                }
+                else if (banana && (IsSnow(collider) || RideLevels.OnIce(Terrain, point.x, point.y, point.z, OnTheIce)) && normal.y > PeelMinUp)
+                {
+                    splat = false;
+                    loud = PeelVolume;
+                    ToyEvents.DropPeel(point);
                 }
             }
 
@@ -1242,9 +1279,10 @@ namespace Shredsquatch.Throwing
             if (run != null) run.Hits++;
 
             if (splat) ShowSplat(shot.Ammo, point, normal);
-            if (!reacted)
+            if (!reacted || banana)
             {
-                ToyAudio.PlayAt(shot.Ammo == AmmoKind.Pellet ? ToyCue.PelletHit : ToyCue.SnowballHit, point, HitVolume(point));
+                // Those with a sound of their own for a banana play this one: together they are heard once
+                ToyAudio.PlayAt(ToyAudio.HitOf(shot.Ammo), point, HitVolume(point) * loud);
             }
 
             ToyEvents.ReportShot(new ShotLanded(shot.Ammo, point, reacted, TargetsPaid() != paid));
@@ -1278,7 +1316,7 @@ namespace Shredsquatch.Throwing
 
         private static bool Daze(SasquatchAI sasquatch)
         {
-            if (!sasquatch.Stun(Constants.Targets.StunSeconds)) return false;
+            if (!sasquatch.Stun(sasquatch.StunSeconds)) return false;
 
             GameManager game = GameManager.Instance;
             if (game != null)
@@ -1290,6 +1328,21 @@ namespace Shredsquatch.Throwing
             if (feedback != null) feedback.TriggerRumble(0.25f, 0.45f, 0.15f);
             return true;
         }
+
+        private static bool Anger(SasquatchAI sasquatch)
+        {
+            if (!sasquatch.Anger()) return false;
+
+            GameFeedback feedback = GameFeedback.Instance;
+            if (feedback != null) feedback.TriggerRumble(0.35f, 0.3f, 0.2f);
+            return true;
+        }
+
+        // The mountain's own snow: not a roof's, a belt's or a tree's, where no peel could stay
+        // (The ice river's ice takes one as the snow does: PeelDirector lays it there)
+        private const float OnTheIce = 0.6f;
+
+        private static bool IsSnow(Collider c) => c != null && c.TryGetComponent(out TerrainChunk _);
 
         private static Vector3 OntoFur(SasquatchAI sasquatch, Vector3 point)
         {
@@ -1406,21 +1459,23 @@ namespace Shredsquatch.Throwing
 
             RiderSkinType skin = Cosmetics.Resolve(GameSettings.RiderSkin, bestKm);
             // A toy soldier whose gear could not be built rides as the classic rider: snowballs
-            bool pellets = Cosmetics.RiderSkin(skin).ShootsPellets && (_rider == null || !_rider.OutfitFailed);
+            _rifle = Cosmetics.RiderSkin(skin).ShootsPellets && (_rider == null || !_rider.OutfitFailed);
+            _bananas = SecretCode.On;
+            bool pellets = _rifle && !_bananas;
             ToyColor toy = Cosmetics.Resolve(GameSettings.RiderColor);
             CosmeticColor plastic = Cosmetics.Toy(toy).Plastic;
 
             UsesPellets = pellets;
-            AmmoColor = pellets ? new Color(plastic.R, plastic.G, plastic.B) : SnowWhite;
+            AmmoColor = pellets ? new Color(plastic.R, plastic.G, plastic.B) : _bananas ? BananaYellow : SnowWhite;
             _trigger.Configure(pellets ? ThrowTuning.PelletInterval : ThrowTuning.SnowballInterval, pellets);
 
-            int look = pellets ? 1 + (int)toy : 0;
+            int look = pellets ? 1 + (int)toy : _bananas ? BananaLook : 0;
             if (look == _look) return;
 
             _look = look;
             _plastic = new ArtColor(plastic.R, plastic.G, plastic.B);
-            _shotKey = pellets ? "Throwing/Pellet/" + (int)toy : "Throwing/Snowball";
-            _splatKey = pellets ? "Throwing/Tick/" + (int)toy : "Throwing/SnowPuff";
+            _shotKey = pellets ? "Throwing/Pellet/" + (int)toy : _bananas ? "Throwing/Crescent" : "Throwing/Snowball";
+            _splatKey = pellets ? "Throwing/Tick/" + (int)toy : _bananas ? "Throwing/Mush" : "Throwing/SnowPuff";
             _lookDirty = true;
         }
 
@@ -1463,6 +1518,11 @@ namespace Shredsquatch.Throwing
                 shot = () => ProjectileArt.Pellet(plastic);
                 splat = () => ProjectileArt.PlasticTick(plastic);
             }
+            else if (_bananas)
+            {
+                shot = ProjectileArt.Banana;
+                splat = ProjectileArt.BananaSplat;
+            }
             else
             {
                 shot = ProjectileArt.Snowball;
@@ -1471,7 +1531,7 @@ namespace Shredsquatch.Throwing
 
             for (int i = 0; i < _shotViews.Length; i++)
             {
-                _shotViews[i] = Dress(_shotViews[i], "Shot", _shotKey, shot, template);
+                _shotViews[i] = Dress(_shotViews[i], "Shot", _shotKey, shot, template, _bananas);
             }
 
             for (int i = 0; i < _splatViews.Length; i++)
@@ -1481,7 +1541,7 @@ namespace Shredsquatch.Throwing
         }
 
         /// <summary>Put the given art on a pooled holder (made if missing), in place of what it wore.</summary>
-        private Transform Dress(Transform holder, string holderName, string key, System.Func<ArtModel> build, Material template)
+        private Transform Dress(Transform holder, string holderName, string key, System.Func<ArtModel> build, Material template, bool browned = false)
         {
             if (holder == null)
             {
@@ -1499,6 +1559,7 @@ namespace Shredsquatch.Throwing
             }
 
             Transform art = ArtMeshFactory.AttachModel(key, build, holder, template);
+            if (browned) BananaSkin.PutOn(art);
 
             // Small and quick: not worth a shadow pass
             MeshRenderer[] renderers = art.GetComponentsInChildren<MeshRenderer>(true);

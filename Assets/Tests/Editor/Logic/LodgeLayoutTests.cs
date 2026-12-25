@@ -387,7 +387,7 @@ namespace Shredsquatch.Tests.Editor
         {
             return !b.Fence && (b.Kind == LodgeSolidKind.Ledge || b.Kind == LodgeSolidKind.Bench || b.Kind == LodgeSolidKind.Planter
                 || b.Kind == LodgeSolidKind.Post || b.Kind == LodgeSolidKind.FirePit || b.Kind == LodgeSolidKind.Trunk || b.Kind == LodgeSolidKind.Porch
-                || b.Kind == LodgeSolidKind.Canopy || b.Kind == LodgeSolidKind.FrontDesk);
+                || b.Kind == LodgeSolidKind.Canopy || b.Kind == LodgeSolidKind.FrontDesk || b.Kind == LodgeSolidKind.GameTable);
         }
 
         // The walls as they are built, seen from above: the lodge's boxes and the last panels of the park's fences
@@ -755,7 +755,7 @@ namespace Shredsquatch.Tests.Editor
         public void ALodgesCoffee_IsJustPastAHundredKilometres()
         {
             // Counted from the scene's start at z 0
-            double from = CourseMap.SectionStart(CourseSection.Lodge, 7);
+            double from = CourseMap.SectionStart(CourseSection.Lodge, 5);
             Assert.That(from + LodgePlan.MatV0, Is.InRange(100000.0, 101500.0));
             Assert.That(from + LodgePlan.MatV1, Is.InRange(100000.0, 101500.0));
         }

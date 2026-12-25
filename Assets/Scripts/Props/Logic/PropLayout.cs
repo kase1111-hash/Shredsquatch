@@ -51,7 +51,7 @@ namespace Shredsquatch.Props
     /// warning beside the run-up of every drop and cliff, a HALFPIPE board where a chute opens,
     /// a row of GLACIER warnings above each ice field, a CREVASSE warning beside the top of
     /// every crevasse, a row of signs before each of the course's sections (THE COULOIR, TREE
-    /// LINE, MOGULS) and two friendly signs at the start. Nothing is scattered in the couloir or
+    /// LINE, MOGULS), the way-boards to the canyons and mine shafts (BigRideSigns) and two friendly signs at the start. Nothing is scattered in the couloir or
     /// the tree line, which the course dresses itself.
     /// </summary>
     public static class PropLayout
@@ -84,13 +84,16 @@ namespace Shredsquatch.Props
 
         // The rows of signs before the course's sections (SectionRowZ), spaced as the GLACIER rows
         public const double TownSignBefore = 60;       // HOLLYPINE row: this far above the town's first street
-        public const double BouldersSignBefore = 60;   // BOULDER FIELD row: on the glacier's snow tail, past the end of its ice
-        public const double LakeSignBefore = 30;       // FROZEN LAKE row: on the boulder field's open snow, below the last of its creeks
+        public const double LightShowSignBefore = 60;  // LIGHT SHOW row: on the glacier's snow tail, past the end of its ice
+        public const double BouldersSignBefore = 30;   // BOULDER FIELD row: on the light show's last, open snow
+        public const double IceRiverSignBefore = 30;   // ICE RIVER row: on the boulder field's open snow, below the last of its creeks
+        public const double LakeSignBefore = 30;       // FROZEN LAKE row: below the ice river's foot, where its bed is level with the banks again
         public const double CouloirWarning = 60;       // THE COULOIR row: on the lake's far bank
         public const double TreeLineSignBefore = 30;   // TREE LINE row: on the couloir's last, lowest walls
         public const double CliffsSignAfter = 10;      // THE CLIFFS row: just below the tree line's last trunks, well above the first lip
         public const double TrickParkSignBefore = 30;  // TRICK PARK row: where the cliff section runs out
         public const double LodgeSignBefore = 30;      // ALPINE LODGE row: at the park's foot
+        public const double ResortSignAfter = 10;      // THE RESORT row: before the first street, past the lodge's terrace
         public const double MogulsSignAfter = 10;      // MOGULS row: where the first bumps are 4 % high
         public const double SignWallLimit = 2;         // m of couloir wall a sign may stand on
         public const double SignTrunkClear = 4;        // m from any tree-line trunk
@@ -145,6 +148,7 @@ namespace Shredsquatch.Props
         public static int InfoStyle(string text)
         {
             if (text == HalfpipeText) return HalfpipeStyle;
+            if (BigRideSigns.TryStyle(text, out int style)) return style;
             int index = Array.IndexOf(InfoTextTable, text);
             return index >= 0 ? InfoTextStyles[index] : 0;
         }
@@ -440,6 +444,7 @@ namespace Shredsquatch.Props
             AddGlacierSigns(seed, s, minX, minZ, maxX, maxZ, signs);
             AddCrevasseSigns(seed, s, minX, minZ, maxX, maxZ, signs);
             AddSectionSigns(seed, s, minX, minZ, maxX, maxZ, signs);
+            AddBigRideSigns(seed, s, minX, minZ, maxX, maxZ, signs);
         }
 
         // Two friendly signs where every run begins, either side of the way down
@@ -586,6 +591,36 @@ namespace Shredsquatch.Props
             }
         }
 
+        // The way-boards above every canyon and mine shaft (BigRideSigns): where the ground is taken, further out, and then further up or down the hill
+        private static void AddBigRideSigns(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
+            List<PropPlan> signs)
+        {
+            if (!BigRideLayout.Enabled(s)) return;
+
+            var rides = new List<BigRide>();
+            BigRideLayout.InRect(seed, s, minX - TerrainFeatures.LanePitch, minZ + BigRideSigns.Least, maxX + TerrainFeatures.LanePitch, maxZ + BigRideSigns.Most, rides);
+            var boards = new List<BigRideSigns.Board>();
+            for (int i = 0; i < rides.Count; i++)
+            {
+                boards.Clear();
+                BigRideSigns.For(seed, s, rides[i], boards);
+                for (int k = 0; k < boards.Count; k++)
+                {
+                    BigRideSigns.Board board = boards[k];
+                    var sign = new PropPlan { Kind = PropKind.InfoSign, Count = 1, Text = board.Text, Variant = board.Style };
+                    bool placed = false;
+                    for (int row = 0; row < 14 && !placed; row++)
+                    {
+                        // 0, 10 up, 10 down, 20 up...
+                        sign.Z = board.Z + ((row & 1) == 0 ? 1 : -1) * 10 * ((row + 1) / 2);
+                        double above = rides[i].Z - sign.Z;
+                        if (above < BigRideSigns.Least || above > BigRideSigns.Most) continue;
+                        placed = PlaceBeside(seed, s, sign, board.CentreX, board.Offset, board.Side, 4, 8, minX, minZ, maxX, maxZ, signs);
+                    }
+                }
+            }
+        }
+
         // A row of GLACIER warnings across the slope above each ice field, on the snow before it
         private static void AddGlacierSigns(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
             List<PropPlan> signs)
@@ -689,8 +724,12 @@ namespace Shredsquatch.Props
             {
                 case CourseSection.Town:
                     return CourseMap.SectionStart(section, cycle) - TownSignBefore;
+                case CourseSection.LightShow:
+                    return Math.Max(CourseMap.SectionStart(section, cycle) - LightShowSignBefore, GlacierLayout.FieldEnd(seed, cycle) + 16);
                 case CourseSection.Boulders:
-                    return Math.Max(CourseMap.SectionStart(section, cycle) - BouldersSignBefore, GlacierLayout.FieldEnd(seed, cycle) + 16);
+                    return CourseMap.SectionStart(section, cycle) - BouldersSignBefore;
+                case CourseSection.IceRiver:
+                    return CourseMap.SectionStart(section, cycle) - IceRiverSignBefore;
                 case CourseSection.Lake:
                     return CourseMap.SectionStart(section, cycle) - LakeSignBefore;
                 case CourseSection.Couloir:
@@ -703,6 +742,8 @@ namespace Shredsquatch.Props
                     return CourseMap.SectionStart(section, cycle) - TrickParkSignBefore;
                 case CourseSection.Lodge:
                     return CourseMap.SectionStart(section, cycle) - LodgeSignBefore;
+                case CourseSection.Resort:
+                    return CourseMap.SectionStart(section, cycle) + ResortSignAfter;
                 case CourseSection.Moguls:
                     return CourseMap.SectionStart(section, cycle) + MogulsSignAfter;
                 default:
@@ -710,7 +751,7 @@ namespace Shredsquatch.Props
             }
         }
 
-        // A CREVASSE warning on the ice beside the top of every crevasse
+        // A CREVASSE warning on the ice beside the top of every crevasse; one for all the holes of a cell, by its first
         private static void AddCrevasseSigns(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
             List<PropPlan> signs)
         {
@@ -723,7 +764,13 @@ namespace Shredsquatch.Props
             for (int i = 0; i < crevasses.Count; i++)
             {
                 Crevasse c = crevasses[i];
+                if (i > 0 && crevasses[i - 1].Column == c.Column && crevasses[i - 1].Row == c.Row) continue;
+                Crevasse[] cell = GlacierLayout.PiecesOf(seed, s, c.Column, c.Row);
                 int first = TerrainFeatures.U01(seed, c.Column, c.Row, SaltSide) < 0.5 ? -1 : 1;
+
+                // A rung leaves the ice open on one side of it: the board stands on the other
+                if (c.Kind == CrevasseKind.Ladder)
+                    first = cell[0].MinX + cell[0].MaxX < (2 * c.Column + 1) * GlacierLayout.ColumnQuads * GlacierLayout.Quad ? -1 : 1;
                 bool placed = false;
 
                 for (int turn = 0; turn < 2 && !placed; turn++)
@@ -732,11 +779,11 @@ namespace Shredsquatch.Props
                     for (int step = 0; step < 2 && !placed; step++)
                     {
                         // Out from the edge beside the board, not from the widest place of a hole that wanders
-                        double reach = 7 + half + step * 4, z = c.MinZ + 6;
+                        double reach = 7 + half + step * 4, z = cell[0].MinZ + 6;
                         var sign = new PropPlan
                         {
                             Kind = PropKind.WarningSign, Count = 1, Text = CrevasseWord,
-                            X = c.EdgeX(side, z, 12) + side * reach,
+                            X = CrevasseEdge(cell, side, z, 12) + side * reach,
                             Z = z,
                             Yaw = side * 8f
                         };
@@ -747,6 +794,19 @@ namespace Shredsquatch.Props
                     }
                 }
             }
+        }
+
+        // The edge furthest out to that side of whichever of a cell's holes lie within reach metres of z
+        private static double CrevasseEdge(Crevasse[] cell, int side, double z, double reach)
+        {
+            double edge = cell[0].EdgeX(side, z, reach);
+            for (int k = 1; k < cell.Length; k++)
+            {
+                if (cell[k].MinZ > z + reach || cell[k].MaxZ < z - reach) continue;
+                double other = cell[k].EdgeX(side, z, reach);
+                edge = side < 0 ? Math.Min(edge, other) : Math.Max(edge, other);
+            }
+            return edge;
         }
 
         /// <summary>

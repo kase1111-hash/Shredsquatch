@@ -1,7 +1,9 @@
 using UnityEngine;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.Film;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
@@ -32,9 +34,7 @@ namespace Shredsquatch.Audio
         private const float CoinStreakWindow = 1.2f;     // coins along a line are 8-14 m apart: up to a second at cruise
         private const float TargetStreakWindow = 2f;     // targets stand further apart, and a throw takes time to land
         private const float AchievementGap = 0.25f;      // two unlocked together must not play as one doubled sting
-        private const float ChaseMusicEnter = 300f;      // m
-        private const float ChaseMusicExit = 450f;
-        private const float HeartbeatDistance = 150f;
+        private const float HeartbeatDistance = 150f;      // m
         private const float FootstepDistance = 260f;
         private const float GrowlDistance = 180f;
         private const float DazedGrowlDelay = 2.5f;      // no snarl over its birdies; it wakes up cross
@@ -60,7 +60,7 @@ namespace Shredsquatch.Audio
         private float _footstepTimer;
         private float _growlTimer;
         private float _heartbeatTimer;
-        private bool _chaseMusic;
+        private readonly ChaseMusicRule _chaseMusic = new ChaseMusicRule();
         private bool _wasRepelled;
 
         // The music follows the time of day the run has reached, so being put back up the slope
@@ -82,7 +82,6 @@ namespace Shredsquatch.Audio
         private float _landPendingAir;
         private bool _landPendingClean;
         private int _sketchyFrame = -1;
-        private bool _tipping;                 // on a rail and close to coming off it
         private bool _onBelt;                  // on a snow belt, and when the board last came onto one
         private float _beltSounded = -10f;
         private bool _squashed;
@@ -101,6 +100,7 @@ namespace Shredsquatch.Audio
 
         // The howl is heard this far over on the side the wind comes from
         private const float StormPan = 0.5f;
+        private bool _mealIsOn;         // the Sasquatch has caught the rider and eats before the sting
         private GameState _lastState = GameState.MainMenu;
         private bool _subscribed;
 
@@ -180,6 +180,9 @@ namespace Shredsquatch.Audio
                 _rails.OnGrindStart -= HandleGrindStart;
                 _rails.OnGrindComplete -= HandleGrindComplete;
                 _rails.OnGrindFail -= HandleGrindFail;
+                _rails.OnSecondRail -= HandleSecondRail;
+                _rails.OnTeeterKnock -= HandleTeeterKnock;
+                _rails.OnBendAhead -= HandleBendAhead;
             }
             if (_powerups != null)
             {
@@ -223,6 +226,9 @@ namespace Shredsquatch.Audio
                 _rails.OnGrindStart += HandleGrindStart;
                 _rails.OnGrindComplete += HandleGrindComplete;
                 _rails.OnGrindFail += HandleGrindFail;
+                _rails.OnSecondRail += HandleSecondRail;
+                _rails.OnTeeterKnock += HandleTeeterKnock;
+                _rails.OnBendAhead += HandleBendAhead;
             }
             if (_powerups != null)
             {
@@ -240,6 +246,7 @@ namespace Shredsquatch.Audio
             {
                 _sasquatch.OnSpawn -= HandleSasquatchSpawn;
                 _sasquatch.OnStunned -= HandleSasquatchStunned;
+                _sasquatch.OnAngered -= HandleSasquatchAngered;
                 _sasquatch.OnCatchPlayer -= HandleSasquatchCatch;
             }
 
@@ -250,12 +257,13 @@ namespace Shredsquatch.Audio
             _sasquatchVoice = null;
 
             _sasquatch = sasquatch;
-            _chaseMusic = false;
+            _chaseMusic.Reset();
 
             if (_sasquatch == null) return;
 
             _sasquatch.OnSpawn += HandleSasquatchSpawn;
             _sasquatch.OnStunned += HandleSasquatchStunned;
+            _sasquatch.OnAngered += HandleSasquatchAngered;
             _sasquatch.OnCatchPlayer += HandleSasquatchCatch;
 
             AudioManager audio = AudioManager.Instance;
@@ -355,6 +363,7 @@ namespace Shredsquatch.Audio
                 UpdateChase(audio, Time.deltaTime);
                 UpdateWildlife(audio);
                 UpdateTown(Time.deltaTime);
+                UpdateLightShow(audio);
 
                 // A trick whose combo count never followed it still gets its cheer
                 if (_trickWaiting) LandTrick(1);
@@ -364,8 +373,10 @@ namespace Shredsquatch.Audio
             {
                 audio.SilenceLoops();
 
-                // The ride stands still for a game of curling, which has beds of its own
+                // The ride stands still for a game of curling or another, which have beds of their own
                 if (gm.AtCurling && CurlingDirector.Instance != null) CurlingDirector.Instance.DriveLoops(audio);
+                else if (gm.AtGame != MiniGameKind.None && MiniGameDirector.Instance != null) MiniGameDirector.Instance.DriveLoops(audio);
+                if (state == GameState.Film && SasquatchFilmDirector.Instance != null) SasquatchFilmDirector.Instance.DriveLoops(audio);
             }
 
             UpdateMusic(audio, gm, state);
@@ -431,12 +442,11 @@ namespace Shredsquatch.Audio
 
             // Boxes are plastic and sound duller than steel rails
             float grindPitch = (0.8f + 0.5f * speed) * (grinding && _rails.IsBoxGrinding ? 0.8f : 1f);
-            // It sings higher as the rider tips to the right and lower to the left, and knocks once as they get close to going
+            // It sings higher as the rider tips to the right and lower to the left, and is heard from that side
+            // (the knocks of the warning are HandleTeeterKnock's)
             float tilt = grinding ? _rails.Balance : 0f;
             grindPitch *= 1f - 0.06f * tilt;
-            bool tipping = Mathf.Abs(tilt) > (_tipping ? 0.55f : 0.7f);
-            if (tipping && !_tipping) Play(SoundId.SignKnock, 0.3f);
-            _tipping = tipping;
+            audio.SetLoopPan(AudioLoop.Grind, -0.6f * tilt);
             audio.SetLoop(AudioLoop.Grind, grinding && !down ? 0.6f : 0f, grindPitch);
 
             audio.SetLoop(AudioLoop.Rumble, _rumble, 1f);
@@ -452,10 +462,8 @@ namespace Shredsquatch.Audio
             float distance = active ? _sasquatch.DistanceToPlayer : float.MaxValue;
             bool stunned = active && _sasquatch.IsStunned;
 
-            // Hysteresis so the music doesn't flap at the threshold
-            if (!active) _chaseMusic = false;
-            else if (distance < ChaseMusicEnter) _chaseMusic = true;
-            else if (distance > ChaseMusicExit) _chaseMusic = false;
+            // Its music as it closes in, for a while: the day's tracks have their turn too
+            _chaseMusic.Tick(dt, active, distance);
 
             // The rider's nerves: a gasp at its first close approach, yelps while it is right behind
             Say(_mood.UpdateChase(Time.time, active, distance, stunned));
@@ -535,13 +543,24 @@ namespace Shredsquatch.Audio
                     break;
                 case GameState.Playing:
                     // The day's track for the time of day reached (Morning, Ride, Evening, Night),
-                    // the chase over all of them
+                    // the light show's carol while in it, the chase's over all of them while it is on
                     _day.Reach(gm.CurrentRun.Distance);
-                    AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic));
+                    AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic.On, _inLightShow));
                     audio.SetMusicDuck(_squashed ? 0f : (_falling ? FallMusicDuck : 1f));
                     break;
                 case GameState.Paused:
+                    // Nobody gives chase during a game of curling or in the lodge: the day has its music back, and the chase's rests
+                    if (gm.AtGame != MiniGameKind.None)
+                    {
+                        _chaseMusic.Tick(Time.unscaledDeltaTime, false, float.MaxValue);
+                        AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic.On, _inLightShow));
+                    }
                     audio.SetMusicDuck(0.4f);
+                    break;
+                case GameState.Film:
+                    // The day's own tracks, by the film's hour
+                    if (SasquatchFilmDirector.Instance != null) AskForMusic(audio, MusicChoice.ForPhase(SasquatchFilmDirector.Instance.Phase));
+                    audio.SetMusicDuck(1f);
                     break;
                 case GameState.GameOver:
                     // The credits, and the results after them, have the menu theme, turned down
@@ -628,6 +647,11 @@ namespace Shredsquatch.Audio
 
         #region Event sounds
 
+        private static void PlayPitched(SoundId id, float pitch, float volume)
+        {
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayPitched(id, pitch, volume);
+        }
+
         private static void Play(SoundId id, float volume = 1f)
         {
             if (AudioManager.Instance != null) AudioManager.Instance.Play(id, volume);
@@ -649,12 +673,14 @@ namespace Shredsquatch.Audio
         private void ResetRun()
         {
             CancelInvoke(nameof(PlayGameOverSting));
+            CancelInvoke(nameof(PlayMeal));
+            _mealIsOn = false;
 
             _coinStreak = 0;
             _lastCoinTime = -10f;
             _targetStreak = 0;
             _lastTargetTime = -10f;
-            _chaseMusic = false;
+            _chaseMusic.Reset();
             _day.Reset();
             _musicAsked = null;
             _heartbeatTimer = 0f;
@@ -694,8 +720,8 @@ namespace Shredsquatch.Audio
             // The credits have music of their own
             if (reason == RunEndReason.Coffee) return;
 
-            // Let the catch roar ring before the sting
-            if (reason == RunEndReason.Caught) Invoke(nameof(PlayGameOverSting), 1.1f);
+            // After the Sasquatch has eaten; without one there is only the end of the run to wait out
+            if (reason == RunEndReason.Caught) Invoke(nameof(PlayGameOverSting), _mealIsOn ? CatchMeal.StingAt : 1.1f);
             else PlayGameOverSting();
         }
 
@@ -868,6 +894,19 @@ namespace Shredsquatch.Audio
 
         private void HandleGrindFail() => Play(SoundId.GrindFail);
 
+        // Caught by the other rail: the board bites on it, and the catch rings
+        private void HandleSecondRail(int points)
+        {
+            Play(SoundId.GrindStart);
+            Play(SoundId.TrickSmall, 0.8f);
+        }
+
+        // Teetering on a rail: a knock over and over, louder and higher as the time to steer back runs out
+        private void HandleTeeterKnock(float left) => PlayPitched(SoundId.SignKnock, 1.35f - 0.3f * left, 0.75f - 0.2f * left);
+
+        // A sharp bend under the board in a moment: one light tick
+        private void HandleBendAhead(float degrees) => PlayPitched(SoundId.ChargeFull, 1.5f, 0.35f);
+
         private void HandlePowerupOn(PowerupType type)
         {
             switch (type)
@@ -919,7 +958,45 @@ namespace Shredsquatch.Audio
             _mood.SasquatchDazed(Time.time, _sasquatch.DistanceToPlayer);
         }
 
-        private void HandleSasquatchCatch() => Play(SoundId.SasquatchCatch);
+        private void HandleSasquatchAngered()
+        {
+            if (_sasquatch == null || !IsRiding()) return;
+
+            // Its entrance roar once more, this time from where it is, over whatever it was grumbling
+            AudioManager audio = AudioManager.Instance;
+            AudioClip roar = audio != null ? audio.EnsureClip(SoundId.SasquatchRoar) : null;
+            if (roar == null || _sasquatchVoice == null) return;
+            _sasquatchVoice.Stop();
+            _sasquatchVoice.volume = GameSettings.SfxVolume;
+            _sasquatchVoice.PlayOneShot(roar, 1f);
+            _growlTimer = Mathf.Max(_growlTimer, DazedGrowlDelay);
+        }
+
+        /// <summary>
+        /// The rider is caught: its roar, then its meal, then (HandleGameOver) the sting, one after the
+        /// other, and then silence.
+        /// </summary>
+        private void HandleSasquatchCatch()
+        {
+            Play(SoundId.SasquatchCatch);
+
+            // A snarl begun a moment before would run on under the roar
+            if (_sasquatchVoice != null) _sasquatchVoice.Stop();
+
+            _mealIsOn = true;
+            Invoke(nameof(PlayMeal), CatchMeal.StartsAt);
+        }
+
+        private void PlayMeal()
+        {
+            // The player may already have hit "ride again"
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.GameOver) return;
+
+            // On the channel for one long sound at a time, which never repeats and which a new run cuts
+            AudioManager audio = AudioManager.Instance;
+            if (audio != null) audio.PlayMoment(SoundId.SasquatchMunch, 0.95f);
+        }
 
         #endregion
     }

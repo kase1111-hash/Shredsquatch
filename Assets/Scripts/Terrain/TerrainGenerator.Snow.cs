@@ -1,4 +1,5 @@
 using Shredsquatch.Core;
+using Shredsquatch.Tracks;
 using UnityEngine;
 
 namespace Shredsquatch.Terrain
@@ -13,15 +14,21 @@ namespace Shredsquatch.Terrain
         private const float SnowCombLines = 0.05f;
         private const float SnowGlints = 0.9f;
 
+        // The old tracks on groomed runs (OldTracks): how much darker the cuts are, and how far their walls lean.
+        // The freshest of them stays fainter than a live track.
+        private const float SnowTracksDark = 0.34f;
+        private const float SnowTracksLean = 0.6f;
+
         private static readonly int SnowPatternId = Shader.PropertyToID("_SnowPattern");
+        private static readonly int SnowTracksPatternId = Shader.PropertyToID("_SnowTracksPattern");
 
         private Material _snowTemplate;     // the snow with its pattern, made once; or _terrainMaterial
         private Material _snowCover;        // the same in the snow's own white, for drifts and caps
-        private Texture2D _snowGrain, _snowWind;
+        private Texture2D _snowGrain, _snowWind, _snowTracks;
 
         /// <summary>
-        /// What the ground's material is copied from: _snowGroundMaterial with its two patterns
-        /// (SnowTile) in it. _terrainMaterial, the plain snow, where there is none, where the device
+        /// What the ground's material is copied from: _snowGroundMaterial with its patterns
+        /// (SnowTile, OldTracks) in it. _terrainMaterial, the plain snow, where there is none, where the device
         /// cannot run its shader or where the patterns cannot be made; a warning then says so once.
         /// </summary>
         private Material SnowTemplate()
@@ -38,13 +45,18 @@ namespace Shredsquatch.Terrain
 
                 // A phone's screen shows no difference between more samples than two
                 int samples = WebPage.TouchFirst ? 2 : 4;
-                _snowGrain = SnowTexture("SnowGrain", SnowTile.GrainSize, SnowTile.Grain(), samples);
-                _snowWind = SnowTexture("SnowWind", SnowTile.WindSize, SnowTile.Wind(), samples);
+                _snowGrain = SnowTexture("SnowGrain", SnowTile.GrainSize, SnowTile.GrainSize, TextureFormat.RGBA32, SnowTile.Grain(), samples);
+                _snowWind = SnowTexture("SnowWind", SnowTile.WindSize, SnowTile.WindSize, TextureFormat.RGBA32, SnowTile.Wind(), samples);
+
+                // Looked at along the hill, thin lines blur away without a few samples more. 1.4 MB with its mipmaps
+                _snowTracks = SnowTexture("SnowTracks", OldTracks.Width, OldTracks.Length, TextureFormat.RG16, OldTracks.Pixels(), 2 * samples);
 
                 patterned = new Material(_snowGroundMaterial) { name = "SnowPattern" };
                 patterned.SetTexture("_SnowGrain", _snowGrain);
                 patterned.SetTexture("_SnowWind", _snowWind);
+                patterned.SetTexture("_SnowTracks", _snowTracks);
                 Shader.SetGlobalVector(SnowPatternId, new Vector4(SnowGrainContrast, SnowLean, SnowCombLines, SnowGlints));
+                Shader.SetGlobalVector(SnowTracksPatternId, new Vector4(SnowTracksDark, SnowTracksLean, 0f, 0f));
                 _snowTemplate = patterned;
             }
             catch (System.Exception ex)
@@ -79,6 +91,7 @@ namespace Shredsquatch.Terrain
             TintDestroy(_ownIce);
             TintDestroy(_ownLakeIce);
             TintDestroy(_ownThinIce);
+            IceRiver_Release();
             SnowDestroyTextures();
             _snowTemplate = null;
             _snowCover = null;
@@ -94,14 +107,16 @@ namespace Shredsquatch.Terrain
         {
             TintDestroy(_snowGrain);
             TintDestroy(_snowWind);
+            TintDestroy(_snowTracks);
             _snowGrain = null;
             _snowWind = null;
+            _snowTracks = null;
         }
 
         // Numbers, not colours, so linear; and its own mipmaps, whose mean is the first level's
-        private static Texture2D SnowTexture(string name, int size, byte[] pixels, int samples)
+        private static Texture2D SnowTexture(string name, int width, int height, TextureFormat format, byte[] pixels, int samples)
         {
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+            var texture = new Texture2D(width, height, format, true, true)
             {
                 name = name,
                 wrapMode = TextureWrapMode.Repeat,

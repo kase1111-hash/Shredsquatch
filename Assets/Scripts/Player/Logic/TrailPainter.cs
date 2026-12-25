@@ -9,8 +9,9 @@ namespace Shredsquatch.Player
     /// Draws a board trail: from the way the board has come (TrailPath), a few see-through layers a
     /// frame into one SoftMesh. Fire is a glow on the snow, curtains of flame off both edges, licks
     /// that tear off the board and embers; lightning two bolts over charged blue snow, with forks and
-    /// sparks; the rainbow a floating ribbon of six bands with a sheen running down it and glints.
-    /// All of them start under the board's nose. Engine-free: TrailFx puts it in the game.
+    /// sparks; the rainbow a floating ribbon of six bands with a sheen running down it and glints;
+    /// GlitterTrail sparkles over a soft ribbon. All of them start under the board's nose. Engine-free:
+    /// TrailFx puts it in the game.
     /// </summary>
     public sealed partial class TrailPainter
     {
@@ -98,6 +99,7 @@ namespace Shredsquatch.Player
                 case BoardTrailType.Fire: ThrowEmbers(dt); break;
                 case BoardTrailType.Rainbow: ThrowGlints(dt); break;
                 case BoardTrailType.Lightning: ThrowSparks(dt); break;
+                case GlitterTrail.Type: ThrowGlitter(dt); break;
             }
         }
 
@@ -109,6 +111,7 @@ namespace Shredsquatch.Player
                 case BoardTrailType.Fire: DrawFire(mesh, eye); break;
                 case BoardTrailType.Rainbow: DrawRainbow(mesh, eye); break;
                 case BoardTrailType.Lightning: DrawLightning(mesh, eye); break;
+                case GlitterTrail.Type: DrawGlitter(mesh, eye); break;
             }
         }
 

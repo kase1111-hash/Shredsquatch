@@ -18,6 +18,11 @@ namespace Shredsquatch.Player
         /// <summary>The nose never swings further than this from straight downhill (degrees).</summary>
         public const float MaxHeading = 80f;
 
+        // A way along the side that leads further than this (degrees) from downhill is none: held to MaxHeading
+        // the board would make less than half a metre of it for every metre it pushes, and none at all where the
+        // side runs nearly down the slope
+        private const float NoWay = MaxHeading + 60f;
+
         /// <summary>The speed after a bump at kmh.</summary>
         public static float SpeedAfter(float kmh) => SpeedAfter(kmh, CostKmh);
 
@@ -52,6 +57,7 @@ namespace Shredsquatch.Player
             }
 
             float target = (float)(Math.Atan2(tx, tz) * 180.0 / Math.PI);
+            if (Math.Abs(target) > NoWay) target -= Math.Sign(target) * 180f;       // the other way along it, downhill
             target = Math.Max(-MaxHeading, Math.Min(MaxHeading, target));
             float turn = target - heading;
             float most = SwingRate * dt;

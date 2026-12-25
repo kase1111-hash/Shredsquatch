@@ -86,7 +86,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The room every mask leaves the relief at (wx, wz), 0 to 1: none on the spawn's ground or
-        /// where the chutes fill in above the glacier, nor on the chutes, runs, drops, cliffs and
+        /// where the chutes fill in above the glacier, nor on the chutes, runs, drops, cliffs, big rides and
         /// structures, each fading back in beside them. The cheapest masks come first, and the
         /// first that rules the point out ends the work.
         /// </summary>
@@ -114,6 +114,10 @@ namespace Shredsquatch.Terrain
                 room *= ReliefDropKeep(seed, s, wx, wz);
                 if (room <= 0) return 0;
             }
+
+            // So do a canyon's strip and a mine shaft's
+            room *= BigRideLayout.GroundKeep(seed, s, wx, wz);
+            if (room <= 0) return 0;
 
             // The cabins and lodges (and a cabin's run-up and landing) keep their ground too
             double keep = StructureLayout.ReliefKeep(seed, s, wx, wz);

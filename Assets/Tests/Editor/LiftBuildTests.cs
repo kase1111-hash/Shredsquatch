@@ -215,7 +215,20 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.AreEqual("Rock", solid.tag);
                 Assert.AreEqual(obstacles, solid.gameObject.layer);
-                Assert.AreEqual(2, solid.GetComponents<BoxCollider>().Length, "legs and hut");
+                BoxCollider hut = solid.GetComponents<BoxCollider>().Single();
+                CapsuleCollider[] legs = solid.GetComponents<CapsuleCollider>();
+                Assert.AreEqual(4, legs.Length, "the legs, each on its own");
+                float legTop = 0f;
+                foreach (CapsuleCollider leg in legs)
+                {
+                    Assert.AreEqual(1, leg.direction, "upright");
+                    Assert.AreEqual(LiftArt.LegX(line.Kind), Mathf.Abs(leg.center.x), 1e-4f, "where it is drawn");
+                    Assert.AreEqual(LiftArt.LegZ(line.Kind), Mathf.Abs(leg.center.z), 1e-4f);
+                    Assert.That(leg.radius, Is.InRange(LiftArt.LegRadius, LiftArt.LegRadius + 0.05f), "as slim as it is drawn");
+                    Assert.AreEqual(-LiftArt.LegSink, leg.center.y - leg.height * 0.5f, 1e-4f, "down into the snow");
+                    legTop = Mathf.Max(legTop, leg.center.y + leg.height * 0.5f);
+                }
+                Assert.AreEqual(4, legs.Select(l => (l.center.x > 0f, l.center.z > 0f)).Distinct().Count(), "one at each corner");
                 Assert.IsNotNull(solid.GetComponent<RidableTop>(), "coming down on either is no crash");
 
                 // The roofs to ride: the hut's always, the housing's only for a rider over it
@@ -227,8 +240,8 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(0f, RoofDeck.Of(roof).Bounce, name);
                     Assert.AreEqual(name == LiftDirector.HutRoofName, roof.enabled, name + " for a rider on the snow");
                     Assert.Greater(roof.transform.up.z, 0.04f, name + " falls downhill, whichever way the station faces");
-                    BoxCollider under = solid.GetComponents<BoxCollider>()[name == LiftDirector.HutRoofName ? 1 : 0];
-                    Assert.Greater(roof.transform.localPosition.y - under.center.y - under.size.y * 0.5f, 0.25f, name + " is well clear of what it lies on");
+                    float under = name == LiftDirector.HutRoofName ? hut.center.y + hut.size.y * 0.5f : legTop;
+                    Assert.Greater(roof.transform.localPosition.y - under, 0.25f, name + " is well clear of what it lies on");
                 }
                 Transform art = solid.parent.Find("Art");
                 Assert.IsNotNull(art);

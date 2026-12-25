@@ -198,7 +198,10 @@ namespace Shredsquatch.Tests.Editor
                     MenuLayout.BuildReceipt(format, phone), MenuLayout.BuildCredits(format, phone),
                     MenuLayout.BuildGear(format, phone), MenuLayout.BuildHat(format, phone),
                     MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone),
-                    MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone)
+                    MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone), MenuLayout.BuildTitle(format, phone, true),
+                    MenuLayout.BuildFilm(format, phone),
+                    MenuLayout.BuildHair(format, phone), MenuLayout.BuildGoggle(format, phone),
+                    MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone)
                 })
                 foreach (Canvas c in Canvases(format))
                 {
@@ -207,6 +210,9 @@ namespace Shredsquatch.Tests.Editor
                     foreach (UiNode node in menu.Nodes)
                     {
                         if (node.Kind == UiKind.Group || node.Id.EndsWith("Dim")) continue;
+
+                        // What lies over the whole picture there has no words
+                        if (node.Id == MenuLayout.FilmCard || node.Id == MenuLayout.FilmPad) continue;
 
                         // The credits roll by behind it: only what stands still must keep clear
                         if (menu.Name == "Credits" && node.Id != MenuLayout.CreditsSkip && node.Id != MenuLayout.CreditsNavHint) continue;

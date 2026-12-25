@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Shredsquatch.Art;
@@ -9,35 +8,29 @@ using Shredsquatch.Tracks;
 namespace Shredsquatch.Sasquatch
 {
     /// <summary>
-    /// Procedurally animates the Sasquatch. Replaces the placeholder capsule with a furry body
-    /// (legs, long arms, head with glowing eyes) and drives it with SasquatchGait: a loping bound
-    /// matched to how fast it is really covering ground, a roar when it appears, a dazed swat
-    /// while repelled and a lunge when it catches the rider. The body's parts carry the models
-    /// of SasquatchArt (a face, a crest and mane, claws), which move with them. A snowball stun
+    /// Procedurally animates the Sasquatch. Replaces the placeholder capsule with the body of
+    /// SasquatchBodyArt, sixteen rigid pieces in the coat of its skin (SasquatchLook), and drives it with
+    /// SasquatchGait: a loping bound matched to how fast it is really covering ground, a roar when it appears,
+    /// a dazed swat while repelled and a lunge when it catches the rider. SasquatchStance says where each piece
+    /// goes. While the AI says it is angry it burns with it (SasquatchFury). A snowball stun
     /// leaves it reeling on top of that: swaying on sagging knees, head lolling round, arms hanging
     /// limp, with a ring of gold stars circling over its head. Off a cliff's edge it opens its arms and
     /// legs for the fall, and up a wall it reaches overhead.
     /// </summary>
     public class SasquatchAnimator : MonoBehaviour
     {
-        [Header("Look")]
-        [SerializeField] private Color _furColor = new Color(0.3f, 0.2f, 0.1f);
-        [SerializeField] private Color _eyeColor = new Color(1f, 0.15f, 0.05f);
-        [SerializeField] private float _eyeGlow = 3f;
-
         private const float MaxMeasuredSpeed = 60f;   // m/s; ignores teleports
-        private const float TorsoWidth = 1.0f;
-        private const float TorsoDepth = 0.75f;
-        private static readonly Vector3 HeadSize = new Vector3(0.62f, 0.6f, 0.66f);
-        private const float EyeSize = 0.09f;
-        private const float UpperArmThickness = 0.3f;
-        private const float ForearmThickness = 0.26f;
-        private const float HandSize = 0.34f;
-        private const float ThighThickness = 0.4f;
-        private const float ShinThickness = 0.32f;
-        private static readonly Vector3 FootSize = new Vector3(0.32f, 0.16f, 0.56f);
+        private const float FurSmoothness = 0.1f;
+        private const float EyeSmoothness = 0.75f;
+        private static readonly Color PlainFur = new Color(0.3f, 0.2f, 0.1f);
 
-        // The foot models sit this far ahead of the ankle; each print is the foot's size
+        // A skin's own glow lies in its fur's shades: this much of the figure in Cosmetics looks like gold, all of it like a lamp
+        private const float FurGlowScale = 0.6f;
+
+        // What a foot leaves in the snow: across and along (m)
+        private static readonly Vector2 PrintSize = new Vector2(0.32f, 0.56f);
+
+        // The middle of a foot, ahead of its ankle
         private static readonly Vector3 FootReach = new Vector3(0f, 0f, 0.12f);
         private const float PrintStrength = 0.9f;
 
@@ -52,22 +45,21 @@ namespace Shredsquatch.Sasquatch
         private SasquatchAI _ai;
         private readonly SasquatchGait _gait = new SasquatchGait();
 
-        private Material _furMaterial;      // the fur it is built with: the prefab's, or a brown of its own
-        private bool _ownsFurMaterial;
-        private Material _skinMaterial;     // a recoloured copy of the fur while a skin is worn
+        private readonly SasquatchStance _stance = new SasquatchStance();
+
+        private Material _template;         // what the placeholder wore: the prefab's asset, never changed
+        private Material _coatMaterial;     // both its own, copies of it
         private Material _eyeMaterial;
-        private readonly List<Renderer> _furRenderers = new List<Renderer>();
+        private SkinDefinition _skin;
+        private float _coatLightness;
 
         private Vector3 _lastPosition;
         private bool _hasLastPosition;
         private float _speed;
 
         private Transform _model;
-        private Transform _torso, _head, _eyeLeft, _eyeRight;
-        private Transform _upperArmLeft, _forearmLeft, _handLeft;
-        private Transform _upperArmRight, _forearmRight, _handRight;
-        private Transform _thighLeft, _shinLeft, _footLeft;
-        private Transform _thighRight, _shinRight, _footRight;
+        private readonly Transform[] _parts = new Transform[SasquatchStance.Count];
+        private Transform _jaw;
 
         private float _daze;
         private float _dazeTime;
@@ -79,6 +71,9 @@ namespace Shredsquatch.Sasquatch
         private const float LeapFollowRate = 12f;
         private float _leap;
         private float _leapUp;
+
+        private float _fury;
+        private float _furyTime;
 
         private void Awake()
         {
@@ -110,55 +105,54 @@ namespace Shredsquatch.Sasquatch
                 _ai.OnCatchPlayer -= HandleCatch;
             }
 
-            if (_ownsFurMaterial && _furMaterial != null) Destroy(_furMaterial);
-            if (_skinMaterial != null) Destroy(_skinMaterial);
+            if (_coatMaterial != null) Destroy(_coatMaterial);
             if (_eyeMaterial != null) Destroy(_eyeMaterial);
         }
 
+        /// <summary>Wear a skin: its coat all over, its eyes, and what glow it has.</summary>
+        public void Wear(SasquatchSkinType skin)
+        {
+            EnsureModel();
+
+            _skin = Cosmetics.Skin(skin);
+            _coatLightness = SasquatchCoat.Of(skin).Lightness;
+
+            Texture2D coat = SasquatchLook.Coat(skin);
+            SetPicture(_coatMaterial, coat);
+            SetPicture(_eyeMaterial, SasquatchLook.Eye());
+            Glow();
+        }
+
+        // The same picture is what glows, so that the fur, its locks and the eye's pupil still show in the glow
+        private static void SetPicture(Material material, Texture2D picture)
+        {
+            if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", picture);
+            if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", picture);
+            if (material.HasProperty("_EmissionMap")) material.SetTexture("_EmissionMap", picture);
+        }
+
+        // The colours of the two materials, by the skin and by how angry it is. A material's colour is turned into
+        // linear light by Unity; a glow is taken as it is given
+        private void Glow()
+        {
+            Color fur = SasquatchLook.Coat(_skin.Type) != null ? Color.white : new Color(_skin.Fur.R, _skin.Fur.G, _skin.Fur.B, 1f);
+            _coatMaterial.color = (fur.linear * SasquatchFury.Tint(_fury, _coatLightness)).gamma;
+            ProceduralRig.SetEmission(_coatMaterial,
+                fur.linear * (_skin.FurGlow * FurGlowScale) + SasquatchFury.Flush(_fury, _coatLightness, _furyTime));
+
+            var eyes = new Color(_skin.Eyes.R, _skin.Eyes.G, _skin.Eyes.B, 1f);
+            _eyeMaterial.color = eyes;
+            ProceduralRig.SetEmission(_eyeMaterial, eyes.linear * (_skin.EyeGlow * SasquatchFury.EyeGlow(_fury)));
+        }
+
         /// <summary>
-        /// Wear a skin: the same body with its fur and eyes recoloured. The fur is a copy of the
-        /// material the body was built with (never the shared asset), so RestoreLook can undo it.
+        /// Stand as someone else's gait says: for a Sasquatch with no AI whose component is switched off, on
+        /// the credits' stage. (Switched on, the next frame takes its own pose again.)
         /// </summary>
-        public void ApplyLook(Color fur, float furGlow, Color eyes, float eyeGlow)
+        public void Hold(in SasquatchPose pose)
         {
             EnsureModel();
-
-            Material previous = _skinMaterial;
-            _skinMaterial = ProceduralRig.CreateMaterial(_furMaterial, fur);
-            if (furGlow > 0f) ProceduralRig.SetEmission(_skinMaterial, fur * furGlow);
-
-            SetFur(_skinMaterial);
-            SetEyes(eyes, eyeGlow);
-
-            if (previous != null) Destroy(previous);
-        }
-
-        /// <summary>Back to the fur and eyes the body was built with.</summary>
-        public void RestoreLook()
-        {
-            EnsureModel();
-
-            SetFur(_furMaterial);
-            SetEyes(_eyeColor, _eyeGlow);
-
-            if (_skinMaterial != null) Destroy(_skinMaterial);
-            _skinMaterial = null;
-        }
-
-        private void SetFur(Material material)
-        {
-            for (int i = 0; i < _furRenderers.Count; i++)
-            {
-                if (_furRenderers[i] != null) _furRenderers[i].sharedMaterial = material;
-            }
-        }
-
-        private void SetEyes(Color color, float glow)
-        {
-            if (_eyeMaterial == null) return;
-
-            _eyeMaterial.color = color;
-            ProceduralRig.SetEmission(_eyeMaterial, color * glow);
+            ApplyPose(pose);
         }
 
         /// <summary>
@@ -173,6 +167,7 @@ namespace Shredsquatch.Sasquatch
         private void OnEnable()
         {
             _hasLastPosition = false;
+            CalmDown();
         }
 
         private void LateUpdate()
@@ -182,17 +177,24 @@ namespace Shredsquatch.Sasquatch
 
             bool repelled = _ai != null && _ai.IsRepelled;
             float phase = _gait.Phase;
-            SasquatchPose pose = _gait.Step(_speed, repelled, dt);
+            UpdateFury(dt);
+            // At its meal it keeps time with the crunching, however angry it still looks
+            bool hunting = _ai == null || _ai.IsActive;
+            SasquatchPose pose = _gait.Step(_speed, repelled, hunting ? SasquatchFury.Hurried(dt, _fury) : dt);
             LeavePrints(phase, _gait.Phase, pose);
 
             _leap = ProceduralAnimation.Damp(_leap, _ai != null && _ai.IsLeaping ? 1f : 0f, LeapFollowRate, dt);
             _leapUp = ProceduralAnimation.Damp(_leapUp, _ai != null && _ai.IsLeapingUp ? 1f : 0f, LeapFollowRate, dt);
             if (_leap > 0.001f) pose = Leaping(pose, _leap, _leapUp);
 
+            if (_fury > 0f) pose = SasquatchFury.Shaken(pose, _fury, _furyTime);
+
             UpdateDaze(dt);
             if (_daze > 0.001f) pose = Dazed(pose, _daze, _dazeTime);
 
             ApplyPose(pose);
+            // Only what is seen spins round after a slip: the way it runs stays as it was
+            if (_model != null) _model.localRotation = Quaternion.Euler(0f, _ai != null ? _ai.SlipYaw : 0f, 0f);
             PlaceStars(pose, dt);
         }
 
@@ -216,7 +218,27 @@ namespace Shredsquatch.Sasquatch
         private void PrintFoot(SnowTrackSystem tracks, Vector3 foot, float yaw)
         {
             Vector3 at = _model.TransformPoint(foot + FootReach);
-            tracks.Stamp(at, yaw, FootSize.z, FootSize.x, TrackKind.Print, PrintStrength, TrackProfile.PrintLife);
+            tracks.Stamp(at, yaw, PrintSize.y, PrintSize.x, TrackKind.Print, PrintStrength, TrackProfile.PrintLife);
+        }
+
+        // In a moment it is furious, and it takes a while to get over it. Calm, nothing is touched
+        private void UpdateFury(float dt)
+        {
+            bool angry = _ai != null && _ai.IsAngry;
+            if (!angry && _fury <= 0f) return;
+
+            _furyTime += dt;
+            _fury = ProceduralAnimation.Damp(_fury, angry ? 1f : 0f, angry ? SasquatchFury.RiseRate : SasquatchFury.FadeRate, dt);
+            if (!angry && _fury < 0.01f) CalmDown();
+            else Glow();
+        }
+
+        private void CalmDown()
+        {
+            if (_fury <= 0f) return;
+            _fury = 0f;
+            _furyTime = 0f;
+            Glow();
         }
 
         private void UpdateDaze(float dt)
@@ -351,7 +373,7 @@ namespace Shredsquatch.Sasquatch
                 _stars = new GameObject("DizzyStars").transform;
                 _stars.gameObject.layer = _model.gameObject.layer;
                 _stars.SetParent(_model, false);
-                ArtMeshFactory.AttachModel(StarsKey, ProjectileArt.DizzyStars, _stars, _furMaterial);
+                ArtMeshFactory.AttachModel(StarsKey, ProjectileArt.DizzyStars, _stars, _template);
 
                 // Little glowing things: no shadows
                 foreach (Renderer renderer in _stars.GetComponentsInChildren<Renderer>(true))
@@ -381,13 +403,14 @@ namespace Shredsquatch.Sasquatch
             _dazeTime = 0f;
             _leap = 0f;
             _leapUp = 0f;
+            CalmDown();
             _gait.Reset();
             _gait.Roar();
         }
 
         private void HandleCatch()
         {
-            _gait.Lunge();
+            _gait.Munch();
         }
 
         /// <summary>
@@ -415,26 +438,17 @@ namespace Shredsquatch.Sasquatch
         private void BuildModel()
         {
             // The placeholder mesh (the prefab's "Body", or the procedural template's own capsule)
-            // gives way to the animated body but lends it its fur
+            // gives way to the animated body but lends it its material: a build keeps only the shaders an asset uses
             Renderer placeholder = null;
             Transform body = transform.Find("Body");
             if (body != null) placeholder = body.GetComponent<Renderer>();
             if (placeholder == null) placeholder = GetComponent<Renderer>();
+            if (placeholder != null) _template = placeholder.sharedMaterial;
 
-            if (placeholder != null)
-            {
-                _furMaterial = placeholder.sharedMaterial;
-                placeholder.enabled = false;
-            }
-
-            if (_furMaterial == null)
-            {
-                _furMaterial = ProceduralRig.CreateMaterial(null, _furColor);
-                _ownsFurMaterial = true;
-            }
-
-            _eyeMaterial = ProceduralRig.CreateMaterial(_furMaterial, _eyeColor);
-            ProceduralRig.SetEmission(_eyeMaterial, _eyeColor * _eyeGlow);
+            _coatMaterial = ProceduralRig.CreateMaterial(_template, PlainFur);
+            if (_coatMaterial.HasProperty("_Smoothness")) _coatMaterial.SetFloat("_Smoothness", FurSmoothness);
+            _eyeMaterial = ProceduralRig.CreateMaterial(_template, Color.white);
+            if (_eyeMaterial.HasProperty("_Smoothness")) _eyeMaterial.SetFloat("_Smoothness", EyeSmoothness);
 
             // Cancel the root's scale so the model is built in metres and rotating limbs never shear
             _model = new GameObject("SasquatchModel").transform;
@@ -443,82 +457,37 @@ namespace Shredsquatch.Sasquatch
             Vector3 scale = transform.lossyScale;
             _model.localScale = new Vector3(1f / SafeScale(scale.x), 1f / SafeScale(scale.y), 1f / SafeScale(scale.z));
 
-            _torso = CreateFurPart("Torso", PrimitiveType.Capsule);
-            _head = CreateFurPart("Head", PrimitiveType.Sphere);
-            _head.localScale = HeadSize;
-            _eyeLeft = ProceduralRig.CreatePart("Eye_L", PrimitiveType.Sphere, _model, _eyeMaterial);
-            _eyeRight = ProceduralRig.CreatePart("Eye_R", PrimitiveType.Sphere, _model, _eyeMaterial);
-            _eyeLeft.localScale = _eyeRight.localScale = Vector3.one * EyeSize;
+            CreatePart("Torso", SasquatchPart.Torso, SasquatchPiece.Torso);
+            Transform head = CreatePart("Head", SasquatchPart.Head, SasquatchPiece.Head);
+            CreatePart("UpperArm_L", SasquatchPart.UpperArmLeft, SasquatchPiece.UpperArm);
+            CreatePart("Forearm_L", SasquatchPart.ForearmLeft, SasquatchPiece.Forearm);
+            CreatePart("Hand_L", SasquatchPart.HandLeft, SasquatchPiece.HandLeft);
+            CreatePart("UpperArm_R", SasquatchPart.UpperArmRight, SasquatchPiece.UpperArm);
+            CreatePart("Forearm_R", SasquatchPart.ForearmRight, SasquatchPiece.Forearm);
+            CreatePart("Hand_R", SasquatchPart.HandRight, SasquatchPiece.HandRight);
+            CreatePart("Thigh_L", SasquatchPart.ThighLeft, SasquatchPiece.Thigh);
+            CreatePart("Shin_L", SasquatchPart.ShinLeft, SasquatchPiece.Shin);
+            CreatePart("Foot_L", SasquatchPart.FootLeft, SasquatchPiece.FootLeft);
+            CreatePart("Thigh_R", SasquatchPart.ThighRight, SasquatchPiece.Thigh);
+            CreatePart("Shin_R", SasquatchPart.ShinRight, SasquatchPiece.Shin);
+            CreatePart("Foot_R", SasquatchPart.FootRight, SasquatchPiece.FootRight);
 
-            _upperArmLeft = CreateFurPart("UpperArm_L", PrimitiveType.Capsule);
-            _forearmLeft = CreateFurPart("Forearm_L", PrimitiveType.Capsule);
-            _handLeft = CreateFurPart("Hand_L", PrimitiveType.Sphere);
-            _upperArmRight = CreateFurPart("UpperArm_R", PrimitiveType.Capsule);
-            _forearmRight = CreateFurPart("Forearm_R", PrimitiveType.Capsule);
-            _handRight = CreateFurPart("Hand_R", PrimitiveType.Sphere);
-            _handLeft.localScale = _handRight.localScale = Vector3.one * HandSize;
+            _jaw = ProceduralRig.CreatePart("Jaw", SasquatchLook.Mesh(SasquatchPiece.Jaw), head, _coatMaterial);
+            Vec3 hinge = SasquatchBodyArt.JawHinge;
+            _jaw.localPosition = new Vector3(hinge.X, hinge.Y, hinge.Z);
+            ProceduralRig.CreatePart("Eyes", SasquatchLook.Mesh(SasquatchPiece.Eyes), head, _eyeMaterial);
 
-            _thighLeft = CreateFurPart("Thigh_L", PrimitiveType.Capsule);
-            _shinLeft = CreateFurPart("Shin_L", PrimitiveType.Capsule);
-            _footLeft = CreateFurPart("Foot_L", PrimitiveType.Cube);
-            _thighRight = CreateFurPart("Thigh_R", PrimitiveType.Capsule);
-            _shinRight = CreateFurPart("Shin_R", PrimitiveType.Capsule);
-            _footRight = CreateFurPart("Foot_R", PrimitiveType.Cube);
-            _footLeft.localScale = _footRight.localScale = FootSize;
+            // With no body made, a capsule that chases you is still a Sasquatch
+            if (placeholder != null) placeholder.enabled = SasquatchLook.Mesh(SasquatchPiece.Torso) == null;
 
-            Dress();
+            Wear(SasquatchSkinType.Default);
         }
 
-        /// <summary>
-        /// Hang the face, the mane and the claws on the parts that carry them. Each model is
-        /// made in its part's own space, so it stretches and turns with the part. Its fur is
-        /// the body's fur (and takes a skin's colour with it); the rest keeps its own colours.
-        /// </summary>
-        private void Dress()
+        private Transform CreatePart(string name, SasquatchPart part, SasquatchPiece piece)
         {
-            try
-            {
-                Wear(ArtKind.SasquatchHead, 0, _head);
-                Wear(ArtKind.SasquatchMane, 0, _torso);
-                Wear(ArtKind.SasquatchClaws, 0, _handLeft);
-                Wear(ArtKind.SasquatchClaws, 0, _handRight);
-                Wear(ArtKind.SasquatchClaws, 1, _footLeft);
-                Wear(ArtKind.SasquatchClaws, 1, _footRight);
-            }
-            catch (System.Exception ex)
-            {
-                // The plain body is still a Sasquatch
-                Debug.LogWarning("[SasquatchAnimator] Could not build the face and fur, keeping the plain body: " + ex.Message);
-            }
-        }
-
-        private void Wear(ArtKind kind, int variant, Transform part)
-        {
-            Transform art = ArtMeshFactory.Attach(kind, variant, part, _furMaterial);
-
-            for (int i = 0; i < art.childCount; i++)
-            {
-                Transform piece = art.GetChild(i);
-                if (piece.name != SasquatchArt.FurPart) continue;
-
-                var fur = piece.GetComponent<Renderer>();
-                if (fur == null) continue;
-                fur.sharedMaterial = _furMaterial;
-                _furRenderers.Add(fur);
-            }
-        }
-
-        private Transform CreateFurPart(string name, PrimitiveType shape)
-        {
-            Transform part = ProceduralRig.CreatePart(name, shape, _model, _furMaterial);
-            _furRenderers.Add(part.GetComponent<Renderer>());
-            return part;
-        }
-
-        /// <summary>An eye's place on the head in metres: where the face (SasquatchArt) leaves room for it.</summary>
-        private static Vector3 EyeOffset(float side)
-        {
-            return new Vector3(side * SasquatchArt.EyeX * HeadSize.x, SasquatchArt.EyeY * HeadSize.y, SasquatchArt.EyeZ * HeadSize.z);
+            Transform made = ProceduralRig.CreatePart(name, SasquatchLook.Mesh(piece), _model, _coatMaterial);
+            _parts[(int)part] = made;
+            return made;
         }
 
         private static float SafeScale(float value)
@@ -526,28 +495,43 @@ namespace Shredsquatch.Sasquatch
             return Mathf.Abs(value) > 0.0001f ? value : 1f;
         }
 
-        private void ApplyPose(SasquatchPose pose)
+        private void ApplyPose(in SasquatchPose pose)
         {
-            ProceduralRig.PlaceCapsule(_torso, pose.Pelvis, pose.Chest, TorsoWidth, TorsoDepth);
+            _stance.Place(pose);
+            for (int i = 0; i < _parts.Length; i++)
+            {
+                var part = (SasquatchPart)i;
+                _parts[i].localPosition = _stance.At(part);
+                _parts[i].localRotation = _stance.Turn(part);
+            }
+            _jaw.localRotation = Quaternion.Euler(pose.Jaw * SasquatchBodyArt.JawOpens, 0f, 0f);
+        }
 
-            _head.localPosition = pose.Head;
-            _head.localRotation = pose.HeadRotation;
-            _eyeLeft.localPosition = pose.Head + pose.HeadRotation * EyeOffset(-1f);
-            _eyeRight.localPosition = pose.Head + pose.HeadRotation * EyeOffset(1f);
+        /// <summary>
+        /// For a camera behind its eyes: the head, its face and the torso cast their shadows and are not drawn,
+        /// and the arms, legs and feet stay in view.
+        /// </summary>
+        public void SetHeadShadowOnly(bool shadowOnly)
+        {
+            EnsureModel();
+            ShadowCastingMode mode = shadowOnly ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            SetShadows(_parts[(int)SasquatchPart.Head], mode);      // and the jaw and the eyes, which hang on it
+            SetShadows(_parts[(int)SasquatchPart.Torso], mode);
+        }
 
-            ProceduralRig.PlaceCapsule(_upperArmLeft, pose.ShoulderLeft, pose.ElbowLeft, UpperArmThickness);
-            ProceduralRig.PlaceCapsule(_forearmLeft, pose.ElbowLeft, pose.HandLeft, ForearmThickness);
-            _handLeft.localPosition = pose.HandLeft;
-            ProceduralRig.PlaceCapsule(_upperArmRight, pose.ShoulderRight, pose.ElbowRight, UpperArmThickness);
-            ProceduralRig.PlaceCapsule(_forearmRight, pose.ElbowRight, pose.HandRight, ForearmThickness);
-            _handRight.localPosition = pose.HandRight;
+        private static void SetShadows(Transform part, ShadowCastingMode mode)
+        {
+            foreach (Renderer renderer in part.GetComponentsInChildren<Renderer>(true)) renderer.shadowCastingMode = mode;
+        }
 
-            ProceduralRig.PlaceCapsule(_thighLeft, pose.HipLeft, pose.KneeLeft, ThighThickness);
-            ProceduralRig.PlaceCapsule(_shinLeft, pose.KneeLeft, pose.FootLeft, ShinThickness);
-            _footLeft.localPosition = pose.FootLeft + new Vector3(0f, -0.05f, 0.12f);
-            ProceduralRig.PlaceCapsule(_thighRight, pose.HipRight, pose.KneeRight, ThighThickness);
-            ProceduralRig.PlaceCapsule(_shinRight, pose.KneeRight, pose.FootRight, ShinThickness);
-            _footRight.localPosition = pose.FootRight + new Vector3(0f, -0.05f, 0.12f);
+        /// <summary>What the pose is in: metres, the ground under the hips, +Z ahead. Things it wears or stands on hang here.</summary>
+        public Transform Model
+        {
+            get
+            {
+                EnsureModel();
+                return _model;
+            }
         }
     }
 }

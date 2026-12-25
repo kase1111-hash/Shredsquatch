@@ -60,10 +60,6 @@ namespace Shredsquatch.Tests.Editor
             yield return ProjectileArt.Snowball();
             yield return ProjectileArt.SnowPuff();
             yield return ProjectileArt.DizzyStars();
-            yield return SasquatchArt.Head();
-            yield return SasquatchArt.Mane();
-            yield return SasquatchArt.Claws(0);
-            yield return SasquatchArt.Claws(1);
 
             foreach (ArtModel bone in BirdArt.BuildBones())
             {

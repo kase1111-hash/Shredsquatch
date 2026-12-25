@@ -152,6 +152,9 @@ namespace Shredsquatch.Terrain
             return GullyCentre(seed, cycle, index) + CouloirShift(seed, cycle, v);
         }
 
+        /// <summary>Half the width of gully number index's floor in a cycle where its walls are up (m).</summary>
+        public static double GullyFloorHalf(int seed, int cycle, int index) => FloorHalf(seed, cycle, index);
+
         /// <summary>
         /// Course x at toZ of someone who follows the gullies from (x, z): as far from the middle of their gully
         /// there as here. x itself outside the couloir z is in.

@@ -36,6 +36,8 @@ namespace Shredsquatch.Tests.Editor
         public void TheAppendedSlots_HaveTheirValues()
         {
             Assert.AreEqual(2, (int)SpeedSource.Stomp);
+            Assert.AreEqual(3, (int)SpeedSource.Tow);
+            Assert.AreEqual(4, (int)SpeedSource.Water);
             Assert.AreEqual(22, (int)AchievementId.EscapeArtist);
             Assert.AreEqual(23, (int)AchievementId.SlalomAce);
             Assert.AreEqual(5, (int)CourseSection.Town);
@@ -49,6 +51,7 @@ namespace Shredsquatch.Tests.Editor
         public void Rails_FencesLiftsAndTheLongRails_KeepTheirSharedNumbers()
         {
             Assert.AreEqual(27, (int)AchievementId.WholeRail);
+            Assert.AreEqual(28, (int)AchievementId.NotWaldo);
             Assert.AreEqual(208, LiftLayout.SaltChairCut);
             Assert.AreEqual(460, LongRailSupers.SaltLongRail);
             Assert.AreEqual(new[] { 0, 1, 2 }, new[] { (int)FenceMaterial.Wood, (int)FenceMaterial.Metal, (int)FenceMaterial.Net });
@@ -60,7 +63,7 @@ namespace Shredsquatch.Tests.Editor
             // What the wind and the snow bike do to the balance
             Assert.AreEqual(0.5f, GrindTilt.Wind);
             Assert.AreEqual(0.9f, GrindTilt.BikeGrowth);
-            Assert.AreEqual(0.8f, GrindTilt.BikeSteer);
+            Assert.AreEqual(0.85f, GrindTilt.BikeSteer);
         }
 
         [Test]
@@ -158,7 +161,7 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             Assert.AreEqual(9000.0, TownLayout.TownStart(0));
-            Assert.AreEqual(9000.0 + 11640.0, TownLayout.TownStart(1));
+            Assert.AreEqual(9000.0 + CourseMap.CycleLength, TownLayout.TownStart(1));
         }
     }
 }

@@ -85,6 +85,10 @@ namespace Shredsquatch.Audio
         private readonly AudioClip[] _clips = new AudioClip[SoundSynth.Count];
         private readonly AudioClip[] _musicClips = new AudioClip[MusicTrackCount];
 
+        // One that cannot be made is passed over, not the end of the coroutine that makes the rest
+        private readonly SynthGuard _clipGuard = new SynthGuard(SoundSynth.Count, Debug.LogWarning);
+        private readonly SynthGuard _musicGuard = new SynthGuard(MusicTrackCount, Debug.LogWarning);
+
         private AudioSource _sfx;       // gameplay one-shots
         private AudioSource _ui;        // menu one-shots
         private AudioSource _voice;     // the rider's mouth: one line at a time
@@ -112,7 +116,7 @@ namespace Shredsquatch.Audio
         private float _musicDuck = 1f;
         private float _musicDuckTarget = 1f;
 
-        /// <summary>True once every clip has been synthesized.</summary>
+        /// <summary>True once every clip that is made at the start has been synthesized (or given up on: SynthGuard).</summary>
         public bool IsFullyGenerated { get; private set; }
 
         private void Awake()
@@ -131,6 +135,7 @@ namespace Shredsquatch.Audio
             }
             CreateSources();
             CourseOrigin.Shifted += HandleShifted;
+            SecretCode.Changed += PrepareSecretClips;
         }
 
         // The world moved: a sound with a place in it goes with that place
@@ -153,6 +158,7 @@ namespace Shredsquatch.Audio
         private void OnDestroy()
         {
             CourseOrigin.Shifted -= HandleShifted;
+            SecretCode.Changed -= PrepareSecretClips;
             GameSettings.Changed -= ApplyVolumes;
             if (Instance == this) Instance = null;
 
@@ -249,11 +255,13 @@ namespace Shredsquatch.Audio
 
             // Every one-shot but the town's, which wait for the rider to reach the town
             // (PrepareTownClips), so a phone that never gets there never pays for them; and the
-            // frozen lake's likewise (PrepareLakeClips)
+            // frozen lake's likewise (PrepareLakeClips); nor SecretCode's (PrepareSecretClips), the mini games'
+            // (PrepareMiniGameClips) or the ice river's (PrepareIceRiverClips)
             for (int i = 0; i < SoundSynth.Count; i++)
             {
                 var id = (SoundId)i;
-                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id) || LakeSounds.IsLakeClip(id) || LakeLifeSounds.IsLakeLifeClip(id)) continue;
+                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id) || LakeSounds.IsLakeClip(id) || LakeLifeSounds.IsLakeLifeClip(id) || SecretSounds.IsSecretClip(id)
+                    || MiniGameClips.IsMiniGameClip(id) || IceRiverSounds.IsIceRiverClip(id)) continue;
                 EnsureClip(id);
                 if (OverBudget(watch))
                 {
@@ -269,10 +277,12 @@ namespace Shredsquatch.Audio
             yield return GenerateMusic(MusicTrack.Chase, watch);
 
             // Last the dusk's and the night's tracks, 6 and 10 km into a run at the soonest (and
-            // any other track not made yet), in MusicTrack order
-            for (int i = 0; i < MusicTrackCount; i++)
+            // any other track not made yet), in MusicTrack order; then once more, for one that failed.
+            // Not the light show's carol: PrepareCarol
+            for (int n = 0; n < SynthGuard.MostTries * MusicTrackCount; n++)
             {
-                if (_musicClips[i] == null) yield return GenerateMusic((MusicTrack)i, watch);
+                int i = n % MusicTrackCount;
+                if (_musicClips[i] == null && !MusicChoice.IsMadeOnTheWay((MusicTrack)i)) yield return GenerateMusic((MusicTrack)i, watch);
             }
 
             IsFullyGenerated = true;
@@ -288,8 +298,17 @@ namespace Shredsquatch.Audio
 
         private IEnumerator GenerateMusic(MusicTrack track, Stopwatch watch)
         {
-            var renderer = new MusicRenderer(track);
-            while (!renderer.Step(4))
+            MusicRenderer renderer = null;
+            string clipName = "Music_" + track;
+            System.Func<bool> work = () =>
+            {
+                renderer ??= new MusicRenderer(track);
+                if (!renderer.Step(4)) return false;
+                _musicClips[(int)track] = CreateClip(clipName, renderer.Samples, MusicRenderer.SampleRate);
+                return true;
+            };
+
+            while (_musicGuard.Run((int)track, clipName, work, out bool finished) && !finished)
             {
                 if (OverBudget(watch))
                 {
@@ -298,7 +317,6 @@ namespace Shredsquatch.Audio
                 }
             }
 
-            _musicClips[(int)track] = CreateClip("Music_" + track, renderer.Samples, MusicRenderer.SampleRate);
             yield return null;
             watch.Restart();
         }
@@ -330,6 +348,32 @@ namespace Shredsquatch.Audio
                 yield return null;
             }
             _preparingTown = false;
+        }
+
+        /// <summary>
+        /// Render the light show's carol a few milliseconds at a time: called on the way down to the show. Until it is done the
+        /// music that plays goes on. One that fails is tried again once, like every track.
+        /// </summary>
+        public void PrepareCarol()
+        {
+            if (_carolPrepared || !isActiveAndEnabled) return;
+            _carolPrepared = true;
+            StartCoroutine(GenerateCarol());
+        }
+
+        private bool _carolPrepared;
+
+        private IEnumerator GenerateCarol()
+        {
+            // The rest first: two at once would take twice a frame's share
+            while (!IsFullyGenerated) yield return null;
+
+            var watch = new Stopwatch();
+            watch.Start();
+            for (int n = 0; n < SynthGuard.MostTries && _musicClips[(int)MusicTrack.Carol] == null; n++)
+            {
+                yield return GenerateMusic(MusicTrack.Carol, watch);
+            }
         }
 
         /// <summary>The same for the frozen lake's clips (LakeSounds): ThinIceWatcher calls it as the rider comes to a lake.</summary>
@@ -376,17 +420,94 @@ namespace Shredsquatch.Audio
             }
         }
 
-        /// <summary>The clip for a sound, synthesizing it now if the background pass hasn't reached it.</summary>
+        /// <summary>
+        /// Render the mini games' clips, one a frame, if they are not made yet: called on the way to the first of them,
+        /// or as its card comes up. One asked for before then is simply rendered on the spot.
+        /// </summary>
+        public void PrepareMiniGameClips()
+        {
+            if (_preparedMiniGames || !isActiveAndEnabled) return;
+            _preparedMiniGames = true;
+            StartCoroutine(GenerateClips(MiniGameClips.IsMiniGameClip));
+        }
+
+        private bool _preparedMiniGames;
+
+        /// <summary>The same for the ice river's (its icicles and the snow gauntlet's horn), as the rider comes to it.</summary>
+        public void PrepareIceRiverClips()
+        {
+            if (_preparedIceRiver || !isActiveAndEnabled) return;
+            _preparedIceRiver = true;
+            StartCoroutine(GenerateClips(IceRiverSounds.IsIceRiverClip));
+        }
+
+        private bool _preparedIceRiver;
+
+        private IEnumerator GenerateClips(System.Func<SoundId, bool> wanted)
+        {
+            for (int i = 0; i < SoundSynth.Count; i++)
+            {
+                if (!wanted((SoundId)i) || _clips[i] != null) continue;
+                EnsureClip((SoundId)i);
+                yield return null;
+            }
+        }
+
+        /// <summary>The sleighs' clips, made one a frame as the first of them comes out far ahead of the rider.</summary>
+        public void PrepareSleighClips()
+        {
+            if (_preparedSleighs || !isActiveAndEnabled) return;
+            _preparedSleighs = true;
+            StartCoroutine(GenerateSleighClips());
+        }
+
+        private bool _preparedSleighs;
+
+        private IEnumerator GenerateSleighClips()
+        {
+            EnsureClip(SoundId.SleighBells);
+            yield return null;
+            EnsureClip(SoundId.ElkSnort);
+        }
+
+        // SecretCode has come on: its clips, one a frame. The jingle is asked for at once and made on the spot
+        private void PrepareSecretClips()
+        {
+            if (_preparedSecrets || !SecretCode.On || !isActiveAndEnabled) return;
+            _preparedSecrets = true;
+            StartCoroutine(GenerateSecretClips());
+        }
+
+        private bool _preparedSecrets;
+
+        private IEnumerator GenerateSecretClips()
+        {
+            for (int i = 0; i < SoundSynth.Count; i++)
+            {
+                if (!SecretSounds.IsSecretClip((SoundId)i)) continue;
+                yield return null;
+                EnsureClip((SoundId)i);
+            }
+        }
+
+        /// <summary>The clip for a sound, synthesizing it now if the background pass hasn't reached it. Null if it cannot be made.</summary>
         public AudioClip EnsureClip(SoundId id)
         {
             int index = (int)id;
             if (index < 0 || index >= _clips.Length) return null;
 
-            if (_clips[index] == null)
-            {
-                _clips[index] = CreateClip(id.ToString(), SoundSynth.Render(id), SoundSynth.SampleRate);
-            }
+            if (_clips[index] == null && _clipGuard.Allows(index)) MakeClip(id);
             return _clips[index];
+        }
+
+        // Apart from EnsureClip, whose every call would otherwise pay for the closure
+        private void MakeClip(SoundId id)
+        {
+            _clipGuard.Run((int)id, id.ToString(), () =>
+            {
+                _clips[(int)id] = CreateClip(id.ToString(), SoundSynth.Render(id), SoundSynth.SampleRate);
+                return true;
+            }, out _);
         }
 
         private static AudioClip CreateClip(string clipName, float[] samples, int sampleRate)

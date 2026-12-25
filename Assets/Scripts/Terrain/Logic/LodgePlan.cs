@@ -47,7 +47,9 @@ namespace Shredsquatch.Terrain
         Kicker,
         FirePit,
         Post,
-        Trunk
+        Trunk,
+        /// <summary>The long table to slide pucks down, in the lobby's corner (LodgeGamePlace), and the wall behind it. Its set draws it.</summary>
+        GameTable
     }
 
     /// <summary>
@@ -241,6 +243,12 @@ namespace Shredsquatch.Terrain
         /// <summary>The coffee bar's roof reaches this near the lane's centre (m).</summary>
         public const double BarRoofInner = 3.2;
 
+        /// <summary>
+        /// The game table: it stands clear of the posts of the lobby's wall, and what is between it and the wall is
+        /// solid too, so nobody gets in behind it. Its near end is just past the stairs.
+        /// </summary>
+        public const double TableInner = 9.4, TableOuter = 10.4, TableV0 = 128.5, TableV1 = 137.5, TableHeight = 0.9;
+
         public const double LobbyEaves = 7.5, LobbyRidge = 19.5;
         public const double ShopTop = 5.0, RoomCeiling = 3.8, CanopyDepth = 1.0;
         public const double GapDepth = 1.4;
@@ -279,6 +287,9 @@ namespace Shredsquatch.Terrain
         private int _shop, _group, _room = 101;
         private readonly int _nameFirst, _colourFirst;
 
+        /// <summary>1, or -1 for the mirror image, without the rest of the plan.</summary>
+        public static int SideOf(int seed, int cycle, int lane) => TerrainFeatures.U01(seed, cycle, lane, SaltMirror) < 0.5 ? 1 : -1;
+
         public LodgePlan(int seed, int cycle, int lane)
         {
             Seed = seed;
@@ -286,7 +297,7 @@ namespace Shredsquatch.Terrain
             Lane = lane;
             CentreX = lane * CourseMap.LodgeLanePitch;
             StartZ = CourseMap.SectionStart(CourseSection.Lodge, cycle);
-            Side = TerrainFeatures.U01(seed, cycle, lane, SaltMirror) < 0.5 ? 1 : -1;
+            Side = SideOf(seed, cycle, lane);
             _nameFirst = (int)(TerrainFeatures.U01(seed, cycle, lane, SaltShops) * Names.Length);
             _colourFirst = (int)(TerrainFeatures.U01(seed, cycle, lane, SaltColours) * Awnings);
 
@@ -594,6 +605,7 @@ namespace Shredsquatch.Terrain
             Line(RailType.Ledge, -7.55, 109, 120, 1.08, 0.65, "Front Desk");
             Solid(LodgeSolidKind.Chimney, 9, HallHalf, 109, 117, F(109) + LobbyEaves + 6, F(109) + LobbyEaves + 6);
             BenchAt(5.6, 109, 117);
+            Low(LodgeSolidKind.GameTable, TableInner, HallHalf, TableV0, TableV1, TableHeight);
 
             Cover(LodgeFloorKind.Planks, -HallHalf, HallHalf, DoorsV, LobbyEnd);
             Cover(LodgeFloorKind.Rug, -3, 3, 106, 120);

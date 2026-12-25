@@ -6,9 +6,13 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
+using Shredsquatch.Film;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
+using Shredsquatch.Rendering;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
+using Shredsquatch.Toys;
 using Shredsquatch.Tracks;
 using Shredsquatch.Tricks;
 
@@ -426,6 +430,264 @@ namespace Shredsquatch.Tests.PlayMode
                 GrindLineIndex.Unregister(line);
                 boardTrail.Dispose();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator AMove_TakesTheTownsTrafficAndSignalsWithIt()
+        {
+            // Beside street 0's second crossing in Hollypine, in a paused run
+            double crossing = TownLayout.TownStart(0) + TownLayout.CrossingV(1);
+            _manager = Make(new GameObject("GameManager")).AddComponent<GameManager>();
+            yield return null;
+            _terrain = Make(new GameObject("TerrainGenerator")).AddComponent<TerrainGenerator>();
+            ShortReach(_terrain);
+            float x = (float)TownLayout.StreetCentreX(42, 0, 0) + 10f, z = (float)crossing - 40f;
+            _rider = Make(new GameObject("Player"));
+            _rider.tag = "Player";
+            _rider.transform.position = new Vector3(x, 0f, z);
+            _terrain.SetPlayerReference(_rider.transform);
+            _terrain.GenerateInitialChunks();
+            Assert.IsTrue(_terrain.TryGetSurfaceHeight(x, z, out float snow));
+            AddRider(new Vector3(x, snow + 0.05f, z));
+            _manager.SetPlayerReference(_rider.transform);
+            Transform eye = Make(new GameObject("MainCamera") { tag = "MainCamera" }).AddComponent<Camera>().transform;
+            eye.position = new Vector3(x - 10f, snow + 6f, z - 10f);    // from the start: the lamps look for their crossings now and then
+
+            GameObject modes = Make(new GameObject("GameModes"));
+            TownTraffic traffic = modes.AddComponent<TownTraffic>();
+            StreetSignalLamps lamps = modes.AddComponent<StreetSignalLamps>();
+            traffic.SetPlayer(_rider);
+            traffic.SetTerrain(_terrain);
+            lamps.SetPlayer(_rider);
+            lamps.SetTerrain(_terrain);
+            yield return null;
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            _player.TeleportTo(new Vector3(x, snow + 0.05f, z), Quaternion.identity);
+            eye.SetParent(_rider.transform, true);
+            yield return null;
+            traffic.Sim.Launch(0, 0, 1, VehicleKind.Car, z + 20f, 8f);
+            yield return null;
+            yield return null;
+            _manager.PauseGame();
+            yield return null;
+
+            var bodies = new Dictionary<Transform, Vector3>();
+            foreach (Transform body in modes.transform)
+            {
+                if (body.gameObject.activeSelf) bodies[body] = body.position;
+            }
+            Assert.Greater(bodies.Count, 0, "a car on the street");
+            Assert.IsTrue(lamps.Renderer != null && lamps.Renderer.enabled, "lit signals");
+            Mesh drawn = lamps.Renderer.GetComponent<MeshFilter>().sharedMesh;
+            drawn.GetVertices(_vertices);
+            Vector3 lamp = _vertices[0];
+            float gap = traffic.Sim.NearestDistance(_rider.transform.position.x, _rider.transform.position.z);
+
+            CourseOrigin.Shift(CourseOriginMath.Step, CourseOriginMath.OffsetYFor(CourseOriginMath.Step));
+            var delta = new Vector3(0f, -(float)CourseOriginMath.OffsetYFor(CourseOriginMath.Step), -(float)CourseOriginMath.Step);
+            foreach (KeyValuePair<Transform, Vector3> pair in bodies) AssertNear(pair.Value + delta, pair.Key.position, "a car");
+            drawn.GetVertices(_vertices);
+            AssertNear(lamp + delta, _vertices[0], "a lamp");
+            Vector3 now = _rider.transform.position;
+            Assert.AreEqual(gap, traffic.Sim.NearestDistance(now.x, now.z), 0.05f, "and the traffic itself knows");
+
+            // Looked for afresh in the moved world, the lamps are in the same places
+            for (float until = Time.unscaledTime + StreetSignalLamps.LookEvery + 0.1f; Time.unscaledTime < until;) yield return null;
+            yield return null;
+            Assert.IsTrue(lamps.Renderer.enabled);
+            drawn.GetVertices(_vertices);
+            float nearest = float.MaxValue;     // not always the first: more snow, and with it a farther crossing, may be there by now
+            int inUse = drawn.GetSubMesh(0).vertexCount;    // past them the buffer holds whatever was in the memory, no numbers too
+            for (int i = 0; i < inUse; i++) nearest = Mathf.Min(nearest, (lamp + delta - _vertices[i]).magnitude);
+            Assert.Less(nearest, 0.05f, "the crossing is found again where it is now");
+            _manager.ResumeGame();
+        }
+
+        [UnityTest]
+        public IEnumerator AMove_TakesTheFogInTheHollowsWithIt()
+        {
+            _manager = Make(new GameObject("GameManager")).AddComponent<GameManager>();
+            Transform eye = Make(new GameObject("MainCamera") { tag = "MainCamera" }).AddComponent<Camera>().transform;
+            eye.position = new Vector3(0f, 2.7f, 0f);
+            Transform chunk = Make(new GameObject("Chunk")).transform;
+            var fog = Make(new GameObject("Fog")).AddComponent<FogWisps>();
+            fog.Add(chunk, new[] { new FogWispSpot { X = 2f, Z = 40f, Strength = 1f, Id = 11 } });
+            yield return null;
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            _manager.PauseGame();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(fog.Renderer.enabled);
+            Mesh drawn = fog.Renderer.GetComponent<MeshFilter>().sharedMesh;
+            drawn.GetVertices(_vertices);
+            Vector3 puff = _vertices[0];
+
+            // At once, before it is next drawn, and where it belongs when it is
+            CourseOrigin.Shift(CourseOriginMath.Step, CourseOriginMath.OffsetYFor(CourseOriginMath.Step));
+            var delta = new Vector3(0f, -(float)CourseOriginMath.OffsetYFor(CourseOriginMath.Step), -(float)CourseOriginMath.Step);
+            drawn.GetVertices(_vertices);
+            AssertNear(puff + delta, _vertices[0], "a puff of fog");
+            chunk.position += delta;
+            eye.position += delta;
+            yield return null;
+            drawn.GetVertices(_vertices);
+            AssertNear(puff + delta, _vertices[0], "a puff of fog, drawn again");
+            _manager.ResumeGame();
+        }
+
+        [UnityTest]
+        public IEnumerator AMove_TakesTheResortsSignsAndSplashesWithIt()
+        {
+            // On a pavement of the mountain resort, in a paused run, a sign just knocked flat and a board's splash in the air
+            var signs = new List<ResortSign>();
+            double top = ResortLayout.Start(0);
+            ResortLayout.SignsInRect(42, -20, top + 200, 20, top + 300, signs);
+            Assert.Greater(signs.Count, 0);
+            float x = (float)signs[0].X, z = (float)signs[0].Z - 6f;
+            _manager = Make(new GameObject("GameManager")).AddComponent<GameManager>();
+            yield return null;
+            _terrain = Make(new GameObject("TerrainGenerator")).AddComponent<TerrainGenerator>();
+            ShortReach(_terrain);
+            _rider = Make(new GameObject("Player"));
+            _rider.tag = "Player";
+            _rider.transform.position = new Vector3(x, 0f, z);
+            _terrain.SetPlayerReference(_rider.transform);
+            _terrain.GenerateInitialChunks();
+            Assert.IsTrue(_terrain.TryGetSurfaceHeight(x, z, out float snow));
+            AddRider(new Vector3(x, snow + 0.05f, z));
+            _manager.SetPlayerReference(_rider.transform);
+            GameObject modes = Make(new GameObject("GameModes"));
+            FoldingSigns folding = modes.AddComponent<FoldingSigns>();
+            folding.SetPlayer(_rider);
+            folding.SetTerrain(_terrain);
+            var water = new HotSpringWater(_terrain.PlainMaterial);
+            yield return null;
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            _player.TeleportTo(new Vector3(x, snow + 0.05f, z), Quaternion.identity);
+            for (int i = 0; i < 100; i++)
+            {
+                _physics.ResetMotion();
+                yield return null;
+            }
+
+            FoldingSign hit = null;
+            foreach (FoldingSign one in modes.GetComponentsInChildren<FoldingSign>())
+            {
+                if (Vector2.Distance(new Vector2(one.transform.position.x, one.transform.position.z), new Vector2(x, z + 6f)) < 0.1f) hit = one;
+            }
+            Assert.IsNotNull(hit, "the sign stands there");
+            Assert.IsTrue(hit.OnShot(new ShotInfo(AmmoKind.Pellet, hit.transform.position, Vector3.back, Vector3.forward, 20f, Color.white, _rider.transform.position)));
+            water.Splash(new Vector3(x, snow, z), 1f);
+            water.Step(0.1f);
+            Transform splash = GameObject.Find("HotSpringWater/Splash").transform;
+            yield return null;
+            _manager.PauseGame();
+            yield return null;
+
+            var bodies = new Dictionary<Transform, Vector3>();
+            foreach (FoldingSign one in modes.GetComponentsInChildren<FoldingSign>()) bodies[one.transform] = one.transform.position;
+            Assert.Greater(bodies.Count, 1);
+            Vector3 thrown = splash.position;
+            double offsetY = CourseOriginMath.OffsetYFor(CourseOriginMath.Step);
+            var delta = new Vector3(0f, -(float)offsetY, -(float)CourseOriginMath.Step);
+            CourseOrigin.Shifted += water.Shift;
+            try
+            {
+                CourseOrigin.Shift(CourseOriginMath.Step, offsetY);
+            }
+            finally
+            {
+                CourseOrigin.Shifted -= water.Shift;
+            }
+            foreach (KeyValuePair<Transform, Vector3> pair in bodies) AssertNear(pair.Value + delta, pair.Key.position, "a sign");
+            AssertNear(thrown + delta, splash.position, "a splash");
+
+            // The one that was falling goes on falling where it is now
+            _manager.ResumeGame();
+            for (int i = 0; i < 60; i++)
+            {
+                _physics.ResetMotion();
+                yield return null;
+            }
+            Assert.Less((hit.transform.position - bodies[hit.transform] - delta).magnitude, 4f, "it came to rest near by");
+            Assert.AreEqual(bodies.Count, folding.Out, "and none was put out twice");
+            water.Destroy();
+        }
+
+        [UnityTest]
+        public IEnumerator AMove_TakesTheLightShowsLampsWithIt()
+        {
+            // On the drive of the first light show, with its chunk built and the giant tree still far ahead
+            double at = CourseMap.SectionStart(CourseSection.LightShow, 0) + 60.0;
+            float x = (float)LightShowLayout.DriveX(42, 0, at), z = (float)at;
+            _terrain = Make(new GameObject("TerrainGenerator")).AddComponent<TerrainGenerator>();
+            ShortReach(_terrain);
+            _rider = Make(new GameObject("Player"));
+            _rider.transform.position = new Vector3(x, 0f, z);
+            _terrain.SetPlayerReference(_rider.transform);
+            _terrain.GenerateInitialChunks();
+            Assert.IsTrue(_terrain.TryGetSurfaceHeight(x, z, out float snow));
+            Transform eye = Make(new GameObject("MainCamera") { tag = "MainCamera" }).AddComponent<Camera>().transform;
+            eye.position = new Vector3(x, snow + 2.5f, z);
+            eye.rotation = Quaternion.LookRotation(new Vector3(0f, -0.16f, 1f));
+            eye.SetParent(_rider.transform, true);
+
+            LightShowLamps lamps = Make(new GameObject("GameModes")).AddComponent<LightShowLamps>();
+            lamps.SetTerrain(_terrain);
+            yield return null;
+            yield return null;
+            Assert.Greater(lamps.TreeCount, 0, "the giant tree ahead");
+            Assert.IsTrue(lamps.Renderer != null && lamps.Renderer.enabled);
+            Mesh drawn = lamps.Renderer.GetComponent<MeshFilter>().sharedMesh;
+            drawn.GetVertices(_vertices);
+            Vector3 lamp = _vertices[0];
+
+            // The tree's star is drawn first. In the same frame it is where the world went; looked for afresh, still there
+            CourseOrigin.Shift(CourseOriginMath.Step, CourseOriginMath.OffsetYFor(CourseOriginMath.Step));
+            var delta = new Vector3(0f, -(float)CourseOriginMath.OffsetYFor(CourseOriginMath.Step), -(float)CourseOriginMath.Step);
+            drawn.GetVertices(_vertices);
+            AssertNear(lamp + delta, _vertices[0], "a lamp");
+            _rider.transform.position += delta;
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return null;
+            Assert.Greater(lamps.TreeCount, 0);
+            drawn.GetVertices(_vertices);
+            Assert.Less((lamp + delta - _vertices[0]).magnitude, 0.5f, "the tree is found again where it is now");
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator TheClosingFilm_RidesOnWhereItWas()
+        {
+            yield return BuildRide(true);
+            _rider.AddComponent<RiderAnimator>();
+            yield return null;
+            _manager.StartRun(GameMode.Standard, Difficulty.Extreme);
+            yield return null;
+            _manager.EndRun(RunEndReason.Coffee);
+            Assert.IsTrue(SasquatchFilmDirector.Play(_manager));
+            SasquatchFilmDirector film = SasquatchFilmDirector.Instance;
+            for (int i = 0; i < 60 * 60 && !film.IsRolling; i++) yield return null;
+            Assert.IsTrue(film.IsRolling, "it began");
+            for (int i = 0; i < 60; i++) yield return null;
+            Vector3 feet = film.Feet;
+            Vector3 eye = _camera.position;
+            int reels = film.Reels;
+
+            double dz = CourseOriginMath.Step, dy = CourseOriginMath.OffsetYFor(CourseOrigin.OffsetZ + dz) - CourseOrigin.OffsetY;
+            var delta = new Vector3(0f, -(float)dy, -(float)dz);
+            CourseOrigin.Shift(dz, dy);
+            Physics.SyncTransforms();
+            AssertNear(feet + delta, film.Feet, "the Sasquatch");
+            yield return null;
+            Assert.Less((feet + delta - film.Feet).magnitude, 1f, "and a frame later it is a frame further");
+            Assert.Less((eye + delta - _camera.position).magnitude, 1f, "with the camera on it");
+            Assert.AreEqual(reels, film.Reels, "without a cut");
+            _manager.EndFilm();
+            Assert.AreEqual(GameState.GameOver, _manager.CurrentState);
         }
 
         // The top of the snow's collider under a point (the chunks only, not the rider)

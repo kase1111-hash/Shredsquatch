@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Audio;
 using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Sasquatch
@@ -18,12 +19,23 @@ namespace Shredsquatch.Sasquatch
         public Vector3 HipRight, KneeRight, FootRight;
         public Vector3 ShoulderLeft, ElbowLeft, HandLeft;
         public Vector3 ShoulderRight, ElbowRight, HandRight;
+
+        /// <summary>
+        /// The torso, the hands and the feet turn as the pose says (BodyRotation and the four below), for a
+        /// Sasquatch that stands side-on or upside down. Without it (a gait's pose) they stay square to +Z.
+        /// </summary>
+        public bool Turned;
+        public Quaternion HandRotationLeft, HandRotationRight;
+        public Quaternion FootRotationLeft, FootRotationRight;
+
+        /// <summary>How far the mouth is open: 0 at rest, 1 a roar, a little under 0 shut tight.</summary>
+        public float Jaw;
     }
 
     /// <summary>
     /// Procedural gait for the Sasquatch: a loping, arm-swinging bound that quickens, lengthens
-    /// and leans forward with speed, plus one-shot roar and lunge actions and a dazed stagger
-    /// while repelled. Pure math with no scene access, so it can be unit tested;
+    /// and leans forward with speed, plus one-shot roar and lunge actions, the meal after a
+    /// catch and a dazed stagger while repelled. Pure math with no scene access, so it can be unit tested;
     /// SasquatchAnimator applies the result to the model.
     /// </summary>
     public class SasquatchGait
@@ -46,6 +58,7 @@ namespace Shredsquatch.Sasquatch
         private const float RoarDuration = 1.6f;
         private const float LungeDuration = 1.1f;
         private const float RoarAfterLunge = 0.8f;
+        private const float NoMeal = -1f;
         private const float TwoPi = Mathf.PI * 2f;
 
         private float _phase;           // stride cycle, radians
@@ -53,7 +66,17 @@ namespace Shredsquatch.Sasquatch
         private float _repel;
         private float _roarTime = -1f;
         private float _lungeTime = -1f;
+        private float _mealTime = NoMeal;   // seconds since the catch
         private float _time;
+
+        // On its haunches: the hips sink behind the heels, the feet stay flat and a little apart
+        private const float SeatHeight = 0.68f;
+        private const float SeatBack = -0.3f;
+
+        // Where the hands hold the food, from the middle of the shoulders: at the mouth when the head is down
+        private const float FoodHalfWidth = 0.17f;
+        private const float FoodUp = 0.03f;
+        private const float FoodAhead = 0.62f;
 
         public SasquatchPose Pose { get; private set; }
 
@@ -80,6 +103,18 @@ namespace Shredsquatch.Sasquatch
             _lungeTime = 0f;
         }
 
+        /// <summary>
+        /// The rider is caught: the lunge, and no roar after it. It sits down on its haunches to its meal,
+        /// hands to its mouth and the head snapping down with each bite that is heard (CatchMeal), gets up
+        /// when the sound is over and stands there.
+        /// </summary>
+        public void Munch()
+        {
+            Lunge();
+            _roarTime = -1f;
+            _mealTime = 0f;
+        }
+
         /// <summary>Back to standing still with no action playing.</summary>
         public void Reset()
         {
@@ -88,6 +123,7 @@ namespace Shredsquatch.Sasquatch
             _repel = 0f;
             _roarTime = -1f;
             _lungeTime = -1f;
+            _mealTime = NoMeal;
             Pose = BuildPose(0f, 0f);
         }
 
@@ -118,8 +154,16 @@ namespace Shredsquatch.Sasquatch
                 float before = _lungeTime;
                 _lungeTime += dt;
                 lunge = ProceduralAnimation.Envelope(_lungeTime, 0.12f, 0.7f, LungeDuration);
-                if (before < RoarAfterLunge && _lungeTime >= RoarAfterLunge) Roar();
+                if (_mealTime < 0f && before < RoarAfterLunge && _lungeTime >= RoarAfterLunge) Roar();
                 if (_lungeTime >= LungeDuration) _lungeTime = -1f;
+            }
+
+            // On the sound's own clock, slow frames and all: a head that came down after the crack
+            // would look like a poor dub
+            if (_mealTime >= 0f)
+            {
+                _mealTime += Mathf.Max(0f, deltaTime);
+                if (CatchMeal.IsOver(_mealTime - CatchMeal.StartsAt)) _mealTime = NoMeal;
             }
 
             Pose = BuildPose(roar, lunge);
@@ -130,7 +174,16 @@ namespace Shredsquatch.Sasquatch
         {
             var pose = new SasquatchPose();
 
-            float stride = 0.7f * _run * (1f - 0.5f * _repel);
+            float meal = 0f, dip = 0f, bite = 0f;
+            if (_mealTime >= 0f)
+            {
+                float time = _mealTime - CatchMeal.StartsAt;
+                meal = CatchMeal.Seated(time);
+                dip = CatchMeal.Dip(time) * meal;
+                bite = CatchMeal.Jaw(time);
+            }
+
+            float stride = 0.7f * _run * (1f - 0.5f * _repel) * (1f - meal);
             float lift = Mathf.Lerp(0.05f, 0.45f, _run);
             float bob = Mathf.Lerp(0.02f, 0.2f, _run);
             float cos = Mathf.Cos(_phase);
@@ -142,12 +195,16 @@ namespace Shredsquatch.Sasquatch
                 0.06f * _run * sin,
                 HipHeight - 0.12f * _run - bob * (1f - Mathf.Abs(cos)) + breathe,
                 0f);
+            pose.Pelvis = Vector3.Lerp(pose.Pelvis, new Vector3(0f, SeatHeight - 0.03f * dip, SeatBack), meal);
 
             // Hunched forward into the chase, rears back to roar, dives in to lunge
             float lean = Mathf.Lerp(8f, 26f, _run) + 6f * _repel;
             lean = Mathf.Lerp(lean, -14f, roar);
             lean = Mathf.Lerp(lean, 38f, lunge);
-            float sway = 4f * _run * sin;
+            lean = Mathf.Lerp(lean, 20f + 9f * dip, meal);
+
+            // It worries at its food: a slow roll from side to side between the bites
+            float sway = 4f * _run * sin + 4f * meal * Mathf.Sin(_time * 2.6f);
             pose.BodyRotation = Quaternion.Euler(lean, 0f, sway);
 
             pose.Chest = pose.Pelvis + pose.BodyRotation * new Vector3(0f, SpineLength, 0f);
@@ -155,31 +212,41 @@ namespace Shredsquatch.Sasquatch
 
             // Head keeps looking ahead, throws back to roar, shakes off the repellent
             float headPitch = -0.6f * lean - 28f * roar;
-            float headYaw = 25f * _repel * Mathf.Sin(_time * 9f);
-            pose.HeadRotation = pose.BodyRotation * Quaternion.Euler(headPitch, headYaw, 0f);
+            headPitch = Mathf.Lerp(headPitch, 2f + 34f * dip, meal);
+            float headYaw = 25f * _repel * Mathf.Sin(_time * 9f) * (1f - meal);
+            float headRoll = 9f * meal * Mathf.Sin(_time * 3.7f);
+            pose.HeadRotation = pose.BodyRotation * Quaternion.Euler(headPitch, headYaw, headRoll);
+
+            // Wide open to roar, half open for breath in a full bound, and shut on its food with every bite
+            pose.Jaw = Mathf.Lerp(Mathf.Max(roar, 0.3f * _run), bite, meal);
 
             // Legs: feet trace a stride loop, planted while moving back, lifted swinging forward
             pose.HipLeft = pose.Pelvis + pose.BodyRotation * new Vector3(-HipHalfWidth, -0.05f, 0f);
             pose.HipRight = pose.Pelvis + pose.BodyRotation * new Vector3(HipHalfWidth, -0.05f, 0f);
             Vector3 footLeft = FootTarget(cos, sin, -1f, stride, lift);
             Vector3 footRight = FootTarget(-cos, -sin, 1f, stride, lift);
+            footLeft = Vector3.Lerp(footLeft, new Vector3(-HipHalfWidth * 1.3f, AnkleHeight, 0.12f), meal);
+            footRight = Vector3.Lerp(footRight, new Vector3(HipHalfWidth * 1.3f, AnkleHeight, 0.12f), meal);
+            Vector3 kneeLeft = new Vector3(-0.45f * meal, 0f, 1f), kneeRight = new Vector3(0.45f * meal, 0f, 1f);
             pose.KneeLeft = ProceduralAnimation.SolveTwoBone(pose.HipLeft, footLeft, ThighLength, ShinLength,
-                Vector3.forward, out pose.FootLeft);
+                kneeLeft, out pose.FootLeft);
             pose.KneeRight = ProceduralAnimation.SolveTwoBone(pose.HipRight, footRight, ThighLength, ShinLength,
-                Vector3.forward, out pose.FootRight);
+                kneeRight, out pose.FootRight);
 
             // Long arms swing against the legs, swat at the head when repelled, go up to roar,
-            // reach out to lunge
+            // reach out to lunge, and hold the food to the mouth
             pose.ShoulderLeft = pose.Pelvis + pose.BodyRotation * new Vector3(-ShoulderHalfWidth, SpineLength - 0.08f, 0f);
             pose.ShoulderRight = pose.Pelvis + pose.BodyRotation * new Vector3(ShoulderHalfWidth, SpineLength - 0.08f, 0f);
-            Vector3 handLeft = ArmTarget(-1f, -cos, stride, roar, lunge);
-            Vector3 handRight = ArmTarget(1f, cos, stride, roar, lunge);
+            Vector3 handLeft = Vector3.Lerp(ArmTarget(-1f, -cos, stride, roar, lunge), FoodTarget(-1f, dip), meal);
+            Vector3 handRight = Vector3.Lerp(ArmTarget(1f, cos, stride, roar, lunge), FoodTarget(1f, dip), meal);
+            Vector3 elbowLeft = Vector3.Lerp(new Vector3(-0.6f, -0.2f, -1f), new Vector3(-1f, -0.7f, -0.2f), meal);
+            Vector3 elbowRight = Vector3.Lerp(new Vector3(0.6f, -0.2f, -1f), new Vector3(1f, -0.7f, -0.2f), meal);
             pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft,
                 pose.ShoulderLeft + pose.BodyRotation * handLeft, UpperArmLength, ForearmLength,
-                pose.BodyRotation * new Vector3(-0.6f, -0.2f, -1f), out pose.HandLeft);
+                pose.BodyRotation * elbowLeft, out pose.HandLeft);
             pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight,
                 pose.ShoulderRight + pose.BodyRotation * handRight, UpperArmLength, ForearmLength,
-                pose.BodyRotation * new Vector3(0.6f, -0.2f, -1f), out pose.HandRight);
+                pose.BodyRotation * elbowRight, out pose.HandRight);
 
             return pose;
         }
@@ -189,6 +256,15 @@ namespace Shredsquatch.Sasquatch
             // Phase 0..pi: on the ground sweeping back. Phase pi..2pi: lifted, swinging forward.
             float height = sin < 0f ? -sin * lift : 0f;
             return new Vector3(side * HipHalfWidth * 0.9f, AnkleHeight + height, stride * cos);
+        }
+
+        /// <summary>
+        /// A hand at the food, relative to its shoulder in body space: both hold it in front of the chin, bring
+        /// it up to meet a bite and tug it down again after.
+        /// </summary>
+        private static Vector3 FoodTarget(float side, float dip)
+        {
+            return new Vector3(side * (FoodHalfWidth - ShoulderHalfWidth), FoodUp - 0.1f * (1f - dip), FoodAhead);
         }
 
         /// <summary>Hand target relative to its shoulder, in body space.</summary>

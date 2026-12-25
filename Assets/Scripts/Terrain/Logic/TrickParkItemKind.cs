@@ -28,6 +28,12 @@ namespace Shredsquatch.Terrain
         /// <summary>A tall flag beside a feature.</summary>
         Flag,
         /// <summary>A dash of dye on the snow: pairs of them lead a rider down each line.</summary>
-        Dash
+        Dash,
+        /// <summary>A tree stump behind the fences, or a snag: the trunk of a broken tree.</summary>
+        Stump,
+        /// <summary>A padded barrel to tap with the board in the air. Ridden into it goes over; it stops nobody.</summary>
+        Bonk,
+        /// <summary>A parked snow cat with a ramp up its nose and one down its tail, to slide over.</summary>
+        SnowCat
     }
 }

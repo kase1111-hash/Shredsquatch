@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Modes
 {
@@ -42,6 +43,11 @@ namespace Shredsquatch.Modes
         public float LateralSpeed;      // m/s across the slope (+X)
         public float Altitude;          // m above the snow
         public bool Vulnerable;         // false while already down or still invincible
+        public bool Under;              // the river's ice is between them and the boulders: those pass over
+        public float Heap;              // m of a snow tunnel's hump under them: what is no higher rolls through it below them
+
+        /// <summary>True when a boulder that rolls on the mountain's own snow goes through the hump under them.</summary>
+        public bool IsOver(float radius) => Heap >= 2f * radius * AvalancheSim.HopClearance;
     }
 
     /// <summary>
@@ -83,6 +89,9 @@ namespace Shredsquatch.Modes
         public const float AimSpread = 5f;              // m of scatter around where the rider is heading
         public const float LeadFactor = 0.6f;           // how much of the rider's sideways drift is anticipated
 
+        /// <summary>On Extreme the waves come this much of the time after one another that they do elsewhere.</summary>
+        public const float ExtremeInterval = 0.75f;
+
         private readonly List<Boulder> _boulders = new List<Boulder>();
         private readonly List<BoulderEvent> _events = new List<BoulderEvent>();
         private readonly List<int> _spawned = new List<int>();
@@ -92,6 +101,7 @@ namespace Shredsquatch.Modes
         private float _nextWaveIn;
         private bool _started;
         private int _nextId;
+        private float _intervalScale = 1f;
 
         public AvalancheSim(int seed)
         {
@@ -116,6 +126,12 @@ namespace Shredsquatch.Modes
         /// </summary>
         public Func<float, float, float, bool> Blocked { get; set; }
 
+        /// <summary>
+        /// Whether a boulder at (x, z) rolls through a snow tunnel, under its roof: a rider who is on the hump there, however low on
+        /// its side, never meets it. Null: there are no tunnels.
+        /// </summary>
+        public Func<float, float, bool> Covered { get; set; }
+
         /// <summary>Seconds until the next wave, once the avalanche has started.</summary>
         public float NextWaveIn => _nextWaveIn;
 
@@ -129,6 +145,12 @@ namespace Shredsquatch.Modes
         {
             float closing = Math.Max(1f, Math.Max(MinSpeed, rider.Speed + boulder.Closing) - rider.Speed);
             return (rider.Z - boulder.Z) / closing;
+        }
+
+        /// <summary>True when a boulder goes through the snow tunnel's hump the rider is on, below them or out of their sight.</summary>
+        public bool PassesBelow(in Boulder b, in AvalancheRider rider)
+        {
+            return rider.IsOver(b.Radius) || (rider.Heap > 0f && Covered != null && Covered(b.X, b.Z));
         }
 
         /// <summary>The world has moved by dz along the slope: every boulder with it.</summary>
@@ -149,6 +171,12 @@ namespace Shredsquatch.Modes
             _nextWaveIn = FirstWaveDelay;
             _started = false;
             _nextId = 1;
+        }
+
+        /// <summary>A run's difficulty: the same on all but Extreme, where the waves come sooner. Reset keeps it.</summary>
+        public void SetDifficulty(Difficulty difficulty)
+        {
+            _intervalScale = difficulty == Core.Difficulty.Extreme ? ExtremeInterval : 1f;
         }
 
         /// <summary>
@@ -196,7 +224,7 @@ namespace Shredsquatch.Modes
                     if (_boulders.Count + MaxWaveSize <= MaxActive)
                     {
                         SpawnWave(rider, distanceKm);
-                        _nextWaveIn = WaveInterval(distanceKm) + Range(-IntervalJitter, IntervalJitter);
+                        _nextWaveIn = WaveInterval(distanceKm) * _intervalScale + Range(-IntervalJitter, IntervalJitter);
                     }
                     else
                     {
@@ -253,7 +281,11 @@ namespace Shredsquatch.Modes
                         if (offset * offset + along * along < reach * reach)
                         {
                             b.Resolved = true;
-                            if (rider.Altitude >= 2f * b.Radius * HopClearance)
+                            if (rider.Under || PassesBelow(b, rider))
+                            {
+                                // Over their heads, or under the hump they are on: nothing was hopped, and nothing was close
+                            }
+                            else if (rider.Altitude >= 2f * b.Radius * HopClearance)
                             {
                                 Emit(b.Id, BoulderOutcome.Hopped, offset);
                             }
@@ -266,7 +298,7 @@ namespace Shredsquatch.Modes
                         {
                             // Level without touching: decide once whether it was close
                             b.Resolved = true;
-                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable)
+                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable && !rider.Under && !PassesBelow(b, rider))
                             {
                                 Emit(b.Id, BoulderOutcome.NearMiss, offset);
                             }

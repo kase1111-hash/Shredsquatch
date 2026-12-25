@@ -39,6 +39,26 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void HeldAgainstAnySide_TheNoseFindsAWayAlongIt()
+        {
+            // A side that runs nearly down the slope and leans a little uphill held a board pointing at it for
+            // ever: the way it leant to led back up, further round than the nose may swing
+            for (float side = -180f; side < 180f; side += 2f)
+            {
+                float nx = (float)Math.Sin(side * Math.PI / 180.0), nz = (float)Math.Cos(side * Math.PI / 180.0);
+                for (float heading = -TreeBump.MaxHeading; heading <= TreeBump.MaxHeading; heading += 4f)
+                {
+                    float h = heading;
+                    for (float t = 0f; t < 1f; t += Dt) h += TreeBump.Turn(h, nx, nz, Dt);
+                    double yaw = h * Math.PI / 180.0, fx = Math.Sin(yaw), fz = Math.Cos(yaw);
+                    double into = Math.Min(0.0, fx * nx + fz * nz), x = fx - into * nx, z = fz - into * nz;
+                    Assert.Greater(Math.Sqrt(x * x + z * z), 0.45, $"from {heading} against a side facing {side}");
+                    Assert.LessOrEqual(Math.Abs(h), TreeBump.MaxHeading + 1e-3f);
+                }
+            }
+        }
+
+        [Test]
         public void HeadOnFromAnyLine_TheRiderIsPastWithinASecondAndAHalf()
         {
             // A trunk and the rider as circles 1 m apart at their centres; the rider slides round it at 14 km/h

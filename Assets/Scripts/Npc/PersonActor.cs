@@ -26,6 +26,9 @@ namespace Shredsquatch.Npc
         private const float WaveRange = 30f, LookRange = 34f;
         private const float DeckLook = 3.2f, DeckRetry = 0.5f, DeckRefresh = 2f;
 
+        // The hiker sees a rider sooner than anybody: a quick wave he is sorry for, and down he ducks as they pass
+        private const float HikerWaveRange = 48f, HikerWaveSeconds = 1.3f, HikerDuckRange = 20f, HikerDuckSeconds = 1.4f;
+
         // What they say when they are up again waits for its turn longer than the rest: it is the point of it
         private const float UpPatience = 5f;
 
@@ -45,7 +48,7 @@ namespace Shredsquatch.Npc
         private float _size = 1f;
         private Color _tint = Color.white;
         private float _deckY, _nextDeck;
-        private bool _hasDeck;
+        private bool _hasDeck, _inSomething;
         private float _lookYaw;
         private float _riderDistance = float.PositiveInfinity;
         private float _riderDz;
@@ -54,6 +57,7 @@ namespace Shredsquatch.Npc
         private NpcGesture _gesture, _ambient;
         private float _gestureUntil, _gestureWeight, _gestureSide = 1f;
         private bool _greeted;
+        private float _duckFrom, _duck;
 
         // A line waiting for its turn
         private bool _asking;
@@ -120,7 +124,10 @@ namespace Shredsquatch.Npc
             _gesture = _ambient = NpcGesture.None;
             _gestureUntil = _gestureWeight = 0f;
             _lookYaw = 0f;
-            _greeted = false;
+            _greeted = _inSomething = false;
+            _duckFrom = float.PositiveInfinity;
+            _duck = 0f;
+            _dive = 0f;
             _asking = false;
             _lastLine = NpcLineGate.Never;
             _riderDistance = float.PositiveInfinity;
@@ -170,11 +177,27 @@ namespace Shredsquatch.Npc
 
             // A child's boots hang clear of the ground when they sit
             float hang = Mathf.Max(0f, _mind.Spot.SeatHeight - SeatMost * _size) * _mind.Sit;
-            transform.SetPositionAndRotation(new Vector3(x, floor + _mind.Spot.Lift + hang + _mind.Lift, z), Quaternion.Euler(0f, _mind.Yaw * Mathf.Rad2Deg, 0f));
+            transform.SetPositionAndRotation(new Vector3(x, floor + _mind.Spot.Lift + hang + _mind.Lift - Dive(dt), z), Quaternion.Euler(0f, _mind.Yaw * Mathf.Rad2Deg, 0f));
 
             React(now);
             Pose(dt, now);
             TrySpeak(now);
+        }
+
+        private const float DiveRange = 3.2f, DiveDepth = 0.95f;
+        private float _dive;
+
+        // In a hot spring nobody can hop aside: they hold their hat and duck under until the board has gone over
+        private float Dive(float dt)
+        {
+            bool under = _mind.Spot.Resort && _mind.Spot.Activity == PersonActivity.Soak && _riderDistance < DiveRange && !_director.Quiet;
+            if (under && _dive <= 0f)
+            {
+                _director.Sound(ToyCue.WaterBob, transform.position, 0.5f * Loudness);
+                Ask(PersonMoment.Aside, Time.time, UpPatience);
+            }
+            _dive = Mathf.MoveTowards(_dive, under ? 1f : 0f, dt * (under ? 7f : 2f));
+            return DiveDepth * _dive;
         }
 
         // The snow under them, or the terrace built over it; false until it is there
@@ -185,7 +208,7 @@ namespace Shredsquatch.Npc
                 _hasDeck = false;
                 return false;
             }
-            if (!_mind.Spot.Raised) return true;
+            if (!_mind.Spot.Raised) return !(_mind.Spot.Hiker && _mind.Spot.Activity == PersonActivity.Stand && InSomething(x, floor, z, now));
 
             bool moving = _mind.Stage != PersonStage.Living;
             if (now >= _nextDeck || (moving && _hasDeck))
@@ -195,6 +218,16 @@ namespace Shredsquatch.Npc
             }
             floor = _deckY;
             return _hasDeck;
+        }
+
+        // The trees and rocks strewn about a chunk are only known once they stand there: rather no hiker than one
+        // inside a trunk (what he hides behind, and any wall in town, is further off than this reaches)
+        private bool InSomething(float x, float floor, float z, float now)
+        {
+            if (now < _nextDeck) return _inSomething;
+            _nextDeck = now + DeckRetry;
+            _inSomething = _mind.Stage == PersonStage.Living && _director.IsSolid(new Vector3(x, floor + 1f, z), 0.25f);
+            return _inSomething;
         }
 
         private void Show(bool shown)
@@ -220,6 +253,7 @@ namespace Shredsquatch.Npc
                 _gesture = NpcGesture.None;
                 _director.Puff(transform.position + Vector3.up * 0.6f, _director.RiderVelocity);
                 _director.Sound(ToyCue.SnowmanTopple, transform.position, 0.4f * Loudness);
+                if (_mind.Spot.Hiker) _director.HikerFound(Key);
             }
             if (_mind.JustUp)
             {
@@ -228,8 +262,17 @@ namespace Shredsquatch.Npc
             }
 
             // Somebody comes by: once each time they are met
-            if (_greeted || !_mind.AtEase || _riderDistance > WaveRange || _riderDz > 2f || _director.Quiet) return;
+            bool hiker = _mind.Spot.Hiker;
+            if (_greeted || !_mind.AtEase || _riderDistance > (hiker ? HikerWaveRange : WaveRange) || _riderDz > 2f || _director.Quiet) return;
             _greeted = true;
+            if (hiker)
+            {
+                // Always: it is all a sharp eye has to go by
+                _gestureSide = Vector3.Dot(_director.RiderPosition - transform.position, transform.right) < 0f ? -1f : 1f;
+                Gesture(NpcGesture.Wave, HikerWaveSeconds, now);
+                if (_mind.Next01() < 0.4f) Ask(PersonMoment.Hello, now);
+                return;
+            }
             PersonSpot spot = _mind.Spot;
             bool keen = spot.Activity == PersonActivity.Keeper || spot.Cast == PersonCast.Kid;
             if (_mind.Next01() < (keen ? 0.9f : 0.5f))
@@ -261,12 +304,21 @@ namespace Shredsquatch.Npc
                 _laughUntil = now + 2f;
             }
             _director.Splat(shot);
-            _director.Sound(shot.Ammo == AmmoKind.Pellet ? ToyCue.PelletHit : ToyCue.SnowballHit, shot.Point, 0.7f * Loudness);
+            _director.Sound(ToyAudio.HitOf(shot.Ammo), shot.Point, 0.7f * Loudness);
             Ask(PersonMoment.Snowball, now);
+            if (_mind.Spot.Hiker) _director.HikerFound(Key);
             return true;
         }
 
         private float _laughUntil;
+
+        /// <summary>They walked over something slippery (PersonMind.Slip). Whoever looks for the hiker has not found him by it.</summary>
+        internal bool Slip()
+        {
+            if (!IsShown || _director == null || !_mind.Slip()) return false;
+            _gesture = NpcGesture.None;
+            return true;
+        }
 
         private void Gesture(NpcGesture gesture, float seconds, float now)
         {
@@ -339,9 +391,15 @@ namespace Shredsquatch.Npc
             // The last one is let go of slowly rather than dropped
             _gestureWeight = _snapPose ? (gesture != NpcGesture.None ? 1f : 0f) : Mathf.MoveTowards(_gestureWeight, gesture != NpcGesture.None ? 1f : 0f, dt * 5f);
 
+            // Down once, when the wave is over and the rider is almost upon him
+            if (spot.Hiker && _greeted && _gesture == NpcGesture.None && _riderDistance < HikerDuckRange) _duckFrom = Mathf.Min(_duckFrom, now);
+            bool ducks = now >= _duckFrom && now < _duckFrom + HikerDuckSeconds && _mind.AtEase && _gesture == NpcGesture.None;
+            _duck = Mathf.MoveTowards(_duck, ducks ? 1f : 0f, dt * 6f);
+
             var input = new NpcPoseInput
             {
                 Style = NpcStyle.OnFoot,
+                Crouch = _duck,
                 Walk = _mind.Walk,
                 Stride = _mind.Stride,
                 Sit = _mind.Sit,

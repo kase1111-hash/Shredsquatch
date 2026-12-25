@@ -60,7 +60,24 @@ namespace Shredsquatch.Player
         private const float FeetFieldOfView = 36f;
         private static readonly Vector3 HeadCamera = new Vector3(0f, 0.16f, 1.05f);     // from the head
         private const float HeadTargetHeight = 0.05f;
+        private static readonly Vector3 HairCamera = new Vector3(0f, 0.2f, 1.75f);     // from the head
+        private const float HairTargetHeight = -0.1f;
         private const float CloseNearClip = 0.15f;
+
+        // The gloves are held up before the chest and seen from in front: he only turns a
+        // little to either side. The hands are placed from the shoulders, by the chest
+        private static readonly Vector3 HandsCamera = new Vector3(0f, 0.1f, 1.3f);      // from between the hands
+        private const float HandsInward = 0.03f, HandsUp = 0.03f, HandsForward = 0.32f;
+        private static readonly Vector3 HandsElbowLeft = new Vector3(-0.35f, -1f, 0f);  // down, for the fingers to be up
+        private static readonly Vector3 HandsElbowRight = new Vector3(0.35f, -1f, 0f);
+        private const float HandsSwayDegrees = 38f;
+        private const float HandsSwayRate = 0.8f;           // radians a second
+
+        // The face is seen from in front too, and from nearer than a hat is
+        private static readonly Vector3 SkinCamera = new Vector3(0f, 0.03f, 0.9f);      // from the head
+        private const float SkinTargetHeight = -0.01f;
+        private const float SkinSwayDegrees = 50f;
+
         private static readonly Vector3 ClothesCamera = new Vector3(0f, 1.05f, 3.55f);
         private const float ClothesTargetHeight = 0.93f;
 
@@ -87,22 +104,6 @@ namespace Shredsquatch.Player
         private static readonly Color Backdrop = new Color(0.42f, 0.5f, 0.6f, 1f);
         private static readonly Color NoBackdrop = new Color(0f, 0f, 0f, 0f);
 
-        // The key shines from up here, front and to the side the figure's chest is turned to
-        // (screen right: world -X), at the middle of the figure. Facing the camera, plastic under
-        // the key and the fill shows about its own colour.
-        private static readonly Vector3 KeyLightPosition = new Vector3(-1.4f, 2.4f, 2.1f);
-        private static readonly Color KeyLightColor = new Color(1f, 0.97f, 0.93f);
-        private const float KeyLightIntensity = 1.1f;
-        private static readonly Vector3 RimLightPosition = new Vector3(1.7f, 1.9f, -1.6f);
-        private static readonly Color RimLightColor = new Color(0.68f, 0.8f, 1f);
-        private const float RimLightIntensity = 5f;
-        private const float LightRange = 6f;
-
-        // In place of the run's ambient light and reflections while the preview draws: a plain
-        // daylight fill (the run's own at night is a dim blue) and the daytime reflections
-        private static readonly Color StageAmbient = new Color(0.58f, 0.59f, 0.61f);
-        private const float StageReflections = 0.6f;
-
         private const float TurnDegreesPerSecond = 24f;
         // Side-on, a three-quarter view of the rider's front to begin with: the chest turned 30
         // degrees from the camera, the board seen at its full length, the nose to screen right
@@ -116,6 +117,13 @@ namespace Shredsquatch.Player
         private const float AimTo = 6f;
         private const float ThrowAt = 4.7f;
         private static readonly float[] ShotsAt = { 4.6f, 4.85f, 5.1f };
+
+        // How fast he is meant to go. An outfit with a hat to hold goes faster for the first part of each
+        // round, so that he is seen to hold it
+        private const float RideKmh = 45f;
+        private const float HoldHatKmh = 88f;
+        private const float HoldHatTo = 2.9f;
+        private const float SpeedUp = 70f;          // km/h a second
 
         // The same thresholds as the rider's: the rifle comes off the back once the arms are
         // most of the way up; the snowball shows once the hand is, and again after a throw
@@ -136,29 +144,13 @@ namespace Shredsquatch.Player
         private BikePoseSolver _bikeSolver;
         private BikeRig _bike;
         private bool _onBike;
+        private float _speedKmh = RideKmh;
         private RiderBody _body;
         private RiderOutfit _outfit;
         private readonly List<Renderer> _renderers = new List<Renderer>();
 
-        // The stage's key, and the world's directional lights (sun, moon) it stands in for while
-        // the preview draws: found when the page opens, and those switched off for this picture
-        private Light _key;
-        private readonly List<Light> _worldLights = new List<Light>();
-        private readonly List<Light> _dimmed = new List<Light>();
-        private bool _hooked;
-        private bool _stageLit;
-
-        // The world's ambient light, set aside while the stage's fill stands in for it: the probe
-        // the run writes from three colours, one flat colour, or the three of a trilight (from
-        // above, from the side, from below)
-        private bool _probeSwapped;
-        private bool _flatSwapped;
-        private bool _trilightSwapped;
-        private SphericalHarmonicsL2 _worldProbe;
-        private Color _worldAmbient;
-        private Color _worldEquator;
-        private Color _worldGround;
-        private float _worldReflections;
+        // Lights the preview's own draws and no others
+        private StageLighting _lighting;
 
         private bool _visible;
         private bool _failed;
@@ -186,7 +178,7 @@ namespace Shredsquatch.Player
         {
             GameSettings.Changed -= Refresh;
             GearSettings.Changed -= HandleGearChanged;
-            Hook(false);
+            if (_lighting != null) _lighting.Hook(false);
             if (_outfit != null) _outfit.RemoveGear();
 
             if (_camera != null) _camera.targetTexture = null;
@@ -239,6 +231,7 @@ namespace Shredsquatch.Player
             {
                 // Every opening starts the show from the top, riding regular, in a three-quarter view
                 _time = 0f;
+                _speedKmh = RideKmh;
                 _sinceThrow = SnowballRegrowSeconds;
                 _solver.Reset();
                 _bikeSolver.Reset();
@@ -247,18 +240,18 @@ namespace Shredsquatch.Player
                 if (_failed) return;
                 Animate(0f);
                 _outfit.ResetHat();
-                FindWorldLights();
+                _lighting.FindWorldLights();
             }
 
             _stage.gameObject.SetActive(visible);
             _camera.enabled = visible;
-            Hook(visible);
+            _lighting.Hook(visible);
         }
 
         private void LateUpdate()
         {
             // The stage's lights are only ever on inside the preview's own draw, never into a frame
-            if (_stageLit) StageLightsOff();
+            if (_lighting != null) _lighting.Off();
 
             if (!_visible || _stage == null) return;
 
@@ -335,13 +328,7 @@ namespace Shredsquatch.Player
             _camera.targetTexture = EnsureTexture();
             Frame();
 
-            // A directional light reaches the whole world: it waits switched off until the
-            // preview's camera draws (see StageLightsOn)
-            _key = AddLight("KeyLight", KeyLightPosition, KeyLightColor, KeyLightIntensity, LightType.Directional);
-            _key.transform.localRotation = Quaternion.LookRotation(CameraTarget - KeyLightPosition, Vector3.up);
-            _key.enabled = false;
-
-            AddLight("RimLight", RimLightPosition, RimLightColor, RimLightIntensity, LightType.Point);
+            _lighting = new StageLighting(_stage, _camera, CameraTarget);
         }
 
         /// <summary>Point the camera at what is to be seen, and show only that.</summary>
@@ -353,14 +340,14 @@ namespace Shredsquatch.Player
             _boardAngle = ShowsTop ? 0f : 180f;
             _boardTurn = 0f;
 
-            bool close = View == PreviewView.Feet || View == PreviewView.Head;
+            bool close = View == PreviewView.Feet || View == PreviewView.Head || View == PreviewView.Hair || View == PreviewView.Hands || View == PreviewView.Skin;
             _camera.nearClipPlane = close ? CloseNearClip : NearClip;
             _camera.backgroundColor = Whole ? NoBackdrop : Backdrop;
             _camera.fieldOfView = View == PreviewView.Feet ? FeetFieldOfView : FieldOfView;
             _camera.orthographic = View == PreviewView.Face;
             _camera.orthographicSize = RiderProportions.BoardLength * 0.5f / FaceFill;
 
-            // The head is followed as it turns (AimAtHead); the rest stays where it is
+            // The head, the face and the hands are followed as they turn (Stand); the rest stays where it is
             if (alone) Aim(new Vector3(0f, BoardHeight, BoardDistance), new Vector3(0f, BoardHeight, 0f));
             else if (View == PreviewView.Feet) Aim(FeetCamera, new Vector3(0f, FeetTargetHeight, 0f));
             else if (View == PreviewView.Clothes) Aim(ClothesCamera, new Vector3(0f, ClothesTargetHeight, 0f));
@@ -381,154 +368,6 @@ namespace Shredsquatch.Player
             child.transform.SetParent(parent, false);
             return child.transform;
         }
-
-        private Light AddLight(string name, Vector3 position, Color color, float intensity, LightType type)
-        {
-            Transform t = NewChild(name, _stage);
-            t.localPosition = position;
-
-            // A point light gets a short reach, so nothing of the world is lit by it (it is
-            // kilometres away anyway). No shadows: no shadow map is drawn for the preview.
-            Light light = t.gameObject.AddComponent<Light>();
-            light.type = type;
-            light.color = color;
-            light.intensity = intensity;
-            light.range = LightRange;
-            light.shadows = LightShadows.None;
-            light.renderMode = LightRenderMode.ForcePixel;
-            return light;
-        }
-
-        #region Stage lighting
-
-        /// <summary>The world's directional lights: its sun, which is its moon at night.</summary>
-        private void FindWorldLights()
-        {
-            _worldLights.Clear();
-            Light[] lights = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            for (int i = 0; i < lights.Length; i++)
-            {
-                Light light = lights[i];
-                if (light.type == LightType.Directional && !light.transform.IsChildOf(_stage)) _worldLights.Add(light);
-            }
-        }
-
-        /// <summary>Light the preview's own draws with the stage (only while it is shown).</summary>
-        private void Hook(bool on)
-        {
-            if (on == _hooked) return;
-            _hooked = on;
-
-            if (on)
-            {
-                RenderPipelineManager.beginCameraRendering += HandleBeginCameraRendering;
-                RenderPipelineManager.endCameraRendering += HandleEndCameraRendering;
-            }
-            else
-            {
-                RenderPipelineManager.beginCameraRendering -= HandleBeginCameraRendering;
-                RenderPipelineManager.endCameraRendering -= HandleEndCameraRendering;
-                StageLightsOff();
-            }
-        }
-
-        private void HandleBeginCameraRendering(ScriptableRenderContext context, Camera camera)
-        {
-            // Every other camera draws the world as it is, even if the preview's end went missing
-            if (camera == _camera && _camera != null) StageLightsOn();
-            else StageLightsOff();
-        }
-
-        private void HandleEndCameraRendering(ScriptableRenderContext context, Camera camera)
-        {
-            if (camera == _camera) StageLightsOff();
-        }
-
-        /// <summary>
-        /// Just before the preview's camera culls: the stage's key on and the world's sun or moon
-        /// off, so the key is the one main light (the only light Low quality draws), and the
-        /// run's ambient light and reflections swapped for the stage's.
-        /// </summary>
-        private void StageLightsOn()
-        {
-            if (_stageLit) return;
-            _stageLit = true;
-
-            for (int i = 0; i < _worldLights.Count; i++)
-            {
-                Light light = _worldLights[i];
-                if (light == null || !light.isActiveAndEnabled) continue;
-                light.enabled = false;
-                _dimmed.Add(light);
-            }
-            if (_key != null) _key.enabled = true;
-
-            // The game keeps its ambient light as a probe written from three colours
-            // (EnvironmentController) or as one flat colour, and a scene may be set to a trilight;
-            // any other kind is the scene's own and stays. The probe and the trilight keep their
-            // mode and take the stage's fill from every side (above, the side and below), so the
-            // figure is filled evenly, as by the flat fill, and not with the run's dusk or night.
-            AmbientMode mode = RenderSettings.ambientMode;
-            _probeSwapped = mode == AmbientMode.Custom;
-            _trilightSwapped = mode == AmbientMode.Trilight;
-            _flatSwapped = mode == AmbientMode.Flat;
-            if (_probeSwapped)
-            {
-                _worldProbe = RenderSettings.ambientProbe;
-                RenderSettings.ambientProbe = EnvironmentController.FlatProbe(StageAmbient);
-            }
-            else if (_trilightSwapped)
-            {
-                _worldAmbient = RenderSettings.ambientSkyColor;
-                _worldEquator = RenderSettings.ambientEquatorColor;
-                _worldGround = RenderSettings.ambientGroundColor;
-                RenderSettings.ambientSkyColor = StageAmbient;
-                RenderSettings.ambientEquatorColor = StageAmbient;
-                RenderSettings.ambientGroundColor = StageAmbient;
-            }
-            else if (_flatSwapped)
-            {
-                _worldAmbient = RenderSettings.ambientLight;
-                RenderSettings.ambientLight = StageAmbient;
-            }
-            _worldReflections = RenderSettings.reflectionIntensity;
-            RenderSettings.reflectionIntensity = StageReflections;
-        }
-
-        /// <summary>Just after the preview is drawn: the world's lighting exactly as it was.</summary>
-        private void StageLightsOff()
-        {
-            if (!_stageLit) return;
-            _stageLit = false;
-
-            if (_key != null) _key.enabled = false;
-            for (int i = 0; i < _dimmed.Count; i++)
-            {
-                if (_dimmed[i] != null) _dimmed[i].enabled = true;
-            }
-            _dimmed.Clear();
-
-            if (_probeSwapped)
-            {
-                RenderSettings.ambientProbe = _worldProbe;
-            }
-            else if (_trilightSwapped)
-            {
-                RenderSettings.ambientSkyColor = _worldAmbient;
-                RenderSettings.ambientEquatorColor = _worldEquator;
-                RenderSettings.ambientGroundColor = _worldGround;
-            }
-            else if (_flatSwapped)
-            {
-                RenderSettings.ambientLight = _worldAmbient;
-            }
-            _probeSwapped = false;
-            _trilightSwapped = false;
-            _flatSwapped = false;
-            RenderSettings.reflectionIntensity = _worldReflections;
-        }
-
-        #endregion
 
         /// <summary>Dress the figure as the settings say. Cheap when nothing changed.</summary>
         private void Refresh()
@@ -560,7 +399,7 @@ namespace Shredsquatch.Player
                 _visible = false;
                 _stage.gameObject.SetActive(false);
                 _camera.enabled = false;
-                Hook(false);
+                _lighting.Hook(false);
                 ClearTexture();
             }
         }
@@ -583,15 +422,15 @@ namespace Shredsquatch.Player
             NoShadows();
         }
 
-        // Every frame while a colour is dragged: only another hat, jacket or pair of pants is something to put on
+        // Every frame while a colour is dragged: only another style is something to put on
         private void HandleGearChanged()
         {
             if (_outfit == null || _failed) return;
 
-            bool hat = _outfit.HatChanged;
-            if (!hat && !_outfit.ClothesChanged) return;
+            bool head = _outfit.HatChanged || _outfit.ExtrasChanged;
+            if (!head && !_outfit.ClothesChanged) return;
             Refresh();
-            if (hat && !_failed) _outfit.KickHat(NewHatKick);
+            if (head && !_failed) _outfit.KickHat(NewHatKick);
         }
 
         // Nothing on the stage casts or takes shadows: no shadow map is drawn for the preview
@@ -640,21 +479,69 @@ namespace Shredsquatch.Player
             _stand.localRotation = Quaternion.Euler(0f, _boardAngle + sway, 0f) * Quaternion.LookRotation(Vector3.up, Vector3.forward);
         }
 
-        // The rider at ease on his board, turning, for a look at his boots, his clothes or his hat
+        // The rider at ease on his board, turning, for a look at his boots, his clothes or his head
         private void Stand(float dt)
         {
-            bool head = View == PreviewView.Head;
+            _outfit.Wind = Vector3.zero;
+            if (View == PreviewView.Hands)
+            {
+                HoldUpHands(dt);
+                return;
+            }
+            if (View == PreviewView.Skin)
+            {
+                TurnFace(dt);
+                return;
+            }
+
+            bool hair = View == PreviewView.Hair;
             _turntable.localRotation = Quaternion.Euler(0f, StartAngle + _time * TurnDegreesPerSecond, 0f);
             RiderPose pose = _solver.Step(new RiderPoseInput { Grounded = true }, dt);
             Pose(pose);
             _outfit.SetGearState(false, false);
-            if (!head) return;
+            if (!hair && View != PreviewView.Head) return;
 
             // The camera goes round with the head but does not nod with it
             Vector3 at = _stage.InverseTransformPoint(_body.Socket(RiderSocket.Head).position);
-            at.y += HeadTargetHeight;
-            Aim(at + HeadCamera, at);
+            at.y += hair ? HairTargetHeight : HeadTargetHeight;
+            Aim(at + (hair ? HairCamera : HeadCamera), at);
             _rig.localRotation = pose.RigRotation * Quaternion.Euler(0f, 0f, NodDegrees * Mathf.Sin(_time * NodRate));
+        }
+
+        // Both hands up before the chest, and the chest to the camera, whichever way the stance has it
+        private void HoldUpHands(float dt)
+        {
+            RiderPose pose = _solver.Step(new RiderPoseInput { Grounded = true }, dt);
+            Quaternion chest = pose.UpperBody;
+            pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, pose.ShoulderLeft + chest * new Vector3(HandsInward, HandsUp, HandsForward),
+                RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, chest * HandsElbowLeft, out pose.HandLeft);
+            pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, pose.ShoulderRight + chest * new Vector3(-HandsInward, HandsUp, HandsForward),
+                RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, chest * HandsElbowRight, out pose.HandRight);
+
+            Vector3 front = pose.RigRotation * chest * Vector3.forward;
+            float facing = Mathf.Atan2(front.x, front.z) * Mathf.Rad2Deg;
+            _turntable.localRotation = Quaternion.Euler(0f, HandsSwayDegrees * Mathf.Sin(_time * HandsSwayRate) - facing, 0f);
+            Pose(pose);
+            _outfit.SetGearState(false, false);
+
+            Vector3 at = _stage.InverseTransformPoint((_body.Socket(RiderSocket.HandLeft).position + _body.Socket(RiderSocket.HandRight).position) * 0.5f);
+            Aim(at + HandsCamera, at);
+        }
+
+        // The face to the camera, whichever way he looks, turning a little to either side to show an ear
+        private void TurnFace(float dt)
+        {
+            Pose(_solver.Step(new RiderPoseInput { Grounded = true }, dt));
+            _outfit.SetGearState(false, false);
+
+            Transform head = _body.Socket(RiderSocket.Head);
+            Vector3 front = _turntable.InverseTransformDirection(head.forward);
+            float facing = Mathf.Atan2(front.x, front.z) * Mathf.Rad2Deg;
+            _turntable.localRotation = Quaternion.Euler(0f, SkinSwayDegrees * Mathf.Sin(_time * HandsSwayRate) - facing, 0f);
+
+            Vector3 at = _stage.InverseTransformPoint(head.position);
+            at.y += SkinTargetHeight;
+            Aim(at + SkinCamera, at);
         }
 
         private void Pose(in RiderPose pose)
@@ -693,14 +580,16 @@ namespace Shredsquatch.Player
             }
 
             float carve = Mathf.Sin(_time * CarveRate);
+            _speedKmh = Mathf.MoveTowards(_speedKmh, _outfit.HoldsHat && t < HoldHatTo ? HoldHatKmh : RideKmh, SpeedUp * dt);
             var input = new RiderPoseInput
             {
                 Grounded = true,
-                SpeedKmh = 45f,
+                SpeedKmh = _speedKmh,
                 Lean = (_onBike ? 18f : 9f) * carve,
                 Steer = 0.7f * carve,
                 Aiming = aiming,
-                Rifle = _shootsPellets
+                Rifle = _shootsPellets,
+                HoldsHat = _outfit.HoldsHat
             };
             RiderPose pose = _onBike ? _bikeSolver.Step(input, dt) : _solver.Step(input, dt);
 
@@ -709,7 +598,10 @@ namespace Shredsquatch.Player
 
             bool drawn = _shootsPellets && pose.AimWeight > RifleDrawnWeight;
             bool snowball = !_shootsPellets && aiming && pose.AimWeight > SnowballHeldWeight && _sinceThrow >= SnowballRegrowSeconds;
-            _outfit.SetGearState(drawn, snowball);
+            _outfit.SetGearState(drawn, snowball, pose.RightHandFree);
+
+            // He goes nowhere, so a cape has to be told
+            _outfit.Wind = _turntable.forward * (_speedKmh / 3.6f);
         }
 
         private void Shoot()

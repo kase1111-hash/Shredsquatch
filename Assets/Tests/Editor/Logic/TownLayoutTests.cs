@@ -136,17 +136,69 @@ namespace Shredsquatch.Tests.Editor
         public void Blocks_FollowTheTable()
         {
             Assert.AreEqual(-1, TownLayout.BlockOf(100, out _, out _), "the gate");
-            Assert.AreEqual(-1, TownLayout.BlockOf(160, out _, out _), "the first cross street");
-            Assert.AreEqual(0, TownLayout.BlockOf(168, out double s, out double e));
-            Assert.AreEqual(168, s);
+            Assert.AreEqual(-1, TownLayout.BlockOf(176, out _, out _), "the first cross street");
+            Assert.AreEqual(0, TownLayout.BlockOf(177, out double s, out double e));
+            Assert.AreEqual(177, s);
             Assert.AreEqual(318, e);
             Assert.AreEqual(2, TownLayout.BlockOf(600, out s, out e));
-            Assert.AreEqual(504, s);
+            Assert.AreEqual(513, s);
             Assert.AreEqual(4, TownLayout.BlockOf(900, out _, out _));
             Assert.AreEqual(5, TownLayout.BlockOf(1050, out s, out e));
-            Assert.AreEqual(1008, s);
+            Assert.AreEqual(1017, s);
             Assert.AreEqual(1100, e);
             Assert.AreEqual(-1, TownLayout.BlockOf(1100, out _, out _), "the tail");
+            // Where the traffic's crossings are, 168 m apart for the green wave down the hill
+            for (int i = 0; i < TownLayout.Crossings; i++)
+            {
+                double top = TownLayout.CrossingV(i);
+                Assert.AreEqual(150 + 168 * i, top);
+                Assert.AreEqual(-1, TownLayout.BlockOf(top + 0.1, out _, out _));
+                Assert.AreEqual(i, TownLayout.BlockOf(top + TownLayout.CrossWidth, out s, out _));
+                Assert.AreEqual(top + TownLayout.CrossWidth, s);
+            }
+        }
+
+        [Test]
+        public void Crossings_AreClearRoads_WithFourSignalsEach()
+        {
+            foreach (int seed in Seeds)
+            {
+                foreach (int k in new[] { -1, 0, 1 })
+                {
+                    double cx = TownLayout.StreetCentreX(seed, 0, k);
+                    List<TownItem> items = Items(seed, cx - 47.9, Town0, cx + 47.9, Town0 + 1200);
+                    for (int i = 0; i < TownLayout.Crossings; i++)
+                    {
+                        double top = Town0 + TownLayout.CrossingV(i);
+                        List<TownItem> signals = items.Where(t => t.Kind == TownItemKind.Signal && t.Z > top && t.Z < top + 27).ToList();
+                        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, signals.Select(t => t.Variant));
+                        foreach (TownItem t in signals)
+                        {
+                            StreetSignalHead head = StreetPlans.Town.Head(seed, 0, k, i, t.Variant);
+                            Assert.AreEqual(head.PostX, t.X, 1e-9);
+                            Assert.AreEqual(head.Z, t.Z, 1e-9);
+                            Assert.AreEqual(head.Side, t.Side);
+                            Assert.IsFalse(TownLayout.IsOpenGround(seed, t.X, t.Z), "a post is in the way");
+                            Assert.IsFalse(TownLayout.InTrafficLane(seed, t.X, t.Z, 0.5));
+                        }
+
+                        // From the line above the road to the walk below it, nothing else but what hangs over the street
+                        foreach (TownItem t in items.Where(t => t.Kind != TownItemKind.Signal))
+                        {
+                            bool on = t.Z + t.Length / 2 > top + TownLayout.CrossRoadFrom - 1 && t.Z - t.Length / 2 < top + TownLayout.CrosswalkTo;
+                            Assert.IsFalse(on, t.Kind + " on the road across at " + (t.Z - top));
+                        }
+
+                        double road = top + (TownLayout.CrossRoadFrom + TownLayout.CrossRoadTo) / 2;
+                        Assert.IsTrue(TownLayout.InCrossRoad(road, 0));
+                        Assert.IsTrue(TownLayout.InCrossRoad(top + TownLayout.CrossRoadFrom - 0.5, 1));
+                        Assert.IsFalse(TownLayout.InCrossRoad(top + TownLayout.CrossRoadFrom - 0.5, 0));
+                        Assert.IsFalse(TownLayout.InCrossRoad(top + TownLayout.CrosswalkTo, 0.5));
+                        Assert.IsTrue(TownLayout.Blocks(seed, new TerrainFeatureSettings(), cx + 30, road), "no pickup on it");
+                        Assert.IsFalse(TownLayout.InCrossRoad(Town0 - 50, 1));
+                    }
+                }
+            }
         }
 
         [Test]
@@ -549,7 +601,7 @@ namespace Shredsquatch.Tests.Editor
             int worstShops = 0, worstCars = 0, worstBenches = 0, worstColliders = 0;
             foreach (int seed in Seeds)
             {
-                for (int cz = 36; cz <= 38; cz++)
+                for (int cz = 36; cz <= 39; cz++)
                 {
                     for (int cx = -4; cx <= 4; cx++)
                     {
@@ -561,10 +613,12 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
             }
-            Assert.LessOrEqual(worstShops, 64);
-            Assert.LessOrEqual(worstCars, 75);
-            Assert.LessOrEqual(worstBenches, 55);
-            Assert.LessOrEqual(worstColliders, 560);
+            // The last row (39) is the fullest: two ends of blocks and no plaza
+            Assert.LessOrEqual(worstShops, 84);
+            string worst = $"cars {worstCars} benches {worstBenches} colliders {worstColliders}";
+            Assert.LessOrEqual(worstCars, 75, worst);
+            Assert.LessOrEqual(worstBenches, 55, worst);
+            Assert.LessOrEqual(worstColliders, 560, worst);
             Assert.Greater(worstShops, 30, "a full town chunk is a town");
         }
     }

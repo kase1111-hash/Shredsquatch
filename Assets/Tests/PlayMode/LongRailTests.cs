@@ -202,13 +202,26 @@ namespace Shredsquatch.Tests.PlayMode
             yield return SetOff(Difficulty.Normal);
             _physics.ApplyBoost(12f);
             yield return Until(() => _grind.IsLineGrinding, 8f);
-            float started = Time.time, lean = 0f;
+            float started = Time.time, lean = 0f, warnedAt = -1f, knockLeft = 1f;
+            int knocks = 0;
+            _grind.OnTeeterKnock += left =>
+            {
+                knocks++;
+                knockLeft = left;
+            };
             while (_grind.IsLineGrinding && Time.time < started + 12f)
             {
                 lean = _grind.Balance;
+                if (!_grind.Teetering) warnedAt = -1f;
+                else if (warnedAt < 0f) warnedAt = Time.time;
                 yield return null;
             }
             Assert.AreEqual(1, _grindFails, "thrown off");
+            Assert.GreaterOrEqual(warnedAt, 0f, "after a warning");
+            Assert.GreaterOrEqual(Time.time - warnedAt, GrindTilt.Normal.Warn - 0.05f, "the whole of it");
+            Assert.GreaterOrEqual(knocks, 3, "which is heard");
+            Assert.Less(knockLeft, 0.5f, "to its end");
+            Assert.AreEqual(lean > 0f ? -1 : 1, _grind.LastFallSide, "and the HUD can say which way they went");
             Assert.That(Time.time - started, Is.InRange(0.8f, 6.5f), "in a few seconds");
             Assert.Greater(Mathf.Abs(lean), 0.8f);
 

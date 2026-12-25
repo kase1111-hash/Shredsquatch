@@ -11,7 +11,7 @@ namespace Shredsquatch.Audio
     {
         public static bool IsLakeClip(SoundId id)
         {
-            return id == SoundId.IceGroan || id == SoundId.IceCrack || id == SoundId.IceBreak || id == SoundId.WaterBob;
+            return id == SoundId.IceGroan || id == SoundId.IceCrack || id == SoundId.IceBreak || id == SoundId.WaterBob || id == SoundId.SpringSplash;
         }
     }
 }

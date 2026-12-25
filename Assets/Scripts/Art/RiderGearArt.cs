@@ -15,7 +15,9 @@ namespace Shredsquatch.Art
         SpikyMerc,
         SnowBunny,
         LostHiker,
-        NeonRad
+        NeonRad,
+        YuleGrump,
+        Scrooge
     }
 
     /// <summary>
@@ -71,7 +73,9 @@ namespace Shredsquatch.Art
         Always,
         Stowed,     // carried (the toy rifle on the back) except while it is in the hands
         Drawn,      // in the hands while aiming and shooting
-        Snowball    // the snowball held up ready to throw
+        Snowball,   // the snowball held up ready to throw
+        InHand,     // in the right hand while that has nothing else to do (the cane)...
+        Slung       // ...and on the back while it has
     }
 
     /// <summary>
@@ -84,7 +88,9 @@ namespace Shredsquatch.Art
         Body,
         Face,
         Hat,
-        Clothes
+        Clothes,
+        Eyewear,    // goggles or glasses: come off when the player has picked other goggles, or none
+        Hair        // comes off when the player has picked other hair
     }
 
     /// <summary>The colour and finish of one body slot.</summary>
@@ -114,10 +120,18 @@ namespace Shredsquatch.Art
         public readonly RiderSocket Socket;
         public readonly RiderGearShow Show;
         public readonly RiderLayer Layer;
+
+        /// <summary>
+        /// Drawn on the smooth body itself, and so worn exactly where it is: a leg's is not lifted over the
+        /// cuff of the player's boots (BootArt.OverTheBoot), which its maker has reckoned with.
+        /// </summary>
+        public readonly bool Fitted;
+
         private readonly Func<ArtModel> _build;
 
-        public RiderGear(string key, RiderSocket socket, RiderGearShow show, RiderLayer layer, Func<ArtModel> build)
+        public RiderGear(string key, RiderSocket socket, RiderGearShow show, RiderLayer layer, Func<ArtModel> build, bool fitted = false)
         {
+            Fitted = fitted;
             Key = key;
             Socket = socket;
             Show = show;
@@ -153,6 +167,21 @@ namespace Shredsquatch.Art
         public bool TakesHat;
 
         /// <summary>
+        /// The goggles, the gloves and the hair are the player's to choose (GoggleArt, GloveArt, HairArt). The
+        /// same outfits as TakesHat: a costume keeps all of its own.
+        /// </summary>
+        public bool TakesExtras => TakesHat;
+
+        /// <summary>
+        /// The rider's skin tone is the player's to choose: the Head slot, and the parts of the face named
+        /// SkinPart and LipsPart. The same outfits again: a costume has a face of its own.
+        /// </summary>
+        public bool TakesSkin => TakesHat;
+
+        /// <summary>The goggles, gloves and hair it wears when these are picked: the default for a costume.</summary>
+        public RiderExtras ExtrasWorn(RiderExtras picked) => TakesExtras ? picked : default;
+
+        /// <summary>
         /// Which of HatArt's hats the outfit's own is, or OutfitsOwn when it is a model of its own. Whoever
         /// dresses the rider wears that hat as if it had been picked, in the picked colours and with its
         /// pom-pom swinging; the outfit's Hat gear is the same hat, still, for everybody else.
@@ -168,6 +197,15 @@ namespace Shredsquatch.Art
             if (!TakesHat) return HatStyle.OutfitsOwn;
             return picked != HatStyle.OutfitsOwn ? picked : OwnHat;
         }
+
+        /// <summary>Whether his hat would blow off: he holds it by the brim when he goes fast (HatHold).</summary>
+        public bool HoldsHat;
+
+        /// <summary>
+        /// Whether a cape hangs from the shoulders (CapeArt). It is not one of the Gear, because it is one mesh
+        /// on a chain of bones that swings (RiderCape); for whoever cannot swing it there is CapeArt.Still.
+        /// </summary>
+        public bool HasCape;
 
         /// <summary>
         /// The jacket and the pants are the player's to choose, and so are their colours. Every other outfit
@@ -251,6 +289,15 @@ namespace Shredsquatch.Art
             Gear.Add(new RiderGear(key, socket, RiderGearShow.Always, RiderLayer.Clothes, build));
         }
 
+        /// <summary>
+        /// Gear drawn on the smooth body itself (OnTorso, OnLoft), and so not refitted. Both of a pair may have
+        /// one key: then they are one model, alike on both sides.
+        /// </summary>
+        public void AddFitted(string key, RiderSocket socket, RiderGearShow show, Func<ArtModel> build)
+        {
+            Gear.Add(new RiderGear(key, socket, show, RiderLayer.Body, build, true));
+        }
+
         public void AddPair(string key, RiderSocket left, RiderSocket right, Func<ArtModel> build)
         {
             Gear.Add(new RiderGear(key, left, RiderGearShow.Always, RiderLayer.Body, Fitted(left, build)));
@@ -303,7 +350,7 @@ namespace Shredsquatch.Art
     }
 
     /// <summary>
-    /// The six rider outfits as plain data and toy-style models: chunky, saturated and readable
+    /// The rider's outfits as plain data and toy-style models: chunky, saturated and readable
     /// from the chase camera. Every model is built in its socket's space (see RiderSocket).
     /// </summary>
     public static partial class RiderGearArt
@@ -311,8 +358,11 @@ namespace Shredsquatch.Art
         public const int SlotCount = 9;
         public const int SocketCount = 16;
 
-        /// <summary>Most triangles one outfit's gear may have, counting both of a pair and not its hat (HatArt.TriangleBudget).</summary>
-        public const int TriangleBudget = 1500;
+        /// <summary>
+        /// Most triangles one outfit's gear may have, counting both of a pair, a cape, and what is in the hands
+        /// or on the back once, and not its hat (HatArt.TriangleBudget).
+        /// </summary>
+        public const int TriangleBudget = 2500;
 
         /// <summary>Where a pellet leaves the toy rifle, in Weapon socket space.</summary>
         public static readonly Vec3 Muzzle = new Vec3(0f, 0.012f, 0.47f);
@@ -331,7 +381,10 @@ namespace Shredsquatch.Art
         private const float GoldSkiTail = -0.45f;
         private const float GoldSkiTip = 0.95f;
 
-        // Shared colours
+        /// <summary>The parts of a face in the rider's skin tone, and in that of his lips (TakesSkin).</summary>
+        public const string SkinPart = "Skin", LipsPart = "Mouth";
+
+        // Shared colours. The skin is Gear.SkinTones' default
         private static readonly ArtColor SkinTone = new ArtColor(0.94f, 0.75f, 0.6f);
         private static readonly ArtColor EyeColor = new ArtColor(0.1f, 0.09f, 0.12f);
         private static readonly ArtColor SnowColor = new ArtColor(0.94f, 0.97f, 1f);
@@ -367,6 +420,8 @@ namespace Shredsquatch.Art
                 case RiderLook.SnowBunny: return SnowBunny();
                 case RiderLook.LostHiker: return LostHiker();
                 case RiderLook.NeonRad: return NeonRad();
+                case RiderLook.YuleGrump: return YuleGrump();
+                case RiderLook.Scrooge: return Scrooge();
                 default: return Classic(clothes);
             }
         }
@@ -383,7 +438,7 @@ namespace Shredsquatch.Art
             var pants = new Finish("Pants", new ArtColor(0.12f, 0.15f, 0.25f), 0.2f);
             var trim = new Finish(ClothesArt.JacketTrimPart, new ArtColor(0.12f, 0.15f, 0.25f), 0.25f);
             outfit.Set(RiderSlot.Torso, jacket.Surface, 1f, ArtTexture.Knit);
-            outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.25f).Surface);
+            outfit.Set(RiderSlot.Head, new Finish(SkinPart, SkinTone, 0.25f).Surface);
             outfit.Set(RiderSlot.UpperArm, jacket.Surface, 1f, ArtTexture.Knit);
             outfit.Set(RiderSlot.Forearm, jacket.Surface, 1f, ArtTexture.Knit);
             outfit.Set(RiderSlot.Hand, new Finish("Gloves", new ArtColor(0.08f, 0.08f, 0.1f), 0.25f).Surface, 1f, ArtTexture.Knit);
@@ -392,6 +447,8 @@ namespace Shredsquatch.Art
             outfit.Set(RiderSlot.Foot, new Finish("Boots", new ArtColor(0.2f, 0.16f, 0.12f), 0.3f).Surface);
 
             outfit.Add("Rider/Classic/Face", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Face, ClassicFace);
+            outfit.Add("Rider/Classic/Goggles", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Eyewear, ClassicGoggles);
+            outfit.Add("Rider/Classic/Hair", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hair, ClassicHair);
             outfit.Add("Rider/Classic/Hat", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hat, ClassicHat);
             if (clothes.Jacket == JacketStyle.Classic)
             {
@@ -429,7 +486,7 @@ namespace Shredsquatch.Art
         private static RiderOutfitArt SpikyMerc()
         {
             var top = new Finish("Top", new ArtColor(0.2f, 0.19f, 0.34f), 0.3f);
-            var skin = new Finish("Skin", SkinTone, 0.25f);
+            var skin = new Finish(SkinPart, SkinTone, 0.25f);
             var trousers = new Finish("Trousers", new ArtColor(0.17f, 0.17f, 0.24f), 0.25f);
             var boot = new Finish("Boot", new ArtColor(0.24f, 0.16f, 0.1f), 0.3f);
             var leather = new Finish("Leather", new ArtColor(0.42f, 0.25f, 0.12f), 0.3f);
@@ -484,7 +541,7 @@ namespace Shredsquatch.Art
         {
             var wool = new Finish("Wool", new ArtColor(0.96f, 0.95f, 0.92f), 0.2f);
             var red = new Finish("Red", new ArtColor(0.86f, 0.1f, 0.14f), 0.25f);
-            var skin = new Finish("Skin", SkinTone, 0.25f);
+            var skin = new Finish(SkinPart, SkinTone, 0.25f);
             var jeans = new Finish("Jeans", new ArtColor(0.22f, 0.34f, 0.68f), 0.2f);
             var boot = new Finish("Boot", new ArtColor(0.46f, 0.28f, 0.14f), 0.3f);
 
@@ -499,6 +556,8 @@ namespace Shredsquatch.Art
             outfit.Set(RiderSlot.Foot, boot.Surface);
 
             outfit.Add("Rider/LostHiker/Face", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Face, HikerFace);
+            outfit.Add("Rider/LostHiker/Glasses", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Eyewear, HikerGlasses);
+            outfit.Add("Rider/LostHiker/Hair", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hair, HikerHair);
             outfit.Add("Rider/LostHiker/Hat", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hat, () => HikerHat(red, wool));
             outfit.Add("Rider/LostHiker/Torso", RiderSocket.Torso, RiderGearShow.Always, () => HikerTorso(red));
             outfit.AddPair("Rider/LostHiker/Sleeve", RiderSocket.UpperArmLeft, RiderSocket.UpperArmRight, () => HikerUpperSleeve(red));
@@ -517,7 +576,7 @@ namespace Shredsquatch.Art
 
             var outfit = new RiderOutfitArt(RiderLook.NeonRad) { TakesHat = true };
             outfit.Set(RiderSlot.Torso, magenta.Surface);
-            outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.25f).Surface);
+            outfit.Set(RiderSlot.Head, new Finish(SkinPart, SkinTone, 0.25f).Surface);
             outfit.Set(RiderSlot.UpperArm, cyan.Surface);
             outfit.Set(RiderSlot.Forearm, yellow.Surface);
             outfit.Set(RiderSlot.Hand, white.Surface);
@@ -526,6 +585,8 @@ namespace Shredsquatch.Art
             outfit.Set(RiderSlot.Foot, white.Surface);
 
             outfit.Add("Rider/NeonRad/Face", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Face, NeonFace);
+            outfit.Add("Rider/NeonRad/Shades", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Eyewear, NeonShades);
+            outfit.Add("Rider/NeonRad/Hair", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hair, NeonMullet);
             outfit.Add("Rider/NeonRad/Hat", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hat, () => NeonHair(yellow));
             outfit.Add("Rider/NeonRad/Torso", RiderSocket.Torso, RiderGearShow.Always, () => NeonTorso(cyan, yellow));
             outfit.AddPair("Rider/NeonRad/Cuff", RiderSocket.ForearmLeft, RiderSocket.ForearmRight, () => NeonCuff(magenta));

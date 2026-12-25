@@ -1,11 +1,13 @@
 using UnityEngine;
 using System;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.MiniGames;
+using Shredsquatch.Yukigassen;
 
 namespace Shredsquatch.Core
 {
     [DefaultExecutionOrder(5)]      // after the physics (0) has moved the rider: the clock and the distance are of this frame
-    public class GameManager : MonoBehaviour, IRecoverable
+    public partial class GameManager : MonoBehaviour, IRecoverable
     {
         public static GameManager Instance { get; private set; }
 
@@ -42,8 +44,17 @@ namespace Shredsquatch.Core
         /// </summary>
         public CoffeeSale LastSale { get; private set; } = CoffeeSale.None;
 
-        /// <summary>The run is paused for a game of curling on the lake (StartCurling), not for the pause menu.</summary>
-        public bool AtCurling { get; private set; }
+        /// <summary>The game the run is paused for (StartCurling, StartMiniGame); None while it is ridden, or paused for anything else.</summary>
+        public MiniGameKind AtGame { get; private set; }
+
+        /// <summary>...the curling on the lake, which has a director and a page of its own.</summary>
+        public bool AtCurling => AtGame == MiniGameKind.Curling;
+
+        /// <summary>Which mini games have been played on this run's last lake and in its last lodge.</summary>
+        public MiniGameVisit GameVisit { get; } = new MiniGameVisit();
+
+        /// <summary>The ice river whose gauntlet was the last to pay on this run (YukigassenPay.River), or -1.</summary>
+        public long GauntletPaid { get; private set; } = -1;
 
         /// <summary>
         /// How far down the run is (m), taken in the same moment as its clock (CurrentRun.RunSeconds).
@@ -88,7 +99,8 @@ namespace Shredsquatch.Core
         public event Action OnRunStarted;
 
         /// <summary>
-        /// The game is back at the title (from the results, the pause menu or an error recovery)
+        /// The slope is cleared: the closing film is about to have it to itself (the state is Film), or
+        /// the game is back at the title (from the results, the pause menu or an error recovery)
         /// and no run is starting. Raised after the state change. Whatever a run start puts back
         /// at the top of the mountain (the rider, the terrain around them, the camera, what the
         /// last run left lying on the slope) listens to this as well, so the title is shown over
@@ -124,6 +136,18 @@ namespace Shredsquatch.Core
         public event Action<CurlingResult> OnCurlingFinished;
 
         /// <summary>
+        /// Something counted in a mini game (NoteMiniGame), and how it stands: a heavy fish or a bullseye is worth
+        /// telling of whether the game is played out or not. The run is still paused for it.
+        /// </summary>
+        public event Action<MiniGameResult> OnMiniGameNoted;
+
+        /// <summary>A mini game was played to its end, and paid for. The run is still paused for it.</summary>
+        public event Action<MiniGameResult> OnMiniGameFinished;
+
+        /// <summary>A snow gauntlet was ridden to its end, and paid for.</summary>
+        public event Action<YukigassenScore> OnYukigassenFinished;
+
+        /// <summary>
         /// The rider came on to the bike shop's mat: TooPoor (the ride goes on), or CanBuy or Owned, raised
         /// before the run pauses, so the menu knows to put the shop up in place of the pause page.
         /// </summary>
@@ -140,13 +164,20 @@ namespace Shredsquatch.Core
 
         private bool _bestBeaten;
 
+        // Where the mini game that is on is played, and whether it has paid
+        private int _gameCycle, _gameLane;
+        private bool _gamePaid;
+
+        // The heaviest fish before this game: one is kept as it is landed, so at the end the record is this game's already (g)
+        private int _fishToBeat;
+
         // The run's pace, kept in case it turns out the best one
         private readonly GhostRecorder _recorder = new GhostRecorder();
         private readonly GhostTape[] _bestTapes = new GhostTape[Difficulties.Order.Length];     // by Difficulty
         private readonly bool[] _tapeLoaded = new bool[Difficulties.Order.Length];
 
         // Shorter runs than this that the player abandoned are not worth a leaderboard entry
-        private const float MinRecordedDistanceKm = 0.05f;
+        private const float MinRecordedDistanceKm = KeptRunRules.LeastKm;
 
         private bool _runRecorded = true;   // nothing to record until a run starts
 
@@ -165,6 +196,7 @@ namespace Shredsquatch.Core
             DontDestroyOnLoad(gameObject);
 
             LoadProgress();
+            FindCutOffRun();
             _counter.Listen(this);
         }
 
@@ -175,6 +207,8 @@ namespace Shredsquatch.Core
             {
                 ErrorRecoveryManager.Instance.RegisterRecoverable(this);
             }
+
+            if (KeptRunStore.Enabled) KeptRunKeeper.Ensure();
         }
 
         private void OnDestroy()
@@ -185,6 +219,9 @@ namespace Shredsquatch.Core
             {
                 ErrorRecoveryManager.Instance.UnregisterRecoverable(this);
             }
+
+            // "Instance?." does not see that an object is destroyed: it would go on asking this one, and hear of a run
+            if (Instance == this) Instance = null;
         }
 
         private void Update()
@@ -192,6 +229,10 @@ namespace Shredsquatch.Core
             if (_currentState == GameState.Playing)
             {
                 UpdateRunStats();
+            }
+            else if (_cutOffWaits)
+            {
+                BankWhatCannotBeRiddenOn();
             }
         }
 
@@ -202,7 +243,16 @@ namespace Shredsquatch.Core
             {
                 RecordRun(RunEndReason.Quit);
             }
+            else
+            {
+                // Nor one that was cut off and not ridden on
+                BankAllCutOff();
+            }
+            BeginRun(mode, difficulty);
+        }
 
+        private void BeginRun(GameMode mode, Difficulty difficulty)
+        {
             // Restarting from pause would otherwise leave the new run frozen
             Time.timeScale = 1f;
 
@@ -216,8 +266,12 @@ namespace Shredsquatch.Core
             _runRecorded = false;
             _bestBeaten = false;
             LastSale = CoffeeSale.None;
-            AtCurling = false;
+            AtGame = MiniGameKind.None;
+            GameVisit.Forget();
+            GauntletPaid = -1;
             RunCutShort = false;
+            FilmSeen = false;
+            ForgetKept();
 
             // Every run starts where the world began, before anyone hears that one has started
             CourseOrigin.Reset();
@@ -238,6 +292,7 @@ namespace Shredsquatch.Core
             {
                 SetState(GameState.Paused);
                 Time.timeScale = 0f;
+                KeepRun();
             }
         }
 
@@ -245,7 +300,7 @@ namespace Shredsquatch.Core
         {
             if (_currentState == GameState.Paused)
             {
-                AtCurling = false;
+                AtGame = MiniGameKind.None;
                 SetState(GameState.Playing);
                 Time.timeScale = 1f;
             }
@@ -263,7 +318,7 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing) return CoffeeSale.None;
 
             // A run nothing gives chase in could be ridden for ever: it never finishes the game
-            LastSale = CurrentRun.BuyCoffee(GameModes.HasSasquatch(_currentMode, CurrentDifficulty));
+            LastSale = CurrentRun.BuyCoffee(GameModes.HasSasquatch(_currentMode, CurrentDifficulty), CurrentDifficulty);
             if (LastSale == CoffeeSale.SoldAndDone) RecordRun(RunEndReason.Coffee);
 
             SafeExecution.TryInvoke(OnCoffeeSale, LastSale, "OnCoffeeSale");
@@ -279,7 +334,7 @@ namespace Shredsquatch.Core
         {
             if (_currentState != GameState.Playing) return false;
 
-            AtCurling = true;
+            AtGame = MiniGameKind.Curling;
             PauseGame();
             return true;
         }
@@ -297,6 +352,107 @@ namespace Shredsquatch.Core
             AddBonusScore(CurlingPay.Points(result), ScoreSource.Curling);
             CurrentRun.AddCoins(CurlingPay.Coins(result));
             SafeExecution.TryInvoke(OnCurlingFinished, result, "OnCurlingFinished");
+            KeepRun();
+        }
+
+        /// <summary>
+        /// The rider stopped for a mini game on this lake or in this lodge (its cycle and lane): pause the run for it.
+        /// While it is paused for one already, another at the same stop takes its place: from the card, or after the
+        /// score. ResumeGame takes the run up where it was. False when no run is being ridden, when this place has had
+        /// that game (GameVisit), and for the curling, which has StartCurling.
+        /// </summary>
+        public bool StartMiniGame(MiniGameKind kind, int cycle, int lane)
+        {
+            bool another = _currentState == GameState.Paused && AtGame != MiniGameKind.None && !AtCurling;
+            if (_currentState != GameState.Playing && !another) return false;
+            if (!GameVisit.MayPlay(kind, cycle, lane)) return false;
+
+            AtGame = kind;
+            _gameCycle = cycle;
+            _gameLane = lane;
+            _gamePaid = false;
+            _fishToBeat = Progress.BestFishGrams;
+            if (!another) PauseGame();
+            return true;
+        }
+
+        /// <summary>
+        /// Something counted in the mini game that is on (MiniGameNews.Scored): this place has had it from now on, and
+        /// a fish that was landed or a bullseye stays the player's even if they leave before the end. It pays nothing.
+        /// </summary>
+        public void NoteMiniGame(in MiniGameResult soFar)
+        {
+            if (AtGame == MiniGameKind.None || AtCurling || soFar.Kind != AtGame) return;
+
+            bool first = GameVisit.MayPlay(AtGame, _gameCycle, _gameLane);
+            GameVisit.Note(AtGame, _gameCycle, _gameLane);
+            bool heaviest = false;
+            if (soFar.Kind == MiniGameKind.IceFishing)
+            {
+                CurrentRun.BiggestFish = Math.Max(CurrentRun.BiggestFish, soFar.BestGrams);
+                heaviest = Progress.KeepFish(soFar.BestGrams, soFar.BestKind);
+            }
+            SafeExecution.TryInvoke(OnMiniGameNoted, soFar, "OnMiniGameNoted");
+
+            if (first) KeepRun();
+            if (heaviest) SaveRecord();
+        }
+
+        /// <summary>
+        /// The mini game that is on was played to its end: its points and coins (MiniGamePay), the run's counts, the
+        /// record and the achievements. Once for each game started; one that is left early never comes here. True when
+        /// its score is the player's best yet.
+        /// </summary>
+        public bool FinishMiniGame(in MiniGameResult result)
+        {
+            if (AtGame == MiniGameKind.None || AtCurling || result.Kind != AtGame || _gamePaid) return false;
+            _gamePaid = true;
+
+            NoteMiniGame(result);
+            bool won = result.Outcome == MiniGameOutcome.Won;
+            GameVisit.Note(AtGame, _gameCycle, _gameLane, won);
+            if (won) CurrentRun.MiniGameWins++;
+            AddBonusScore(MiniGamePay.Points(result.Outcome), MiniGamePay.SourceOf(AtGame));
+            CurrentRun.AddCoins(MiniGamePay.Coins(result.Outcome));
+            bool best = Progress.KeepMiniGame(AtGame, result.Score);
+            SafeExecution.TryInvoke(OnMiniGameFinished, result, "OnMiniGameFinished");
+            KeepRun();
+            if (best) SaveRecord();
+            return best || (AtGame == MiniGameKind.IceFishing && Progress.BestFishGrams > _fishToBeat);
+        }
+
+        // A record is the player's from this moment, however the run ends
+        private void SaveRecord()
+        {
+            try
+            {
+                SaveProgress();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"[GameManager] SaveProgress failed — a record may be lost: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// The rider came to the end of a snow gauntlet: its points and coins (YukigassenPay), the run's counts and the
+        /// achievement. The ride goes on meanwhile. river is YukigassenPay.River: each pays once, also after a run was
+        /// kept and taken up again. False, and nothing is paid, outside a ride or for a river that has.
+        /// </summary>
+        public bool FinishYukigassen(long river, YukigassenScore score)
+        {
+            if (_currentState != GameState.Playing || river < 0 || river == GauntletPaid) return false;
+            GauntletPaid = river;
+
+            YukigassenResult result = score.Result;
+            CurrentRun.GauntletGames++;
+            if (result == YukigassenResult.Won) CurrentRun.GauntletWins++;
+            CurrentRun.GauntletTaken += Math.Max(0, score.Taken);
+            AddBonusScore(YukigassenPay.Points(result), ScoreSource.SnowGauntlet);
+            CurrentRun.AddCoins(YukigassenPay.Coins(result));
+            SafeExecution.TryInvoke(OnYukigassenFinished, score, "OnYukigassenFinished");
+            KeepRun();
+            return true;
         }
 
         /// <summary>Another for every run started since the game was: tells one run from the next.</summary>
@@ -329,6 +485,8 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing && _currentState != GameState.Paused) return false;
             if (!Progress.BuySnowBike(CurrentRun)) return false;
 
+            // What the run paid towards it goes to disk with it, or a closed page would give the coins back
+            WriteRunDown();
             try
             {
                 SaveProgress();
@@ -354,7 +512,7 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing && _currentState != GameState.Paused) return;
 
             Time.timeScale = 1f;
-            AtCurling = false;
+            AtGame = MiniGameKind.None;
             RecordRun(reason);
 
             SetState(GameState.GameOver);
@@ -373,8 +531,9 @@ namespace Shredsquatch.Core
             LastEndReason = reason;
 
             // Only a run the player gave up on can be too short to count: being caught or
-            // falling into a crevasse always ends a real run
-            if (reason == RunEndReason.Quit && CurrentRun.Distance < MinRecordedDistanceKm)
+            // falling into a crevasse always ends a real run. Nor is one that has been kept: ridden on from a
+            // place a little up the hill from where it had come to, it can have fallen short again
+            if (reason == RunEndReason.Quit && CurrentRun.Distance < MinRecordedDistanceKm && _serial == 0)
             {
                 LastRunResult = new RunResult
                 {
@@ -397,8 +556,12 @@ namespace Shredsquatch.Core
                 Debug.LogError($"[GameManager] Recording the run failed — progress may be incomplete: {ex.Message}");
             }
 
+            // One that was cut off has its own time (Bank)
+            if (_currentState == GameState.Playing || _currentState == GameState.Paused) RunEndedAt = System.DateTime.Now;
+
             // Beside the progress, so that both are written out together
             KeepTape();
+            KeepTheEnd(reason);
 
             try
             {
@@ -441,11 +604,42 @@ namespace Shredsquatch.Core
             CourseOrigin.Reset();
 
             Time.timeScale = 1f;
-            AtCurling = false;
+            AtGame = MiniGameKind.None;
             SetState(GameState.MainMenu);
 
             // Not a run start: nothing here resets the stats, starts the clock or records again
             SafeExecution.TryInvoke(OnReturnedToMenu, "OnReturnedToMenu");
+        }
+
+        /// <summary>The closing film has been on since the last run ended: its credits lead to the results now.</summary>
+        public bool FilmSeen { get; private set; }
+
+        // Where it was asked for, and so where it leads back to
+        private bool _filmFromTitle;
+
+        /// <summary>
+        /// Show the closing film: from the results of a finish, or again from the title. Nothing about the
+        /// run that ended is touched; what it left on the slope is cleared as for the title. False from anywhere else.
+        /// </summary>
+        public bool StartFilm()
+        {
+            if (_currentState != GameState.GameOver && _currentState != GameState.MainMenu) return false;
+
+            _filmFromTitle = _currentState == GameState.MainMenu;
+            FilmSeen = !_filmFromTitle;
+            Time.timeScale = 1f;
+            SetState(GameState.Film);
+            SafeExecution.TryInvoke(OnReturnedToMenu, "OnReturnedToMenu");
+            return true;
+        }
+
+        /// <summary>Leave the film for the page it was asked for from: the title, or the results, which are not announced again.</summary>
+        public void EndFilm()
+        {
+            if (_currentState != GameState.Film) return;
+
+            if (_filmFromTitle) ReturnToMenu();
+            else SetState(GameState.GameOver);
         }
 
         private void SetState(GameState newState)
@@ -557,8 +751,8 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// The time of day where the rider is now. The day repeats every 12 km (DayCycle): dawn
-        /// for the first 3 km of each, midday to 6, dusk to 10 and night to 12.
+        /// The time of day where the rider is now. The day repeats every lap (DayCycle.DayKm): dawn
+        /// for the first 3 km of each, midday to 6, dusk to 10 and night to its end.
         /// </summary>
         public TimeOfDay GetTimeOfDay()
         {
@@ -581,6 +775,7 @@ namespace Shredsquatch.Core
         {
             string json = JsonUtility.ToJson(Progress);
             PlayerPrefs.SetString("PlayerProgress", json);
+            if (_runRecorded) KeptRunStore.Settle(_runId, _cutOff);     // in the same write, so a run counts once
             PlayerPrefs.Save();
         }
 
@@ -634,6 +829,12 @@ namespace Shredsquatch.Core
                 SafeExecution.TryInvoke(OnReturnedToMenu, "RecoveryReturnToMenu");
             }
 
+            // Its run was over and saved before it began: there is only the way back
+            else if (_currentState == GameState.Film)
+            {
+                ReturnToMenu();
+            }
+
             // Reset run stats
             CurrentRun.Reset();
             RunMetres = 0.0;
@@ -641,7 +842,7 @@ namespace Shredsquatch.Core
             _lastDistanceUpdate = 0f;
             _runRecorded = true;
             LastSale = CoffeeSale.None;
-            AtCurling = false;
+            AtGame = MiniGameKind.None;
 
             Debug.Log("[GameManager] Recovery complete - returned to safe state");
         }

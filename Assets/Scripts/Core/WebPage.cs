@@ -2,7 +2,7 @@ namespace Shredsquatch.Core
 {
     /// <summary>
     /// What the browser around a web build can tell the game, through
-    /// Assets/Plugins/WebGL/WebGLBridge.jslib. Outside a web build every answer is "no".
+    /// Assets/Plugins/WebGL/WebGLBridge.jslib and PadRumble.jslib. Outside a web build every answer is "no".
     /// </summary>
     public static class WebPage
     {
@@ -33,6 +33,12 @@ namespace Shredsquatch.Core
 
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void NoteState(string line);
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int PadRumblePlay(float strong, float weak, float seconds);
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void PadRumbleStop();
 #endif
 
         /// <summary>
@@ -145,6 +151,29 @@ namespace Shredsquatch.Core
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             NoteState(line);
+#endif
+        }
+
+        /// <summary>
+        /// Rumble the pad used last for so many seconds (2 at most), in place of what it was doing. low is the
+        /// heavy left motor, high the light right one, 0 to 1. Unity's web build has no motors of its own
+        /// (Gamepad.SetMotorSpeeds does nothing there). False if no pad took it: this browser has no such
+        /// thing, or there is no pad.
+        /// </summary>
+        public static bool PlayRumble(float low, float high, float seconds)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return PadRumblePlay(low, high, seconds) != 0;
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>End what PlayRumble began. Outside a web build it does nothing.</summary>
+        public static void StopRumble()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            PadRumbleStop();
 #endif
         }
 

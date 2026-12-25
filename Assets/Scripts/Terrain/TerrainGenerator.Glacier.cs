@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Shredsquatch.Art;
+using Shredsquatch.Core;
 using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Terrain
@@ -107,7 +109,7 @@ namespace Shredsquatch.Terrain
             return own;
         }
 
-        /// <summary>Crevasse walls and marker wands for this chunk (looked at, never hit).</summary>
+        /// <summary>Crevasse walls and marker wands for this chunk (looked at, never hit), and the coins over its snow bridges.</summary>
         private void AddGlacierDetail(TerrainChunk chunk, Vector2Int coord)
         {
             if (_glacierArtFailed || !GlacierLayout.Enabled(_features)) return;
@@ -118,6 +120,7 @@ namespace Shredsquatch.Terrain
 
             try
             {
+                LayBridgeCoins(chunk, coord);
                 ArtModel model = CrevasseArt.Build(_seed, _features, coord.x, coord.y, _chunkSize,
                     _chunkResolution, chunk.SampleHeight);
                 if (model.TriangleCount == 0) return;
@@ -139,6 +142,24 @@ namespace Shredsquatch.Terrain
                 // The holes are still there and still deadly; only their walls and wands are missing
                 _glacierArtFailed = true;
                 Debug.LogWarning("[TerrainGenerator] Crevasse walls and wands switched off: " + ex.Message);
+            }
+        }
+
+        private readonly List<TerrainFeatures.TrailCoin> _bridgeCoins = new List<TerrainFeatures.TrailCoin>();
+
+        // The coins that lead over the snow bridges: each chunk lays its own
+        private void LayBridgeCoins(TerrainChunk chunk, Vector2Int coord)
+        {
+            if (_coinPrefab == null) return;
+            double originX = coord.x * (double)_chunkSize, originZ = coord.y * (double)_chunkSize, half = _chunkSize * 0.5;
+            _bridgeCoins.Clear();
+            GlacierLayout.BridgeCoinsInRect(_seed, _features, originX - half, originZ - half, originX + half, originZ + half, _bridgeCoins);
+            for (int i = 0; i < _bridgeCoins.Count; i++)
+            {
+                float x = (float)(_bridgeCoins[i].X - originX), z = (float)(_bridgeCoins[i].Z - originZ);
+                var at = new Vector3(x, chunk.SampleSurfaceHeight(x, z) + Constants.Powerup.CoinLift, z);
+                chunk.SpawnObject(_coinPrefab, at, Quaternion.identity, Vector3.one);
+                ReserveCoin(chunk, at);
             }
         }
 

@@ -6,7 +6,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The base noise settling round the Alpine Lodges and the frozen lakes, on the terrain generator itself with the game
+    /// The base noise settling round the Alpine Lodges, the frozen lakes, the light shows and the resorts, on the terrain generator itself with the game
     /// scene's numbers and Unity's own noise: the lodge's floor is the plane of its grade, the way in
     /// and out always falls, and everywhere else the ground is what it was.
     /// </summary>
@@ -119,6 +119,30 @@ namespace Shredsquatch.Tests.Editor
                     double below = (Plain(x, end) - Plain(x, end + CourseMap.NoiseFade)) / CourseMap.NoiseFade;
                     Assert.GreaterOrEqual(above, 0.08, $"lake {cycle}, x {x}: down to the near bank");
                     Assert.GreaterOrEqual(below, 0.08, $"lake {cycle}, x {x}: on into the couloir");
+                }
+            }
+        }
+
+        [Test]
+        public void TheLightShowAndTheResort_FallAllTheWayDown()
+        {
+            // 0.04 a metre still starts a stopped rider, and both are rested in
+            for (int cycle = 0; cycle < 10; cycle++)
+            {
+                foreach (CourseSection section in new[] { CourseSection.LightShow, CourseSection.Resort })
+                {
+                    double from = CourseMap.SectionStart(section, cycle), end = CourseMap.SectionEnd(section, cycle);
+                    if (section == CourseSection.LightShow) from -= CourseMap.LightShowNoiseAbove;
+                    for (float x = -256f; x <= 256f; x += 32f)
+                    {
+                        double last = Plain(x, from);
+                        for (double z = from + 16; z <= end; z += 16)
+                        {
+                            double next = Plain(x, z);
+                            Assert.GreaterOrEqual((last - next) / 16, 0.04, $"{section} {cycle}, x {x}, to z {z}");
+                            last = next;
+                        }
+                    }
                 }
             }
         }

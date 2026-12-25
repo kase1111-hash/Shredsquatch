@@ -29,7 +29,9 @@ namespace Shredsquatch.Core
         SpikyMerc,      // spiky blond hair, a sleeveless dark top and a blade far too big for it
         SnowBunny,      // a pink bunny suit with long ears
         LostHiker,      // red and white stripes, a bobble hat and round glasses
-        NeonRad         // a one-piece neon suit from the golden age of snowboard games
+        NeonRad,        // a one-piece neon suit from the golden age of snowboard games
+        YuleGrump,      // a mossy, shaggy grouch in a red coat that was never his
+        Scrooge         // a top hat, which he has to hold on to, a cape and a cane
     }
 
     /// <summary>The toy soldier's plastic. Saved by number: add new ones at the end.</summary>
@@ -190,7 +192,9 @@ namespace Shredsquatch.Core
             new RiderSkinDefinition(RiderSkinType.SpikyMerc, "Spiky Merc", 0f, "Big hair, bigger blade. Throws snowballs."),
             new RiderSkinDefinition(RiderSkinType.SnowBunny, "Snow Bunny", 0f, "Pink, fluffy and fast. Throws snowballs."),
             new RiderSkinDefinition(RiderSkinType.LostHiker, "Lost Hiker", 0f, "Stripes, bobble hat, glasses. Hard to miss."),
-            new RiderSkinDefinition(RiderSkinType.NeonRad, "Neon Rad", 0f, "A one-piece straight out of 1989.")
+            new RiderSkinDefinition(RiderSkinType.NeonRad, "Neon Rad", 0f, "A one-piece straight out of 1989."),
+            new RiderSkinDefinition(RiderSkinType.YuleGrump, "Yule Grump", 0f, "Hates the holidays. Took the coat anyway."),
+            new RiderSkinDefinition(RiderSkinType.Scrooge, "Scrooge", 0f, "Cape, cane and a top hat to hold on to.")
         };
 
         /// <summary>Every toy colour, in enum order. All are free.</summary>

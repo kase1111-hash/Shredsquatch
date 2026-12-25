@@ -5,6 +5,7 @@ using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Lifts;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Rendering;
@@ -190,6 +191,8 @@ namespace Shredsquatch.Lake.Curling
             _gameManager = GameManager.Instance;
             _gameManager.OnRunStarted += StartOver;
             _gameManager.OnReturnedToMenu += StartOver;
+            _gameManager.OnRunKept += _visit.Keep;
+            _gameManager.OnRunContinued += _visit.Restore;
         }
 
         private void Unhook()
@@ -197,6 +200,8 @@ namespace Shredsquatch.Lake.Curling
             if (_gameManager == null) return;
             _gameManager.OnRunStarted -= StartOver;
             _gameManager.OnReturnedToMenu -= StartOver;
+            _gameManager.OnRunKept -= _visit.Keep;
+            _gameManager.OnRunContinued -= _visit.Restore;
             _gameManager = null;
         }
 
@@ -239,8 +244,9 @@ namespace Shredsquatch.Lake.Curling
                 Fail(e);
             }
 
-            // The run waits, but the snow goes on falling round the players
-            if (Snowfall.Instance != null) Snowfall.Instance.RunsWhilePaused = _playing;
+            // The run waits, but the snow goes on falling round the players: whatever game they stopped for, so
+            // that another game's director can say the same
+            if (Snowfall.Instance != null) Snowfall.Instance.RunsWhilePaused = _gameManager != null && _gameManager.AtGame != MiniGameKind.None;
         }
 
         // Never every frame: one warning, then the lake has no curling, and a run that waited for it goes on

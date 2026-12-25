@@ -10,7 +10,7 @@ namespace Shredsquatch.Art
     /// has the same finish across an animal's bones, and an animal uses at most MaxParts of
     /// them. Bulls carry one of a few antler sets (variants); everything else has one look.
     /// </summary>
-    public static class WildlifeArt
+    public static partial class WildlifeArt
     {
         /// <summary>Surfaces (draw calls) an animal may use.</summary>
         public const int MaxParts = 6;
@@ -73,10 +73,11 @@ namespace Shredsquatch.Art
         private static readonly Finish FoxFur = F("Fur", 0.97f, 0.955f, 0.92f, 0.4f);
         private static readonly Finish FoxDark = F(DarkPart, 0.06f, 0.05f, 0.06f, 0.8f);
 
-        /// <summary>How many looks a kind comes in (antler sets for a bull, a bare or a collared neck for a bear; one for the rest).</summary>
+        /// <summary>How many looks a kind comes in (antler sets for a bull and for a reindeer, a bare or a collared neck for a bear; one for the rest).</summary>
         public static int VariantCount(CritterKind kind)
         {
             if (kind == CritterKind.ElkBull) return AntlerSets;
+            if (kind == CritterKind.Reindeer) return ReindeerSets;
             return kind == CritterKind.Bear ? 2 : 1;
         }
 
@@ -90,7 +91,7 @@ namespace Shredsquatch.Art
         /// <summary>The surface that is the animal's coat: what a hiding fox turns snow-coloured.</summary>
         public static string CoatPart(CritterKind kind)
         {
-            return kind == CritterKind.ElkBull || kind == CritterKind.ElkCow ? ElkHide.Name : "Fur";
+            return kind == CritterKind.ElkBull || kind == CritterKind.ElkCow || kind == CritterKind.Reindeer ? ElkHide.Name : "Fur";
         }
 
         /// <summary>
@@ -118,7 +119,7 @@ namespace Shredsquatch.Art
         {
             variant = Variant(kind, variant);
             string name = "Wild/" + kind + "/" + bone;
-            if (kind == CritterKind.ElkBull && bone == CritterBone.Head) name += "/" + variant;
+            if ((kind == CritterKind.ElkBull || kind == CritterKind.Reindeer) && bone == CritterBone.Head) name += "/" + variant;
             if (kind == CritterKind.Bear && bone == CritterBone.Neck) name += "/" + variant;
 
             var b = new ModelBuilder(name);
@@ -130,6 +131,9 @@ namespace Shredsquatch.Art
                     break;
                 case CritterKind.Bear:
                     Bear(b, variant, bone);
+                    break;
+                case CritterKind.Reindeer:
+                    Reindeer(b, variant, bone);
                     break;
                 default:
                     Fox(b, bone);
@@ -150,7 +154,7 @@ namespace Shredsquatch.Art
 
         private static CritterShape Base(CritterKind kind)
         {
-            return kind == CritterKind.ElkCow ? CritterRig.Shape(CritterKind.ElkBull) : CritterRig.Shape(kind);
+            return kind == CritterKind.ElkCow || kind == CritterKind.Reindeer ? CritterRig.Shape(CritterKind.ElkBull) : CritterRig.Shape(kind);
         }
 
         #region Elk

@@ -234,6 +234,29 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator WithARider_OnlyTheTownNearThem_IsBuilt_TheNearestFirst()
+        {
+            // Two chunks: the farther one was asked for first
+            TerrainChunk far = Generate(0, 38), near = Generate(0, 36);
+            var rider = new GameObject("Rider").transform;
+            _terrain.SetPlayerReference(rider);
+
+            rider.position = new Vector3(0f, 0f, 36 * 256f - TerrainGenerator.TownNear - 1f);
+            for (int frame = 0; frame < 10; frame++) IdleFrame();
+            Assert.IsNull(Child(near, TownArt.SolidsName), "too far off");
+            Assert.IsNull(Child(far, TownArt.SolidsName));
+
+            // Begun, it is finished before the other, though that is the nearer one by then
+            rider.position = new Vector3(0f, 0f, 36 * 256f - 600f);
+            IdleFrame();
+            rider.position = new Vector3(0f, 0f, 38 * 256f);
+            DressFully(near, Expected(ItemsOf(near)));
+            Assert.IsNull(Child(far, TownArt.SolidsName));
+            DressFully(far, Expected(ItemsOf(far)));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Glacier_GetsNoTown()
         {
             TerrainChunk chunk = Generate(0, 41);

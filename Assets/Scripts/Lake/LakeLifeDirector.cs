@@ -185,6 +185,8 @@ namespace Shredsquatch.Lake
             if (_manager == null) return;
             _manager.OnRunStarted += HandleRun;
             _manager.OnReturnedToMenu += HandleRun;
+            _manager.OnRunKept += HandleRunKept;
+            _manager.OnRunContinued += HandleRunContinued;
         }
 
         private void Unsubscribe()
@@ -192,7 +194,22 @@ namespace Shredsquatch.Lake
             if (_manager == null) return;
             _manager.OnRunStarted -= HandleRun;
             _manager.OnReturnedToMenu -= HandleRun;
+            _manager.OnRunKept -= HandleRunKept;
+            _manager.OnRunContinued -= HandleRunContinued;
             _manager = null;
+        }
+
+        // Each lake's hockey pays once in a run, also in one that is cut off and ridden on
+        private void HandleRunKept(KeptRun run)
+        {
+            run.HockeyPassLake = _paidPass;
+            run.HockeyGoalLake = _paidGoal;
+        }
+
+        private void HandleRunContinued(KeptRun run)
+        {
+            _paidPass = run.HockeyPassLake;
+            _paidGoal = run.HockeyGoalLake;
         }
 
         // A run begins or is over and done with: empty ice
@@ -633,6 +650,21 @@ namespace Shredsquatch.Lake
             ThudSound(point, 0.45f);
             slot.Actor.Ask(LakeMoment.Bumped, now);
             if (paid && HUDController.Instance != null) HUDController.Instance.ShowCallout(LakeLifeText.Bumped, 0);
+        }
+
+        /// <summary>
+        /// One of them skated over something slippery: down on the seat and round, on the way they were going, as a knock
+        /// does it (a hockey player loses the puck). False for one who is not on their feet.
+        /// </summary>
+        internal bool Slip(int index)
+        {
+            if (index < 0 || index >= _count) return false;
+            ref Slot slot = ref _slots[index];
+            SkateBody body = slot.Body;
+            if (!slot.Actor.IsShown || body.IsDown || body.Stage == SkateStage.Sliding) return false;
+            if (slot.Player != null) _game.Knock(index, body.VX, body.VZ);
+            else body.Knock(body.VX, body.VZ);
+            return true;
         }
 
         // The rider's board over the ice this frame, and the puck

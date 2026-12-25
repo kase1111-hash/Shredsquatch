@@ -80,6 +80,8 @@ namespace Shredsquatch.Tests.Editor
                         if (CourseMap.CouloirWall(seed, x, z) > 0) continue;
                         // A drop's own step is an edge under its cap, not a slope: CliffStepTests checks it
                         if (CliffStep.InStep(seed, s, x, z, 0.5)) continue;
+                        // A canyon's sides are steps behind its rock: CanyonShapeTests checks it, on the snow that is drawn
+                        if (CanyonLayout.TryAt(seed, s, x, z, 1, out _)) continue;
                         // Over a crevasse there is no snow to ride
                         if (GlacierLayout.NearCrevasse(seed, s, x, z, 0.6)) continue;
 

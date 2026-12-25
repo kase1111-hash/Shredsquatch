@@ -18,12 +18,13 @@ namespace Shredsquatch.Tests.Editor
         private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
 
         [Test]
-        public void RidersRide_InSixSections_AndNeverOnTheGlacier_TheCliffs_InTownOrAtTheLodge()
+        public void RidersRide_InSevenSections_AndNeverOnTheGlacier_TheCliffs_InTownOrAtTheLodge()
         {
             foreach (CourseSection section in Enum.GetValues(typeof(CourseSection)))
             {
                 bool rides = section == CourseSection.Moguls || section == CourseSection.TreeLine || section == CourseSection.Couloir
-                    || section == CourseSection.Boulders || section == CourseSection.TrickPark || section == CourseSection.Lake;
+                    || section == CourseSection.Boulders || section == CourseSection.TrickPark || section == CourseSection.Lake
+                    || section == CourseSection.IceRiver;
                 Assert.AreEqual(rides, NpcZones.Count(section) > 0, section.ToString());
                 Assert.LessOrEqual(NpcZones.Count(section), NpcSpawnRules.MaxActive);
                 Assert.That(NpcZones.TopSpeed(section), Is.InRange(NpcSteering.MinSpeed, NpcSteering.MaxSpeed));
@@ -59,6 +60,33 @@ namespace Shredsquatch.Tests.Editor
             double moguls = CourseMap.SectionStart(CourseSection.Moguls, 0);
             Assert.AreEqual(NpcZones.Count(CourseSection.Moguls), NpcSpawnRules.DesiredOnCourse(moguls - NpcZones.Approach + 5));
             Assert.AreEqual(0, NpcSpawnRules.DesiredOnCourse(moguls - NpcZones.Approach - 50));
+        }
+
+        [Test]
+        public void NobodyRides_OverACrevasseOfAnyKind_NorAtTheFootOfTheIce()
+        {
+            // The holes at the foot of the field come nearer to the next section than the others: its riders must not wait there
+            var crevasses = new List<Crevasse>();
+            foreach (int seed in new[] { 1, 42, 2026 })
+            {
+                crevasses.Clear();
+                GlacierLayout.CrevassesInRect(seed, new TerrainFeatureSettings(), -600, GlacierLayout.StartZ, 600,
+                    GlacierLayout.StartZ + CourseMap.CycleLength + 1400, crevasses);
+                int kinds = 0, foot = 0;
+                foreach (Crevasse c in crevasses)
+                {
+                    kinds |= 1 << (int)c.Kind;
+                    if (c.Row >= GlacierLayout.FootRow) foot++;
+                    for (double z = c.MinZ; z <= c.MaxZ; z += 4)
+                    {
+                        Assert.IsFalse(NpcZones.TryGetZone(z, out _), c.Kind + " at " + z);
+                        Assert.AreEqual(0, NpcSpawnRules.DesiredCount((float)z), c.Kind + " at " + z);
+                        Assert.IsFalse(Modes.RescuePlan.MayWaitAt(z), "nor lies waiting for the toboggan: " + c.Kind + " at " + z);
+                    }
+                }
+                Assert.AreEqual(31, kinds, "every kind");
+                Assert.Greater(foot, 5);
+            }
         }
 
         [Test]
@@ -111,7 +139,7 @@ namespace Shredsquatch.Tests.Editor
             Ride(CourseSection.Lake, (seed, x, z) =>
             {
                 if (LakeLayout.ThinAt(seed, x, z)) return "thin ice";
-                foreach (LakeAreaKind kind in new[] { LakeAreaKind.Skating, LakeAreaKind.Hockey, LakeAreaKind.CurlingApron, LakeAreaKind.CurlingSheet, LakeAreaKind.Shacks })
+                foreach (LakeAreaKind kind in new[] { LakeAreaKind.Skating, LakeAreaKind.Hockey, LakeAreaKind.CurlingApron, LakeAreaKind.CurlingSheet, LakeAreaKind.Shacks, LakeAreaKind.FishingApron, LakeAreaKind.FishingSpot })
                 {
                     for (int i = 0; i < 3; i++)
                     {
@@ -177,7 +205,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(found, 5);
 
             var clear = new NpcDetour();
-            clear.Update(42, new TerrainFeatureSettings { Crags = false }, 0, 2000, 0f, 15f, 0);
+            clear.Update(42, new TerrainFeatureSettings { Crags = false, GreatRocks = false, BigRides = false, SnowTunnels = false }, 0, 2000, 0f, 15f, 0);
             Assert.IsFalse(clear.Active, "nothing to go round");
         }
 

@@ -19,7 +19,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private const float Dt = 1f / 60f;
 
-        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox };
+        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer };
 
         private static CritterPose Settle(CritterKind kind, CritterMotion motion, float seconds = 3f)
         {

@@ -90,6 +90,13 @@ namespace Shredsquatch.UI.Layout
             return Math.Round(seconds, 2, MidpointRounding.AwayFromZero).ToString("0.00", Culture) + " s";
         }
 
+        /// <summary>"4.25 kg" from grams, rounded down: no fish is heavier than it was.</summary>
+        public static string Kilos(int grams)
+        {
+            int hundredths = Math.Max(0, grams) / 10;
+            return (hundredths / 100).ToString(Culture) + "." + (hundredths % 100).ToString("00", Culture) + " kg";
+        }
+
         /// <summary>"70%" from a 0-1 value.</summary>
         public static string Percent(float value01)
         {

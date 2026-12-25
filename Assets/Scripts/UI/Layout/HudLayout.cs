@@ -36,6 +36,10 @@ namespace Shredsquatch.UI.Layout
         /// <summary>The arrows at the balance meter's ends: push this way, now.</summary>
         public const string BalancePushLeft = "balancePushLeft";
         public const string BalancePushRight = "balancePushRight";
+        /// <summary>About to come off a rail: which way to push, large, over the whole meter's top.</summary>
+        public const string BalanceTeeter = "balanceTeeter";
+        public const string BalanceLabel = "balanceLabel";
+        public const string TeeterRight = ">>  PUSH  >>", TeeterLeft = "<<  PUSH  <<";
         public const string JumpCue = "jumpCue";
         public const string JumpCueText = "jumpCueText";
         public const string GhostCueLeft = "paceCueLeft";
@@ -179,7 +183,7 @@ namespace Shredsquatch.UI.Layout
 
         private static UiScreen BuildWide()
         {
-            var s = new UiScreen("HUD");
+            var s = new UiScreen("HUD") { Plain = true };
 
             // Full-screen danger tint, underneath everything else
             s.Image(Vignette, null, UiPlace.Stretch(), "vignette", UiColors.Danger).Hide();
@@ -234,10 +238,12 @@ namespace Shredsquatch.UI.Layout
             // Below the horizon: grind balance, then the kicker's "JUMP!". Both sit on bare snow, so each
             // gets its own dark backing.
             s.Panel(Balance, null, UiPlace.BottomCenter(0f, 262f, 380f, 70f), UiColors.Panel).Hide();
-            s.Text("balanceLabel", Balance, UiPlace.TopStretch(0f, 6f, 24f), "BALANCE", 18, UiColors.Dim, UiAlign.Center, true);
+            s.Text(BalanceLabel, Balance, UiPlace.TopStretch(0f, 6f, 24f), "BALANCE", 18, UiColors.Dim, UiAlign.Center, true);
             // Each stands at the end the marker has gone to and points back at the middle
             s.Text(BalancePushRight, Balance, UiPlace.TopLeft(16f, 3f, 70f, 30f), ">>", 26, UiColors.White, UiAlign.Center, true).Hide();
             s.Text(BalancePushLeft, Balance, UiPlace.TopRight(16f, 3f, 70f, 30f), "<<", 26, UiColors.White, UiAlign.Center, true).Hide();
+            // ...until they are about to come off: then this takes the label's place, and theirs
+            s.Text(BalanceTeeter, Balance, UiPlace.TopStretch(0f, 3f, 34f), TeeterRight, 32, UiColors.White, UiAlign.Center, true).Hide();
             s.Panel("balanceTrack", Balance, UiPlace.BottomStretch(20f, 12f, 18f), UiColors.Track);
             s.Panel("balanceDangerLeft", "balanceTrack", UiPlace.Span(0f, 0f, BalanceDangerFraction, 1f), UiColors.DangerZone);
             s.Panel("balanceDangerRight", "balanceTrack", UiPlace.Span(1f - BalanceDangerFraction, 0f, 1f, 1f), UiColors.DangerZone);
@@ -386,9 +392,10 @@ namespace Shredsquatch.UI.Layout
         /// </summary>
         private static void PlaceWidePhone(UiScreen s)
         {
-            // Top left: the distance (54 units already) over its best, then the mode
+            // Top left: the distance (54 units already) over its best, then the mode, as wide as
+            // "AVALANCHE EXTREME" and the storm's name with its arrows need
             s.Move(Best, UiPlace.TopLeft(20f, 72f, 310f, 36f)).Sized(31);
-            s.Move(ModeLabel, UiPlace.TopLeft(28f, 138f, 340f, 36f)).Sized(31);
+            s.Move(ModeLabel, UiPlace.TopLeft(28f, 138f, 390f, 36f)).Sized(31);
 
             // Top right: the panel grows to the left so the coins and the caption keep one line
             s.Move("scorePanel", UiPlace.TopRight(24f, 20f, 500f, 112f));
@@ -437,8 +444,9 @@ namespace Shredsquatch.UI.Layout
             // toast and the speed panel: 882 at 5:4, more on every listed phone, so a gamepad's
             // longer lines fit too. Its words wrap rather than run off it
             s.Move(Balance, UiPlace.BottomCenter(0f, PhoneWideMetersTop - 74f, 400f, 74f));
-            s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
+            s.Move(BalanceLabel, UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
             s.Move(BalancePushRight, UiPlace.TopLeft(16f, 4f, 70f, 36f)).Sized(31);
+            s.Move(BalanceTeeter, UiPlace.TopStretch(0f, 3f, 38f)).Sized(36);
             s.Move(BalancePushLeft, UiPlace.TopRight(16f, 4f, 70f, 36f)).Sized(31);
             s.Move(JumpCue, UiPlace.BottomCenter(0f, 166f, 160f, 44f));
             s.Move(JumpCueText, UiPlace.Stretch()).Sized(31);
@@ -464,7 +472,8 @@ namespace Shredsquatch.UI.Layout
         /// The portrait HUD on a phone: canvases 900 to 1610 wide, drawn at a third of a CSS px a
         /// unit on the smallest listed phones, so every text is 30 units or more. The top row
         /// shares its 900 units between a narrower distance and score and a wider speed panel,
-        /// whose tag gets a line under the bar; the powerups climb to just under the mode, the
+        /// whose tag gets a line under the number and its unit; the mode's line and the powerups
+        /// climb to just under the panels and pass below the speed's, the
         /// toast (title and name each on two lines) goes to the right lane under VIEW and PAUSE,
         /// both hazard warnings under them, and the column over the sightline closes up a size
         /// down, with a slimmer chase panel on top, so it passes the lanes on squatter canvases.
@@ -475,13 +484,15 @@ namespace Shredsquatch.UI.Layout
             s.Move("distancePanel", UiPlace.TopLeft(24f, 20f, 300f, 112f));
             s.Move(Distance, UiPlace.TopLeft(14f, 6f, 278f, 64f));
             s.Move(Best, UiPlace.TopLeft(16f, 72f, 276f, 36f)).Sized(31);
-            s.Move(ModeLabel, UiPlace.TopLeft(24f, 136f, 316f, 36f)).Sized(31);
+            s.Move(ModeLabel, UiPlace.TopLeft(24f, 136f, 424f, 36f)).Sized(31);
 
-            // The speed panel stops above the powerups (176 down), which pass under it at 900 wide
-            s.Move("speedPanel", UiPlace.TopCenter(0f, 20f, 220f, 154f));
-            s.Move("speedUnit", UiPlace.TopStretch(8f, 64f, 36f)).Sized(31);
-            s.Move(SpeedBar, UiPlace.TopStretch(18f, 103f, 8f));
-            s.Move(GoldSkis, UiPlace.TopStretch(8f, 114f, 36f)).Sized(31);
+            // The speed panel is no taller than the distance's: the unit stands beside the number, on its
+            // baseline, so that the mode's long line (136 down) passes under it at 900 wide
+            s.Move("speedPanel", UiPlace.TopCenter(0f, 20f, 220f, 112f));
+            s.Move(Speed, UiPlace.TopLeft(8f, 1f, 116f, 63f)).Aligned(UiAlign.Right);
+            s.Move("speedUnit", UiPlace.TopRight(10f, 23f, 80f, 36f)).Sized(31).Aligned(UiAlign.Left);
+            s.Move(GoldSkis, UiPlace.TopStretch(8f, 64f, 36f)).Sized(31);
+            s.Move(SpeedBar, UiPlace.TopStretch(18f, 101f, 7f));
 
             // The caption over the score over the coins; VIEW and PAUSE hang from 148 down
             s.Move("scorePanel", UiPlace.TopRight(24f, 20f, 300f, 128f));
@@ -533,8 +544,9 @@ namespace Shredsquatch.UI.Layout
             s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
             s.Move(JumpCueText, UiPlace.Stretch()).Sized(31);
             s.Move(Balance, Column(-PhoneTallMetersDrop, 400f, 74f));
-            s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
+            s.Move(BalanceLabel, UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
             s.Move(BalancePushRight, UiPlace.TopLeft(16f, 4f, 70f, 36f)).Sized(31);
+            s.Move(BalanceTeeter, UiPlace.TopStretch(0f, 3f, 38f)).Sized(36);
             s.Move(BalancePushLeft, UiPlace.TopRight(16f, 4f, 70f, 36f)).Sized(31);
         }
 

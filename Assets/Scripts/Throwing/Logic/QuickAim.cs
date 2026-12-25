@@ -77,6 +77,9 @@ namespace Shredsquatch.Throwing
         public const float ConeNearWidth = 1.5f;
         public const float ConeMaxWidth = 8f;
 
+        /// <summary>In a snow gauntlet the cone is so many times as wide: they stand some 10 m to the side, and there is no time to turn to each.</summary>
+        public const float GauntletWide = 2.5f;
+
         /// <summary>How far along the line the cone reaches: ConeMinRange to ConeRange metres; the Sasquatch is looked for out to SasquatchConeRange.</summary>
         public const float ConeMinRange = 2f;
         public const float ConeRange = 70f;
@@ -368,17 +371,18 @@ namespace Shredsquatch.Throwing
         /// Whether point lies in the cone along a line from origin across the ground along heading
         /// (unit, flat), rising lineRise per metre: ConeMinRange to range metres along it, within
         /// the cone's width either side and its height above or below the line there. angle is
-        /// how far off the line it is across the ground (degrees), along how far along it (metres).
+        /// how far off the line it is across the ground (degrees), along how far along it (metres). wide: the cone
+        /// is so many times as wide (a snow gauntlet's, whose targets stand on both sides of the way).
         /// </summary>
         public static bool InCone(Float3 origin, Float3 heading, float lineRise, Float3 point, float range,
-            out float angle, out float along)
+            out float angle, out float along, float wide = 1f)
         {
             angle = 180f;
             float dx = point.X - origin.X, dz = point.Z - origin.Z;
             along = dx * heading.X + dz * heading.Z;
             if (!(along >= ConeMinRange) || along > range) return false;
             float lateral = MathF.Abs(dx * heading.Z - dz * heading.X);
-            float width = Math.Clamp(along * MathF.Tan(ConeDegrees / Deg), ConeNearWidth, ConeMaxWidth);
+            float width = Math.Clamp(along * MathF.Tan(ConeDegrees / Deg), ConeNearWidth, ConeMaxWidth) * wide;
             if (lateral > width) return false;
             float rise = float.IsNaN(lineRise) || float.IsInfinity(lineRise) ? 0f : lineRise;
             float off = point.Y - (origin.Y + rise * along);

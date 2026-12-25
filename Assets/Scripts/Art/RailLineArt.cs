@@ -41,6 +41,9 @@ namespace Shredsquatch.Art
         private static readonly ArtColor Steel = new ArtColor(0.46f, 0.50f, 0.56f);
         private static readonly ArtColor DarkSteel = new ArtColor(0.16f, 0.18f, 0.22f);
         private static readonly ArtColor Stone = new ArtColor(0.42f, 0.41f, 0.40f);
+        private static readonly ArtColor MineSteel = new ArtColor(0.20f, 0.20f, 0.23f);
+        private static readonly ArtColor MineWorn = new ArtColor(0.78f, 0.80f, 0.84f);
+        private static readonly ArtColor MineWood = new ArtColor(0.36f, 0.24f, 0.15f);
         private static readonly ArtColor Shingle = new ArtColor(0.30f, 0.17f, 0.13f);
 
         /// <summary>How many models a line is drawn as.</summary>
@@ -65,6 +68,7 @@ namespace Shredsquatch.Art
                 case RailLineLook.Pipe: Pipe(line); break;
                 case RailLineLook.Handrail: Handrail(line); break;
                 case RailLineLook.RoofRidge: Ridge(line); break;
+                case RailLineLook.MineRail: Mine(line); break;
                 default: Logs(line); break;
             }
             if (plan.RampKnot > 0 && part == 0) Ramp(line);
@@ -334,6 +338,22 @@ namespace Shredsquatch.Art
             }
         }
 
+        // A mine's rail: a dark steel head worn bright on top, on a heavy timber beam on short posts
+        private static void Mine(Line l)
+        {
+            l.B.Paint("RailLineMineSteel", MineSteel, 0.55f, 0.3f);
+            l.Run(0f, l.Length, (p, q, s, t) =>
+            {
+                Plank(l, p, q, -0.035f, 0.075f, 0.07f);
+                if (!l.Light) Plank(l, p, q, -0.125f, 0.15f, 0.03f);
+            });
+            l.B.Paint("RailLineMineWorn", MineWorn, new ArtColor(0.30f, 0.24f, 0.17f), 0.7f, 0.3f);
+            l.Run(0f, l.Length, (p, q, s, t) => Strip(l, s, t, -0.03f, 0.012f, 0.03f, 0.012f, Vec3.Up));
+            l.B.Paint("RailLineMineBeam", MineWood).Texture(ArtTexture.Wood);
+            l.Run(0f, l.Length, (p, q, s, t) => Plank(l, p, q, l.Light ? -0.19f : -0.24f, 0.24f, l.Light ? 0.24f : 0.2f));
+            Posts(l, l.Light ? 8f : 2.7f, 0.2f, "RailLineMineBeam", MineWood, 0.3f, ArtTexture.Wood);
+        }
+
         // Stout logs end to end, each joint laid on a boulder that bulges out either side of it
         private static void Logs(Line l)
         {
@@ -386,6 +406,9 @@ namespace Shredsquatch.Art
                 Flat(l, a1, b1, d1, c1, new Vec3(right.X, right.Length, right.Z));
                 if (i == steps - 1) Flat(l, b0, b1, d1, d0, l.WholeForwardAt(t));
             }
+
+            // A mine's two rails lie too near each other for a wand between them, and its portal is mark enough
+            if (l.Look == RailLineLook.MineRail) return;
 
             for (int side = -1; side <= 1; side += 2)
             {
@@ -491,6 +514,7 @@ namespace Shredsquatch.Art
             public readonly ModelBuilder B;
             public readonly RailLinePlan Plan;
             public readonly bool Light;
+            public readonly RailLineLook Look;
             public readonly int Variant;
             /// <summary>Metres along in plan from the ramp's foot to its top, and of the rail past Start.</summary>
             public readonly float RampEnd, Length;
@@ -508,6 +532,7 @@ namespace Shredsquatch.Art
                 _spec = spec;
                 Plan = plan;
                 Light = spec.Light;
+                Look = spec.Look;
                 Variant = spec.Variant + first;
                 _first = first;
                 B = new ModelBuilder("RailLine" + spec.Look);

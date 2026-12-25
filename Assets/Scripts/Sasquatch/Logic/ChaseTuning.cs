@@ -5,7 +5,7 @@ namespace Shredsquatch.Sasquatch
     /// <summary>
     /// The numbers of the chase that a difficulty changes, for ChaseRules, ChaseCycle, LodgeVisit and
     /// StuckWatch. Normal is ChaseRules' own numbers and nothing else. What is not here (the ramp, the
-    /// steps, the generations, where the first one comes, how far is an escape) is the same on all three.
+    /// steps, the generations, how far is an escape) is the same on all of them.
     /// Never changed once made.
     /// </summary>
     public sealed class ChaseTuning
@@ -33,6 +33,27 @@ namespace Shredsquatch.Sasquatch
             PutBackGap = 150f
         };
 
+        /// <summary>
+        /// Past Hard: it comes sooner, settles some 130 m behind a flawless tuck and shakes a snowball off
+        /// quickly. A tuck still holds it off for as long as it lasts, and one fall in the first ten kilometres
+        /// can be ridden away from; past twenty the first fall is as a rule the last.
+        /// </summary>
+        public static readonly ChaseTuning Extreme = new ChaseTuning
+        {
+            NearGap = 30f, MatchGap = 110f, FarStart = 180f, FarEnd = 800f,
+            NearBand = 0.84f,
+            FarScale = 1.18f,
+            CeilingStep = 1.0015f,
+            DownPaceMost = 36f,
+            GiveUpSeconds = float.PositiveInfinity,
+            SpawnKm = 3f,
+            FirstGap = 300f, RespawnMinGap = 220f, RespawnMaxGap = 300f,
+            RespawnMinSeconds = 15f, RespawnMaxSeconds = 30f,
+            LodgeMinGap = 160f, LodgeMaxGap = 220f,
+            PutBackGap = 110f,
+            StunSeconds = 0.6f, StunRest = 5f
+        };
+
         /// <summary>A tenth slower at everything, and in no hurry to reach a rider who is down.</summary>
         public static readonly ChaseTuning Easy = new ChaseTuning
         {
@@ -51,6 +72,7 @@ namespace Shredsquatch.Sasquatch
             {
                 case Difficulty.Easy: return Easy;
                 case Difficulty.Hard: return Hard;
+                case Difficulty.Extreme: return Extreme;
                 default: return Normal;
             }
         }
@@ -85,6 +107,9 @@ namespace Shredsquatch.Sasquatch
         /// <summary>s from a give-up to the next one.</summary>
         public float GiveUpRest { get; private set; } = ChaseRules.GiveUpRestSeconds;
 
+        /// <summary>km: the run's first one comes at the first 0.1 km mark past this. Its pace goes by ChaseRules.SpawnKm all the same.</summary>
+        public float SpawnKm { get; private set; } = ChaseRules.SpawnKm;
+
         /// <summary>m behind the rider the run's first one starts, and between which the later ones do...</summary>
         public float FirstGap { get; private set; } = ChaseRules.FirstGap;
         public float RespawnMinGap { get; private set; } = ChaseRules.RespawnMinGap;
@@ -100,5 +125,9 @@ namespace Shredsquatch.Sasquatch
 
         /// <summary>m: one that stuck fast is never put back closer to the rider than this.</summary>
         public float PutBackGap { get; private set; } = StuckWatch.MinPutBackGap;
+
+        /// <summary>s: a snowball that hits it stops it for this long, and for so long after that hits only thud.</summary>
+        public float StunSeconds { get; private set; } = Constants.Targets.StunSeconds;
+        public float StunRest { get; private set; } = Constants.Targets.StunImmunitySeconds;
     }
 }

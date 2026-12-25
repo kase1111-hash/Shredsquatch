@@ -225,6 +225,9 @@ namespace Shredsquatch.UI.Layout
         public readonly string Name;
         public readonly List<UiNode> Nodes = new List<UiNode>();
 
+        /// <summary>Its panels stay the flat boxes they are laid out as: the HUD's, which is read at a glance (RowDress).</summary>
+        public bool Plain;
+
         public UiScreen(string name)
         {
             Name = name;

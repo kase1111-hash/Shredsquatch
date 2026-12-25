@@ -80,6 +80,17 @@ namespace Shredsquatch.Audio
             audio.PlayAt(sound.Id, position, sound.Volume * Mathf.Clamp01(volume), pitch, sound.Near, sound.Far, sound.Gap);
         }
 
+        /// <summary>What a throw sounds like where it lands.</summary>
+        public static ToyCue HitOf(AmmoKind ammo)
+        {
+            switch (ammo)
+            {
+                case AmmoKind.Pellet: return ToyCue.PelletHit;
+                case AmmoKind.Banana: return ToyCue.BananaSplat;
+                default: return ToyCue.SnowballHit;
+            }
+        }
+
         /// <summary>
         /// The voice under an NPC's speech bubble: a burst of babble from where they are.
         /// voice picks which of the NPC voices (any int; it wraps), mood how it is said.

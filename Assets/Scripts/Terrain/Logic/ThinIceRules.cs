@@ -17,9 +17,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The ice ahead is named this many seconds before the board is on it, and from no nearer than NearestWarning metres.</summary>
         public const float WarnSeconds = 1.5f, NearestWarning = 14f;
 
-        private static readonly float[] HoldKmh = { 25f, 40f, 50f };
-        private static readonly float[] CrackKmh = { 35f, 52f, 62f };
-        private static readonly float[] Seconds = { 2.5f, 1.2f, 0.8f };
+        private static readonly float[] HoldKmh = { 25f, 40f, 50f, 58f };
+        private static readonly float[] CrackKmh = { 35f, 52f, 62f, 72f };
+        private static readonly float[] Seconds = { 2.5f, 1.2f, 0.8f, 0.5f };
 
         /// <summary>The slowest the ice carries for ever (km/h). towing: a hurt skier on the sled makes every difficulty as kind as Easy.</summary>
         public static float Holds(Difficulty difficulty, bool towing = false) => HoldKmh[Row(difficulty, towing)];
@@ -79,6 +79,7 @@ namespace Shredsquatch.Terrain
             {
                 case Difficulty.Easy: return 0;
                 case Difficulty.Hard: return 2;
+                case Difficulty.Extreme: return 3;
                 default: return 1;
             }
         }

@@ -89,17 +89,20 @@ namespace Shredsquatch.Tests.Editor
                 body += RiderBodyArt.Build(piece).TriangleCount;
             }
 
-            foreach (RiderLook look in new[] { RiderLook.Classic, RiderLook.SpikyMerc, RiderLook.SnowBunny, RiderLook.LostHiker, RiderLook.NeonRad })
+            foreach (RiderLook look in new[] { RiderLook.Classic, RiderLook.SpikyMerc, RiderLook.SnowBunny, RiderLook.LostHiker, RiderLook.NeonRad, RiderLook.YuleGrump, RiderLook.Scrooge })
             {
                 RiderOutfitArt outfit = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black);
                 int worn = body + gear + 2 * BootArt.BuildShaft(outfit.Girth(RiderSlot.Shin)).TriangleCount;
                 int own = 0;
                 foreach (RiderGear piece in outfit.Gear)
                 {
+                    if (piece.Show == RiderGearShow.Slung) continue;    // the same cane that is in his hand
                     if (piece.Socket == RiderSocket.Board || piece.Socket == RiderSocket.FootLeft || piece.Socket == RiderSocket.FootRight) continue;
                     if (piece.Layer == RiderLayer.Hat) own += piece.Build().TriangleCount;
                     else worn += piece.Build().TriangleCount;
                 }
+
+                if (outfit.HasCape) worn += CapeArt.Build().TriangleCount;
 
                 int hat = own;
                 if (outfit.TakesHat)
@@ -114,7 +117,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 TestContext.Out.WriteLine(look + ": " + (worn + hat));
-                Assert.LessOrEqual(worn + hat, 10200, look.ToString());
+                Assert.LessOrEqual(worn + hat, 11700, look.ToString());
             }
         }
     }

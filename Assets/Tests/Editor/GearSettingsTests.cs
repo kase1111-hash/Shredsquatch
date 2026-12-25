@@ -31,11 +31,14 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void AtFirst_NothingIsPicked()
         {
-            Assert.AreEqual(BoardTop.Alibi, GearSettings.Top);
-            Assert.AreEqual(BoardBase.Alibi, GearSettings.Base);
+            Assert.AreEqual(BoardTop.Sunrise, GearSettings.Top);
+            Assert.AreEqual(BoardBase.Racing, GearSettings.Base);
             Assert.AreEqual(HatStyle.OutfitsOwn, GearSettings.Hat);
             Assert.AreEqual(JacketStyle.Classic, GearSettings.Jacket);
             Assert.AreEqual(PantsStyle.Classic, GearSettings.Pants);
+            Assert.AreEqual(GoggleStyle.OutfitsOwn, GearSettings.Goggles);
+            Assert.AreEqual(GloveStyle.OutfitsOwn, GearSettings.Gloves);
+            Assert.AreEqual(HairStyle.OutfitsOwn, GearSettings.Hair);
             foreach (GearSlot slot in System.Enum.GetValues(typeof(GearSlot)))
             {
                 Assert.IsFalse(GearSettings.HasColor(slot), slot.ToString());
@@ -53,7 +56,12 @@ namespace Shredsquatch.Tests.Editor
             GearSettings.Hat = HatStyle.Trapper;
             GearSettings.Jacket = JacketStyle.Flannel;
             GearSettings.Pants = PantsStyle.Bibs;
+            GearSettings.Goggles = GoggleStyle.None;
+            GearSettings.Gloves = GloveStyle.PipeMitts;
+            GearSettings.Hair = HairStyle.Long;
             GearSettings.SetColor(GearSlot.PantsTrim, 0x010203);
+            GearSettings.SetColor(GearSlot.Hair, 0x00FFAA);
+            GearSettings.SetColor(GearSlot.Skin, Gear.SkinTones[5]);
             GearSettings.SetColor(GearSlot.Boots, 0x000000);
             GearSettings.SetColor(GearSlot.HatTrim, 0xFFFFFF);
             GearSettings.BaseFit = "v1;1.5";
@@ -64,7 +72,12 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(HatStyle.Trapper, GearSettings.Hat);
             Assert.AreEqual(JacketStyle.Flannel, GearSettings.Jacket);
             Assert.AreEqual(PantsStyle.Bibs, GearSettings.Pants);
+            Assert.AreEqual(GoggleStyle.None, GearSettings.Goggles);
+            Assert.AreEqual(GloveStyle.PipeMitts, GearSettings.Gloves);
+            Assert.AreEqual(HairStyle.Long, GearSettings.Hair);
             Assert.AreEqual(0x010203u, GearSettings.GetColor(GearSlot.PantsTrim));
+            Assert.AreEqual(0x00FFAAu, GearSettings.GetColor(GearSlot.Hair));
+            Assert.AreEqual(5, Gear.SkinToneIndex(GearSettings.GetColor(GearSlot.Skin)));
             Assert.IsTrue(GearSettings.HasColor(GearSlot.Boots), "black is a colour too");
             Assert.AreEqual(0x000000u, GearSettings.GetColor(GearSlot.Boots, 0x112233));
             Assert.AreEqual(0xFFFFFFu, GearSettings.GetColor(GearSlot.HatTrim));
@@ -98,6 +111,35 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(7, _changes);
             Assert.AreEqual(JacketStyle.Classic, GearSettings.Jacket);
             Assert.AreEqual(PantsStyle.Classic, GearSettings.Pants);
+
+            // Each of these alone is something to put back
+            GearSettings.Goggles = GoggleStyle.Visor;
+            GearSettings.Goggles = GoggleStyle.Visor;
+            Assert.AreEqual(8, _changes);
+            GearSettings.Reset();
+            Assert.AreEqual(9, _changes);
+            Assert.AreEqual(GoggleStyle.OutfitsOwn, GearSettings.Goggles);
+            GearSettings.Gloves = GloveStyle.Mittens;
+            GearSettings.Reset();
+            Assert.AreEqual(11, _changes);
+            Assert.AreEqual(GloveStyle.OutfitsOwn, GearSettings.Gloves);
+            GearSettings.Hair = HairStyle.Ponytail;
+            GearSettings.Reset();
+            Assert.AreEqual(13, _changes);
+            Assert.AreEqual(HairStyle.OutfitsOwn, GearSettings.Hair);
+            GearSettings.Reload();
+            Assert.AreEqual(HairStyle.OutfitsOwn, GearSettings.Hair, "and not only for now");
+        }
+
+        // Whoever picked it, or had it before there was another first design, still has it
+        [Test]
+        public void ASavedNought_IsStillItsBoard()
+        {
+            PlayerPrefs.SetInt("GearTop", 0);
+            PlayerPrefs.SetInt("GearBase", 0);
+            GearSettings.Reload();
+            Assert.AreEqual((BoardTop)0, GearSettings.Top);
+            Assert.AreEqual((BoardBase)0, GearSettings.Base);
         }
 
         [Test]
@@ -106,7 +148,7 @@ namespace Shredsquatch.Tests.Editor
             GearSettings.TopFit = "v1;2";
             GearSettings.Top = BoardTop.Picture;
             GearSettings.Reset();
-            Assert.AreEqual(BoardTop.Alibi, GearSettings.Top);
+            Assert.AreEqual(BoardTop.Sunrise, GearSettings.Top);
             Assert.AreEqual("v1;2", GearSettings.TopFit);
         }
 
@@ -117,11 +159,17 @@ namespace Shredsquatch.Tests.Editor
             PlayerPrefs.SetInt("GearHat", -4);
             PlayerPrefs.SetInt("GearJacket", 8);
             PlayerPrefs.SetInt("GearPants", -1);
+            PlayerPrefs.SetInt("GearGoggles", 70);
+            PlayerPrefs.SetInt("GearGloves", -2);
+            PlayerPrefs.SetInt("GearHair", 44);
             GearSettings.Reload();
-            Assert.AreEqual(BoardTop.Alibi, GearSettings.Top);
+            Assert.AreEqual(BoardTop.Sunrise, GearSettings.Top);
             Assert.AreEqual(HatStyle.OutfitsOwn, GearSettings.Hat);
             Assert.AreEqual(JacketStyle.Classic, GearSettings.Jacket);
             Assert.AreEqual(PantsStyle.Classic, GearSettings.Pants);
+            Assert.AreEqual(GoggleStyle.OutfitsOwn, GearSettings.Goggles);
+            Assert.AreEqual(GloveStyle.OutfitsOwn, GearSettings.Gloves);
+            Assert.AreEqual(HairStyle.OutfitsOwn, GearSettings.Hair);
         }
     }
 }

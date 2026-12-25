@@ -12,7 +12,7 @@ namespace Shredsquatch.Art
     {
         private readonly ArtModel _model;
         private readonly Dictionary<string, ArtPart> _parts = new Dictionary<string, ArtPart>();
-        private readonly Stack<float[]> _stack = new Stack<float[]>();
+        private readonly Stack<float[]> _stack = new Stack<float[]>(), _spare = new Stack<float[]>();
         private ArtPart _part;
 
         // How the pattern lies on what is drawn next: the solid being drawn, the direction asked for, or no pattern at all
@@ -22,8 +22,12 @@ namespace Shredsquatch.Art
         // Current transform, row-major 3x4: [0..2 | 3], [4..6 | 7], [8..10 | 11]
         private float[] _m = { 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f };
 
-        public ModelBuilder(string name)
+        private readonly bool _borrows;
+
+        /// <summary>borrows: for a model that is only made into a mesh and then released (ArtPart.Borrow).</summary>
+        public ModelBuilder(string name, bool borrows = false)
         {
+            _borrows = borrows;
             _model = new ArtModel { Name = name };
         }
 
@@ -52,6 +56,7 @@ namespace Shredsquatch.Art
             if (!_parts.TryGetValue(name, out _part))
             {
                 _part = new ArtPart { Name = name, Color = color, Emission = emission, Smoothness = smoothness, Metallic = metallic };
+                if (_borrows) _part.Borrow();
                 _parts[name] = _part;
                 _model.Parts.Add(_part);
             }
@@ -115,13 +120,17 @@ namespace Shredsquatch.Art
 
         public ModelBuilder Push()
         {
-            _stack.Push((float[])_m.Clone());
+            float[] kept = _spare.Count > 0 ? _spare.Pop() : new float[12];
+            Array.Copy(_m, kept, kept.Length);
+            _stack.Push(kept);
             return this;
         }
 
         public ModelBuilder Pop()
         {
-            if (_stack.Count > 0) _m = _stack.Pop();
+            if (_stack.Count == 0) return this;
+            _spare.Push(_m);
+            _m = _stack.Pop();
             return this;
         }
 

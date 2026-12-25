@@ -277,6 +277,89 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ASlip_IsTheShortestWipeout_AndGoesRoundInWholeTurns()
+        {
+            for (float kmh = WipeoutRules.SlipMinKmh; kmh <= 200f; kmh += 5f)
+            {
+                foreach (int side in new[] { -1, 1 })
+                {
+                    TumblePlan plan = WipeoutRules.PlanSlip(kmh, side);
+                    Assert.Less(plan.LockedFor, WipeoutRules.LockedSeconds(kmh), "shorter than any tumble");
+                    Assert.Less(plan.LockedFor, WipeoutRules.PlanDunk().LockedFor);
+                    Assert.AreEqual(0f, plan.Turn, "never head over heels");
+                    float turns = plan.Spin * side / 360f;
+                    Assert.AreEqual(kmh >= WipeoutRules.SecondRollKmh ? 3f : 2f, turns, 1e-4f);
+                }
+            }
+            Assert.IsFalse(WipeoutRules.Slips(WipeoutRules.SlipMinKmh), "at a crawl the board only wobbles");
+            Assert.IsTrue(WipeoutRules.Slips(WipeoutRules.SlipMinKmh + 1f));
+            Assert.IsTrue(WipeoutRules.Slips(200f));
+            Assert.IsFalse(WipeoutRules.Slips(float.NaN));
+
+            Assert.AreEqual(0f, WipeoutRules.SpinShare(0f), 1e-5f);
+            Assert.AreEqual(1f, WipeoutRules.SpinShare(1f), 1e-5f);
+            Assert.AreEqual(0f, WipeoutRules.Sat(0f), 1e-5f);
+            Assert.AreEqual(1f, WipeoutRules.Sat(0.3f), 1e-5f);
+            float before = 0f;
+            for (float u = 0f; u <= 1f; u += 0.01f)
+            {
+                Assert.GreaterOrEqual(WipeoutRules.SpinShare(u), before);
+                before = WipeoutRules.SpinShare(u);
+                Assert.That(WipeoutRules.SlipBounce(u), Is.InRange(-1e-5f, 0.2f));
+            }
+            Assert.AreEqual(0f, WipeoutRules.SlipBounce(1f), 1e-5f);
+        }
+
+        [Test]
+        public void ASlip_SlidesOnTheWayTheRiderWent_WithinItsCap()
+        {
+            WipeoutRules.SlideStart(WipeoutCause.Slip, 0f, 1f, 36f, 0f, 0f, 36f, out float vx, out float vz);
+            Assert.AreEqual(0f, vx, 1e-4f);
+            Assert.AreEqual(10f * WipeoutRules.SlipCarry, vz, 0.01f);
+            WipeoutRules.SlideStart(WipeoutCause.Slip, 0.6f, 0.8f, 200f, 0f, 0f, 200f, out vx, out vz);
+            Assert.AreEqual(WipeoutRules.SlipMaxSpeed, Math.Sqrt(vx * vx + vz * vz), 0.01);
+        }
+
+        [Test]
+        public void Hastened_EveryWipeoutIsOverInHalfTheTime_PartByPart()
+        {
+            foreach (TumblePlan plan in new[]
+            {
+                WipeoutRules.PlanTumble(40f, 0, 1), WipeoutRules.PlanTumble(120f, 1, 1), WipeoutRules.PlanDunk(), WipeoutRules.PlanSlip(60f, 1)
+            })
+            {
+                TumblePlan half = WipeoutRules.Hasten(plan, WipeoutRules.HastenedShare);
+                Assert.AreEqual(plan.Seconds / 2f, half.Seconds, 1e-5f);
+                Assert.AreEqual(plan.SettleFor / 2f, half.SettleFor, 1e-5f);
+                Assert.AreEqual(plan.GetUpFor / 2f, half.GetUpFor, 1e-5f);
+                Assert.AreEqual(plan.LockedFor / 2f, half.LockedFor, 1e-5f);
+                Assert.AreEqual(plan.Turn, half.Turn, "as many turns as ever");
+                Assert.AreEqual(plan.Spin, half.Spin);
+                Assert.AreEqual(plan.Sink, half.Sink);
+
+                Assert.AreEqual(plan.LockedFor, SecondsDown(plan), 2f * Dt, "and the clock keeps to it");
+                Assert.AreEqual(half.LockedFor, SecondsDown(half), 2f * Dt);
+            }
+            TumblePlan usual = WipeoutRules.PlanTumble(60f, 0, 1);
+            Assert.AreEqual(WipeoutRules.LockedSeconds(60f), usual.LockedFor, 1e-5f, "nothing changes by itself");
+            Assert.AreEqual(usual.LockedFor, WipeoutRules.Hasten(usual, 1f).LockedFor, 1e-5f);
+            Assert.AreEqual(usual.LockedFor, WipeoutRules.Hasten(usual, float.NaN).LockedFor, 1e-5f);
+        }
+
+        private static float SecondsDown(TumblePlan plan)
+        {
+            var timeline = new WipeoutTimeline();
+            timeline.Begin(plan);
+            float t = 0f;
+            while (timeline.Phase != WipeoutPhase.None && t < 10f)
+            {
+                timeline.Step(Dt, true);
+                t += Dt;
+            }
+            return t;
+        }
+
+        [Test]
         public void SlideStart_IsNeverUphill()
         {
             foreach (WipeoutCause cause in Enum.GetValues(typeof(WipeoutCause)))

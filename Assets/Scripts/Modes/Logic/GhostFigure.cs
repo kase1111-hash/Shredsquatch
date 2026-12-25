@@ -6,16 +6,19 @@ using Shredsquatch.Core;
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// The ghost's body: everything a rider in this outfit, hat and clothes is made of (body, gear, board,
+    /// The ghost's body: everything a rider in this outfit, hat, goggles, gloves, hair and clothes is made of (body, gear, board,
     /// bindings, boots, hat), as one list of triangles with no colours. Each vertex hangs on one bone,
-    /// which is the rider's socket of that number (RiderSocket), or the pom-pom's or the braids', which
-    /// swing by themselves. It is made from the same models the rider wears, so it changes with them.
+    /// which is the rider's socket of that number (RiderSocket), or the pom-pom's, the braids' or that of a
+    /// strand of hair, which swing by themselves. It is made from the same models the rider wears, so it changes with them.
     /// Engine-free.
     /// </summary>
     public sealed class GhostFigure
     {
-        /// <summary>The bones past the sockets: on the head, at HatArt's anchors.</summary>
-        public const int PomBone = RiderGearArt.SocketCount, TiesBone = PomBone + 1, BoneCount = TiesBone + 1;
+        /// <summary>
+        /// The bones past the sockets: on the head, at HatArt's anchors, and from HairBone on one for each
+        /// strand a head of hair may have, in the order of HairArt.Strands.
+        /// </summary>
+        public const int PomBone = RiderGearArt.SocketCount, TiesBone = PomBone + 1, HairBone = TiesBone + 1, BoneCount = HairBone + HairArt.MostStrands;
 
         public readonly List<Vec3> Positions = new List<Vec3>();
         public readonly List<Vec3> Normals = new List<Vec3>();
@@ -27,6 +30,15 @@ namespace Shredsquatch.Modes
 
         /// <summary>Whether there is a pom-pom, and whether there are braids.</summary>
         public bool HasPom, HasTies;
+
+        /// <summary>The strands of its hair, each on a bone of its own; empty for hair with nothing loose.</summary>
+        public IReadOnlyList<HairStrand> Strands = Array.Empty<HairStrand>();
+
+        /// <summary>What it is a figure of, for the hair to lie over what is on his back.</summary>
+        public RiderOutfitArt Outfit { get; private set; }
+
+        /// <summary>Whether the hat has to be held on at speed (RiderOutfitArt.HoldsHat).</summary>
+        public bool HoldsHat;
 
         // Vertices that are the same in every way are one: most of a smooth part's are
         private readonly Dictionary<Corner, int> _corners = new Dictionary<Corner, int>();
@@ -43,29 +55,38 @@ namespace Shredsquatch.Modes
             return RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black, chosen).Clothes;
         }
 
-        public static GhostFigure Build(RiderLook look, HatStyle chosen) => Build(look, chosen, default);
+        /// <summary>The goggles, gloves and hair a look really wears when these are chosen: the default for a costume.</summary>
+        public static RiderExtras ExtrasOf(RiderLook look, RiderExtras chosen)
+        {
+            return RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black).ExtrasWorn(chosen);
+        }
 
-        public static GhostFigure Build(RiderLook look, HatStyle chosen, RiderClothes clothes)
+        public static GhostFigure Build(RiderLook look, HatStyle chosen, RiderClothes clothes = default, RiderExtras chosenExtras = default)
         {
             RiderOutfitArt outfit = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black, clothes);
             HatStyle hat = outfit.HatWorn(chosen);
-            var figure = new GhostFigure();
+            RiderExtras extras = outfit.ExtrasWorn(chosenExtras);
+            var figure = new GhostFigure { HoldsHat = outfit.HoldsHat };
 
             // The toy soldier is moulded in one with his own boots and base; everyone else wears what is modelled
             bool moulded = look == RiderLook.ToySoldier;
-            figure.AddBody(outfit);
+            figure.AddBody(outfit, extras.Gloves != GloveStyle.OutfitsOwn);
             for (int i = 0; i < outfit.Gear.Count; i++)
             {
                 RiderGear gear = outfit.Gear[i];
-                if (gear.Show == RiderGearShow.Drawn || gear.Show == RiderGearShow.Snowball) continue;
+                if (gear.Show == RiderGearShow.Drawn || gear.Show == RiderGearShow.Snowball || gear.Show == RiderGearShow.Slung) continue;
                 if (gear.Layer == RiderLayer.Hat && hat != HatStyle.OutfitsOwn) continue;
+                if (extras.Replaces(gear.Layer)) continue;
                 if (gear.Socket == RiderSocket.Board && !moulded) continue;
                 if ((gear.Socket == RiderSocket.FootLeft || gear.Socket == RiderSocket.FootRight) && !moulded) continue;
 
                 ArtModel model = gear.Build();
-                bool cuff = !moulded && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight);
+                bool cuff = !moulded && !gear.Fitted && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight);
                 figure.Add(cuff ? BootArt.OverTheBoot(model) : model, (int)gear.Socket);
             }
+
+            // Seen through as he is, a cape that streams out behind and never moves will do
+            if (outfit.HasCape) figure.Add(CapeArt.Still(), (int)RiderSocket.Torso);
 
             if (!moulded)
             {
@@ -86,18 +107,36 @@ namespace Shredsquatch.Modes
                 figure.PomAnchor = HatArt.PomAnchor(hat);
                 figure.TiesAnchor = HatArt.TiesAnchor(hat);
             }
+            figure.Outfit = outfit;
+            figure.AddExtras(extras, hat);
 
             figure._corners.Clear();
             return figure;
         }
 
-        private void AddBody(RiderOutfitArt outfit)
+        private void AddExtras(RiderExtras extras, HatStyle hat)
+        {
+            Add(GoggleArt.Build(extras.Goggles), (int)RiderSocket.Head);
+            if (extras.Gloves != GloveStyle.OutfitsOwn)
+            {
+                Add(GloveArt.Build(extras.Gloves, true), (int)RiderSocket.HandLeft);
+                Add(GloveArt.Build(extras.Gloves, false), (int)RiderSocket.HandRight);
+            }
+            if (extras.Hair == HairStyle.OutfitsOwn) return;
+
+            Add(HairArt.Build(extras.Hair), (int)RiderSocket.Head);
+            Strands = HairArt.Strands(extras.Hair, hat);
+            for (int i = 0; i < Strands.Count; i++) Add(Strands[i].Model, HairBone + i);
+        }
+
+        private void AddBody(RiderOutfitArt outfit, bool gloved)
         {
             for (int i = 0; i < RiderGearArt.SocketCount; i++)
             {
                 var socket = (RiderSocket)i;
                 if (!TryPieceOf(socket, out RiderBodyPiece piece)) continue;
                 if (piece == RiderBodyPiece.Foot) continue;       // in boots, his own or the toy's
+                if (piece == RiderBodyPiece.Hand && gloved) continue;   // the gloves have the hands in them
 
                 // Thicker clothes, as RiderBody.SetGirth has them: limbs across, mittens all over
                 RiderSlot slot = RiderBodyArt.SlotOf(socket);

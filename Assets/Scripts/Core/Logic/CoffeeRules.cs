@@ -26,14 +26,23 @@ namespace Shredsquatch.Core
         /// <summary>The run must have gone further than this (km).</summary>
         public const float FinishKm = 100f;
 
-        /// <summary>The run's trick score, the score on the HUD, must be at least this.</summary>
+        /// <summary>The run's trick score, the score on the HUD, must be at least this on Easy and Normal...</summary>
         public const int FinishScore = 100000;
 
-        /// <summary>What a rider with these coins, this distance (km) and this trick score gets.</summary>
-        public static CoffeeSale Judge(int coinsHeld, float distanceKm, int trickScore)
+        /// <summary>...and at least this on Hard and past it.</summary>
+        public const int HardFinishScore = 1000000;
+
+        /// <summary>The trick score a run of a difficulty has to come with.</summary>
+        public static int FinishScoreOn(Difficulty difficulty)
+        {
+            return Difficulties.IsHardOrMore(difficulty) ? HardFinishScore : FinishScore;
+        }
+
+        /// <summary>What a rider with these coins, this distance (km) and this trick score gets on a difficulty.</summary>
+        public static CoffeeSale Judge(int coinsHeld, float distanceKm, int trickScore, Difficulty difficulty)
         {
             if (coinsHeld < Price) return CoffeeSale.TooPoor;
-            return distanceKm > FinishKm && trickScore >= FinishScore ? CoffeeSale.SoldAndDone : CoffeeSale.Sold;
+            return distanceKm > FinishKm && trickScore >= FinishScoreOn(difficulty) ? CoffeeSale.SoldAndDone : CoffeeSale.Sold;
         }
     }
 }

@@ -9,11 +9,11 @@ namespace Shredsquatch.Sasquatch
     /// rider, when the rider has escaped it, when it gives up, and when and where the next one comes.
     /// Distances are the course gap (the rider's z minus its z, in metres, positive while it is
     /// behind); speeds are metres per second over the ground; times are seconds. The numbers here are
-    /// Normal's: a ChaseTuning has what Easy and Hard change, and without one a rule is Normal's.
+    /// Normal's: a ChaseTuning has what the other difficulties change, and without one a rule is Normal's.
     /// </summary>
     public static class ChaseRules
     {
-        /// <summary>km: the first Sasquatch comes at the first 0.1 km mark past this.</summary>
+        /// <summary>km: the first Sasquatch comes at the first 0.1 km mark past this (sooner on Extreme: ChaseTuning.SpawnKm).</summary>
         public const float SpawnKm = 5f;
 
         /// <summary>m/s: its own pace at SpawnKm (92 km/h), before the band and the grade.</summary>

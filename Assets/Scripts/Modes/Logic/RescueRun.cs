@@ -46,6 +46,7 @@ namespace Shredsquatch.Modes
         private double _wantedZ;
         private double _towedFrom;
         private double _riderX, _riderZ;
+        private int _keptPoints;    // of the tow a kept run gave up
 
         public RescueState State { get; private set; }
 
@@ -88,7 +89,7 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>A thousand for every skier brought in, and up to a thousand for how far the last one got.</summary>
-        public int Score => Delivered * PointsPerSkier + (int)(TowShare * PointsPerSkier);
+        public int Score => Delivered * PointsPerSkier + Math.Max(_keptPoints, (int)(TowShare * PointsPerSkier));
 
         public RescueRun()
         {
@@ -101,7 +102,24 @@ namespace Shredsquatch.Modes
             Delivered = 0;
             SameSkier = false;
             _riderX = _riderZ = 0.0;
+            _keptPoints = 0;
             Take(RescuePlan.Leg(0));
+        }
+
+        /// <summary>
+        /// A kept run is ridden on from course x and z, with the skiers it brought in and the score it had. One who
+        /// was on the sled is off it, and waits further on if enough of the tow is left; the points for how far they
+        /// had come stand until a tow is worth more, so nobody is paid for twice.
+        /// </summary>
+        public void Restore(int delivered, int leg, int score, double x, double z)
+        {
+            Reset();
+            Delivered = Math.Max(0, delivered);
+            _keptPoints = Math.Max(0, Math.Min(PointsPerSkier, score - Delivered * PointsPerSkier));
+            _riderX = x;
+            _riderZ = z;
+            Take(RescuePlan.Leg(leg));
+            CatchUp();
         }
 
         private void Take(in RescueLeg leg)
@@ -137,6 +155,7 @@ namespace Shredsquatch.Modes
                     if (z1 >= Leg.DropZ)
                     {
                         Delivered++;
+                        _keptPoints = 0;
                         Take(RescuePlan.Leg(Leg.Index + 1));
                         CatchUp();
                         return RescueMoment.Delivered;

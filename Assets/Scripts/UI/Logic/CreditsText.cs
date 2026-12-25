@@ -6,10 +6,13 @@ using Shredsquatch.UI.Layout;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The credits of a finished game: everything the run was paid for, how often and how much, then
-    /// what else it counted, then who made the game and a thank-you from both. Four columns of the
-    /// same number of lines, laid over one another so that they read as one page: Centre (headings,
-    /// names, the note), Labels at the left, Counts in the middle and Values at the right.
+    /// The credits of a finished game: what became of everybody on the slope (CreditsCast), then
+    /// everything the run was paid for, how often and how much, then what else it counted, then who
+    /// made the game and a thank-you: from both of them, or, on Hard and past it, a note from the ones who ran
+    /// behind the rider all that way (NoteFor). Four columns of the same number of lines, laid over
+    /// one another so that they read as one page: Centre (headings, names, the note), Labels at the
+    /// left, Counts in the middle and Values at the right. The cast's cards are no text: the columns
+    /// leave their lines empty (CastLine).
     /// Engine-free.
     /// </summary>
     public sealed class CreditsText
@@ -29,6 +32,48 @@ namespace Shredsquatch.UI
             "Kase and Claude"
         };
 
+        /// <summary>The note in its place on Hard. The hunters' own words; nothing in it says that anything is open now.</summary>
+        public static readonly string[] HardNote =
+        {
+            "Dear small rider,",
+            "",
+            "We are sorry about the roaring.",
+            "It is how we say hello.",
+            "We waved the whole way down,",
+            "but you never once looked back.",
+            "Then you stopped for coffee,",
+            "and it smelled wonderful.",
+            "Bring a spare board next time.",
+            "One of us has always wanted a go.",
+            "",
+            "With muddy hugs,",
+            "the Sasquatch and all the yetis"
+        };
+
+        /// <summary>...and past Hard: short, as what they really have to show comes after it (SasquatchFilmGate).</summary>
+        public static readonly string[] ExtremeNote =
+        {
+            "Dear fast rider,",
+            "",
+            "We ran as hard as we could.",
+            "You were quicker. We checked twice.",
+            "So sit down and warm your toes.",
+            "It is our turn now.",
+            "",
+            "the Sasquatch and all the yetis"
+        };
+
+        /// <summary>The note a run of a difficulty ends its credits with.</summary>
+        public static string[] NoteFor(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Hard: return HardNote;
+                case Difficulty.Extreme: return ExtremeNote;
+                default: return ThankYou;
+            }
+        }
+
         private static readonly ScoreSource[] Sources = (ScoreSource[])Enum.GetValues(typeof(ScoreSource));
 
         private readonly StringBuilder _centre = new StringBuilder(1024);
@@ -47,9 +92,17 @@ namespace Shredsquatch.UI
         /// <summary>The lines at the end that stay on the screen: the names and the note.</summary>
         public int LastBlock { get; private set; }
 
-        public CreditsText(RunStats run)
+        /// <summary>The line the first of the cast's cards begins at; the next is CreditsCast.BlockLines on.</summary>
+        public int CastLine { get; }
+
+        public CreditsText(RunStats run, Difficulty difficulty = Difficulty.Normal)
         {
             Heading("SHREDSQUATCH");
+            Gap();
+            Heading(CreditsCast.Heading);
+            Gap();
+            CastLine = Lines;
+            for (int i = 0; i < CreditsCast.Count * CreditsCast.BlockLines; i++) Gap();
             Gap();
             if (run != null)
             {
@@ -83,6 +136,10 @@ namespace Shredsquatch.UI
                 Tally("Slaloms finished", run.Slaloms);
                 Tally("Slaloms ridden clean", run.CleanSlaloms);
                 Tally("Curling games won", run.CurlingWins);
+                Tally("Snow gauntlets won", run.GauntletWins);
+                Tally("Gauntlet snowballs taken", run.GauntletTaken);
+                Tally("Mini games won", run.MiniGameWins);
+                if (run.BiggestFish > 0) Row("Biggest fish", UiText.Kilos(run.BiggestFish));
                 Tally("Flocks put up", run.Flocks);
                 Tally("Elk herds scattered", run.Herds);
                 Tally("Foxes found", run.Foxes);
@@ -110,7 +167,8 @@ namespace Shredsquatch.UI
             for (int i = 0; i < Names.Length; i++) Heading(Names[i]);
             Gap();
             Gap();
-            for (int i = 0; i < ThankYou.Length; i++) Heading(ThankYou[i]);
+            string[] note = NoteFor(difficulty);
+            for (int i = 0; i < note.Length; i++) Heading(note[i]);
             LastBlock = Lines - before;
         }
 
@@ -132,7 +190,7 @@ namespace Shredsquatch.UI
                 case ScoreSource.CarHop: return "Cars jumped";
                 case ScoreSource.PlowHop: return "Snow plows jumped";
                 case ScoreSource.TrafficCloseCall: return "Close calls with cars";
-                case ScoreSource.RockCloseCall: return "Close calls with rocks";
+                case ScoreSource.RockCloseCall: return "Rock and ice close calls";
                 case ScoreSource.BoulderHop: return "Boulders hopped";
                 case ScoreSource.Sweat: return "Sweats worked up";
                 case ScoreSource.Rescue: return "Skiers rescued";
@@ -148,6 +206,14 @@ namespace Shredsquatch.UI
                 case ScoreSource.HockeyPass: return "Hockey games crossed";
                 case ScoreSource.HockeyGoal: return "Hockey goals";
                 case ScoreSource.Curling: return "Curling games";
+                case ScoreSource.SnowGauntlet: return "Snow gauntlets";
+                case ScoreSource.GauntletHit: return "Gauntlet hits";
+                case ScoreSource.IceFishing: return "Fishing trips";
+                case ScoreSource.Darts: return "Darts games";
+                case ScoreSource.Toasting: return "Marshmallow roasts";
+                case ScoreSource.Shuffleboard: return "Shuffleboard games";
+                case ScoreSource.SecondRail: return "Second rails caught";
+                case ScoreSource.SleighPass: return "Sleighs passed";
                 default: return source.ToString();
             }
         }

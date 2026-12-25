@@ -32,6 +32,8 @@ namespace Shredsquatch.Npc
 
         // Touched
         public const float TouchRadius = 0.85f, TouchRise = 1.75f, TouchFromSpeed = 1.5f, TeleportStep = 50f;
+        /// <summary>One who slips on something underfoot goes over this much further on (m): nothing pushed them but their own walk.</summary>
+        public const float SlipCarry = 0.8f;
         /// <summary>The somersault carries them this far on (m), then they sit in the snow and get up.</summary>
         public const float TumbleCarry = 1.5f, DownSeconds = 2.5f, RoadDownSeconds = 0.7f, RiseSeconds = 0.6f;
 

@@ -1,5 +1,6 @@
 using System;
 using NUnit.Framework;
+using Shredsquatch.Npc;
 using Shredsquatch.Tracks;
 
 namespace Shredsquatch.Tests.Editor
@@ -164,6 +165,42 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.Greater(TrackProfile.NpcSkis(0.8f, 15f).Strength, TrackProfile.NpcSkis(0.05f, 15f).Strength,
                 "deeper the harder they turn");
+        }
+
+        [Test]
+        public void Runners_AreTwoGrooves_AsFarApartAsTheLookIsWide()
+        {
+            foreach (float width in new[] { 0.45f, 1.2f })
+            {
+                var look = new TrackLook(TrackKind.Runners, width, 0.8f, 0f, 15f);
+                foreach (bool groomed in new[] { true, false }) Assert.AreEqual(width, TrackProfile.OnSurface(look, groomed).Width, 1e-5f, "whatever the snow");
+                Assert.Less(TrackProfile.OnSurface(look, true).Strength, TrackProfile.OnSurface(look, false).Strength);
+
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    TrackProfile.Runner(look, look.Strength, side, _offsets, _rows, _tilts);
+                    float middle = side * (width * 0.5f - TrackProfile.RunnerGroove);
+                    Assert.AreEqual(middle, _offsets[2], 1e-5f, "under its runner");
+                    Assert.AreEqual(2f * TrackProfile.RunnerGroove, _offsets[4] - _offsets[0], 1e-5f, "no wider than a runner, so the snow between them is left alone");
+                    Assert.AreEqual(width * 0.5f, side < 0 ? -_offsets[0] : _offsets[4], 1e-5f, "over all as wide as the look");
+                    Assert.AreEqual(look.Strength, Amount(_rows[2], TrackKind.Runners), 1e-4f);
+                    Assert.AreEqual(0f, Amount(_rows[0], TrackKind.Runners), 1e-4f);
+                }
+            }
+        }
+
+        [Test]
+        public void Sledders_LeaveRunners_OrASmoothTrough()
+        {
+            TrackLook sled = TrackProfile.NpcSledder(NpcStyle.Sled, 0.72f, 0.1f, 15f), tube = TrackProfile.NpcSledder(NpcStyle.Tube, 1f, 0.1f, 15f),
+                toboggan = TrackProfile.NpcSledder(NpcStyle.Toboggan, 1f, 0.1f, 15f);
+            Assert.AreEqual(TrackKind.Runners, sled.Kind);
+            Assert.AreEqual(2f * NpcRig.SledRunnerX * 0.72f, sled.Width - 2f * TrackProfile.RunnerGroove, 1e-4f, "a child's sled, as far apart as it is drawn");
+            Assert.AreEqual(TrackKind.Slide, tube.Kind);
+            Assert.AreEqual(TrackKind.Slide, toboggan.Kind);
+            Assert.AreEqual(2f * NpcRig.TobogganHalfWidth, toboggan.Width, 1e-4f);
+            Assert.Greater(tube.Width, toboggan.Width);
+            foreach (TrackLook look in new[] { sled, tube, toboggan }) Assert.AreEqual(TrackProfile.NpcLife, look.Life);
         }
 
         [Test]

@@ -22,7 +22,7 @@ namespace Shredsquatch.Tests.Editor
         private static readonly CourseSection[] Shaped =
         {
             CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir, CourseSection.Cliffs, CourseSection.TrickPark,
-            CourseSection.Lodge, CourseSection.Moguls
+            CourseSection.Lodge, CourseSection.Moguls, CourseSection.LightShow, CourseSection.Resort
         };
 
         // ---- Lanes and the valley ------------------------------------------------------------
@@ -44,10 +44,10 @@ namespace Shredsquatch.Tests.Editor
             {
                 double park = CourseMap.SectionStart(CourseSection.TrickPark, cycle);
                 double lodge = CourseMap.SectionStart(CourseSection.Lodge, cycle);
-                double moguls = CourseMap.SectionStart(CourseSection.Moguls, cycle);
+                double end = CourseMap.SectionEnd(CourseSection.Lodge, cycle);
                 foreach (double lane in new[] { 0.0, 512, -1536 })
                 {
-                    for (double z = park - 50; z < moguls + 50; z += 10)
+                    for (double z = park - 50; z < end + 50; z += 10)
                     {
                         for (double dx = -100; dx <= 100; dx += 25) Assert.AreEqual(0.0, CourseMap.LodgeValley(lane + dx, z), $"the floor is level at dx {dx}, z {z}");
                         Assert.AreEqual(CourseMap.LodgeValley(lane - 180, z), CourseMap.LodgeValley(lane + 180, z), 1e-9, "both sides alike");
@@ -57,9 +57,9 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(5.0, CourseMap.LodgeValley(lane + 256, park + 150), 1e-9, "half deep half way in");
                     Assert.AreEqual(10.0, CourseMap.LodgeValley(lane + 256, park + 300), 1e-9);
                     Assert.AreEqual(10.0, CourseMap.LodgeValley(lane + 256, lodge), 1e-9, "all of it where the park meets the lodge");
-                    Assert.AreEqual(10.0, CourseMap.LodgeValley(lane + 256, moguls - 100), 1e-9);
-                    Assert.AreEqual(5.0, CourseMap.LodgeValley(lane + 256, moguls - 50), 1e-9);
-                    Assert.AreEqual(0.0, CourseMap.LodgeValley(lane + 256, moguls), 1e-9, "gone where the moguls start");
+                    Assert.AreEqual(10.0, CourseMap.LodgeValley(lane + 256, end - 100), 1e-9);
+                    Assert.AreEqual(5.0, CourseMap.LodgeValley(lane + 256, end - 50), 1e-9);
+                    Assert.AreEqual(0.0, CourseMap.LodgeValley(lane + 256, end), 1e-9, "gone where the lodge ends");
                     Assert.AreEqual(5.0, CourseMap.LodgeValley(lane + 178, lodge + 200), 1e-9, "half way up its side");
 
                     double last = 0;
@@ -73,7 +73,7 @@ namespace Shredsquatch.Tests.Editor
                 for (double x = -300; x < 300; x += 20)
                 {
                     Assert.AreEqual(0.0, CourseMap.LodgeValley(x, park - 1));
-                    Assert.AreEqual(0.0, CourseMap.LodgeValley(x, moguls + 1));
+                    Assert.AreEqual(0.0, CourseMap.LodgeValley(x, end + 1));
                 }
             }
             Assert.AreEqual(0.0, CourseMap.LodgeValley(256, 5000), "nor on the mountain");
@@ -126,9 +126,9 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void ParkLodgeAndCliffs_ComeBackToThePlainSlopeAtBothEnds()
+        public void EverySectionsShapes_ComeBackToThePlainSlopeAtBothEnds()
         {
-            // ParkBowlHeight, LodgeFloorHeight, CliffTerraceHeight, LakePointHeight and BoulderHeight are exactly 0 at each end of their section
+            // ParkBowlHeight, LodgeFloorHeight, CliffTerraceHeight, LakePointHeight, BoulderHeight, LightShowHeight and ResortHeight are exactly 0 at each end of their section
             foreach (int seed in Seeds)
             {
                 for (int cycle = 0; cycle < 3; cycle++)
@@ -146,6 +146,10 @@ namespace Shredsquatch.Tests.Editor
                         Assert.AreEqual(0.0, CourseMap.ParkBowlHeight(seed, cycle, x, CourseMap.TrickParkLength), 1e-9, at);
                         Assert.AreEqual(0.0, CourseMap.LodgeFloorHeight(seed, cycle, x, 0), 1e-9, at);
                         Assert.AreEqual(0.0, CourseMap.LodgeFloorHeight(seed, cycle, x, CourseMap.LodgeLength), 1e-9, at);
+                        Assert.AreEqual(0.0, CourseMap.LightShowHeight(seed, cycle, x, 0), 1e-9, at);
+                        Assert.AreEqual(0.0, CourseMap.LightShowHeight(seed, cycle, x, CourseMap.LightShowLength), 1e-9, at);
+                        Assert.AreEqual(0.0, CourseMap.ResortHeight(seed, cycle, x, 0), 1e-9, at);
+                        Assert.AreEqual(0.0, CourseMap.ResortHeight(seed, cycle, x, CourseMap.ResortLength), 1e-9, at);
                     }
                 }
             }
@@ -154,9 +158,9 @@ namespace Shredsquatch.Tests.Editor
         // ---- The base noise round the lodge -------------------------------------------------
 
         [Test]
-        public void NoiseRoom_IsNoneOverTheLakeAndTheLodge_AndAllElsewhere()
+        public void NoiseRoom_IsNoneOverTheShowTheRiverTheLakeAndTheLodgeToTheResort_AndAllElsewhere()
         {
-            for (double z = -500; z < 45000; z += 1)
+            for (double z = -500; z < CourseMap.CycleStart(3); z += 1)
             {
                 double room = CourseMap.NoiseRoom(37, z);
                 Assert.AreEqual(room, CourseMap.NoiseRoom(-900, z), "the same right across");
@@ -164,12 +168,15 @@ namespace Shredsquatch.Tests.Editor
                 for (int cycle = 0; cycle < 4; cycle++)
                 {
                     // The trick park is built on settled ground too: the noise eases out from a little above it over its
-                    // first metres. And the frozen lake is a plane from end to end
+                    // first metres, and it stays settled through the lodge and the resort. The light show eases into its own,
+                    // and the ice river and the frozen lake below it are planes from end to end
                     foreach (var (from, to, over) in new[]
                     {
-                        (CourseMap.SectionStart(CourseSection.TrickPark, cycle) + CourseMap.ParkNoiseFade, CourseMap.SectionEnd(CourseSection.Lodge, cycle),
+                        (CourseMap.SectionStart(CourseSection.TrickPark, cycle) + CourseMap.ParkNoiseFade, CourseMap.SectionEnd(CourseSection.Resort, cycle),
                             CourseMap.ParkNoiseFade + CourseMap.ParkNoiseAbove),
-                        (CourseMap.SectionStart(CourseSection.Lake, cycle), CourseMap.SectionEnd(CourseSection.Lake, cycle), CourseMap.LakeNoiseFade)
+                        (CourseMap.SectionStart(CourseSection.LightShow, cycle) + CourseMap.LightShowNoiseFade, CourseMap.SectionEnd(CourseSection.LightShow, cycle),
+                            CourseMap.LightShowNoiseFade + CourseMap.LightShowNoiseAbove),
+                        (CourseMap.SectionStart(CourseSection.IceRiver, cycle), CourseMap.SectionEnd(CourseSection.Lake, cycle), CourseMap.LakeNoiseFade)
                     })
                     {
                         settled |= z >= from && z <= to;
@@ -181,11 +188,14 @@ namespace Shredsquatch.Tests.Editor
                 else Assert.That(room, Is.InRange(0.0, 1.0), $"z {z}");
                 Assert.Less(Math.Abs(CourseMap.NoiseRoom(0, z + 1) - room), 0.0101, $"no step at {z}");
             }
-            double end = CourseMap.SectionEnd(CourseSection.Lodge, 0), start = CourseMap.SectionStart(CourseSection.TrickPark, 0);
+            double end = CourseMap.SectionEnd(CourseSection.Resort, 0), start = CourseMap.SectionStart(CourseSection.TrickPark, 0);
             Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, start + 0.5 * (CourseMap.ParkNoiseFade - CourseMap.ParkNoiseAbove)), 1e-12);
             Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, end + 75), 1e-12);
-            Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, CourseMap.SectionStart(CourseSection.Lake, 0) - 0.5 * CourseMap.LakeNoiseFade), 1e-12);
+            Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, CourseMap.SectionStart(CourseSection.IceRiver, 0) - 0.5 * CourseMap.LakeNoiseFade), 1e-12);
             Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, CourseMap.SectionEnd(CourseSection.Lake, 0) + 75), 1e-12);
+            Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, CourseMap.SectionStart(CourseSection.LightShow, 0)
+                + 0.5 * (CourseMap.LightShowNoiseFade - CourseMap.LightShowNoiseAbove)), 1e-12);
+            Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, CourseMap.SectionEnd(CourseSection.LightShow, 0) + 75), 1e-12);
         }
 
         [Test]
@@ -199,8 +209,10 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (double z = -300; z < CourseMap.SectionStart(CourseSection.TrickPark, 0) - CourseMap.ParkNoiseAbove; z += 97.7)
                 {
-                    if (z > CourseMap.SectionStart(CourseSection.Lake, 0) - CourseMap.LakeNoiseFade
+                    if (z > CourseMap.SectionStart(CourseSection.IceRiver, 0) - CourseMap.LakeNoiseFade
                         && z < CourseMap.SectionEnd(CourseSection.Lake, 0) + CourseMap.NoiseFade) continue;
+                    if (z > CourseMap.SectionStart(CourseSection.LightShow, 0) - CourseMap.LightShowNoiseAbove
+                        && z < CourseMap.SectionEnd(CourseSection.LightShow, 0) + CourseMap.NoiseFade) continue;
                     if (BitConverter.SingleToInt32Bits(shaped) != BitConverter.SingleToInt32Bits(CourseMap.SettleNoise(s, shaped, 12, z)))
                     {
                         Assert.Fail($"the noise changed at z {z}");
@@ -220,7 +232,7 @@ namespace Shredsquatch.Tests.Editor
         {
             // The scene's noise (NoiseGenerator: seed 42, scale 200, 4 octaves, half amplitude and
             // twice the frequency each) at 50 m: over the trick park's first metres, where it settles, and
-            // over the 150 m above and below each of the first ten lodges, no line across the lane
+            // over the 150 m above and below each of the first ten lodges (the resort's plane below), no line across the lane
             // falls by less than 0.04 a metre
             const int seed = 42;
             var s = new TerrainFeatureSettings();
@@ -237,7 +249,7 @@ namespace Shredsquatch.Tests.Editor
                 for (double x = -256; x <= 256; x += 16)
                 {
                     double park = CourseMap.SectionStart(CourseSection.TrickPark, cycle);
-                    foreach (var (from, over) in new[] { (park, CourseMap.ParkNoiseFade), (start - CourseMap.NoiseFade, CourseMap.NoiseFade), (end, CourseMap.NoiseFade) })
+                    foreach (var (from, over) in new[] { (CourseMap.SectionEnd(CourseSection.Resort, cycle), CourseMap.NoiseFade), (park, CourseMap.ParkNoiseFade), (start - CourseMap.NoiseFade, CourseMap.NoiseFade), (end, CourseMap.NoiseFade) })
                     {
                         double grade = (Height(x, from) - Height(x, from + over)) / over;
                         Assert.GreaterOrEqual(grade, 0.04, $"lodge {cycle}, x {x}, from z {from}");
@@ -256,6 +268,53 @@ namespace Shredsquatch.Tests.Editor
             TestContext.WriteLine($"the gentlest way in or out of lodges 0 to 9 falls {gentlest:F3} a metre");
         }
 
+        [Test]
+        public void TheLightShowAndTheResort_AlwaysFallAway_DownTheSlope([Values(1, 42, 2026)] int seed)
+        {
+            // Both are ridden slowly and rested in: with the hills settling into them and coming back below them, nowhere
+            // may the snow fall by less than 0.04 a metre, which still starts a stopped rider
+            var s = new TerrainFeatureSettings();
+            var noise = new SceneNoise(seed);
+            double Height(double x, double z)
+            {
+                return CourseMap.SettleNoise(s, noise.At(x, z), x, z) * NoiseHeight - CourseMap.Drop(z) + CourseMap.SectionHeight(seed, x, z);
+            }
+
+            foreach (CourseSection section in new[] { CourseSection.LightShow, CourseSection.Resort })
+            {
+                double gentlest = double.MaxValue, where = 0;
+                for (int cycle = 0; cycle < 8; cycle++)
+                {
+                    double start = CourseMap.SectionStart(section, cycle), end = CourseMap.SectionEnd(section, cycle);
+                    double from = start - (section == CourseSection.LightShow ? CourseMap.LightShowNoiseAbove : 0);
+                    for (double x = -1024; x <= 1024; x += 32)
+                    {
+                        // Not the boulder field's or the moguls' own ground below, only the plane they lie on
+                        double last = Height(x, from);
+                        for (double z = from; z < end; z += 4)
+                        {
+                            double next = z + 4 < end ? Height(x, z + 4) : CourseMap.SettleNoise(s, noise.At(x, end), x, end) * NoiseHeight - CourseMap.Drop(end);
+                            double fall = (last - next) / 4;
+                            if (fall < gentlest)
+                            {
+                                gentlest = fall;
+                                where = z;
+                            }
+                            last = next;
+                        }
+                    }
+
+                    // From where the hills are gone it is the plane of its grade to its exit
+                    double top = start + (section == CourseSection.LightShow ? CourseMap.LightShowNoiseFade : CourseMap.ResortEntry);
+                    double bottom = end - (section == CourseSection.LightShow ? CourseMap.LightShowExit : CourseMap.ResortExit);
+                    double grade = section == CourseSection.LightShow ? CourseMap.LightShowGrade : CourseMap.ResortGrade;
+                    Assert.AreEqual(grade, (Height(300, top) - Height(300, bottom)) / (bottom - top), 1e-6, $"{section} {cycle}: a plane");
+                }
+                Assert.GreaterOrEqual(gentlest, 0.04, $"{section}, at z {where}");
+                TestContext.WriteLine($"seed {seed}: the {section} falls {gentlest:F3} a metre at the gentlest");
+            }
+        }
+
         // ---- Hooks -------------------------------------------------------------------------
 
         [Test]
@@ -264,21 +323,25 @@ namespace Shredsquatch.Tests.Editor
             var s = new TerrainFeatureSettings();
             foreach (int seed in new[] { 1, 42 })
             {
-                for (double z = CourseMap.SectionStart(CourseSection.Boulders, 0) - 20; z < CourseMap.SectionEnd(CourseSection.Lodge, 0) + 20; z += 13)
+                for (double z = CourseMap.SectionStart(CourseSection.LightShow, 0) - 20; z < CourseMap.SectionEnd(CourseSection.Resort, 0) + 20; z += 13)
                 {
                     for (double x = -300; x <= 300; x += 17)
                     {
                         string at = $"seed {seed} at ({x}, {z})";
                         bool reserved = BoulderFieldLayout.IsReserved(seed, s, x, z) || LakeLayout.IsReserved(seed, s, x, z) || CliffSectionLayout.IsReserved(seed, s, x, z)
-                            || TrickParkLayout.IsReserved(seed, s, x, z) || LodgeLayout.IsReserved(seed, s, x, z);
+                            || TrickParkLayout.IsReserved(seed, s, x, z) || LodgeLayout.IsReserved(seed, s, x, z)
+                            || LightShowLayout.IsReserved(seed, s, x, z) || ResortLayout.IsReserved(seed, s, x, z) || IceRiverLayout.IsReserved(seed, s, x, z) || SnowTunnelLayout.IsReserved(seed, s, x, z);
                         bool park = BoulderFieldLayout.BlocksPark(seed, s, x, z) || LakeLayout.BlocksPark(seed, s, x, z) || CliffSectionLayout.BlocksPark(seed, s, x, z)
-                            || TrickParkLayout.BlocksPark(seed, s, x, z) || LodgeLayout.BlocksPark(seed, s, x, z);
+                            || TrickParkLayout.BlocksPark(seed, s, x, z) || LodgeLayout.BlocksPark(seed, s, x, z)
+                            || LightShowLayout.BlocksPark(seed, s, x, z) || ResortLayout.BlocksPark(seed, s, x, z) || IceRiverLayout.BlocksPark(seed, s, x, z) || SnowTunnelLayout.BlocksPark(seed, s, x, z);
                         bool blocks = BoulderFieldLayout.Blocks(seed, s, x, z) || LakeLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
-                            || TrickParkLayout.Blocks(seed, s, x, z) || LodgeLayout.Blocks(seed, s, x, z);
+                            || TrickParkLayout.Blocks(seed, s, x, z) || LodgeLayout.Blocks(seed, s, x, z)
+                            || LightShowLayout.Blocks(seed, s, x, z) || ResortLayout.Blocks(seed, s, x, z) || IceRiverLayout.Blocks(seed, s, x, z) || SnowTunnelLayout.Blocks(seed, s, x, z);
                         Assert.AreEqual(reserved, SectionLayouts.IsReserved(seed, s, x, z), at);
                         Assert.AreEqual(park, SectionLayouts.BlocksPark(seed, s, x, z), at);
                         Assert.AreEqual(blocks, SectionLayouts.Blocks(seed, s, x, z), at);
-                        if (LakeLayout.BlocksRider(seed, s, x, z)) Assert.IsTrue(SectionLayouts.BlocksRider(seed, s, x, z), at);
+                        if (LakeLayout.BlocksRider(seed, s, x, z) || LightShowLayout.BlocksRider(seed, s, x, z) || ResortLayout.BlocksRider(seed, s, x, z)
+                            || IceRiverLayout.BlocksRider(seed, s, x, z) || SnowTunnelLayout.BlocksRider(seed, s, x, z)) Assert.IsTrue(SectionLayouts.BlocksRider(seed, s, x, z), at);
                         if (reserved)
                         {
                             Assert.IsTrue(TerrainFeatures.IsReserved(seed, s, x, z), at);
@@ -296,7 +359,7 @@ namespace Shredsquatch.Tests.Editor
             var on = new TerrainFeatureSettings();
             var off = new[] { null, new TerrainFeatureSettings { Sections = false }, new TerrainFeatureSettings { Enabled = false } };
             var lines = new List<RailLineSpec>();
-            for (double z = 0; z < 20000; z += 41)
+            for (double z = 0; z < CourseMap.CycleStart(1); z += 41)
             {
                 for (double x = -300; x <= 300; x += 31)
                 {
@@ -305,8 +368,11 @@ namespace Shredsquatch.Tests.Editor
                         bool any = SectionLayouts.IsReserved(42, s, x, z) || SectionLayouts.BlocksPark(42, s, x, z) || SectionLayouts.Blocks(42, s, x, z)
                             || BoulderFieldLayout.IsReserved(42, s, x, z) || CliffSectionLayout.IsReserved(42, s, x, z)
                             || TrickParkLayout.IsReserved(42, s, x, z) || LodgeLayout.IsReserved(42, s, x, z)
+                            || LightShowLayout.IsReserved(42, s, x, z) || ResortLayout.IsReserved(42, s, x, z)
+                            || LightShowLayout.BlocksPark(42, s, x, z) || ResortLayout.BlocksPark(42, s, x, z)
                             || BoulderFieldLayout.Blocks(42, s, x, z) || CliffSectionLayout.Blocks(42, s, x, z)
-                            || TrickParkLayout.Blocks(42, s, x, z) || LodgeLayout.Blocks(42, s, x, z);
+                            || TrickParkLayout.Blocks(42, s, x, z) || LodgeLayout.Blocks(42, s, x, z)
+                            || LightShowLayout.Blocks(42, s, x, z) || ResortLayout.Blocks(42, s, x, z);
                         Assert.IsFalse(any, $"switched off, at ({x}, {z})");
                     }
                     if (z < CourseMap.HighCountryZ)
@@ -317,11 +383,12 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            foreach (TerrainFeatureSettings s in off) SectionLayouts.RailLines(42, s, -1000, 9000, 1000, 20000, lines);
+            double end = CourseMap.CycleStart(1);
+            foreach (TerrainFeatureSettings s in off) SectionLayouts.RailLines(42, s, -1000, 9000, 1000, end, lines);
             SectionLayouts.RailLines(42, on, -1000, 0, 1000, 8900, lines);
-            SectionLayouts.RailLines(42, on, 1000, 9000, -1000, 20000, lines);
+            SectionLayouts.RailLines(42, on, 1000, 9000, -1000, end, lines);
             Assert.AreEqual(0, lines.Count);
-            Assert.DoesNotThrow(() => SectionLayouts.RailLines(42, on, -1000, 9000, 1000, 20000, null));
+            Assert.DoesNotThrow(() => SectionLayouts.RailLines(42, on, -1000, 9000, 1000, end, null));
         }
 
         [Test]
@@ -335,7 +402,8 @@ namespace Shredsquatch.Tests.Editor
                 double start = CourseMap.SectionStart(CourseSection.Boulders, cycle), end = CourseMap.SectionEnd(CourseSection.Boulders, cycle);
                 Assert.IsFalse(GlacierLayout.IceVariesAcross(on, start - 1));
                 double lakeEnd = CourseMap.SectionEnd(CourseSection.Lake, cycle);
-                Assert.IsTrue(GlacierLayout.IceVariesAcross(on, end), "the frozen lake begins");
+                Assert.IsFalse(GlacierLayout.IceVariesAcross(on, end), "the ice river's bed is snow: its ice is built over it");
+                Assert.IsTrue(GlacierLayout.IceVariesAcross(on, CourseMap.SectionStart(CourseSection.Lake, cycle)), "the frozen lake begins");
                 Assert.IsFalse(GlacierLayout.IceVariesAcross(on, lakeEnd));
                 Assert.IsTrue(GlacierLayout.IceVariesAcross(on, start));
                 Assert.IsFalse(GlacierLayout.IceVariesAcross(noSections, start));
@@ -368,7 +436,9 @@ namespace Shredsquatch.Tests.Editor
             var on = new TerrainFeatureSettings();
             var noGlacier = new TerrainFeatureSettings { Glacier = false };
             const int seed = 42;
-            for (int cz = 46; cz <= 80; cz++)
+            int first = CourseRows.First(CourseSection.LightShow) + 1;
+            int last = CourseRows.Last(CourseSection.Moguls);
+            for (int cz = first; cz <= last; cz++)
             {
                 for (int cx = -2; cx <= 2; cx++)
                 {
@@ -396,12 +466,13 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            Assert.IsTrue(GlacierMesh.MayHoldHoles(on, 18800, 19056), "the lodge's chunks may have holes, whatever the ice");
-            Assert.IsTrue(GlacierMesh.MayHoldHoles(noGlacier, 18800, 19056));
+            double lodge = CourseMap.SectionStart(CourseSection.Lodge, 0) + 80;
+            Assert.IsTrue(GlacierMesh.MayHoldHoles(on, lodge, lodge + Chunk), "the lodge's chunks may have holes, whatever the ice");
+            Assert.IsTrue(GlacierMesh.MayHoldHoles(noGlacier, lodge, lodge + Chunk));
             Assert.IsFalse(GlacierMesh.MayHoldHoles(on, 9100, 9356), "not the town's");
             Assert.IsFalse(GlacierMesh.MayHoldHoles(on, 5000, 5256));
-            Assert.IsFalse(GlacierMesh.MayHoldHoles(new TerrainFeatureSettings { Sections = false }, 18800, 19056));
-            Assert.IsFalse(GlacierMesh.MayHoldHoles(null, 18800, 19056));
+            Assert.IsFalse(GlacierMesh.MayHoldHoles(new TerrainFeatureSettings { Sections = false }, lodge, lodge + Chunk));
+            Assert.IsFalse(GlacierMesh.MayHoldHoles(null, lodge, lodge + Chunk));
         }
 
         // NoiseGenerator's sum of octaves at a course position, with the classic Perlin noise that

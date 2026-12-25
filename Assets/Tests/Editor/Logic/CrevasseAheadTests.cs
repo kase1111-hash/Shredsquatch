@@ -44,7 +44,10 @@ namespace Shredsquatch.Tests.Editor
             throw new AssertionException("no row reaches the crevasse's own edge");
         }
 
-        private static bool Same(Crevasse a, Crevasse b) => a.Column == b.Column && a.Row == b.Row;
+        private static bool Same(Crevasse a, Crevasse b) => a.Column == b.Column && a.Row == b.Row && a.Piece == b.Piece;
+
+        /// <summary>A fork's right arm begins under its stem: a rider comes to that first.</summary>
+        private static bool UnderAnother(Crevasse c) => c.Kind == CrevasseKind.Fork && c.Piece == 1;
 
         [Test]
         public void DeadAhead_WarnsWithDistance()
@@ -55,6 +58,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (Crevasse c in SomeCrevasses(seed, s))
                 {
+                    if (UnderAnother(c)) continue;
                     double x = SpanMiddle(c, c.Top);
                     double z = c.MinZ - 10;
 
@@ -86,7 +90,9 @@ namespace Shredsquatch.Tests.Editor
                     CrevasseWarning far = CrevasseAhead.Scan(seed, s, x, c.MinZ - CrevasseAhead.Range - 3, 0, 1, scratch);
                     Assert.IsFalse(far.Found && Same(c, far.Crevasse), $"seed {seed}: warned from beyond the range");
 
-                    // Past its bottom end: it is behind, and the next one in its column is 32 m on at least
+                    // Past its bottom end: it is behind, and the next one in its column is 32 m on at least (but a
+                    // fork's shorter arm ends beside the other)
+                    if (c.Kind == CrevasseKind.Fork) continue;
                     CrevasseWarning behind = CrevasseAhead.Scan(seed, s, SpanMiddle(c, c.Bottom - 1), c.MaxZ + 5, 0, 1, scratch);
                     Assert.IsFalse(behind.Found, $"seed {seed}: warned about a crevasse behind");
                 }
@@ -102,6 +108,12 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (Crevasse c in SomeCrevasses(seed, s))
                 {
+                    // The sides that have another hole of the cell beside them are BesideTwo's
+                    if (c.Kind == CrevasseKind.Fork || c.Kind == CrevasseKind.Bowl) continue;
+
+                    // A snake swings out again within range: straight down beside its bend another may lie
+                    if (c.Kind == CrevasseKind.Snake) continue;
+
                     // Riding down beside its widest bend, on the line of its marker wands
                     double z = RowOfEdge(c, 1) * GlacierLayout.Quad + 2;
                     CrevasseWarning right = CrevasseAhead.Scan(seed, s, c.MaxX + 3, z, 0, 1, scratch);
@@ -160,6 +172,53 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             Assert.Greater(hits, 20, "too few riders met a crevasse to say much");
+        }
+
+        [Test]
+        public void EveryHoleOfACell_CreaksOnItsOwn()
+        {
+            var s = new TerrainFeatureSettings();
+            foreach (int seed in new[] { 1, 42, 2026 })
+            {
+                var ids = new Dictionary<long, Crevasse>();
+                foreach (Crevasse c in SomeCrevasses(seed, s))
+                {
+                    long id = new CrevasseWarning { Crevasse = c }.Id;
+                    Assert.IsFalse(ids.ContainsKey(id) && !Same(ids[id], c), "two holes with one number");
+                    ids[id] = c;
+                }
+                Assert.Greater(ids.Count, 10);
+            }
+        }
+
+        [Test]
+        public void Fast_ItWarnsFurtherAhead_ByOverASecond()
+        {
+            Assert.AreEqual(CrevasseAhead.Range, CrevasseAhead.RangeAt(0));
+            Assert.AreEqual(CrevasseAhead.Range, CrevasseAhead.RangeAt(15));
+            Assert.AreEqual(CrevasseAhead.MostRange, CrevasseAhead.RangeAt(80));
+            Assert.GreaterOrEqual(CrevasseAhead.RangeAt(100 / 3.6), 100 / 3.6 * 1.2);
+            Assert.GreaterOrEqual(CrevasseAhead.RangeAt(130 / 3.6), 130 / 3.6 * 1.2);
+
+            // At 100 km/h every first hole of a cell is called out a second and more before it, whatever it is
+            var s = new TerrainFeatureSettings();
+            var scratch = new List<Crevasse>();
+            double range = CrevasseAhead.RangeAt(100 / 3.6);
+            int kinds = 0;
+            foreach (int seed in new[] { 1, 42, 2026 })
+            {
+                foreach (Crevasse c in SomeCrevasses(seed, s))
+                {
+                    if (c.Piece > 0 && c.Kind != CrevasseKind.Bowl) continue;     // the ones below may have the last one's rungs above them
+                    kinds |= 1 << (int)c.Kind;
+                    double x = SpanMiddle(c, c.Top);
+                    CrevasseWarning far = CrevasseAhead.Scan(seed, s, x, c.MinZ - range + 1, 0, 1, scratch, range);
+                    Assert.IsTrue(far.OnLine, $"{c.Kind} at ({c.MinX}, {c.MinZ})");
+                    Assert.IsTrue(Same(far.Crevasse, c));
+                    Assert.IsFalse(CrevasseAhead.Scan(seed, s, x, c.MinZ - range + 1, 0, 1, scratch).OnLine, "an easy pace has time yet");
+                }
+            }
+            Assert.AreEqual(31, kinds, "every kind");
         }
 
         [Test]
