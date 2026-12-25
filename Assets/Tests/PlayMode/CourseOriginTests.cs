@@ -498,7 +498,8 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(lamps.Renderer.enabled);
             drawn.GetVertices(_vertices);
             float nearest = float.MaxValue;     // not always the first: more snow, and with it a farther crossing, may be there by now
-            foreach (Vector3 vertex in _vertices) nearest = Mathf.Min(nearest, (lamp + delta - vertex).magnitude);
+            int inUse = drawn.GetSubMesh(0).vertexCount;    // past them the buffer holds whatever was in the memory, no numbers too
+            for (int i = 0; i < inUse; i++) nearest = Mathf.Min(nearest, (lamp + delta - _vertices[i]).magnitude);
             Assert.Less(nearest, 0.05f, "the crossing is found again where it is now");
             _manager.ResumeGame();
         }

@@ -117,6 +117,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return BeHunted();
 
             _floorObj = new GameObject("Snow");
+            _floorObj.layer = LayerMask.NameToLayer("Ground");
             Vector3 rider = _playerObj.transform.position;
             _floorObj.transform.position = rider + Vector3.down * 0.5f;
             _floorObj.AddComponent<BoxCollider>().size = new Vector3(40f, 1f, 40f);
