@@ -75,6 +75,17 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(flat.TriangleCount, build.Flat.TriangleCount);
             Assert.AreEqual(TrickParkArt.SolidsName, build.Solids.Name);
             Assert.IsNotNull(build.Flat.Parts.SingleOrDefault(p => p.Name == TrickParkArt.BandPart), "the lime takeoff bands");
+
+            // The three lines' colours and the white are one sheet, so one draw in each model
+            foreach (ArtModel model in new[] { build.Solids, build.Flat })
+            {
+                Assert.AreEqual(1, model.Parts.Count(p => p.Spray == SprayKind.Park), model.Name);
+                foreach (ArtPart part in model.Parts)
+                {
+                    if (part.Spray == SprayKind.Park) continue;
+                    Assert.IsFalse(TrickParkArt.LineColours.Any(c => c.Equals(part.Color)), part.Name + " has a line's colour to itself");
+                }
+            }
         }
 
         [Test]

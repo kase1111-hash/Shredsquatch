@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
@@ -141,7 +143,6 @@ namespace Shredsquatch.Tests.Editor
             ParkFeatureBuilder.AddTakeoffZone(first, Spec(), mats);
             Material made = mats.Takeoff;
             Assert.IsNotNull(made);
-            Track(made);
             ParkFeatureBuilder.AddTakeoffZone(second, Spec(), mats);
             Assert.AreSame(made, mats.Takeoff);
             Assert.AreSame(made, second.Find("TakeoffBand").GetComponent<MeshRenderer>().sharedMaterial);
@@ -153,6 +154,34 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(want.a, got.a, 1e-3f, "alpha");
             Assert.IsTrue(made.IsKeywordEnabled("_EMISSION"), "the band glows, so it reads in the dark");
             Assert.Greater(made.GetColor("_EmissionColor").g, 0.1f, "in its own lime");
+
+            // Sprayed on: a picture blended over the deck, under the tracks, with no keyword a build could have stripped
+            Assert.IsNotNull(made.mainTexture, "the sprayed picture");
+            Assert.AreEqual(SprayPaint.Width, made.mainTexture.width);
+            Assert.AreEqual(SprayPaintMaterial.CoatQueue, made.renderQueue);
+            Assert.Less(made.renderQueue, 2990, "the tracks are pressed into it");
+            Assert.IsFalse(made.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"));
+            if (made.HasProperty("_ZWrite")) Assert.AreEqual(0f, made.GetFloat("_ZWrite"));
+            if (made.HasProperty("_SrcBlend")) Assert.AreEqual((float)UnityEngine.Rendering.BlendMode.SrcAlpha, made.GetFloat("_SrcBlend"));
+            if (made.HasProperty("_DstBlend")) Assert.AreEqual((float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha, made.GetFloat("_DstBlend"));
+
+            // The same one for what is drawn with a chunk's own art
+            ArtPart part = SprayPaint.Paint(new ModelBuilder("Other"), "Other").Box(1f, 1f, 1f).Build().Parts[0];
+            Assert.AreSame(made, ArtMeshFactory.GetMaterial(part, mats.Marker));
+        }
+
+        [Test]
+        public void TheBandsMesh_IsShared_AndReachesPastItForTheSpecks()
+        {
+            Transform first = Track(new GameObject("TestRampA")).transform;
+            Transform second = Track(new GameObject("TestRampB")).transform;
+            ParkFeatureBuilder.AddTakeoffZone(first, Spec(), null);
+            ParkFeatureBuilder.AddTakeoffZone(second, Spec(), null);
+            Mesh mesh = first.Find("TakeoffBand").GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreSame(mesh, second.Find("TakeoffBand").GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreEqual(0.5f, mesh.bounds.max.z, 1e-4f, "its lip end is the band's");
+            Assert.AreEqual(-0.5f - SprayPaint.Over, mesh.bounds.min.z, 1e-4f);
+            Assert.AreEqual(1f, mesh.bounds.size.x, 1e-4f);
         }
 
         [Test]

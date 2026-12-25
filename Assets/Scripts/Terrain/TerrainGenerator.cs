@@ -153,11 +153,7 @@ namespace Shredsquatch.Terrain
             if (_parkMaterials != null)
             {
                 DestroyMaterial(_parkMaterials.Kicker);
-                DestroyMaterial(_parkMaterials.FunBox);
-                DestroyMaterial(_parkMaterials.FlatBox);
-                DestroyMaterial(_parkMaterials.DownBox);
                 DestroyMaterial(_parkMaterials.Marker);
-                DestroyMaterial(_parkMaterials.Takeoff);
                 _parkMaterials = null;
             }
 
@@ -772,9 +768,6 @@ namespace Shredsquatch.Terrain
                 _parkMaterials = new ParkMaterials
                 {
                     Kicker = MakeParkMaterial(0.80f, 0.88f, 0.97f),
-                    FunBox = MakeParkMaterial(0.18f, 0.66f, 1f),
-                    FlatBox = MakeParkMaterial(1f, 0.54f, 0.12f),
-                    DownBox = MakeParkMaterial(1f, 0.82f, 0.12f),
                     Marker = MakeParkMaterial(1f, 0.35f, 0.05f)
                 };
             }

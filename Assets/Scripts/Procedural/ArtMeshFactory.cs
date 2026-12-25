@@ -197,20 +197,23 @@ namespace Shredsquatch.Procedural
         /// </summary>
         public static Material GetPlainMaterial(ArtPart part, Material template)
         {
-            if (part.Texture == ArtTexture.None) return GetMaterial(part, template);
+            if (part.Texture == ArtTexture.None && part.Spray == SprayKind.None) return GetMaterial(part, template);
 
             ArtPart plain = part.CopyFinish();
             plain.Texture = ArtTexture.None;
+            plain.Spray = SprayKind.None;
             return GetMaterial(plain, template);
         }
 
         /// <summary>
         /// The shared material for a part's colour, finish and texture, made on first use. A texture
         /// darkens what it lies on, so the colour under it is lifted by as much: the part keeps the
-        /// colour it was painted, whichever it wears.
+        /// colour it was painted, whichever it wears. What was sprayed wears the one material of its kind.
         /// </summary>
         public static Material GetMaterial(ArtPart part, Material template)
         {
+            if (part.Spray != SprayKind.None) return SprayPaintMaterial.Get(part.Spray, template);
+
             string key = part.Color.R.ToString("F3") + "," + part.Color.G.ToString("F3") + "," + part.Color.B.ToString("F3")
                 + "|" + part.Emission.R.ToString("F3") + "," + part.Emission.G.ToString("F3") + "," + part.Emission.B.ToString("F3")
                 + "|" + part.Smoothness.ToString("F2") + "|" + part.Metallic.ToString("F2");

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Art;
 using Shredsquatch.Terrain;
@@ -141,30 +142,40 @@ namespace Shredsquatch.Tests.Editor
                     Assert.That(angle, Is.InRange(8f, 20f), "degrees above level");
 
                     int deck = 0;
-                    var deckCorners = new HashSet<string>();
-                    string Key(Vec3 v) => $"{v.X:F2},{v.Y:F2},{v.Z:F2}";
+                    var corners = new List<Vec3>();
                     for (int i = 0; i < solid.Vertices.Count; i += 3)
                     {
-                        for (int k = 0; k < 3; k++) deckCorners.Add(Key(solid.Vertices[i + k]));
+                        for (int k = 0; k < 3; k++) corners.Add(solid.Vertices[i + k]);
                         if (solid.Normals[i].Y > 0.7f) deck++;
                         else Assert.Less(solid.Normals[i].Y, 0.05f, "nothing between the deck and the walls");
                     }
                     Assert.AreEqual(2 * BoulderRampArt.Rows * BoulderRampArt.Columns, deck, "the whole deck faces up");
 
-                    // The deck as seen is the deck as ridden, lime at the lip
+                    // The deck as seen is the deck as ridden, all of it ice, with the lime sprayed on at the lip
                     var b = new ModelBuilder("R");
                     BoulderRampArt.Add(b, in ramp, ox, oz, Ground, false);
-                    int lime = 0;
+                    int lime = 0, ice = 0, specks = 0;
                     foreach (ArtPart part in b.Build().Parts)
                     {
-                        if (part.Name != BoulderRampArt.LimePart) continue;
+                        bool band = part.Name == BoulderRampArt.BandPart;
+                        if (!band && part.Name != BoulderRampArt.IcePart) continue;
+                        var lift = new Vec3(0f, band ? BoulderRampArt.BandLift : 0f, 0f);
                         for (int i = 0; i < part.Vertices.Count; i += 3)
                         {
-                            if (part.Normals[i].Y < 0.7f || !deckCorners.Contains(Key(part.Vertices[i]))) continue;
-                            lime++;
+                            if (part.Normals[i].Y < 0.7f) continue;
+                            int on = 0;
+                            for (int k = 0; k < 3; k++)
+                            {
+                                if (corners.Any(c => (c - (part.Vertices[i + k] - lift)).Length < 5e-3f)) on++;
+                            }
+                            if (on == 3 && band) lime++;
+                            else if (on == 3) ice++;
+                            else if (band) specks++;
                         }
                     }
                     Assert.AreEqual(2 * BoulderRampArt.BandRows * BoulderRampArt.Columns, lime);
+                    Assert.AreEqual(2 * BoulderRampArt.Rows * BoulderRampArt.Columns, ice, "ice all the way to the lip, and shining through the paint");
+                    Assert.AreEqual(2 * BoulderRampArt.Columns, specks, "the overspray past the band");
                     var simple = new ModelBuilder("L");
                     BoulderRampArt.Add(simple, in ramp, ox, oz, Ground, true);
                     Assert.Less(simple.Build().TriangleCount, b.Build().TriangleCount);

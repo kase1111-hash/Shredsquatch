@@ -194,11 +194,6 @@ namespace Shredsquatch.Terrain
             // The chunk's from here on, whatever happens next
             chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
             detail.gameObject.name = model.Name;
-
-            Transform band = detail.transform.Find(TrickParkArt.BandPart);
-            Material takeoff = band != null ? ParkFeatureBuilder.TakeoffMaterial(GetParkMaterials()) : null;
-            Renderer renderer = takeoff != null ? band.GetComponent<Renderer>() : null;
-            if (renderer != null) renderer.sharedMaterial = takeoff;
         }
 
         /// <summary>

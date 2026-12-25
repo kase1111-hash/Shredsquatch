@@ -196,6 +196,36 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ABoxsBoards_WearTheSprayedSheet_AndAreMadeOnce([Values(ParkPiece.FunBox, ParkPiece.FlatBox, ParkPiece.DownBox)] ParkPiece piece)
+        {
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            var kicker = new Material(lit != null ? lit : Shader.Find("Standard"));
+            var mats = new ParkMaterials { Kicker = kicker };
+            GameObject first = Track(ParkFeatureBuilder.BuildBox(piece, mats)), second = Track(ParkFeatureBuilder.BuildBox(piece, mats));
+            int decks = 0;
+            foreach (MeshRenderer renderer in first.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!renderer.name.StartsWith("Deck"))
+                {
+                    Assert.AreSame(kicker, renderer.sharedMaterial, renderer.name + " is snow");
+                    continue;
+                }
+                decks++;
+                Assert.AreSame(mats.Boxes, renderer.sharedMaterial, renderer.name);
+                Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                Assert.AreSame(mesh, second.transform.Find(renderer.name).GetComponent<MeshFilter>().sharedMesh, renderer.name);
+                // Drawn where it is ridden: the collider is the unit cube the mesh fills
+                Assert.Less((mesh.bounds.size - Vector3.one).magnitude, 1e-3f, renderer.name);
+                Assert.Less((mesh.bounds.center - renderer.GetComponent<BoxCollider>().center).magnitude, 1e-3f, renderer.name);
+                Assert.AreEqual(Vector3.one, renderer.GetComponent<BoxCollider>().size, renderer.name);
+            }
+            Assert.GreaterOrEqual(decks, 2);
+            Assert.IsNotNull(mats.Boxes.mainTexture, "the sheet");
+            Assert.Less(mats.Boxes.renderQueue, 2500, "solid");
+            Object.DestroyImmediate(kicker);
+        }
+
+        [Test]
         public void GrindSurface_Math()
         {
             GameObject root = Track(ParkFeatureBuilder.BuildBox(ParkPiece.FunBox, null));

@@ -16,8 +16,10 @@ namespace Shredsquatch.Art
     {
         public const string IcePart = "BoulderRampIce";
         public const string DeepPart = "BoulderRampDeep";
+        /// <summary>The lime sprayed on the deck to jump from, over its ice (SprayPaint).</summary>
+        public const string BandPart = "BoulderRampBand";
+        /// <summary>The flags' cloth.</summary>
         public const string LimePart = "BoulderRampLime";
-        public const string PolePart = "BoulderRampPole";
         public const string SnowPart = GroundScatter.SnowPart;
 
         /// <summary>The deck lies this far over the ground on top of its curve (m), and its foot this far under it.</summary>
@@ -29,21 +31,21 @@ namespace Shredsquatch.Art
         /// <summary>Rows of the deck along the ramp and columns across it.</summary>
         public const int Rows = 10, Columns = 3;
 
-        /// <summary>The last rows of the deck are the lime band.</summary>
+        /// <summary>The lime band covers the last rows of the deck, and lies this far over them (m).</summary>
         public const int BandRows = 2;
+        public const float BandLift = 0.04f;
 
         /// <summary>The flags' poles by the lip (m).</summary>
         public const float FlagHeight = 5.6f;
 
         // The glacier's own ice (TerrainGenerator.IceMaterial), its deep blue (CrevasseArt), the takeoff
-        // band's lime (ParkFeatureBuilder.TakeoffColor) and dark poles
+        // band's lime (SprayPaint.Lime) for the flags
         private static readonly ArtColor IceColor = new ArtColor(0.68f, 0.87f, 1.00f);
         private static readonly ArtColor IceGlow = new ArtColor(0.05f, 0.10f, 0.14f);
         private static readonly ArtColor DeepColor = new ArtColor(0.22f, 0.52f, 0.86f);
         private static readonly ArtColor DeepGlow = new ArtColor(0.02f, 0.07f, 0.14f);
-        private static readonly ArtColor LimeColor = new ArtColor(0.62f, 1.00f, 0.18f);
+        private static readonly ArtColor LimeColor = SprayPaint.Lime;
         private static readonly ArtColor LimeGlow = new ArtColor(0.25f, 0.40f, 0.07f);
-        private static readonly ArtColor PoleColor = new ArtColor(0.20f, 0.20f, 0.24f);
         private static readonly ArtColor SnowColor = new ArtColor(0.95f, 0.97f, 1.00f);
 
         // The ramp in the chunk's frame: a place t along it (0 foot, 1 lip) and w across it (-1 to 1)
@@ -89,7 +91,7 @@ namespace Shredsquatch.Art
         /// <summary>Chooses the terrain's own snow.</summary>
         public static ModelBuilder PaintSnow(ModelBuilder b) => b.Paint(SnowPart, SnowColor, 0.3f);
 
-        // The lime of the band and the flags: one surface, giving off enough of itself to be found at dusk
+        // The flags' lime, giving off enough of itself to be found at dusk
         private static ModelBuilder PaintLime(ModelBuilder b) => b.Paint(LimePart, LimeColor, LimeGlow, 0.2f);
 
         /// <summary>
@@ -101,7 +103,7 @@ namespace Shredsquatch.Art
             var b = new ModelBuilder("BoulderRampSolid");
             b.Paint("Solid", IceColor);
             var f = new Frame(in ramp, originX, originZ, ground);
-            Deck(b, in f, null, null);
+            Deck(b, in f);
             Walls(b, in f, in ramp, null, null);
             return b.Build().Parts[0];
         }
@@ -124,7 +126,9 @@ namespace Shredsquatch.Art
             var f = new Frame(in ramp, originX, originZ, ground);
             Action ice = () => PaintIce(b);
             Action deep = () => b.Paint(DeepPart, DeepColor, DeepGlow, 0.7f);
-            Deck(b, in f, ice, () => PaintLime(b));
+            ice();
+            Deck(b, in f);
+            Band(b, in f);
             Walls(b, in f, in ramp, ice, deep);
             Flags(b, in f, in ramp);
             if (light) return;
@@ -164,19 +168,38 @@ namespace Shredsquatch.Art
             }
         }
 
-        // The deck, foot to lip: paint() before its ice, band() before its last rows; null for either paints nothing
-        private static void Deck(ModelBuilder b, in Frame f, Action paint, Action band)
+        // The deck, foot to lip
+        private static void Deck(ModelBuilder b, in Frame f)
         {
             for (int row = 0; row < Rows; row++)
             {
-                if (row == 0) paint?.Invoke();
-                if (row == Rows - BandRows) band?.Invoke();
                 double t0 = row / (double)Rows, t1 = (row + 1) / (double)Rows;
                 for (int column = 0; column < Columns; column++)
                 {
                     double w0 = -1 + 2.0 * column / Columns, w1 = -1 + 2.0 * (column + 1) / Columns;
                     Quad(b, f.Deck(t0, w0), f.Deck(t1, w0), f.Deck(t1, w1), f.Deck(t0, w1), Vec3.Up);
                 }
+            }
+        }
+
+        // The lime, sprayed on the ice from the lip back: its pieces bend where the deck's rows do
+        private static void Band(ModelBuilder b, in Frame f)
+        {
+            SprayPaint.Paint(b, BandPart);
+            var lift = new Vec3(0f, BandLift, 0f);
+            const float whole = 1f + SprayPaint.Over;
+            for (float back = 0f; back < whole - 1e-3f;)
+            {
+                // To the next row's edge, or to where the specks end
+                float next = Math.Min(whole, (MathF.Floor(back * BandRows + 1e-3f) + 1f) / BandRows);
+                double t0 = 1 - back * BandRows / (double)Rows, t1 = 1 - next * BandRows / (double)Rows;
+                for (int column = 0; column < Columns; column++)
+                {
+                    float a = (float)column / Columns, c = (float)(column + 1) / Columns;
+                    SprayBoards.Face(b, f.Deck(t0, 2 * a - 1) + lift, f.Deck(t0, 2 * c - 1) + lift, f.Deck(t1, 2 * c - 1) + lift, f.Deck(t1, 2 * a - 1) + lift, Vec3.Up,
+                        SprayPaint.At(a, back), SprayPaint.At(c, back), SprayPaint.At(c, next), SprayPaint.At(a, next));
+                }
+                back = next;
             }
         }
 
@@ -225,7 +248,7 @@ namespace Shredsquatch.Art
         // Where the upper ice gives way to the blue, as a share of the way down: ragged
         private static float Seam(int k) => 0.36f + 0.09f * MathF.Sin(k * 2.4f);
 
-        // Tall flags either side of the lip, and two pairs of wands up the run-up
+        // Tall flags either side of the lip on poles in the deep ice's blue, and two pairs of wands up the run-up
         private static void Flags(ModelBuilder b, in Frame f, in BoulderRamp ramp)
         {
             double length = ramp.Length, half = ramp.Width * 0.5;
@@ -242,7 +265,7 @@ namespace Shredsquatch.Art
         private static void Flag(ModelBuilder b, Vec3 foot, float yaw, int side, float height, float wide, float drop)
         {
             b.Push().Translate(foot.X, foot.Y, foot.Z).RotateY(yaw);
-            b.Paint(PolePart, PoleColor, 0.2f);
+            b.Paint(DeepPart, DeepColor, DeepGlow, 0.7f);
             b.Tube(Vec3.Zero, new Vec3(0f, height + 0.4f, 0f), 0.07f, 0.05f, 4, false, true);
             PaintLime(b);
             b.Translate(side * (0.08f + wide * 0.5f), height + 0.3f - drop * 0.5f, 0f).Box(wide, drop, 0.05f);

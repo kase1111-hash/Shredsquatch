@@ -25,7 +25,6 @@ namespace Shredsquatch.Art
         private static readonly ArtColor Deep = new ArtColor(0.24f, 0.62f, 0.92f), DeepGlow = new ArtColor(0.01f, 0.06f, 0.12f);
         private static readonly ArtColor Bark = new ArtColor(0.45f, 0.28f, 0.17f), CutEnd = new ArtColor(0.86f, 0.66f, 0.42f);
         private static readonly ArtColor Warm = new ArtColor(1.00f, 0.80f, 0.42f), WarmGlow = new ArtColor(1.10f, 0.62f, 0.20f);
-        private static readonly ArtColor Lime = new ArtColor(0.62f, 1.00f, 0.18f), LimeGlow = new ArtColor(0.25f, 0.40f, 0.07f);
         private static readonly ArtColor Snow = new ArtColor(0.95f, 0.97f, 1.00f);
         private static readonly ArtColor[] Flags = { new ArtColor(1.00f, 0.80f, 0.16f), new ArtColor(0.10f, 0.72f, 0.72f), new ArtColor(1.00f, 0.36f, 0.42f) };
 
@@ -452,17 +451,21 @@ namespace Shredsquatch.Art
         // The lip's mark is that of every other takeoff on the mountain
         private static void PutLipBand(Work w)
         {
-            w.B.Paint(LimePart, Lime, LimeGlow, 0.2f);
-            const int across = 7;
-            double[] rows = { CanyonShape.LipV - LipBand, CanyonShape.LipV - 0.5 * LipBand, CanyonShape.LipV - 0.15 };
-            for (int a = 0; a < across; a++)
+            SprayPaint.Paint(w.B, LimePart);
+            // Three pieces side by side, each about as wide as a kicker's band, in facets small enough to follow the snow
+            const int pieces = 3, facets = 3;
+            const double lip = CanyonShape.LipV - 0.15, length = LipBand - 0.15;
+            float[] backs = { 0f, 0.5f, 1f, 1f + SprayPaint.Over };
+            Vec3 P(double u, float back) => w.At(u, w.Ground(u, lip - length * back) + 0.05, lip - length * back);
+            for (int a = 0; a < pieces * facets; a++)
             {
-                double u0 = LipBandHalf * (2.0 * a / across - 1), u1 = LipBandHalf * (2.0 * (a + 1) / across - 1);
-                for (int r = 0; r + 1 < rows.Length; r++)
+                double u0 = LipBandHalf * (2.0 * a / (pieces * facets) - 1), u1 = LipBandHalf * (2.0 * (a + 1) / (pieces * facets) - 1);
+                SprayPaint.Along(a / facets, pieces, out float from, out float to);
+                float c0 = from + (to - from) * (a % facets) / facets, c1 = from + (to - from) * (a % facets + 1) / facets;
+                for (int r = 0; r + 1 < backs.Length; r++)
                 {
-                    Vec3 P(double u, double v) => w.At(u, w.Ground(u, v) + 0.05, v);
-                    w.B.Triangle(P(u0, rows[r]), P(u1, rows[r]), P(u1, rows[r + 1]), Vec3.Up);
-                    w.B.Triangle(P(u0, rows[r]), P(u1, rows[r + 1]), P(u0, rows[r + 1]), Vec3.Up);
+                    SprayBoards.Face(w.B, P(u0, backs[r]), P(u1, backs[r]), P(u1, backs[r + 1]), P(u0, backs[r + 1]), Vec3.Up,
+                        SprayPaint.At(c0, backs[r]), SprayPaint.At(c1, backs[r]), SprayPaint.At(c1, backs[r + 1]), SprayPaint.At(c0, backs[r + 1]));
                 }
             }
         }

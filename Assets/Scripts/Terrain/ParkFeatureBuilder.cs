@@ -24,12 +24,12 @@ namespace Shredsquatch.Terrain
     public sealed class ParkMaterials
     {
         public Material Kicker;
-        public Material FunBox;
-        public Material FlatBox;
-        public Material DownBox;
         public Material Marker;
 
-        /// <summary>The lime takeoff band (ParkFeatureBuilder.AddTakeoffZone): a copy of Marker, made on first use when null. The town draws its car ramps' bands in it.</summary>
+        /// <summary>The boxes' sprayed boards (SprayPaintMaterial), asked for with Kicker as the template by the first box when null. The whole mountain's: whoever owns these does not destroy it.</summary>
+        public Material Boxes;
+
+        /// <summary>The sprayed lime of the takeoff bands (AddTakeoffZone): the same, by the first band, with Marker.</summary>
         public Material Takeoff;
     }
 
@@ -88,7 +88,7 @@ namespace Shredsquatch.Terrain
         public float RunUp;
         /// <summary>True: no lip stripe (the caller draws its own lip mark).</summary>
         public bool NoStripe;
-        /// <summary>True: no lime band (the caller draws it into its own merged mesh, in ParkMaterials.Takeoff's colour).</summary>
+        /// <summary>True: no lime band (the caller draws it into its own merged mesh, with SprayPaint).</summary>
         public bool NoBand;
     }
 
@@ -200,7 +200,9 @@ namespace Shredsquatch.Terrain
         // Shared, reused across chunks
         private const string HazardPoleKey = "Cliff/HazardPole";
 
-        private static Mesh _cubeMesh;
+        private const int MostSegments = 3;            // of any box's profile
+        private static Mesh _cubeMesh, _bandMesh;
+        private static readonly Mesh[] _boxDecks = new Mesh[3 * MostSegments];
         private static readonly Mesh[] _kickerMeshes = new Mesh[7];     // by KickerIndex: 0-2 and the log ramp's 6
         private static readonly List<Vector2> _acceptedLines = new List<Vector2>();
         private static readonly List<ParkReservation> _scratchReservations = new List<ParkReservation>();
@@ -228,7 +230,8 @@ namespace Shredsquatch.Terrain
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            _cubeMesh = null;
+            _cubeMesh = _bandMesh = null;
+            for (int i = 0; i < _boxDecks.Length; i++) _boxDecks[i] = null;
             for (int i = 0; i < _kickerMeshes.Length; i++) _kickerMeshes[i] = null;
             _acceptedLines.Clear();
             _scratchReservations.Clear();
@@ -412,10 +415,9 @@ namespace Shredsquatch.Terrain
             Material wingMat = null;
             if (mats != null)
             {
-                deckMat = profile.Type == RailType.FunBox ? mats.FunBox
-                    : profile.Type == RailType.FlatBox ? mats.FlatBox
-                    : mats.DownBox;
                 wingMat = mats.Kicker;
+                if (mats.Boxes == null && wingMat != null) mats.Boxes = SprayPaintMaterial.Get(SprayKind.Boxes, wingMat);
+                deckMat = mats.Boxes;
             }
 
             float wingCos = Mathf.Cos(BoxWingAngle * Mathf.Deg2Rad);
@@ -431,8 +433,9 @@ namespace Shredsquatch.Terrain
                 Vector3 alongDir = along / length;
                 float top = Mathf.Max(segment.y, segment.w);
 
-                AddSlab(root.transform, "Deck" + i, new Vector3(-BoxDeckHalfWidth, segment.y, segment.x),
+                GameObject deck = AddSlab(root.transform, "Deck" + i, new Vector3(-BoxDeckHalfWidth, segment.y, segment.x),
                     along, length, Vector3.right, 2f * BoxDeckHalfWidth, top + 0.5f, deckMat);
+                deck.GetComponent<MeshFilter>().sharedMesh = BoxDeckMesh(BoxIndex(p), i, top + 0.5f, length);
 
                 for (int side = 1; side >= -1; side -= 2)
                 {
@@ -447,6 +450,19 @@ namespace Shredsquatch.Terrain
             }
 
             return root;
+        }
+
+        // A deck slab's own cube, with its places on the sprayed sheet, made once per box and segment
+        private static Mesh BoxDeckMesh(int box, int segment, float height, float length)
+        {
+            int index = box * MostSegments + segment;
+            if (_boxDecks[index] == null)
+            {
+                string name = "BoxDeck" + box + "_" + segment;
+                ModelBuilder model = SprayBoards.Slab(SprayBoards.Paint(new ModelBuilder(name), name, SprayKind.Boxes), box, 2f * BoxDeckHalfWidth, height, length);
+                _boxDecks[index] = ArtMeshFactory.BuildMesh(name, model.Build().Parts[0]);
+            }
+            return _boxDecks[index];
         }
 
         /// <summary>
@@ -532,7 +548,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The takeoff of a kicker-like deck under root: the lip stripe (0.3 m, Marker) unless
-        /// NoStripe, the lime band uphill of it (no collider, no shadow) unless NoBand, and the
+        /// NoStripe, the lime sprayed on uphill of it (no collider, no shadow) unless NoBand, and the
         /// LaunchZone trigger (Ignore Raycast, RampZone with Takeoff true and AutoLaunch false)
         /// covering the run-up, the deck and TakeoffRules.PastLip beyond the lip. Returns the zone.
         /// </summary>
@@ -555,9 +571,11 @@ namespace Shredsquatch.Terrain
             float band = spec.BandLength > 0f ? spec.BandLength : TakeoffRules.BandLength(spec.DeckLength);
             if (!spec.NoBand && band > 0f)
             {
+                // The object is the band itself; its picture reaches a little further back, for the specks
                 GameObject b = AddVisualCube(root, "TakeoffBand",
                     spec.Lip + back * (TakeoffRules.LipStripe + band * 0.5f) + Vector3.up * 0.03f, deck,
                     new Vector3(spec.Width, 0.05f, band), TakeoffMaterial(mats));
+                b.GetComponent<MeshFilter>().sharedMesh = BandMesh;
                 b.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
@@ -586,24 +604,40 @@ namespace Shredsquatch.Terrain
             return zone;
         }
 
-        /// <summary>The band's lime material: a copy of Marker, made once per ParkMaterials and kept on it. Null when mats or Marker is null.</summary>
+        /// <summary>
+        /// The sprayed band as one sheet on top of the cube it is scaled as: the band is z -0.5 to 0.5, its lip end
+        /// at +0.5, and the overspray lies behind it.
+        /// </summary>
+        private static Mesh BandMesh
+        {
+            get
+            {
+                if (_bandMesh == null)
+                {
+                    const float top = 0.5f, back = 1f + SprayPaint.Over;
+                    var b = new ModelBuilder("TakeoffBand");
+                    SprayPaint.Paint(b, "TakeoffBand");
+                    SprayBoards.Face(b, new Vec3(-0.5f, top, 0.5f - back), new Vec3(-0.5f, top, 0.5f), new Vec3(0.5f, top, 0.5f), new Vec3(0.5f, top, 0.5f - back), Vec3.Up,
+                        SprayPaint.At(0f, back), SprayPaint.At(0f, 0f), SprayPaint.At(1f, 0f), SprayPaint.At(1f, back));
+                    _bandMesh = ArtMeshFactory.BuildMesh("TakeoffBand", b.Build().Parts[0]);
+                }
+                return _bandMesh;
+            }
+        }
+
+        /// <summary>The band's sprayed lime, asked for with Marker as its template and kept on mats. Null when mats or Marker is null.</summary>
         internal static Material TakeoffMaterial(ParkMaterials mats)
         {
             if (mats == null) return null;
             if (mats.Takeoff == null && mats.Marker != null)
             {
-                mats.Takeoff = new Material(mats.Marker) { name = "ParkTakeoffBand", color = TakeoffColor };
-                // A glow of its own, so the place to jump still reads lime at dusk and at night
-                ProceduralRig.SetEmission(mats.Takeoff, TakeoffColor * TakeoffGlow);
+                mats.Takeoff = SprayPaintMaterial.Get(SprayKind.Coat, mats.Marker);
             }
             return mats.Takeoff;
         }
 
-        /// <summary>The share of the takeoff band's lime that it gives off itself.</summary>
-        internal const float TakeoffGlow = 0.3f;
-
         /// <summary>The takeoff band's lime.</summary>
-        public static readonly Color TakeoffColor = new Color(0.62f, 1.00f, 0.18f);
+        public static readonly Color TakeoffColor = new Color(SprayPaint.Lime.R, SprayPaint.Lime.G, SprayPaint.Lime.B);
 
         /// <summary>
         /// A kicker seated on the snow ground gives (heights by local XZ), by the same seating and

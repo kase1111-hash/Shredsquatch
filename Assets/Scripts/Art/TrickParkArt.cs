@@ -27,13 +27,19 @@ namespace Shredsquatch.Art
         public const string SolidsName = "TrickParkSolids";
         public const string FlatName = "TrickParkFlat";
 
-        /// <summary>The lime takeoff band's part (the builder draws it in ParkMaterials.Takeoff when there is one).</summary>
+        /// <summary>The lime takeoff bands' part, sprayed on (SprayPaint).</summary>
         public const string BandPart = "ParkBand";
+        /// <summary>Everything in the three lines' colours and in white, sprayed or plain: one part out of one sheet (SprayBoards).</summary>
+        public const string PaintPart = "ParkPaint";
 
         /// <summary>Painted things lie this far over the snow or the deck they are on (m).</summary>
         public const float PaintLift = 0.05f;
         /// <summary>The dyed lines lie this far over the snow, which is drawn in 4 m facets (m).</summary>
         public const float DyeLift = 0.08f;
+        /// <summary>The lime on a bank lies this far off its timber (m).</summary>
+        private const float BankLift = 0.03f;
+        /// <summary>The lime's breadth down the half pipe's wall from its lip (m).</summary>
+        private const double PipeBand = 1.5;
 
         // ---- The arch, the gates and the fences (m over their snow) --------------------------------
 
@@ -53,7 +59,7 @@ namespace Shredsquatch.Art
             new ArtColor(0.93f, 0.16f, 0.52f)       // the half pipe: pink
         };
         public static readonly ArtColor Shaped = new ArtColor(0.80f, 0.88f, 0.98f);
-        public static readonly ArtColor White = new ArtColor(0.96f, 0.95f, 0.91f);
+        public static readonly ArtColor White = SprayBoards.Board;
         public static readonly ArtColor Dark = new ArtColor(0.17f, 0.19f, 0.23f);
         public static readonly ArtColor Steel = new ArtColor(0.72f, 0.76f, 0.81f);
         public static readonly ArtColor Timber = new ArtColor(0.62f, 0.43f, 0.27f);
@@ -62,15 +68,12 @@ namespace Shredsquatch.Art
         public static readonly ArtColor LampGlow = new ArtColor(1f, 0.83f, 0.52f);
         public static readonly ArtColor Bark = new ArtColor(0.27f, 0.18f, 0.12f);
         public static readonly ArtColor Cut = new ArtColor(0.90f, 0.72f, 0.46f);
-        public static readonly ArtColor Band = new ArtColor(0.62f, 1f, 0.18f);
 
         /// <summary>The words on the gates, by line.</summary>
         public static readonly string[] GateWords = { "JUMPS", "RAILS", "PIPE" };
         public const string ArchWord = "TRICK PARK";
         /// <summary>On the boards over the fences, for whoever thinks of jumping one.</summary>
         public const string StumpWord = "STUMPS";
-
-        private static readonly string[] LineParts = { "ParkOrange", "ParkBlue", "ParkPink" };
 
         /// <summary>
         /// One chunk's build, a few items at a time (Step), for the terrain generator to spread over
@@ -172,10 +175,10 @@ namespace Shredsquatch.Art
 
             private static ModelBuilder PaintLine(ModelBuilder b, TrickParkLine line)
             {
-                return b.Paint(LineParts[(int)line], LineColours[(int)line], 0.2f);
+                return SprayBoards.Paint(b, PaintPart, SprayKind.Park).Spot(SprayBoards.Plain((int)line));
             }
 
-            private ModelBuilder PaintWhite() => Solids.Paint("ParkWhite", White, 0.15f);
+            private ModelBuilder PaintWhite() => SprayBoards.Paint(Solids, PaintPart, SprayKind.Park);
             private ModelBuilder PaintDark() => Solids.Paint("ParkDark", Dark, 0.3f, 0.3f);
             private ModelBuilder PaintSteel() => Solids.Paint("ParkSteel", Steel, 0.65f, 0.7f);
             private ModelBuilder PaintTimber() => Solids.Paint("ParkTimber", Timber, 0.1f).Texture(ArtTexture.Wood);
@@ -468,17 +471,26 @@ namespace Shredsquatch.Art
                     DeckStrip(cuts, i, 1f, until, 0f, 0.05f);
                     DeckStrip(cuts, i, 1f, until, 0.95f, 1f);
                 }
-                Flat.Paint(BandPart, Band, Band.Scaled(0.3f), 0.2f);
-                float from = (stripe + band) / slope;
-                DeckStrip(cuts, last, Math.Min(1f, from), stripe / slope, 0.05f, 0.95f);
-                if (from > 1f) DeckStrip(cuts, last - 1, from - 1f, 0f, 0.05f, 0.95f);
+                SprayPaint.Paint(Flat, BandPart);
+                float dust = stripe + band * (1f + SprayPaint.Over);
+                for (int i = last; i >= 1 && (last - i) * slope < dust; i--)
+                {
+                    // The part of the band and its overspray that lies on this piece of the deck
+                    float near = Math.Max(stripe, (last - i) * slope), far = Math.Min(dust, (last - i + 1) * slope);
+                    DeckCorners(cuts, i, far / slope - (last - i), near / slope - (last - i), 0.05f, 0.95f, out Vec3 a, out Vec3 b, out Vec3 c, out Vec3 d);
+                    float v0 = (far - stripe) / band, v1 = (near - stripe) / band;
+                    SprayBoards.Face(Flat, a, b, c, d, Up, SprayPaint.At(0f, v0), SprayPaint.At(0f, v1), SprayPaint.At(1f, v1), SprayPaint.At(1f, v0));
+                }
 
-                // A bold face under the lip, for whoever looks back at it
+                // A bold face under the lip, for whoever looks back at it: its paint ran
                 TrickParkShapes.Cut lip = cuts[last];
                 PaintLine(Solids, item.Line);
                 var down = new Vec3(0f, -0.5f, 0.04f);
                 var out_ = new Vec3(0f, 0f, 0.04f);
-                Quad(Solids, lip.Left + out_, lip.Right + out_, lip.Right + down, lip.Left + down, new Vec3(0f, 0f, 1f));
+                float wide = (lip.Right - lip.Left).Length;
+                int c0 = (int)item.Line;
+                SprayBoards.Face(Solids, lip.Left + out_, lip.Right + out_, lip.Right + down, lip.Left + down, new Vec3(0f, 0f, 1f),
+                    SprayBoards.Drip(c0, 0f, 0f), SprayBoards.Drip(c0, wide, 0f), SprayBoards.Drip(c0, wide, 0.5f), SprayBoards.Drip(c0, 0f, 0.5f));
 
                 if (item.Yaw != 0) return;
 
@@ -494,11 +506,21 @@ namespace Shredsquatch.Art
             // left and right shares across
             private void DeckStrip(TrickParkShapes.Cut[] cuts, int i, float from, float to, float left, float right)
             {
+                DeckCorners(cuts, i, from, to, left, right, out Vec3 p0, out Vec3 p1, out Vec3 p2, out Vec3 p3);
+                Quad(Flat, p0, p1, p2, p3, Up);
+            }
+
+            private static void DeckCorners(TrickParkShapes.Cut[] cuts, int i, float from, float to, float left, float right,
+                out Vec3 p0, out Vec3 p1, out Vec3 p2, out Vec3 p3)
+            {
                 TrickParkShapes.Cut a = cuts[i - 1], b = cuts[i];
                 Vec3 l0 = b.Left + (a.Left - b.Left) * from, r0 = b.Right + (a.Right - b.Right) * from;
                 Vec3 l1 = b.Left + (a.Left - b.Left) * to, r1 = b.Right + (a.Right - b.Right) * to;
                 var lift = new Vec3(0f, PaintLift, 0f);
-                Quad(Flat, l0 + (r0 - l0) * left + lift, l1 + (r1 - l1) * left + lift, l1 + (r1 - l1) * right + lift, l0 + (r0 - l0) * right + lift, Up);
+                p0 = l0 + (r0 - l0) * left + lift;
+                p1 = l1 + (r1 - l1) * left + lift;
+                p2 = l1 + (r1 - l1) * right + lift;
+                p3 = l0 + (r0 - l0) * right + lift;
             }
 
             // ---- Boxes and rails ---------------------------------------------------------------
@@ -510,19 +532,26 @@ namespace Shredsquatch.Art
                 bool cat = item.Kind == TrickParkItemKind.SnowCat;
                 float half = (float)TrickParkShapes.BoxHalf(item.Size);
                 float a = (float)(TrickParkShapes.BoxWingAngle * Math.PI / 180), cos = MathF.Cos(a), sin = MathF.Sin(a);
-                int pieces = TrickParkShapes.BoxPieces(item.Size);
+                int pieces = TrickParkShapes.BoxPieces(item.Size), colour = (int)item.Line;
                 for (int i = 0; i < pieces; i++)
                 {
                     TrickParkShapes.BoxPiece(item.Size, i, out float z0, out float y0, out float z1, out float y1);
                     bool deck = i > 0 && !(i == pieces - 1 && y1 < 0f);
 
-                    // The deck: white with an edge of the line's colour each side; the ways up and down all colour
+                    // The deck: white between two crisp edges of the line's colour, dusted by the can along them; the
+                    // ways up and down sprayed from edge to edge
                     const float edge = 0.16f;
                     PaintLine(Solids, item.Line);
                     Quad(Solids, new Vec3(-half, y0, z0), new Vec3(-half, y1, z1), new Vec3(-half + edge, y1, z1), new Vec3(-half + edge, y0, z0), Up);
                     Quad(Solids, new Vec3(half - edge, y0, z0), new Vec3(half - edge, y1, z1), new Vec3(half, y1, z1), new Vec3(half, y0, z0), Up);
-                    if (deck) PaintWhite();
-                    Quad(Solids, new Vec3(-half + edge, y0, z0), new Vec3(-half + edge, y1, z1), new Vec3(half - edge, y1, z1), new Vec3(half - edge, y0, z0), Up);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        float x = side * (half - edge), mid = deck ? 0f : -x;
+                        SprayBoards.Strip strip = deck ? SprayBoards.Strip.Dust : SprayBoards.Strip.Coat;
+                        SprayBoards.Face(Solids, new Vec3(x, y0, z0), new Vec3(x, y1, z1), new Vec3(mid, y1, z1), new Vec3(mid, y0, z0), Up,
+                            SprayBoards.At(strip, colour, z0, 1f), SprayBoards.At(strip, colour, z1, 1f), SprayBoards.At(strip, colour, z1, 0f), SprayBoards.At(strip, colour, z0, 0f));
+                        if (!deck) break;
+                    }
 
                     if (cat && i == TrickParkShapes.CatBody)
                     {
@@ -530,13 +559,14 @@ namespace Shredsquatch.Art
                         continue;
                     }
 
-                    // The sides: a lip of colour, then the wing of snow
+                    // The sides: a lip of colour that ran a little, then the wing of snow
                     for (int side = -1; side <= 1; side += 2)
                     {
                         var outward = new Vec3(side, 0.3f, 0f);
                         const float skirt = 0.22f;
                         PaintLine(Solids, item.Line);
-                        Quad(Solids, new Vec3(side * half, y0, z0), new Vec3(side * half, y1, z1), new Vec3(side * half, y1 - skirt, z1), new Vec3(side * half, y0 - skirt, z0), outward);
+                        SprayBoards.Face(Solids, new Vec3(side * half, y0, z0), new Vec3(side * half, y1, z1), new Vec3(side * half, y1 - skirt, z1), new Vec3(side * half, y0 - skirt, z0), outward,
+                            SprayBoards.Drip(colour, z0, 0f), SprayBoards.Drip(colour, z1, 0f), SprayBoards.Drip(colour, z1, skirt), SprayBoards.Drip(colour, z0, skirt));
                         PaintShaped();
                         float w0 = Math.Max(0.1f, (y0 - skirt + 0.35f) / sin * cos), w1 = Math.Max(0.1f, (y1 - skirt + 0.35f) / sin * cos);
                         Quad(Solids, new Vec3(side * half, y0 - skirt, z0), new Vec3(side * half, y1 - skirt, z1), new Vec3(side * (half + w1), -0.35f, z1), new Vec3(side * (half + w0), -0.35f, z0), outward);
@@ -548,7 +578,8 @@ namespace Shredsquatch.Art
                     if (i == pieces - 1 && y1 > 0f)
                     {
                         PaintLine(Solids, item.Line);
-                        Quad(Solids, new Vec3(-half, y1, z1), new Vec3(half, y1, z1), new Vec3(half, -0.35f, z1), new Vec3(-half, -0.35f, z1), new Vec3(0f, 0f, 1f));
+                        SprayBoards.Face(Solids, new Vec3(-half, y1, z1), new Vec3(half, y1, z1), new Vec3(half, -0.35f, z1), new Vec3(-half, -0.35f, z1), new Vec3(0f, 0f, 1f),
+                            SprayBoards.Drip(colour, 0f, 0f), SprayBoards.Drip(colour, 2f * half, 0f), SprayBoards.Drip(colour, 2f * half, y1 + 0.35f), SprayBoards.Drip(colour, 0f, y1 + 0.35f));
                     }
                 }
                 Solids.Pop();
@@ -638,23 +669,46 @@ namespace Shredsquatch.Art
 
             // ---- The banks ---------------------------------------------------------------------
 
-            // A bank's face: timber, a run of boards in the line's colour and white by turns, timber again, then
-            // the lime band and the stripe along its top. Side by side and never one over another: the face
-            // twists, and two sheets laid close over it would show through each other
+            // A bank's face: timber, a run of boards sprayed in the line's colour and white ones by turns, timber
+            // again, then the lime band on it and the stripe along its top. Side by side and never one over
+            // another: the face twists, and two sheets laid close over it would show through each other. Only the
+            // lime lies on the timber, so that has a board of exactly the lime's corners under it
             private void BankFace(Vec3[][] bank, TrickParkLine line)
             {
-                for (int i = 0; i + 1 < bank.Length; i++)
+                const float bandFrom = 0.62f, bandTo = 0.9f, dust = bandFrom - (bandTo - bandFrom) * SprayPaint.Over;
+                int boards = bank.Length - 1, pieces = Math.Max(1, boards / 2);
+                for (int i = 0; i < boards; i++)
                 {
                     Vec3[] a = bank[i], b = bank[i + 1];
                     PaintTimber();
                     Quad(Solids, a[0], b[0], b[1], a[1], Up);
-                    if ((i & 1) == 0) PaintLine(Solids, line);
-                    else PaintWhite();
-                    BankBoard(Solids, a, b, 0f, 0.36f);
+                    PaintWhite();
+                    if ((i & 1) == 0)
+                    {
+                        BankCorners(a, b, 0f, 0.36f, out Vec3 c0, out Vec3 c1, out Vec3 c2, out Vec3 c3);
+                        int colour = (int)line;
+                        SprayBoards.Face(Solids, c0, c1, c2, c3, Up, SprayBoards.At(SprayBoards.Strip.Coat, colour, c0.Z, 0f), SprayBoards.At(SprayBoards.Strip.Coat, colour, c1.Z, 0f),
+                            SprayBoards.At(SprayBoards.Strip.Coat, colour, c2.Z, 1f), SprayBoards.At(SprayBoards.Strip.Coat, colour, c3.Z, 1f));
+                    }
+                    else
+                    {
+                        BankBoard(Solids, a, b, 0f, 0.36f);
+                    }
                     PaintTimber();
-                    BankBoard(Solids, a, b, 0.36f, 0.62f);
-                    Flat.Paint(BandPart, Band, Band.Scaled(0.3f), 0.2f);
-                    BankBoard(Flat, a, b, 0.62f, 0.9f);
+                    BankBoard(Solids, a, b, 0.36f, dust);
+                    BankBoard(Solids, a, b, dust, bandTo);
+
+                    // The lime runs along the bank, two boards to a piece of the picture
+                    int piece = Math.Min(pieces - 1, i / 2), of = piece == pieces - 1 ? boards - 2 * piece : 2;
+                    SprayPaint.Along(piece, pieces, out float from, out float to);
+                    float u0 = from + (to - from) * (i - 2 * piece) / of, u1 = from + (to - from) * (i - 2 * piece + 1) / of;
+                    const float back = 1f + SprayPaint.Over;
+                    SprayPaint.Paint(Flat, BandPart);
+                    BankCorners(a, b, dust, bandTo, out Vec3 l0, out Vec3 l1, out Vec3 l2, out Vec3 l3);
+                    Vec3 lift = Vec3.Cross(l1 - l0, l3 - l0).Normalized();
+                    lift *= lift.Y < 0f ? -BankLift : BankLift;
+                    SprayBoards.Face(Flat, l0 + lift, l1 + lift, l2 + lift, l3 + lift, Up,
+                        SprayPaint.At(u0, back), SprayPaint.At(u1, back), SprayPaint.At(u1, 0f), SprayPaint.At(u0, 0f));
                     PaintLine(Flat, line);
                     BankBoard(Flat, a, b, 0.9f, 1f);
                 }
@@ -663,9 +717,16 @@ namespace Shredsquatch.Art
             // The strip of a bank's upper face between two shares of it, from its bend (0) to its top (1)
             private static void BankBoard(ModelBuilder model, Vec3[] a, Vec3[] b, float from, float to)
             {
-                Vec3 a0 = Vec3.Lerp(a[1], a[2], from), a1 = Vec3.Lerp(a[1], a[2], to);
-                Vec3 b0 = Vec3.Lerp(b[1], b[2], from), b1 = Vec3.Lerp(b[1], b[2], to);
+                BankCorners(a, b, from, to, out Vec3 a0, out Vec3 b0, out Vec3 b1, out Vec3 a1);
                 Quad(model, a0, b0, b1, a1, Up);
+            }
+
+            private static void BankCorners(Vec3[] a, Vec3[] b, float from, float to, out Vec3 a0, out Vec3 b0, out Vec3 b1, out Vec3 a1)
+            {
+                a0 = Vec3.Lerp(a[1], a[2], from);
+                a1 = Vec3.Lerp(a[1], a[2], to);
+                b0 = Vec3.Lerp(b[1], b[2], from);
+                b1 = Vec3.Lerp(b[1], b[2], to);
             }
 
             private void DrawWallride(in TrickParkItem item)
@@ -708,8 +769,12 @@ namespace Shredsquatch.Art
                     double a = z0 + i * step, b = a + step;
                     PaintLine(Flat, item.Line);
                     Quad(Flat, At(item.X, a, DyeLift), At(item.X, b, DyeLift), At(item.X + outward * 0.7, b, DyeLift), At(item.X + outward * 0.7, a, DyeLift), Up);
-                    Flat.Paint(BandPart, Band, Band.Scaled(0.3f), 0.2f);
-                    Quad(Flat, At(item.X - outward * 1.5, a, DyeLift), At(item.X - outward * 1.5, b, DyeLift), At(item.X, b, DyeLift), At(item.X, a, DyeLift), Up);
+                    SprayPaint.Paint(Flat, BandPart);
+                    SprayPaint.Along(i, n, out float from, out float to);
+                    const float back = 1f + SprayPaint.Over;
+                    double foot = item.X - outward * PipeBand * back;
+                    SprayBoards.Face(Flat, At(foot, a, DyeLift), At(foot, b, DyeLift), At(item.X, b, DyeLift), At(item.X, a, DyeLift), Up,
+                        SprayPaint.At(from, back), SprayPaint.At(to, back), SprayPaint.At(to, 0f), SprayPaint.At(from, 0f));
                 }
             }
 
@@ -893,7 +958,7 @@ namespace Shredsquatch.Art
             {
                 bool band = k == 1;
                 if (band) b.Paint("ParkWhite", White, 0.15f);
-                else b.Paint(LineParts[0], LineColours[0], 0.2f);
+                else b.Paint("ParkOrange", LineColours[0], 0.2f);
                 float y0 = k == 0 ? -0.1f : k == 1 ? h * 0.42f : h * 0.66f, y1 = k == 0 ? h * 0.42f : k == 1 ? h * 0.66f : h;
                 // A little round in the belly
                 float r0 = k == 0 ? r * 0.88f : r, r1 = k == 2 ? r * 0.88f : r;

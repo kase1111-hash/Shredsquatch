@@ -60,7 +60,8 @@ namespace Shredsquatch.Procedural
                 renderer.sharedMaterial = part.Name == GroundScatter.SnowPart && snow != null
                     ? snow
                     : ArtMeshFactory.GetMaterial(part, plain != null ? plain : snow);
-                if (!castShadows) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                // Paint has no thickness to throw a shadow with
+                if (!castShadows || part.Spray == SprayKind.Coat) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 detail._renderers.Add(renderer);
 
                 if (first) detail._bounds = mesh.bounds;

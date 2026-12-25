@@ -266,21 +266,13 @@ namespace Shredsquatch.Terrain
             TownBuilder.RegisterGlow(flat, PlainMaterial);
         }
 
-        // One of the town's merged objects, named after its model, its lime band in the takeoff
-        // material when there is one; null when the model is empty
+        // One of the town's merged objects, named after its model; null when the model is empty
         private GameObject TownDetail(ArtModel model, int layer, float showDistance, bool castShadows)
         {
             GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, layer, showDistance, castShadows);
             if (detail == null) return null;
 
             detail.gameObject.name = model.Name;
-            Material takeoff = GetParkMaterials()?.Takeoff;
-            if (takeoff != null)
-            {
-                Transform band = detail.transform.Find(TownArt.BandPart);
-                Renderer renderer = band != null ? band.GetComponent<Renderer>() : null;
-                if (renderer != null) renderer.sharedMaterial = takeoff;
-            }
             return detail.gameObject;
         }
 
