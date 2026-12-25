@@ -41,6 +41,56 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheRowsStrips_RepeatWithoutASeam()
+        {
+            foreach (string name in new[] { ToySprites.SnowStrip, ToySprites.HairStrip })
+            {
+                SpriteImage strip = ToySprites.Render(name);
+                Assert.AreEqual(ToySprites.StripEnd, strip.Border, name);
+                Assert.AreEqual(0, strip.BorderY, name + " is not cut across");
+                Assert.AreEqual(ToySprites.StripHeight, strip.Height, name);
+
+                // The last column that repeats runs on into the first as any column does into the next
+                int first = strip.Border, last = strip.Width - strip.Border - 1;
+                int seam = Apart(strip, last, first), most = 0;
+                for (int x = first; x < last; x++) most = System.Math.Max(most, Apart(strip, x, x + 1));
+                Assert.LessOrEqual(seam, most, name);
+                for (int x = 0; x < strip.Width; x++) Assert.AreEqual(0, strip.Alpha(x, 0), name + " is cut off at its foot");
+            }
+        }
+
+        private static int Apart(SpriteImage image, int a, int b)
+        {
+            int sum = 0;
+            for (int y = 0; y < image.Height; y++) sum += System.Math.Abs(image.Alpha(a, y) - image.Alpha(b, y));
+            return sum;
+        }
+
+        [Test]
+        public void TheSlab_IsTheSameAllAlongAndUnderTheWords_WithLightOnItsUpperEdge()
+        {
+            SpriteImage slab = ToySprites.Render(ToySprites.Slab), rim = ToySprites.Render(ToySprites.SlabRim);
+            int size = slab.Width, b = slab.Border;
+            Assert.AreEqual(ToySprites.SlabBorder, b);
+            Assert.AreEqual(b, slab.BorderY);
+            Assert.Greater(b, ToySprites.SlabRadius);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = b; x < size - b; x++)
+                {
+                    Assert.AreEqual(slab.White(b, y), slab.White(x, y), "what is stretched along changes nowhere");
+                    Assert.AreEqual(255, slab.Alpha(x, y));
+                }
+            }
+            Assert.Greater(slab.White(size / 2, size - 1), slab.White(size / 2, size / 2) + 15, "lit from above");
+            Assert.Less(slab.White(size / 2, 1), slab.White(size / 2, size / 2) - 60, "its front in the dark");
+            Assert.Greater(slab.White(size / 2, size / 2), 200, "the row keeps the colour it is given");
+            Assert.AreEqual(0, slab.Alpha(0, 0));
+            Assert.AreEqual(0, rim.Alpha(size / 2, size / 2), "a line, and nothing inside it");
+            Assert.AreEqual(255, rim.Alpha(size / 2, size - 1));
+        }
+
+        [Test]
         public void UnknownNames_DrawNothing()
         {
             Assert.IsNull(ToySprites.Render("no such sprite"));

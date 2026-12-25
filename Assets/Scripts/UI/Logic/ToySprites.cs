@@ -17,17 +17,21 @@ namespace Shredsquatch.UI
         /// <summary>Nine-slice border on every side in pixels; 0 when the sprite stretches whole.</summary>
         public readonly int Border;
 
+        /// <summary>...and the one at its top and bottom: the same, but for a strip that repeats along its length.</summary>
+        public readonly int BorderY;
+
         /// <summary>Icons drawn smaller than their pixels (the crosshair) want mipmaps.</summary>
         public readonly bool Mipmaps;
 
         public readonly byte[] Pixels;
 
-        public SpriteImage(string name, int width, int height, int border, bool mipmaps)
+        public SpriteImage(string name, int width, int height, int border, bool mipmaps, int borderY = -1)
         {
             Name = name;
             Width = width;
             Height = height;
             Border = border;
+            BorderY = borderY < 0 ? border : borderY;
             Mipmaps = mipmaps;
             Pixels = new byte[width * height * 4];
         }
@@ -94,9 +98,21 @@ namespace Shredsquatch.UI
         /// <summary>A four-pointed glint of light.</summary>
         public const string Glint = "glint";
 
+        /// <summary>
+        /// What dresses the menus' rows and panels (RowDress says where it goes): the row itself, a slab with round
+        /// corners, lit from above; the line round its edge; the snow lying on it; and the hair that grows under the
+        /// row the cursor is on. The snow and the hair are strips: their ends keep their shape, and what is between
+        /// repeats.
+        /// </summary>
+        public const string Slab = "slab";
+        public const string SlabRim = "slabRim";
+        public const string SnowStrip = "snowStrip";
+        public const string HairStrip = "hairStrip";
+
         public static readonly string[] All =
         {
-            CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc, RetroSun, Glint
+            CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc, RetroSun, Glint,
+            Slab, SlabRim, SnowStrip, HairStrip
         };
 
         /// <summary>The crosshair sprites are drawn into this many pixels for the HUD's 36 px box.</summary>
@@ -120,6 +136,15 @@ namespace Shredsquatch.UI
         /// the slope through, so a button reads as a disc with a rim and not a blot.
         /// </summary>
         public const float TouchFaceAlpha = 0.75f;
+
+        /// <summary>The slab's corners, and how much of its picture they take.</summary>
+        public const float SlabRadius = 14f;
+        public const int SlabBorder = 20;
+
+        /// <summary>The strips' height in pixels, and how high up the snow's the row's edge is (it lies over and under it).</summary>
+        public const int StripHeight = 32;
+        public const int StripEnd = 24;
+        public const float SnowEdge = 19f;
 
         private const float RimAlpha = 0.55f;
 
@@ -164,6 +189,14 @@ namespace Shredsquatch.UI
                     return SlicedSun(name, 128, 62f, 5);
                 case Glint:
                     return FourPoints(name, 64, 30f);
+                case Slab:
+                    return LitSlab(name, 64);
+                case SlabRim:
+                    return SlabLine(name, 64, 2.4f);
+                case SnowStrip:
+                    return SnowOnTop(name, 256);
+                case HairStrip:
+                    return HairBelow(name, 128);
                 default:
                     return null;
             }
@@ -324,6 +357,124 @@ namespace Shredsquatch.UI
                 {
                     float d = RoundedBoxDistance(x + 0.5f - half, y + 0.5f - half, half, half, radius);
                     Shade(image, x, y, d, 0f, 0f);
+                }
+            }
+            return image;
+        }
+
+        /// <summary>
+        /// A row's slab. It is only ever darkened by its tint, so the face is a shade under white and the light on
+        /// its upper edge is white: the words on it stand out a little better for that too. Nothing changes along
+        /// it, since that part is stretched.
+        /// </summary>
+        private static SpriteImage LitSlab(string name, int size)
+        {
+            var image = new SpriteImage(name, size, size, SlabBorder, false);
+            float half = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f - half, py = y + 0.5f - half;
+                    float d = RoundedBoxDistance(px, py, half, half, SlabRadius);
+                    // The front of the slab under its face: the face again, five pixels up
+                    float face = RoundedBoxDistance(px, py - 2.5f, half, half - 2.5f, SlabRadius - 1f);
+                    float lip = Coverage(face);
+                    float light = Coverage(RoundedBoxDistance(px, py + 1.2f, half - 0.4f, half - 0.4f, SlabRadius));
+                    float white = 0.91f - 0.09f * Clamp01(0.5f - py / size);
+                    white = 1f + (white - 1f) * light;
+                    white = 0.52f + (white - 0.52f) * lip;
+                    image.Set(x, y, white, Coverage(d));
+                }
+            }
+            return image;
+        }
+
+        /// <summary>The line round a slab's edge, just inside it.</summary>
+        private static SpriteImage SlabLine(string name, int size, float wide)
+        {
+            var image = new SpriteImage(name, size, size, SlabBorder, false);
+            float half = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = RoundedBoxDistance(x + 0.5f - half, y + 0.5f - half, half, half, SlabRadius);
+                    image.Set(x, y, 1f, Coverage(d) * Clamp01(d + wide + 0.5f));
+                }
+            }
+            return image;
+        }
+
+        /// <summary>
+        /// Snow lying along an edge: lumps over it and drips under it, shaded at the foot, round at both ends. All
+        /// of it comes round again after the length of the middle part, so that the middle can repeat.
+        /// </summary>
+        private static SpriteImage SnowOnTop(string name, int width)
+        {
+            var image = new SpriteImage(name, width, StripHeight, StripEnd, false, 0);
+            float turn = 2f * MathF.PI / (width - 2 * StripEnd);
+            for (int x = 0; x < width; x++)
+            {
+                float a = (x + 0.5f) * turn;
+                float end = Math.Min(x + 0.5f, width - x - 0.5f);
+                // A quarter circle at each end, 12 long
+                float swell = end >= 12f ? 1f : MathF.Sqrt(1f - (1f - end / 12f) * (1f - end / 12f));
+                // Blown thin in one place and heaped in another
+                float deep = 0.72f + 0.28f * MathF.Sin(a + 0.8f);
+                float top = SnowEdge - 2f + (3.2f + 3.8f * deep + 0.9f * MathF.Sin(4f * a + 1.9f) + 0.6f * MathF.Sin(7f * a)) * swell;
+                float drip = 6.5f * MathF.Max(0f, MathF.Sin(5f * a + 0.6f)) * MathF.Max(0f, MathF.Sin(2f * a + 0.2f))
+                    + 4.5f * MathF.Max(0f, MathF.Sin(8f * a + 2.4f)) * MathF.Max(0f, MathF.Sin(3f * a + 2f));
+                float foot = SnowEdge - 2f - (1.2f + 1.8f * deep + drip) * swell;
+                for (int y = 0; y < StripHeight; y++)
+                {
+                    float d = Math.Max(y + 0.5f - top, foot - y - 0.5f);
+                    float shade = Clamp01((y + 0.5f - foot) / 3f);
+                    image.Set(x, y, 0.7f + 0.3f * shade, Coverage(d));
+                }
+            }
+            return image;
+        }
+
+        /// <summary>A fringe hanging from the strip's top, in tufts of uneven length with a dark edge; it repeats as the snow does.</summary>
+        private static SpriteImage HairBelow(string name, int width)
+        {
+            var image = new SpriteImage(name, width, StripHeight, StripEnd, false, 0);
+            // Tufts over the repeating part: where each begins, and how far down its tip is
+            var starts = new[] { 0f, 11f, 20f, 33f, 42f, 55f, 65f, 80f };
+            var longs = new[] { 25f, 20f, 30f, 22f, 29f, 21f, 30f };
+            float period = width - 2 * StripEnd;
+            for (int y = 0; y < StripHeight; y++)
+            {
+                float down = StripHeight - y - 0.5f;
+                for (int x = 0; x < width; x++)
+                {
+                    float at = (x + 0.5f - StripEnd + period) % period;
+                    float d = float.MaxValue;
+                    for (int i = 0; i < longs.Length; i++)
+                    {
+                        // All one down to where the row ends, then parted. A tuft bends to the right as it falls
+                        float reach = Clamp01((down - 11f) / (longs[i] - 11f));
+                        float half = (starts[i + 1] - starts[i]) * 0.5f;
+                        float bend = reach * reach * 5f;
+                        float left = starts[i] - 1f + bend + reach * half;
+                        float right = starts[i + 1] + 1f + bend - reach * half;
+                        for (int k = -1; k <= 1; k++)
+                        {
+                            float p = at + k * period;
+                            d = Math.Min(d, Math.Max(Math.Max(left - p, p - right) * 0.9f, down - longs[i]));
+                        }
+                    }
+                    // Shorter toward the ends, where the row's corners are
+                    float end = Math.Min(x + 0.5f, width - x - 0.5f);
+                    d = Math.Max(d, down - 8f - end);
+
+                    // White where it grows out of the row, to be of its colour, and darker toward the tips, with a
+                    // dark line round them
+                    float dark = Clamp01((down - 8f) / 6f);
+                    float core = Clamp01(0.4f - d);
+                    float white = 1f - 0.25f * dark * Clamp01((down - 8f) / 20f) - dark * (1f - core) * 0.62f;
+                    image.Set(x, y, white, Coverage(d - 0.9f));
                 }
             }
             return image;

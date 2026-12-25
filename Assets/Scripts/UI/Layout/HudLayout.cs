@@ -183,7 +183,7 @@ namespace Shredsquatch.UI.Layout
 
         private static UiScreen BuildWide()
         {
-            var s = new UiScreen("HUD");
+            var s = new UiScreen("HUD") { Plain = true };
 
             // Full-screen danger tint, underneath everything else
             s.Image(Vignette, null, UiPlace.Stretch(), "vignette", UiColors.Danger).Hide();

@@ -22,6 +22,7 @@ namespace Shredsquatch.UI
         internal readonly Dictionary<string, RectTransform> Fills = new Dictionary<string, RectTransform>();
         internal readonly Dictionary<string, Image> FillImages = new Dictionary<string, Image>();
         internal readonly Dictionary<string, UiClickable> Clickables = new Dictionary<string, UiClickable>();
+        internal readonly Dictionary<string, UiDress> Dresses = new Dictionary<string, UiDress>();
 
         public RectTransform Rect(string id)
         {
@@ -86,12 +87,25 @@ namespace Shredsquatch.UI
             }
         }
 
-        /// <summary>Tint a panel, image, button background or bar track.</summary>
+        /// <summary>What a button or a panel of a menu wears over its colour, or null.</summary>
+        public UiDress Dress(string id)
+        {
+            return Dresses.TryGetValue(id, out UiDress dress) ? dress : null;
+        }
+
+        /// <summary>
+        /// Tint a panel, image, button background or bar track. A button given ButtonSelected is the lit row, and
+        /// wears what goes with that until it is given another colour.
+        /// </summary>
         public void SetColor(string id, Color color)
         {
             if (Images.TryGetValue(id, out Image image) && image != null && image.color != color)
             {
                 image.color = color;
+                if (Clickables.ContainsKey(id) && Dresses.TryGetValue(id, out UiDress dress) && dress != null)
+                {
+                    dress.SetLit(color == UiFactory.ToColor(UiColors.ButtonSelected));
+                }
             }
         }
 
@@ -230,6 +244,7 @@ namespace Shredsquatch.UI
                 {
                     case UiKind.Panel:
                         view.Images[node.Id] = AddImage(rect, ToColor(node.Color), null);
+                        if (!screen.Plain && RowDress.WearsIt(node)) view.Dresses[node.Id] = Dress(rect, view.Images[node.Id], true);
                         break;
 
                     case UiKind.Image:
@@ -278,6 +293,7 @@ namespace Shredsquatch.UI
                 UiNode node = screen.Nodes[i];
                 if (!view.Rects.TryGetValue(node.Id, out RectTransform rect) || rect == null) continue;
                 Place(rect, node);
+                if (view.Dresses.TryGetValue(node.Id, out UiDress dress) && dress != null) dress.Fit();
 
                 if (node.Kind != UiKind.Text && node.Kind != UiKind.Button) continue;
                 if (!view.Texts.TryGetValue(node.Id, out Text text) || text == null) continue;
@@ -318,11 +334,47 @@ namespace Shredsquatch.UI
             background.raycastTarget = true;
             view.Images[node.Id] = background;
             view.Clickables[node.Id] = rect.gameObject.AddComponent<UiClickable>();
+            UiDress dress = Dress(rect, background, false);
+            view.Dresses[node.Id] = dress;
 
             RectTransform label = CreateRect("Label", rect);
             Stretch(label);
             PadLabel(label, node.Align);
             view.Texts[node.Id] = AddText(label, node, font, ToColor(node.FillColor));
+
+            var edge = label.gameObject.AddComponent<Outline>();
+            edge.effectColor = ToColor(RowDress.LitLabelEdge);
+            edge.effectDistance = new Vector2(1.6f, -1.6f);
+            dress.Label(edge);
+            dress.SetLit(node.Color == UiColors.ButtonSelected);
+        }
+
+        /// <summary>
+        /// The slab, line, snow and hair of a row, or of a panel, which grows no hair (RowDress). They are under
+        /// everything that is put on the node after.
+        /// </summary>
+        private static UiDress Dress(RectTransform rect, Image slab, bool panel)
+        {
+            slab.sprite = GetSprite(ToySprites.Slab);
+            slab.type = Image.Type.Sliced;
+
+            RectTransform line = CreateRect("Rim", rect);
+            Stretch(line);
+            Image rim = AddImage(line, ToColor(RowDress.RimIdle), GetSprite(ToySprites.SlabRim));
+            rim.type = Image.Type.Sliced;
+            Image hair = panel ? null : AddImage(CreateRect("Hair", rect), ToColor(RowDress.HairTint), GetSprite(ToySprites.HairStrip));
+            if (hair != null) hair.type = Image.Type.Tiled;
+            RectTransform top = CreateRect("Snow", rect);
+            Image snow = AddImage(top, ToColor(RowDress.SnowTint), GetSprite(ToySprites.SnowStrip));
+            snow.type = Image.Type.Tiled;
+
+            // Every other one the other way round, so that a page of rows is not one row many times
+            if ((rect.GetSiblingIndex() & 1) == 1) top.localScale = new Vector3(-1f, 1f, 1f);
+
+            var dress = rect.gameObject.AddComponent<UiDress>();
+            dress.Wear(slab, rim, snow, hair, panel);
+            dress.SetLit(false);
+            return dress;
         }
 
         /// <summary>A label set to one side keeps off the button's edge; a centred one spans it.</summary>
@@ -446,9 +498,9 @@ namespace Shredsquatch.UI
             texture.Apply(image.Mipmaps, true);
 
             // Full-rect, like the vignette: the pixels are released once uploaded
-            float border = image.Border;
+            float border = image.Border, borderY = image.BorderY;
             return Sprite.Create(texture, new Rect(0f, 0f, image.Width, image.Height), new Vector2(0.5f, 0.5f), 100f,
-                0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+                0, SpriteMeshType.FullRect, new Vector4(border, borderY, border, borderY));
         }
 
         /// <summary>

@@ -316,6 +316,7 @@ namespace Shredsquatch.UI
 
             KeepOverTitleSize();
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
+            TitlePicture.Over(_views[Page.Title].Label(LogoNode));
             BuildPreview(_views[Page.Settings]);
             BuildGearPages();
             BuildCurlingPage();
