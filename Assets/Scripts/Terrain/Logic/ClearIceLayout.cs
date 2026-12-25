@@ -78,8 +78,8 @@ namespace Shredsquatch.Terrain
         public const float RowPitch = 17f;
         private const float RowShift = 4f;
 
-        // Below a hole its coins lie this far (IceRiverLayout.CoinsInRect), and a log is approached over so much
-        private const float CoinsAlong = 100f, LogBefore = 34f;
+        // A log up is approached over so much, and a log down ridden off so far
+        private const float LogBefore = 34f, SlideAfter = 40f;
 
         // Round a row of falling icicles, as far out as they come down
         private const float RowBefore = 10f, RowAfter = 18f, RowReach = 17f;
@@ -289,7 +289,8 @@ namespace Shredsquatch.Terrain
                 RiverHole h = IceRiverLayout.Hole(seed, cycle, lane, i);
                 float across = Math.Abs((middle + ice.U) - (IceRiverLayout.CentreX(seed, cycle, lane, h.V) + h.U)) - ice.HalfWide;
                 if (ice.V + ice.HalfLong > h.V - h.HalfLong - HoleBefore && ice.V - ice.HalfLong < h.V + h.HalfLong + LandingClear && across < h.HalfWide + HoleBeside) return false;
-                if (h.Log < 0 && ice.V + ice.HalfLong > h.V && ice.V - ice.HalfLong < h.V + h.HalfLong + CoinsAlong + 6f && CoinInWay(seed, cycle, lane, in ice, in h, middle)) return false;
+                if (IceRiverLayout.TryTrail(seed, cycle, lane, i, out float coinU, out float from, out float to)
+                    && ice.V + ice.HalfLong > from - 6f && ice.V - ice.HalfLong < to + 6f && CoinInWay(seed, cycle, lane, in ice, coinU, middle)) return false;
             }
 
             for (int i = 0; i < IceRiverLayout.Logs(seed, cycle, lane); i++)
@@ -297,16 +298,23 @@ namespace Shredsquatch.Terrain
                 RiverLog log = IceRiverLayout.Log(seed, cycle, lane, i);
                 if (ice.V + ice.HalfLong > log.FootV - LogBefore && ice.V - ice.HalfLong < log.TipV + 4f && Math.Abs((middle + ice.U) - log.X) - ice.HalfWide < LogBeside) return false;
             }
+
+            // A log down is ridden from its top, and off its foot straight on
+            for (int i = 0; i < IceRiverLayout.Slides(seed, cycle, lane); i++)
+            {
+                RiverSlide slide = IceRiverLayout.Slide(seed, cycle, lane, i);
+                if (ice.V + ice.HalfLong > slide.TopV && ice.V - ice.HalfLong < slide.FootV + SlideAfter && Math.Abs((middle + ice.U) - slide.X) - ice.HalfWide < LogBeside) return false;
+            }
             return true;
         }
 
         // The coins below a hole follow the river's middle
-        private static bool CoinInWay(int seed, int cycle, int lane, in ClearIce ice, in RiverHole h, float middle)
+        private static bool CoinInWay(int seed, int cycle, int lane, in ClearIce ice, float coinU, float middle)
         {
             for (float v = ice.V - ice.HalfLong - 1f; v <= ice.V + ice.HalfLong + 1.01f; v += 1f)
             {
                 float u = ice.U + middle - IceRiverLayout.CentreX(seed, cycle, lane, v);
-                if (Math.Abs(u - h.U) < ice.HalfWide + CoinBeside) return true;
+                if (Math.Abs(u - coinU) < ice.HalfWide + CoinBeside) return true;
             }
             return false;
         }

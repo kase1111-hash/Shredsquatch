@@ -158,6 +158,12 @@ namespace Shredsquatch.Tests.Editor
                         if (c.V + c.HalfLong < log.FootV - 20f || c.V - c.HalfLong > log.TipV) continue;
                         Assert.Greater(Math.Abs(c.X - log.X) - c.HalfWide, 3, "in the way on to a log");
                     }
+                    for (int i = 0; i < IceRiverLayout.Slides(seed, cycle, lane); i++)
+                    {
+                        RiverSlide slide = IceRiverLayout.Slide(seed, cycle, lane, i);
+                        if (c.V + c.HalfLong < slide.TopV || c.V - c.HalfLong > slide.FootV + 30f) continue;
+                        Assert.Greater(Math.Abs(c.X - slide.X) - c.HalfWide, 3, "in the way off a log down");
+                    }
                     foreach (IcicleRow row in IcicleLayout.Rows(seed, cycle, lane))
                     {
                         if (Math.Abs(row.V - c.V) < 8f) Assert.Greater(Math.Abs(c.U) - c.HalfWide, 14f, "where icicles come down");

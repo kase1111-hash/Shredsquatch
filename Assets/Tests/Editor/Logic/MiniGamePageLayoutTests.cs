@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using Shredsquatch.Core;
 using Shredsquatch.MiniGames;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
@@ -144,6 +145,56 @@ namespace Shredsquatch.Tests.Editor
                 Fits(page, r, MenuLayout.MiniOther + MenuLayout.MiniSideName, DartsText.Regular, at);
                 Fits(page, r, MenuLayout.MiniYou + MenuLayout.MiniSideName, MiniGameText.You, at);
                 Fits(page, r, MenuLayout.MiniYou + MenuLayout.MiniSideValue, "450", at);
+            });
+        }
+
+        [Test]
+        public void EverythingSaidInTheOtherGames_FitsItsLine()
+        {
+            // Every line each game comes up with while a clumsy and a good hand play it through
+            var said = new Dictionary<string, HashSet<string>>();
+            void Say(string id, string line)
+            {
+                if (string.IsNullOrEmpty(line)) return;
+                if (!said.TryGetValue(id, out HashSet<string> lines)) said[id] = lines = new HashSet<string>();
+                lines.Add(line);
+            }
+            void Listen(IMiniGame game, System.Func<MiniGameInput> hand, Difficulty difficulty, int seed)
+            {
+                game.Begin(difficulty, seed);
+                for (int frame = 0; frame < 60 * 400 && !game.Over; frame++)
+                {
+                    game.Step(1f / 60f, hand());
+                    game.TakeNews();
+                    var view = new MiniGameView();
+                    game.Tell(ref view);
+                    Say(MenuLayout.MiniHeadline, view.Headline);
+                    Say(MenuLayout.MiniHint, view.Hint);
+                    Say(MenuLayout.MiniHold, view.Button);
+                    Say(MenuLayout.MiniYou + MenuLayout.MiniSideName, view.Player.Name);
+                    Say(MenuLayout.MiniYou + MenuLayout.MiniSideValue, view.Player.Value);
+                    Say(MenuLayout.MiniOther + MenuLayout.MiniSideName, view.Other.Name);
+                    Say(MenuLayout.MiniOther + MenuLayout.MiniSideValue, view.Other.Value);
+                }
+                Assert.IsTrue(game.Over, game.Kind.ToString());
+            }
+            foreach (int skill in new[] { Hand.Clumsy, Hand.Good })
+            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Hard })
+            for (int seed = 1; seed <= 4; seed++)
+            {
+                FishingGame fish = new FishingGame();
+                ToastGame toast = new ToastGame();
+                ShuffleGame shuffle = new ShuffleGame();
+                Hand a = new Hand(skill, seed), b = new Hand(skill, seed), c = new Hand(skill, seed);
+                Listen(fish, () => a.Fishing(fish), difficulty, seed);
+                Listen(toast, () => b.Toasting(toast), difficulty, seed);
+                Listen(shuffle, () => c.Shuffling(shuffle), difficulty, seed);
+            }
+            Assert.Greater(said[MenuLayout.MiniHeadline].Count, 20);
+            Everywhere((page, r, at) =>
+            {
+                foreach (KeyValuePair<string, HashSet<string>> lines in said)
+                foreach (string line in lines.Value) Fits(page, r, lines.Key, line, at);
             });
         }
 

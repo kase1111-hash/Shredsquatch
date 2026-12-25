@@ -11,9 +11,9 @@ namespace Shredsquatch.MiniGames
             switch (kind)
             {
                 case MiniGameKind.Darts: return new DartsGame();
-                // case MiniGameKind.IceFishing: return new FishingGame();
-                // case MiniGameKind.Marshmallow: return new ToastGame();
-                // case MiniGameKind.Shuffleboard: return new ShuffleGame();
+                case MiniGameKind.IceFishing: return new FishingGame();
+                case MiniGameKind.Marshmallow: return new ToastGame();
+                case MiniGameKind.Shuffleboard: return new ShuffleGame();
                 default: return null;
             }
         }
@@ -23,9 +23,9 @@ namespace Shredsquatch.MiniGames
             switch (kind)
             {
                 case MiniGameKind.Darts: return new DartsSet();
-                // case MiniGameKind.IceFishing: return new FishingSet();
-                // case MiniGameKind.Marshmallow: return new ToastSet();
-                // case MiniGameKind.Shuffleboard: return new ShuffleSet();
+                case MiniGameKind.IceFishing: return new FishingSet();
+                case MiniGameKind.Marshmallow: return new ToastSet();
+                case MiniGameKind.Shuffleboard: return new ShuffleSet();
                 default: return null;
             }
         }

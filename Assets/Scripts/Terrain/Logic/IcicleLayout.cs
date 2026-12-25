@@ -61,8 +61,8 @@ namespace Shredsquatch.Terrain
         /// <summary>A tip hangs no lower than this over the bed: in the middle, where riders jump, and by the walls (m).</summary>
         public const float ClearMiddle = 6.2f, ClearWalls = 3.6f;
 
-        /// <summary>No row for this far below a hole's lower lip, above its upper lip, and above a log's foot (m).</summary>
-        public const float LandingClear = 40f, HoleBefore = 6f, LogBefore = 10f;
+        /// <summary>No row for this far below a hole's lower lip, above its upper lip, above a log's foot, and below that of a log down (m).</summary>
+        public const float LandingClear = 40f, HoleBefore = 6f, LogBefore = 10f, SlideAfter = 20f;
 
         /// <summary>Showers in a tunnel, the rows of one at most, and the way from each row to the next (m).</summary>
         public const int Showers = 3, ShowerRows = 5;
@@ -116,6 +116,7 @@ namespace Shredsquatch.Terrain
                 if (h.Log >= 0) to = Math.Min(to, IceRiverLayout.Log(seed, cycle, lane, h.Log).FootV - LogBefore);
                 if (to > from) free.Add((from, to));
                 from = Math.Max(from, h.V + h.HalfLong + LandingClear);
+                if (h.Slide >= 0) from = Math.Max(from, IceRiverLayout.Slide(seed, cycle, lane, h.Slide).FootV + SlideAfter);
             }
             if (RowsTo > from) free.Add((from, RowsTo));
             return free;

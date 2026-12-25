@@ -231,18 +231,26 @@ namespace Shredsquatch.Terrain
                     RiverHole[] holes = RiverOf(seed, cycle, lane).Holes;
                     for (int i = 0; i < holes.Length; i++)
                     {
-                        if (holes[i].Log >= 0) continue;
-                        double u = holes[i].U, v = holes[i].V + holes[i].HalfLong + HoleCoinsAfter;
-                        if (holes[i].Slide >= 0)
-                        {
-                            RiverSlide slide = RiverOf(seed, cycle, lane).Slides[holes[i].Slide];
-                            u = slide.FootU;
-                            v = slide.FootV + SlideCoinsAfter;
-                        }
-                        Trail(seed, cycle, lane, u, v, HoleCoins, start, minX, minZ, maxX, maxZ, output);
+                        if (TryTrail(seed, cycle, lane, i, out float u, out float from, out _)) Trail(seed, cycle, lane, u, from, HoleCoins, start, minX, minZ, maxX, maxZ, output);
                     }
                 }
             }
+        }
+
+        /// <summary>The coins that lie on the bed below a river's i-th hole: so far from the middle, from and to so far down. False where a log comes up through it: there are none.</summary>
+        public static bool TryTrail(int seed, int cycle, int lane, int i, out float u, out float from, out float to)
+        {
+            River river = RiverOf(seed, cycle, lane);
+            RiverHole hole = river.Holes[i];
+            u = hole.U;
+            from = (float)(hole.V + hole.HalfLong + HoleCoinsAfter);
+            if (hole.Slide >= 0)
+            {
+                u = river.Slides[hole.Slide].FootU;
+                from = (float)(river.Slides[hole.Slide].FootV + SlideCoinsAfter);
+            }
+            to = (float)(from + (HoleCoins - 1) * CoinSpacing);
+            return hole.Log < 0;
         }
 
         private static void Trail(int seed, int cycle, int lane, double u, double v, int count, double start, double minX, double minZ, double maxX, double maxZ,
@@ -309,16 +317,33 @@ namespace Shredsquatch.Terrain
 
         private static bool Blocked(int seed, int cycle, int lane, double x, double v)
         {
-            return AtWall(Math.Abs(x - CentreX(seed, cycle, lane, (float)v)), v) || AtLog(seed, cycle, lane, x, v, out _)
+            return AtWall(seed, cycle, lane, x, v) || AtLog(seed, cycle, lane, x, v, out _)
                 || ClearIceLayout.TryAt(seed, cycle, lane, x, v, (float)RiderRoom, out _);
         }
 
         // On or against a side too steep to stand on
-        private static bool AtWall(double across, double v)
+        private static bool AtWall(int seed, int cycle, int lane, double x, double v)
         {
             if (DepthAt(v) <= GentleDepth) return false;
-            Sides(v, out double foot, out double bank);
+            SidesAt(seed, cycle, lane, x, v, out double foot, out double bank);
+            double across = Math.Abs(x - CentreX(seed, cycle, lane, (float)v));
             return across > foot - RiderRoom && across < bank + RiderRoom;
+        }
+
+        // Sides on x's side of the middle at v, by the snow's rows above and below: where the river widens or moves over by a cell, its wall
+        // lies slantwise between the two
+        private static void SidesAt(int seed, int cycle, int lane, double x, double v, out double foot, out double bank)
+        {
+            Sides(v, out foot, out bank);
+            double middle = CentreX(seed, cycle, lane, (float)v), side = x < middle ? -1 : 1, row = Math.Floor(v / Cell) * Cell;
+            for (int i = 0; i < 2; i++, row += Cell)
+            {
+                Sides(row, out double f, out double b);
+                if (b <= 0) continue;
+                double over = side * (CentreX(seed, cycle, lane, (float)row) - middle);
+                foot = Math.Min(foot, f + over);
+                bank = Math.Max(bank, b + over);
+            }
         }
 
         private static bool AtLog(int seed, int cycle, int lane, double x, double v, out float logX)
@@ -353,9 +378,9 @@ namespace Shredsquatch.Terrain
             int lane = LaneOf(x);
             double middle = CentreX(seed, cycle, lane, (float)v), side = x < middle ? -1 : 1, across = Math.Abs(x - middle);
             double open = x;
-            if (AtWall(across, v))
+            if (AtWall(seed, cycle, lane, x, v))
             {
-                Sides(v, out double foot, out double bank);
+                SidesAt(seed, cycle, lane, x, v, out double foot, out double bank);
                 double inside = foot - RiderRoom - 0.5, outside = bank + RiderRoom + 0.5;
                 open = middle + side * (across - inside < outside - across ? inside : outside);
             }
