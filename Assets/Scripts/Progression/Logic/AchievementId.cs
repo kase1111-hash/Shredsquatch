@@ -75,6 +75,14 @@ namespace Shredsquatch.Progression
 
         // Under the mountain
         UnderTheIce = 33,  // ride the ice river's tunnel from its head to its foot
-        SecondRail = 34    // be caught by the second rail in a mine shaft
+        SecondRail = 34,   // be caught by the second rail in a mine shaft
+
+        // High scores: the points of one run (HighScoreAchievements)
+        Score100K = 35,
+        Score500K = 36,
+        Score1M = 37,
+
+        // Every kind of animal seen, over any number of runs (WildlifeAchievements)
+        WildlifeSpotter = 38
     }
 }

@@ -91,7 +91,9 @@ namespace Shredsquatch.Core
         Toasting = 33,
         Shuffleboard = 34,
         SecondRail = 35,  // off one rail of a mine shaft and on to the other
-        SleighPass = 36   // past a sleigh on the slope, close
+        SleighPass = 36,  // past a sleigh on the slope, close
+        JumpGap = 37,     // a marked gap cleared
+        MooseDodge = 38   // a moose charged, and missed
     }
 
     public enum TimeOfDay

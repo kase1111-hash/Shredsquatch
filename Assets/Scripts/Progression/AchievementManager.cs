@@ -322,6 +322,34 @@ namespace Shredsquatch.Progression
                     "House Champion",
                     "Win all three games in one lodge",
                     AchievementType.Single
+                ),
+
+                // High scores
+                [AchievementId.Score100K] = new Achievement(
+                    AchievementId.Score100K,
+                    "Six Figures",
+                    "Score 100,000 points in one run",
+                    AchievementType.Single
+                ),
+                [AchievementId.Score500K] = new Achievement(
+                    AchievementId.Score500K,
+                    "Half a Million",
+                    "Score 500,000 points in one run",
+                    AchievementType.Single
+                ),
+                [AchievementId.Score1M] = new Achievement(
+                    AchievementId.Score1M,
+                    "Snow Millionaire",
+                    "Score 1,000,000 points in one run",
+                    AchievementType.Single
+                ),
+
+                // Everybody who lives on the mountain
+                [AchievementId.WildlifeSpotter] = new Achievement(
+                    AchievementId.WildlifeSpotter,
+                    "Wildlife Spotter",
+                    "See every kind of animal on the mountain",
+                    AchievementType.Single
                 )
             };
         }

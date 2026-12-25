@@ -105,6 +105,8 @@ namespace Shredsquatch.UI
 
             Count(labels, values, "Second rails caught", run.TimesFrom(ScoreSource.SecondRail));
             Count(labels, values, "Sleighs passed", run.TimesFrom(ScoreSource.SleighPass));
+            Count(labels, values, "Gaps cleared", run.TimesFrom(ScoreSource.JumpGap));
+            Count(labels, values, "Moose dodged", run.TimesFrom(ScoreSource.MooseDodge));
 
             Count(labels, values, "Cars jumped", run.TimesFrom(ScoreSource.CarHop));
             Count(labels, values, "Plows jumped", run.TimesFrom(ScoreSource.PlowHop));

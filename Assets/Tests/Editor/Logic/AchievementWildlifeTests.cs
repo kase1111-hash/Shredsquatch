@@ -91,7 +91,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(32, (int)AchievementId.HouseChampion);
             Assert.AreEqual(33, (int)AchievementId.UnderTheIce);
             Assert.AreEqual(34, (int)AchievementId.SecondRail);
-            Assert.AreEqual(35, Enum.GetValues(typeof(AchievementId)).Length);
+            Assert.AreEqual(35, (int)AchievementId.Score100K);
+            Assert.AreEqual(36, (int)AchievementId.Score500K);
+            Assert.AreEqual(37, (int)AchievementId.Score1M);
+            Assert.AreEqual(38, (int)AchievementId.WildlifeSpotter);
+            Assert.AreEqual(39, Enum.GetValues(typeof(AchievementId)).Length);
         }
 
         [Test]

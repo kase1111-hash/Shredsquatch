@@ -524,6 +524,11 @@ namespace Shredsquatch.Tricks
                     GameFeedback.Instance.TriggerTrickLand(finalPoints);
                 }
             }
+            Note(new LastTrick
+            {
+                Kind = isTrick ? LastTrickKind.Air : LastTrickKind.PlainAir, Name = trickName, Points = finalPoints, Grade = result.Grade,
+                Multiplier = multiplier, ComboCount = _combo.Count, AirTime = airTime
+            });
 
             _currentTrick.Reset();
             _flip = default;
@@ -549,6 +554,20 @@ namespace Shredsquatch.Tricks
 
             bool down = _crash != null && _crash.LandingCrash(travel, signedYaw, signedTilt);
             if (!down) StartSketchyFeel(result.Side);
+            Note(new LastTrick { Kind = LastTrickKind.Bail, Name = BuildTrickName(), Grade = LandingGrade.Crash, Multiplier = 1f, AirTime = result.AirTime });
+        }
+
+        /// <summary>What was landed, ground or lost last.</summary>
+        public LastTrick Last { get; private set; }
+
+        /// <summary>A landing or a grind has been paid and its points are in the run's score; or a landing went wrong.</summary>
+        public event System.Action<LastTrick> OnTrickScored;
+
+        private void Note(LastTrick trick)
+        {
+            trick.Serial = Last.Serial + 1;
+            Last = trick;
+            OnTrickScored?.Invoke(trick);
         }
 
         /// <summary>Sketchy: slower and a sway. Stomp (a trick only): the short speed boost.</summary>
