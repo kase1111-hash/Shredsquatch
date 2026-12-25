@@ -56,6 +56,22 @@ namespace Shredsquatch.Terrain
             return presence * Bump(seed, cycle, x, z);
         }
 
+        /// <summary>The crest nearest to (x, z) in a cycle's mogul field: every MogulSpacing across, every MogulRowPitch down, every other row half a step over.</summary>
+        public static void NearestCrest(int seed, int cycle, double x, double z, out double crestX, out double crestZ)
+        {
+            MogulShift(seed, cycle, out double ox, out double oz);
+            double row = Math.Round((z - oz) / MogulRowPitch), over = ox + 0.5 * MogulSpacing * row;
+            crestZ = oz + row * MogulRowPitch;
+            crestX = over + Math.Round((x - over) / MogulSpacing) * MogulSpacing;
+        }
+
+        // Each cycle shifts the lattice by whole 4 m steps, so its crests stay on vertices
+        private static void MogulShift(int seed, int cycle, out double ox, out double oz)
+        {
+            ox = 4 * Math.Floor(4 * TerrainFeatures.U01(seed, cycle, 0, SaltMogulX));
+            oz = 4 * Math.Floor(3 * TerrainFeatures.U01(seed, cycle, 0, SaltMogulZ));
+        }
+
         private static double MogulAt(int seed, int cycle, double x, double z, double v)
         {
             double presence = PresenceOf(v, MogulsLength, MogulsEntry, MogulsExit);
@@ -68,9 +84,7 @@ namespace Shredsquatch.Terrain
         // The lattice's shaped bump, 0 in a trough to 1 on a crest
         private static double Bump(int seed, int cycle, double x, double z)
         {
-            // Each cycle shifts the lattice by whole 4 m steps, so its crests stay on vertices
-            double ox = 4 * Math.Floor(4 * TerrainFeatures.U01(seed, cycle, 0, SaltMogulX));
-            double oz = 4 * Math.Floor(3 * TerrainFeatures.U01(seed, cycle, 0, SaltMogulZ));
+            MogulShift(seed, cycle, out double ox, out double oz);
             double lx = x - ox;
             double lz = z - oz;
 

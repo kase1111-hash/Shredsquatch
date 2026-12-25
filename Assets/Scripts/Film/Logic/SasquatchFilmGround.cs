@@ -58,7 +58,8 @@ namespace Shredsquatch.Film
         private bool Clear(double x, double z, double room)
         {
             if (CragLayout.BlocksWithGap(_seed, _settings, x, z, room) || AFrameLayout.Blocks(_seed, _settings, x, z, room)
-                || BigRideLayout.Blocks(_seed, _settings, x, z, room) || SnowBeltLayout.Blocks(_seed, _settings, x, z, room)) return false;
+                || BigRideLayout.Blocks(_seed, _settings, x, z, room) || SnowBeltLayout.Blocks(_seed, _settings, x, z, room)
+                || JumpGapLips.Blocks(_seed, _settings, x, z, room)) return false;
             if (!Free(x, z) || !Free(x - room, z) || !Free(x + room, z)) return false;
             if (z < CourseMap.HighCountryZ) return true;
 

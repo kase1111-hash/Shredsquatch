@@ -189,6 +189,9 @@ namespace Shredsquatch.Audio.Synth
         // The snow gauntlet
         GauntletHorn,       // it is on: a shell horn, low and then a fifth up
 
+        // The jump gaps
+        GapCleared,         // over and down on the far side: three glass notes, quick and light
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

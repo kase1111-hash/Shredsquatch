@@ -631,6 +631,7 @@ namespace Shredsquatch.Tests.Editor
                 Crags = false,
                 AFrames = false,
                 SnowBelts = false,
+                JumpGaps = false,
                 GreatRocks = false,
                 BigRides = false,
                 SnowTunnels = false

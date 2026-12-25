@@ -53,7 +53,8 @@ namespace Shredsquatch.Tests.Editor
                 ("a Keeper who aims better", d => -CurlingLevel.For(d).KeeperAim),
                 ("a hand at the darts that sways wider", d => DartsLevel.For(d).Wander),
                 ("...and quicker", d => DartsLevel.For(d).Pace),
-                ("a regular who throws closer", d => -DartsLevel.For(d).Spread)
+                ("a regular who throws closer", d => -DartsLevel.For(d).Spread),
+                ("a gap whose far edge forgives less", d => (float)-JumpGapRules.MetresForgiven(d))
             };
             Assert.AreEqual(Enum.GetValues(typeof(Difficulty)).Length, Difficulties.Order.Length);
             for (int i = 1; i < Difficulties.Order.Length; i++)

@@ -106,7 +106,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.SasquatchMunch + 1, (int)SoundId.SecretJingle);
             Assert.AreEqual((int)SoundId.SecretJingle + 1, (int)SoundId.BananaSplat);
             Assert.AreEqual((int)SoundId.BananaSplat + 1, (int)SoundId.PeelSlip);
-            // The sleighs, the icicles, the mini games and the horn are the last one-shots before the loops
+            // The sleighs, the icicles, the mini games, the horn and a cleared gap are the last one-shots before the loops
             Assert.AreEqual((int)SoundId.PeelSlip + 1, (int)SoundId.SleighBells);
             Assert.AreEqual((int)SoundId.SleighBells + 1, (int)SoundId.IcicleCrack);
             Assert.AreEqual((int)SoundId.IcicleCrack + 1, (int)SoundId.IcicleShatter);
@@ -120,7 +120,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.ToastFlare + 1, (int)SoundId.PuckSlide);
             Assert.AreEqual((int)SoundId.PuckSlide + 1, (int)SoundId.PuckKnock);
             Assert.AreEqual((int)SoundId.PuckKnock + 1, (int)SoundId.GauntletHorn);
-            Assert.AreEqual((int)SoundId.GauntletHorn + 1, (int)SoundId.WindLoop);
+            Assert.AreEqual((int)SoundId.GauntletHorn + 1, (int)SoundId.GapCleared);
+            Assert.AreEqual((int)SoundId.GapCleared + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table

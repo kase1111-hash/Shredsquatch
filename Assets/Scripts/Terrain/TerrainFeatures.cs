@@ -47,6 +47,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The moving walkways that bring riders up to speed (SnowBeltLayout).</summary>
         public bool SnowBelts = true;
 
+        /// <summary>The marked places to jump from, and the small ramps built for them where there is nothing else (JumpGapLayout, JumpGapLips).</summary>
+        public bool JumpGaps = true;
+
         /// <summary>The canyons cut into the open mountain and the mine shafts with rails through them (BigRideLayout).</summary>
         public bool BigRides = true;
 
@@ -425,10 +428,16 @@ namespace Shredsquatch.Terrain
         /// (BigRideLayout), the couloir's walls, the cabins and lodges with their landings (StructureLayout), the towns
         /// (TownLayout), the lift lines with their stations and kickers (LiftLayout), the slalom
         /// courses (SlalomLayout), what the course's sections build (SectionLayouts), the long rails
-        /// (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout) and the snow belts
-        /// (SnowBeltLayout). None of those layouts calls back into this.
+        /// (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout), the snow belts
+        /// (SnowBeltLayout) and the ramps of the jump gaps (JumpGapLips). None of those layouts calls back into this.
         /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double wx, double wz)
+        {
+            return IsReservedApartFromGaps(seed, s, wx, wz) || JumpGapLips.IsReserved(seed, s, wx, wz);
+        }
+
+        /// <summary>IsReserved but for the ramps of the jump gaps, whose run-ins and landings are open snow: for the coin trails (KeepsTrailOff).</summary>
+        public static bool IsReservedApartFromGaps(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
             return IsReservedByTerrain(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz)
@@ -449,7 +458,8 @@ namespace Shredsquatch.Terrain
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.IsReserved(seed, s, wx, wz)
                 || SlalomLayout.IsReserved(seed, s, wx, wz) || SectionLayouts.IsReserved(seed, s, wx, wz)
                 || RailLineLayout.IsReserved(seed, s, wx, wz) || CragLayout.IsReserved(seed, s, wx, wz)
-                || AFrameLayout.IsReserved(seed, s, wx, wz) || SnowBeltLayout.IsReserved(seed, s, wx, wz);
+                || AFrameLayout.IsReserved(seed, s, wx, wz) || SnowBeltLayout.IsReserved(seed, s, wx, wz)
+                || JumpGapLips.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>Metres of couloir wall above the gully floor from which the ground is reserved (IsReservedByTerrain).</summary>
@@ -516,8 +526,8 @@ namespace Shredsquatch.Terrain
         /// from GlacierLayout.FeatureMargin above the glacier on, the canyons and mine shafts, the cabins and lodges
         /// (StructureLayout), the towns (TownLayout), the lift stations and kickers (LiftLayout),
         /// the slalom courses (SlalomLayout), what the course's sections build (SectionLayouts),
-        /// the long rails (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout) and the snow belts
-        /// (SnowBeltLayout). None of those layouts calls back into this.
+        /// the long rails (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout), the snow belts
+        /// (SnowBeltLayout) and the ramps of the jump gaps (JumpGapLips). None of those layouts calls back into this.
         /// </summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
@@ -526,7 +536,8 @@ namespace Shredsquatch.Terrain
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.BlocksPark(seed, s, wx, wz)
                 || SlalomLayout.BlocksPark(seed, s, wx, wz) || SectionLayouts.BlocksPark(seed, s, wx, wz)
                 || RailLineLayout.BlocksPark(seed, s, wx, wz) || CragLayout.BlocksPark(seed, s, wx, wz)
-                || AFrameLayout.BlocksPark(seed, s, wx, wz) || SnowBeltLayout.BlocksPark(seed, s, wx, wz);
+                || AFrameLayout.BlocksPark(seed, s, wx, wz) || SnowBeltLayout.BlocksPark(seed, s, wx, wz)
+                || JumpGapLips.BlocksPark(seed, s, wx, wz);
         }
 
         /// <summary>
