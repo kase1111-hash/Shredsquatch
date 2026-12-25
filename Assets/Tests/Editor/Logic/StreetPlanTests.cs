@@ -28,9 +28,9 @@ namespace Shredsquatch.Tests.Editor
             public override bool TryGet(double z, out int cycle)
             {
                 cycle = 0;
-                return z >= 40000 && z < 40000 + RoadEnd;
+                return z >= 32000 && z < 32000 + RoadEnd;
             }
-            public override double Start(int cycle) => 40000;
+            public override double Start(int cycle) => 32000;     // halfway between two towns: near neither
             public override double RoadEnd => 1000;
             public override double CentreX(int seed, int cycle, int street) => 17 + street * StreetSpacing;
             public override double StreetSpacing => 120;
@@ -507,7 +507,7 @@ namespace Shredsquatch.Tests.Editor
 
             for (int i = 0; i < 1500; i++)
             {
-                sim.Step(Dt, clock += Dt, Rider(20, 40000 + 200 + i * 0.2, 12f));
+                sim.Step(Dt, clock += Dt, Rider(20, 32000 + 200 + i * 0.2, 12f));
                 Assert.AreSame(Wide, sim.Plan);
                 foreach (TownVehicle v in sim.Vehicles)
                 {
@@ -524,7 +524,7 @@ namespace Shredsquatch.Tests.Editor
             var lanes = new HashSet<int>();
             for (int i = 0; i < 6000; i++)
             {
-                sim.Step(Dt, i * Dt, Rider(20, 40000 + 100 + i * 0.1, 6f));
+                sim.Step(Dt, i * Dt, Rider(20, 32000 + 100 + i * 0.1, 6f));
                 foreach (TownVehicle v in sim.Vehicles.Where(v => v.Axis == 0)) lanes.Add(v.Lane);
             }
             return lanes.ToArray();
