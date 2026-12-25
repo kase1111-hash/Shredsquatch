@@ -7,6 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Jump gaps: five in every lane of every section, and more on the drops, cliffs,
+  cabin roofs and canyon lips of the open mountain. A quiet sparkle marks the
+  take-off, and clearing one shows its name and pays 250, 400 or 600 points by
+  its width, once a run. You may miss the far edge by 2 m on Easy, 1 m on Normal
+  and half a metre on Hard. Small ramps stand where there was nothing to jump
+  from (`JumpGapLayout`, `JumpGapLips`, `JumpGapDirector`)
+- A ski jump on the last lip of the cliffs, one in every 512 m lane: a start
+  gate, two iced tracks, a table, a red line at 120 m, a judges' tower, flags
+  and a small crowd. The tracks bring a board up to about 118 km/h and hold it
+  in line, and braking stops the push. A lamp board over the outrun counts the
+  metres and shows what the trick paid (`SkiJumpLayout`, `SkiJumpDirector`,
+  `SkiJumpBoard`)
+- SMOOTH tricks: keep turning through most of a jump of 0.8 s or more, land it
+  clean or stomped, and the trick pays a quarter more. A hint says so once
+  (`StyleMeter`)
+- A moose beside the slope now and then, in every mode but Avalanche Mode. It
+  warns you when you come too near, charges once, and knocks you down if it
+  touches you. Making it miss pays 300 points, and a throw sends it off
+  (`MooseSpecies`, `MooseMind`, `MooseLevel`)
+- Brown owls on the trees and snow owls on stumps, logs, stones and mounds. They
+  turn their heads after you and glide off when you come near (`OwlSpecies`,
+  `OwlBrain`)
+- A list of the eight kinds of animal you have seen, kept over all your runs. A
+  line tells of each new one (`WildlifeSpotting`, `SpottingBook`)
+- Three achievements for high scores in one run (`HighScoreAchievements`):
+  100,000 points, 500,000 points and 1,000,000 points
+- An achievement for seeing every kind of animal, Wildlife Spotter, which makes
+  39 in all
+- Blue spruces and tall ponderosas with orange trunks among the evergreens
+  (`EvergreenArt`, `ForestLayout`)
+- New sounds: the moose's snort, hooves and hit, the owls' hoot and wings, and
+  three glass notes for a gap cleared
+
+### Changed
+
+- The couloir's snow tunnels go through the rock into the next gully. A hood of
+  snow with two lanterns and a NEXT GULLY board stands at the way in, to one
+  side of the gully, and the Sasquatch follows you through. Falling rocks break
+  on the hoods, and the steel cables keep clear of them (`SnowTunnelThrough`,
+  `SnowTunnelHood`)
+- Marshmallows are easier to read and to toast. The needle on the bar is your
+  hand alone, and the green is where the heat is right and moves with the fire.
+  Eight marks show how golden each side is, one thing is said at a time, and a
+  short pull brings a golden one home. The green is wider and the fire calmer
+  on every difficulty (`ToastGame`, `ToastLevel`, `ToastText`)
+- The HUD has a new look: soft panels, rounded bars, and a coin beside the coins.
+  The score panel has a row for the last trick, which flashes gold when it is
+  the best of the run. The Sasquatch's head closes in along the chase bar, with
+  ticks where the danger rises (`HudLayout`, `LastTrickLine`)
+- An achievement comes up as a pop-up that says what it was for, how many you
+  have and which one is next (`UnlockPopup`, `AchievementGoals`)
+- The lime on the takeoffs is sprayed on with a can, and so is the colour on the
+  boxes and the trick park's boards (`SprayPaint`, `SprayBoards`)
+- The rider's arms stay low and quiet in a jump. A throw is a full overarm swing,
+  on the board and on the snow bike, and the right hand closes round a snowball,
+  a cane or the toy rifle (`ThrowSwing`, `HandGrip`)
+
 ## [1.0.1] - 2026-12-25
 
 ### Fixed
