@@ -192,7 +192,10 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsFalse(BigRideLayout.BlocksStone(42, On, open, inside, BigRideLayout.RiderRoom), $"beside it, from {off}");
                 Assert.Less(Math.Abs(open - shaft.X), BigRideLayout.ShaftStripHalf);
             }
-            Assert.AreEqual(canyon.X + 5, BigRideLayout.NearestOpenX(42, On, canyon.X + 5, canyon.Z + 200));
+            double floor = BigRideLayout.NearestOpenX(42, On, canyon.X + 5, canyon.Z + 200);
+            Assert.IsTrue(CanyonLayout.OnFloor(42, On, floor, canyon.Z + 200, out _), "on a canyon's floor");
+            Assert.AreEqual(floor, BigRideLayout.NearestOpenX(42, On, floor, canyon.Z + 200), "which is as good a place as any");
+            Assert.AreEqual(canyon.X + 34, BigRideLayout.NearestOpenX(42, On, canyon.X + 34, canyon.Z + 200), "and so is its rim");
             Assert.AreEqual(12.0, BigRideLayout.NearestOpenX(42, On, 12, 500));
         }
 

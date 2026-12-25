@@ -158,7 +158,7 @@ namespace Shredsquatch.Terrain
         }
 
         // The face's drawn parts and its cap (parts of the same name become one), not its blocky solid
-        private static void Merge(RockFaceArt.Built face, RockFaceArt.Built into)
+        internal static void Merge(RockFaceArt.Built face, RockFaceArt.Built into)
         {
             for (int i = 0; i < face.Model.Parts.Count; i++)
             {

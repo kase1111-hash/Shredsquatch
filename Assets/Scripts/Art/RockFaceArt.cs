@@ -81,6 +81,9 @@ namespace Shredsquatch.Art
 
             /// <summary>The top of the snow cap, out to its edge, with a short upright skirt: to be ridden on, and not rock.</summary>
             public readonly List<Vec3> Cap = new List<Vec3>();
+
+            /// <summary>The horns' share of Solid once more, for a wall that is not ridden into block by block but along a smooth guide (CanyonFaces).</summary>
+            public readonly List<Vec3> Horns = new List<Vec3>();
         }
 
         // One upright crack line down the face, where two blocks may meet
@@ -112,10 +115,12 @@ namespace Shredsquatch.Art
             public RockFaceSpec Spec;
             public Built Out;
             public ArtPart Rock, Dark, Snow;
+            public ArtPart[] Layers;        // what the thick beds are drawn in, one after the other (RockFaceSpec.Layers); null: all in Rock
             public List<Station> Stations = new List<Station>();
             public List<Slice> Slices = new List<Slice>();
             public int Beds;                // beds run between boundaries n and n + 1; even beds are thick
             public bool[] DarkBed;
+            public int First;               // the number of the lowest thick bed on the whole course
             public double DipX, DipZ;
         }
 
@@ -129,6 +134,12 @@ namespace Shredsquatch.Art
             w.Rock = Part(result.Model, RockPart, spec.Rock, Smoothness);
             w.Dark = Part(result.Model, DarkPart, spec.Rock.Scaled(0.7f), Smoothness);
             w.Snow = Part(result.Model, GroundScatter.SnowPart, SnowColor, 0.3f);
+            if (spec.Layers != null && spec.Layers.Length > 0)
+            {
+                w.Layers = new ArtPart[spec.Layers.Length + 1];
+                w.Layers[0] = w.Rock;
+                for (int k = 0; k < spec.Layers.Length; k++) w.Layers[k + 1] = Part(result.Model, RockPart + (k + 2), spec.Layers[k], Smoothness);
+            }
 
             LayStations(w);
             LayBeds(w);
@@ -273,6 +284,7 @@ namespace Shredsquatch.Art
             int first = (int)Math.Floor(lowest / band) - 1;
             int count = (int)Math.Ceiling(highest / band) + 1 - first;
             w.Beds = 2 * count;
+            w.First = first;
             w.DarkBed = new bool[w.Beds];
             for (int k = 0; k < count; k++)
             {
@@ -457,7 +469,7 @@ namespace Shredsquatch.Art
             {
                 if (a.Y[n + 1] == a.Y[n] && b.Y[n + 1] == b.Y[n]) continue;
                 float depth = slice.Depth[n];
-                ArtPart part = w.DarkBed[n] ? w.Dark : w.Rock;
+                ArtPart part = w.DarkBed[n] ? w.Dark : Layer(w, n);
 
                 Vec3 a0 = PointAt(w, q, n, depth), a1 = PointAt(w, q, n + 1, depth);
                 Vec3 b0 = PointAt(w, q + 1, n, depth), b1 = PointAt(w, q + 1, n + 1, depth);
@@ -481,6 +493,14 @@ namespace Shredsquatch.Art
             }
 
             if (below >= 0) PutLedge(w, q, w.Beds, slice.Depth[below], float.NaN);
+        }
+
+        // What a thick bed is drawn in: the same all along the wall
+        private static ArtPart Layer(Work w, int n)
+        {
+            if (w.Layers == null) return w.Rock;
+            int k = (w.First + n / 2) % w.Layers.Length;
+            return w.Layers[k < 0 ? k + w.Layers.Length : k];
         }
 
         // How far the block next to slice q in bed n stands out; far back at the end of the wall
@@ -618,10 +638,12 @@ namespace Shredsquatch.Art
             bool alongX = MathF.Abs(dx) >= MathF.Abs(dz);
             double start = alongX ? w.Spec.OriginX + a.X : w.Spec.OriginZ + a.Z, end = alongX ? w.Spec.OriginX + b.X : w.Spec.OriginZ + b.Z;
             double low = Math.Min(start, end), high = Math.Max(start, end);
+            int solid = w.Out.Solid.Count;
             for (int place = (int)Math.Ceiling(low / HornPitch - 0.5); (place + 0.5) * HornPitch < high; place++)
             {
                 PutHorn(w, q, place, alongX ? a.KeyB : a.KeyA, (float)(((place + 0.5) * HornPitch - start) / (end - start)), length);
             }
+            for (int k = solid; k < w.Out.Solid.Count; k++) w.Out.Horns.Add(w.Out.Solid[k]);
         }
 
         // The horn of one place, its middle at share at of the piece from station q

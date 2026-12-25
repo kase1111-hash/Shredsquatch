@@ -51,7 +51,7 @@ namespace Shredsquatch.Props
     /// warning beside the run-up of every drop and cliff, a HALFPIPE board where a chute opens,
     /// a row of GLACIER warnings above each ice field, a CREVASSE warning beside the top of
     /// every crevasse, a row of signs before each of the course's sections (THE COULOIR, TREE
-    /// LINE, MOGULS) and two friendly signs at the start. Nothing is scattered in the couloir or
+    /// LINE, MOGULS), the way-boards to the canyons and mine shafts (BigRideSigns) and two friendly signs at the start. Nothing is scattered in the couloir or
     /// the tree line, which the course dresses itself.
     /// </summary>
     public static class PropLayout
@@ -148,6 +148,7 @@ namespace Shredsquatch.Props
         public static int InfoStyle(string text)
         {
             if (text == HalfpipeText) return HalfpipeStyle;
+            if (BigRideSigns.TryStyle(text, out int style)) return style;
             int index = Array.IndexOf(InfoTextTable, text);
             return index >= 0 ? InfoTextStyles[index] : 0;
         }
@@ -443,6 +444,7 @@ namespace Shredsquatch.Props
             AddGlacierSigns(seed, s, minX, minZ, maxX, maxZ, signs);
             AddCrevasseSigns(seed, s, minX, minZ, maxX, maxZ, signs);
             AddSectionSigns(seed, s, minX, minZ, maxX, maxZ, signs);
+            AddBigRideSigns(seed, s, minX, minZ, maxX, maxZ, signs);
         }
 
         // Two friendly signs where every run begins, either side of the way down
@@ -584,6 +586,36 @@ namespace Shredsquatch.Props
                     if (!PlaceBeside(seed, s, sign, centre, offset, side, 5, 3, minX, minZ, maxX, maxZ, signs))
                     {
                         PlaceBeside(seed, s, sign, centre, offset, -side, 5, 3, minX, minZ, maxX, maxZ, signs);
+                    }
+                }
+            }
+        }
+
+        // The way-boards above every canyon and mine shaft (BigRideSigns): where the ground is taken, further out, and then further up or down the hill
+        private static void AddBigRideSigns(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
+            List<PropPlan> signs)
+        {
+            if (!BigRideLayout.Enabled(s)) return;
+
+            var rides = new List<BigRide>();
+            BigRideLayout.InRect(seed, s, minX - TerrainFeatures.LanePitch, minZ + BigRideSigns.Least, maxX + TerrainFeatures.LanePitch, maxZ + BigRideSigns.Most, rides);
+            var boards = new List<BigRideSigns.Board>();
+            for (int i = 0; i < rides.Count; i++)
+            {
+                boards.Clear();
+                BigRideSigns.For(seed, s, rides[i], boards);
+                for (int k = 0; k < boards.Count; k++)
+                {
+                    BigRideSigns.Board board = boards[k];
+                    var sign = new PropPlan { Kind = PropKind.InfoSign, Count = 1, Text = board.Text, Variant = board.Style };
+                    bool placed = false;
+                    for (int row = 0; row < 14 && !placed; row++)
+                    {
+                        // 0, 10 up, 10 down, 20 up...
+                        sign.Z = board.Z + ((row & 1) == 0 ? 1 : -1) * 10 * ((row + 1) / 2);
+                        double above = rides[i].Z - sign.Z;
+                        if (above < BigRideSigns.Least || above > BigRideSigns.Most) continue;
+                        placed = PlaceBeside(seed, s, sign, board.CentreX, board.Offset, board.Side, 4, 8, minX, minZ, maxX, maxZ, signs);
                     }
                 }
             }

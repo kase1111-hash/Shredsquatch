@@ -42,6 +42,8 @@ namespace Shredsquatch.Player
                 if (SectionLayouts.BlocksRider(seed, terrain.Features, snow.x, z)) return false;
                 if (CragLayout.BlocksWithGap(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
                 if (BigRideLayout.BlocksStone(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
+                // In a canyon only its floor: behind the rock the snow is just as low, and nobody comes out from there
+                if (System.Math.Abs(CanyonLayout.NearestFloorX(seed, terrain.Features, snow.x, z, onFloorOnly ? RiderRelocation.Reach + 0.5 : 0) - snow.x) > 0.01) return false;
                 if (AFrameLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
                 if (SnowBeltLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 0.5)) return false;
 
@@ -90,7 +92,7 @@ namespace Shredsquatch.Player
         /// (TownLayout.NearestSafeX: a sidewalk), in the boulder field round the nearest creek that runs right
         /// through (BoulderFieldLayout.NearestCreekX), on the frozen lake round the nearest
         /// place clear of thin ice and its run-up (LakeLayout.NearestOpenX: a gate), in the light show, the resort and the ice river round the
-        /// nearest place clear of what is built there (NearestOpenX of their layouts), and on the open mountain beside a mine shaft (BigRideLayout.NearestOpenX). feet is where the rider's feet go (the rest
+        /// nearest place clear of what is built there (NearestOpenX of their layouts), and on the open mountain beside a mine shaft or on a canyon's floor (BigRideLayout.NearestOpenX). feet is where the rider's feet go (the rest
         /// gap plus RiderRelocation.Lift over the snow). A spot on the far side of a wall or a fence from the
         /// rider (IndoorFloor.WallBetween) only when no other will do. False when none of the 50 spots will.
         /// </summary>
@@ -130,8 +132,9 @@ namespace Shredsquatch.Player
             for (int i = 0; i < RiderRelocation.Count; i++)
             {
                 RiderRelocation.Spot(i, out float dx, out float dz);
-                // Down the couloir the spots follow the gully round its bends (a straight line meets the wall)
+                // Down the couloir and down a canyon the spots follow the floor round its bends (a straight line meets the wall)
                 double lineX = terrain != null && dz > 0f ? CourseMap.AlongGully(terrain.Seed, centreX, courseZ, courseZ + dz) : centreX;
+                if (terrain != null && dz > 0f) lineX = CanyonLayout.Along(terrain.Seed, terrain.Features, lineX, courseZ, courseZ + dz);
                 float x = (float)lineX + dx;
                 float z = from.z + dz;
                 if (!TrySnowAt(x, z, from.y, groundMask, out RaycastHit hit)) continue;

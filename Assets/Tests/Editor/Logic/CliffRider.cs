@@ -54,8 +54,8 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
-        /// <summary>What is underfoot at (x, z): the cap where it reaches, else the snow.</summary>
-        public double Floor(double x, double z)
+        /// <summary>What is underfoot at (x, z): the cap where it reaches, else the snow. A cap higher than most is overhead, not underfoot.</summary>
+        public double Floor(double x, double z, double most = double.MaxValue)
         {
             double y = _snow(x, z);
             if (!_capBins.TryGetValue(((int)Math.Floor(x / Bin), (int)Math.Floor(z / Bin)), out List<int> near)) return y;
@@ -66,7 +66,8 @@ namespace Shredsquatch.Tests.Editor
                 if (Math.Abs(area) < 1e-9) continue;
                 double u = ((x - a.X) * (c.Z - a.Z) - (c.X - a.X) * (z - a.Z)) / area, v = ((b.X - a.X) * (z - a.Z) - (x - a.X) * (b.Z - a.Z)) / area;
                 if (u < 0 || v < 0 || u + v > 1) continue;
-                y = Math.Max(y, a.Y + u * (b.Y - a.Y) + v * (c.Y - a.Y));
+                double top = a.Y + u * (b.Y - a.Y) + v * (c.Y - a.Y);
+                if (top <= most) y = Math.Max(y, top);
             }
             return y;
         }
@@ -130,8 +131,8 @@ namespace Shredsquatch.Tests.Editor
             return false;
         }
 
-        // The deepest of the rock's triangles in the rider's body, as a push across the ground
-        private bool Touches(double feet, out double deepest, out double nx, out double nz)
+        /// <summary>The deepest of the rock's triangles in the body of a rider at X, Z whose feet are this high, as a push across the ground.</summary>
+        public bool Touches(double feet, out double deepest, out double nx, out double nz)
         {
             deepest = nx = nz = 0;
             if (!_bins.TryGetValue(((int)Math.Floor(X / Bin), (int)Math.Floor(Z / Bin)), out List<int> near)) return false;

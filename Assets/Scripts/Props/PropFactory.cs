@@ -137,7 +137,7 @@ namespace Shredsquatch.Props
                 {
                     int style = plan.Variant;
                     width = PropArt.InfoSignWidth(text);
-                    top = PropArt.InfoSignTop;
+                    top = PropArt.InfoTopOf(text);
                     key = "Prop/Info/" + style + "/" + text;
                     build = () => PropArt.InfoSign(text, style);
                     break;

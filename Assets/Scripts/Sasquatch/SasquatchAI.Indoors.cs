@@ -100,8 +100,11 @@ namespace Shredsquatch.Sasquatch
             if (!_lodge.Beside(CourseOrigin.CourseZ(from.z)))
             {
                 Vector3 rider = _player.position;
-                if (!FollowsGullies || !GullyChase.TrySteer(_terrain.Seed, from.x, CourseOrigin.CourseZ(from.z), rider.x,
-                    CourseOrigin.CourseZ(rider.z), out double toX, out double toZ)) return RoundWhatStands(from, rider);
+                double toX = 0, toZ = 0;
+                bool steered = FollowsGullies && GullyChase.TrySteer(_terrain.Seed, from.x, CourseOrigin.CourseZ(from.z), rider.x,
+                    CourseOrigin.CourseZ(rider.z), out toX, out toZ);
+                if (!steered && (_terrain == null || !GullyChase.TrySteerCanyon(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z), rider.x,
+                    CourseOrigin.CourseZ(rider.z), out toX, out toZ))) return RoundWhatStands(from, rider);
                 return new Vector3((float)toX, from.y, CourseOrigin.WorldZ(toZ));
             }
             return new Vector3(RoundTheLodge(from.x, from.z), from.y, from.z + RoundLookAhead);

@@ -26,7 +26,7 @@ namespace Shredsquatch.Art
 
         public const int SnowmanLooks = 3;
         public const int TrailDifficulties = 4;
-        public const int InfoStyles = 5;
+        public const int InfoStyles = 7;
         public const int BalloonColourCount = 6;
         public const int BalloonHeights = 3;
 
@@ -58,12 +58,12 @@ namespace Shredsquatch.Art
         // Block text: cell sizes (one cell = one fifth of a letter's height)
         public const float TrailCell = 0.055f;
         public const float WarningCell = 0.055f;
-        public const float InfoCell = 0.06f;
+        public const float InfoCell = 0.06f, WayCell = 0.1f;
 
         // Heights of the boards' tops (snow caps included)
         public const float TrailSignTop = 2.0f;
         public const float WarningSignTop = 2.245f;
-        public const float InfoSignTop = 1.85f;
+        public const float InfoSignTop = 1.85f, WaySignTop = 2.35f;
 
         /// <summary>
         /// How far lettering and symbols stand off the face behind them. WebGL has no reversed
@@ -104,12 +104,15 @@ namespace Shredsquatch.Art
             new ArtColor(0.62f, 0.40f, 0.22f),     // timber
             new ArtColor(0.80f, 0.12f, 0.12f),     // patrol red
             new ArtColor(0.12f, 0.36f, 0.78f),     // sky blue
-            new ArtColor(1.00f, 0.48f, 0.10f)      // park orange
+            new ArtColor(1.00f, 0.48f, 0.10f),     // park orange
+            new ArtColor(0.66f, 0.22f, 0.12f),     // canyon red
+            new ArtColor(0.10f, 0.10f, 0.11f)      // pit black
         };
 
         private static readonly ArtColor[] LetterColours =
         {
-            SignWhite, new ArtColor(0.98f, 0.92f, 0.75f), SignWhite, SignWhite, SignWhite
+            SignWhite, new ArtColor(0.98f, 0.92f, 0.75f), SignWhite, SignWhite, SignWhite,
+            new ArtColor(1.00f, 0.93f, 0.72f), new ArtColor(1.00f, 0.80f, 0.14f)
         };
 
         /// <summary>Red, yellow, blue, green, pink, purple: one shared material each.</summary>
@@ -168,8 +171,18 @@ namespace Shredsquatch.Art
             ['0'] = "111101101101111", ['1'] = "010110010010111", ['2'] = "110001010100111", ['3'] = "110001010001110",
             ['4'] = "101101111001001", ['5'] = "111100110001110", ['6'] = "011100111101111", ['7'] = "111001010010010",
             ['8'] = "111101111101111", ['9'] = "111101111001110",
-            ['!'] = "010010010000010", ['+'] = "000010111010000", ['-'] = "000000111000000", ['.'] = "000000000000010", [','] = "000000000010100"
+            ['!'] = "010010010000010", ['+'] = "000010111010000", ['-'] = "000000111000000", ['.'] = "000000000000010", [','] = "000000000010100",
+            // An arrow to the left or right is a head and a dash, one straight on is a character of its own
+            ['<'] = "001010100010001", ['>'] = "100010001010100", ['^'] = "010101000010101"
         };
+
+        /// <summary>Arrows for way-boards, with the gap to the word beside them.</summary>
+        public const string ArrowLeft = "<- ", ArrowRight = " ->", ArrowUp = "^";
+
+        /// <summary>A board that points somewhere: lettered larger than the others, for it is read from further off.</summary>
+        public static bool IsWayBoard(string text) => text != null && text.IndexOfAny(Heads) >= 0;
+
+        private static readonly char[] Heads = { '<', '>', '^' };
 
         /// <summary>True when every character of text can be drawn (spaces are gaps).</summary>
         public static bool CanWrite(string text)
@@ -404,10 +417,15 @@ namespace Shredsquatch.Art
             return MathF.Max(0.99f, WarningPlankWidth(word) + 0.06f);
         }
 
+        /// <summary>The cell an info board is lettered in, and how high its top is (m): a way-board's are larger.</summary>
+        public static float InfoCellOf(string text) => IsWayBoard(text) ? WayCell : InfoCell;
+
+        public static float InfoTopOf(string text) => IsWayBoard(text) ? WaySignTop : InfoSignTop;
+
         /// <summary>Width of an info board for its text.</summary>
         public static float InfoSignWidth(string text)
         {
-            return MathF.Max(1.0f, TextWidth(text, InfoCell) + 0.4f);
+            return MathF.Max(1.0f, TextWidth(text, InfoCellOf(text)) + 0.4f);
         }
 
         private static float WarningPlankWidth(string word)
@@ -521,30 +539,31 @@ namespace Shredsquatch.Art
 
         /// <summary>
         /// An info board on two timber posts with snow along its top: 0 lodge green, 1 timber,
-        /// 2 patrol red, 3 sky blue, 4 park orange, lettered in white (cream on timber).
+        /// 2 patrol red, 3 sky blue, 4 park orange, lettered in white (cream on timber); 5 canyon red in cream,
+        /// 6 pit black in yellow. A way-board (IsWayBoard) is larger and stands higher.
         /// </summary>
         public static ArtModel InfoSign(string text, int style)
         {
             style = Wrap(style, InfoStyles);
             var b = new ModelBuilder("InfoSign" + style + "_" + text);
             float width = InfoSignWidth(text);
-            const float boardY = 1.55f;
+            float cell = InfoCellOf(text), tall = cell / InfoCell * 0.5f, top = InfoTopOf(text), boardY = top - 0.05f - tall * 0.5f;
             const float boardZ = -0.03f;
 
             b.Paint("Post", Wood, 0.15f).Texture(ArtTexture.Wood);
             for (int side = -1; side <= 1; side += 2)
             {
-                b.Push().Translate(side * (width * 0.5f - 0.14f), 0.825f, 0.05f).Box(0.11f, 2.05f, 0.11f).Pop();
+                b.Push().Translate(side * (width * 0.5f - 0.14f), top * 0.5f - 0.1f, 0.05f).Box(0.11f, top + 0.2f, 0.11f).Pop();
             }
 
             b.Paint("Board", BoardColours[style], 0.3f).Texture(ArtTexture.Wood);
-            b.Push().Translate(0f, boardY, boardZ).Box(width, 0.5f, 0.05f).Pop();
+            b.Push().Translate(0f, boardY, boardZ).Box(width, tall, 0.05f).Pop();
 
             // The letters and the snow on top are both near white
             b.Paint(LettersPart, LetterColours[style], 0.3f);
-            b.Push().Translate(0f, 1.825f, boardZ).Box(width + 0.05f, 0.05f, 0.1f).Pop();
+            b.Push().Translate(0f, top - 0.025f, boardZ).Box(width + 0.05f, 0.05f, 0.1f).Pop();
             b.Push().Translate(0f, boardY, 0f);
-            BlockText(b, text, InfoCell, boardZ - 0.025f - DecalLift);
+            BlockText(b, text, cell, boardZ - 0.025f - DecalLift);
             b.Pop();
             return b.Build();
         }

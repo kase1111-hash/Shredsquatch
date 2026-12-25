@@ -179,7 +179,7 @@ namespace Shredsquatch.Terrain
         private static double OnGrid(double at) => Math.Floor(at / Cell + 0.5) * Cell;
 
         // The big ride whose strip, or the room and the margin round it, may hold (x, z). One lane is enough: the strips keep far inside theirs
-        private static bool TryNear(int seed, TerrainFeatureSettings s, double x, double z, double along, out BigRide ride)
+        internal static bool TryNear(int seed, TerrainFeatureSettings s, double x, double z, double along, out BigRide ride)
         {
             ride = default;
             if (!Enabled(s) || !(z > FirstSlot * Row - along) || !(z < (LastSlot + 1) * Row + along) || !(Math.Abs(x) < 1e7)) return false;
@@ -285,11 +285,13 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The x nearest to x at z where a rider may be stood up on the open snow, for OpenSnow and SnowAhead to look round first: beside a
-        /// mine shaft, and x itself everywhere else. A canyon's floor is open snow.
+        /// mine shaft, on a canyon's floor clear of its walls, and x itself everywhere else.
         /// </summary>
         public static double NearestOpenX(int seed, TerrainFeatureSettings s, double x, double z)
         {
-            if (!TryNear(seed, s, x, z, RiderRoom, out BigRide r) || r.Kind != BigRideKind.MineShaft || !InBox(in r, x, z, RiderRoom)) return x;
+            if (!TryNear(seed, s, x, z, RiderRoom, out BigRide r)) return x;
+            if (r.Kind == BigRideKind.Canyon) return CanyonLayout.NearestFloorX(seed, s, x, z, RiderRoom);
+            if (!InBox(in r, x, z, RiderRoom)) return x;
             return r.X + (x < r.X ? -1 : 1) * (ShaftHalf + RiderRoom + 0.5);
         }
 
@@ -355,8 +357,8 @@ namespace Shredsquatch.Terrain
         private const double LeadCoinSpacing = 7;
 
         /// <summary>
-        /// Adds the coins that lead into the big rides and lie in the course rectangle [minX, maxX) x [minZ, maxZ) to output: a line down the
-        /// middle of the first metres of each strip. They lie on the snow.
+        /// Adds the coins of the big rides that lie in the course rectangle [minX, maxX) x [minZ, maxZ) to output: a line down the
+        /// middle of the first metres of each strip, and those on a canyon's floor (CanyonLayout.CoinsInRect). They lie on the snow.
         /// </summary>
         public static void CoinsInRect(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ, List<TerrainFeatures.TrailCoin> output)
         {
@@ -366,7 +368,9 @@ namespace Shredsquatch.Terrain
             {
                 for (int i = TerrainFeatures.LaneOf(minX); i <= TerrainFeatures.LaneOf(maxX); i++)
                 {
-                    if (!TryGet(seed, s, i, j, out BigRide r) || r.X < minX || r.X >= maxX) continue;
+                    if (!TryGet(seed, s, i, j, out BigRide r)) continue;
+                    if (r.Kind == BigRideKind.Canyon) CanyonLayout.CoinsInRect(in r, minX, minZ, maxX, maxZ, output);
+                    if (r.X < minX || r.X >= maxX) continue;
                     for (int n = 0; n < LeadCoins; n++)
                     {
                         double z = r.Z + n * LeadCoinSpacing;
