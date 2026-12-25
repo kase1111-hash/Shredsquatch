@@ -319,7 +319,7 @@ namespace Shredsquatch.Tests.Editor
             if (LakeLayout.IceAt(seed, cx, cz) > 0 || LakeLayout.Shore(seed, cx, cz) > -6) return false;       // ice, or the snow of the shore
             foreach (LakeArea area in areas)
             {
-                if ((area.Kind == LakeAreaKind.CurlingApron || area.Kind == LakeAreaKind.Shacks) && area.Contains(cx, cz)) return false;
+                if ((area.Kind == LakeAreaKind.CurlingApron || area.Kind == LakeAreaKind.FishingApron || area.Kind == LakeAreaKind.Shacks) && area.Contains(cx, cz)) return false;
             }
             return true;
         }
@@ -378,6 +378,9 @@ namespace Shredsquatch.Tests.Editor
                 LakeArea apron = Get(LakeAreaKind.CurlingApron, 0, 12, 48), sheet = Get(LakeAreaKind.CurlingSheet, 0, 4.8, 30);
                 Assert.That(sheet.StartZ - apron.EndZ, Is.InRange(2, 6), "the sheet starts at the mat's foot");
                 Assert.Greater(Math.Abs(sheet.CentreX - apron.CentreX), apron.HalfWidth + sheet.HalfWidth + 2, "and off to one side, out of the way of who does not stop");
+                LakeArea brakes = Get(LakeAreaKind.FishingApron, 0, 12, 48), hole = Get(LakeAreaKind.FishingSpot, 0, 8, 10);
+                Assert.That(hole.StartZ - brakes.EndZ, Is.InRange(2, 6), "the hole is just below the mat");
+                Assert.Greater(Math.Abs(hole.CentreX - brakes.CentreX), brakes.HalfWidth + hole.HalfWidth + 2, "and off to one side as well");
                 Assert.IsFalse(LakeLayout.TryArea(seed, cycle, lane, LakeAreaKind.Hockey, 1, out _));
 
                 Assert.IsTrue(LakeLayout.TryArea(seed, cycle, lane, LakeAreaKind.Cabins, 0, out LakeArea cabins));
@@ -418,19 +421,22 @@ namespace Shredsquatch.Tests.Editor
                             if (!inside) continue;
                             if (onSnow) Assert.Greater(LakeLayout.Shore(seed, px, pz), 4, at + " stands on the snow");
                             else Assert.Less(LakeLayout.Shore(seed, px, pz), -4, at + " lies on the ice");
-                            if (a.Kind == LakeAreaKind.Skating || a.Kind == LakeAreaKind.Hockey || a.Kind == LakeAreaKind.CurlingSheet)
+                            if (a.Kind == LakeAreaKind.Skating || a.Kind == LakeAreaKind.Hockey || a.Kind == LakeAreaKind.CurlingSheet || a.Kind == LakeAreaKind.FishingSpot)
                                 Assert.AreEqual(1.0, LakeLayout.IceAt(seed, px, pz), at + " is all ice");
-                            if (a.Kind == LakeAreaKind.CurlingApron && Math.Abs(px - a.CentreX) < 5.9 && pz < a.EndZ - 0.1) Assert.AreEqual(0.0, LakeLayout.IceAt(seed, px, pz), at + " is all snow");
+                            if ((a.Kind == LakeAreaKind.CurlingApron || a.Kind == LakeAreaKind.FishingApron) && Math.Abs(px - a.CentreX) < 5.9 && pz < a.EndZ - 0.1) Assert.AreEqual(0.0, LakeLayout.IceAt(seed, px, pz), at + " is all snow");
                         }
                     }
                 }
 
-                // Nothing to wreck on for 80 m below the curling's mat
-                LakeLayout.TryArea(seed, cycle, lane, LakeAreaKind.CurlingApron, 0, out LakeArea apron);
-                foreach (LakeArea a in areas)
+                // Nothing to wreck on for 80 m below the curling's mat, and below the fishing's
+                foreach ((LakeAreaKind kind, double clear) in new[] { (LakeAreaKind.CurlingApron, 20.0), (LakeAreaKind.FishingApron, 6.0) })
                 {
-                    if (a.Kind != LakeAreaKind.Shacks || a.EndZ < apron.EndZ || a.StartZ > apron.EndZ + 80) continue;
-                    Assert.Greater(Math.Abs(a.CentreX - apron.CentreX), a.HalfWidth + apron.HalfWidth + 20, $"seed {seed} lake {cycle}/{lane}");
+                    LakeLayout.TryArea(seed, cycle, lane, kind, 0, out LakeArea apron);
+                    foreach (LakeArea a in areas)
+                    {
+                        if (a.Kind != LakeAreaKind.Shacks || a.EndZ < apron.EndZ || a.StartZ > apron.EndZ + 80) continue;
+                        Assert.Greater(Math.Abs(a.CentreX - apron.CentreX), a.HalfWidth + apron.HalfWidth + clear, $"{kind}, seed {seed} lake {cycle}/{lane}");
+                    }
                 }
             }
         }

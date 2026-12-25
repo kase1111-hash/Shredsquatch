@@ -1199,10 +1199,11 @@ namespace Shredsquatch.Art
                     Vec3 at = At(face + side * (0.3 + 0.2 * i), floor + 0.5 + 0.12 * (i % 2), 111.8);
                     _b.Tube(at, new Vec3(at.X, at.Y, at.Z + 2.4f), 0.14f, 0.14f, 5);
                 }
-                Vec3 fire = At(face + side * 0.42, floor + 0.5, 113);
-                Flames(fire, 0.75f, 1.5f);
-                Flames(new Vec3(fire.X, fire.Y, fire.Z + 0.9f), 0.5f, 1.0f);
-                Flames(new Vec3(fire.X, fire.Y, fire.Z - 0.9f), 0.5f, 1.1f);
+                // It stays in its niche: whoever toasts something sits right before it (ToastSet puts moving flames in front)
+                Vec3 fire = At(face + side * 0.62, floor + 0.4, 113);
+                Flames(fire, 0.52f, 1.5f);
+                Flames(new Vec3(fire.X, fire.Y, fire.Z + 0.95f), 0.40f, 1.0f);
+                Flames(new Vec3(fire.X, fire.Y, fire.Z - 0.95f), 0.40f, 1.1f);
                 // Skis crossed over it
                 for (int i = -1; i <= 1; i += 2)
                 {

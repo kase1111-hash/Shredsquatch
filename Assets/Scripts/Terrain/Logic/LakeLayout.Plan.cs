@@ -157,6 +157,8 @@ namespace Shredsquatch.Terrain
                 Area(LakeAreaKind.CurlingApron, 0, 46, 6, 880, 928);
                 Area(LakeAreaKind.CurlingSheet, 0, 60, 2.4, 932, 962);
                 Area(LakeAreaKind.Shacks, 1, -90, 40, 990, 1110);
+                Area(LakeAreaKind.FishingApron, 0, -26, 6, 1060, 1108);
+                Area(LakeAreaKind.FishingSpot, 0, -40, 4, 1112, 1122);
 
                 // One shack by itself: out on the left past the last thin ice, or down by the far shore on the right
                 double lone = Roll(SaltArea, 5);
@@ -346,7 +348,7 @@ namespace Shredsquatch.Terrain
 
                 foreach (LakeArea area in Areas)
                 {
-                    if (area.Kind == LakeAreaKind.CurlingApron) Paint(area.CentreX - area.HalfWidth, area.CentreX + area.HalfWidth, area.StartZ, area.EndZ, Snow);
+                    if (area.Kind == LakeAreaKind.CurlingApron || area.Kind == LakeAreaKind.FishingApron) Paint(area.CentreX - area.HalfWidth, area.CentreX + area.HalfWidth, area.StartZ, area.EndZ, Snow);
                 }
                 foreach (LakePatch patch in Patches) PaintThin(patch);
                 foreach ((double x, double z) in _spots) PaintSpot(x, z);

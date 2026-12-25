@@ -57,7 +57,7 @@ namespace Shredsquatch.MiniGames
             switch (kind)
             {
                 case MiniGameKind.IceFishing:
-                    return "Fill the bucket before time is up!\n1. Tap to wiggle the bait\n2. A bite! Press at once\n3. Hold to reel, let go when it pulls";
+                    return "Fill the rack before time is up!\n1. Tap to wiggle the bait\n2. A bite! Press at once\n3. Hold to reel, let go when it pulls";
                 case MiniGameKind.Darts:
                     return "Beat the regular!\n1. Lean the dart to the middle\n2. Hold to steady your hand\n3. Let go to throw. Three rounds of three";
                 case MiniGameKind.Marshmallow:

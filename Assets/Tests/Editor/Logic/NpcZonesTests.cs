@@ -139,7 +139,7 @@ namespace Shredsquatch.Tests.Editor
             Ride(CourseSection.Lake, (seed, x, z) =>
             {
                 if (LakeLayout.ThinAt(seed, x, z)) return "thin ice";
-                foreach (LakeAreaKind kind in new[] { LakeAreaKind.Skating, LakeAreaKind.Hockey, LakeAreaKind.CurlingApron, LakeAreaKind.CurlingSheet, LakeAreaKind.Shacks })
+                foreach (LakeAreaKind kind in new[] { LakeAreaKind.Skating, LakeAreaKind.Hockey, LakeAreaKind.CurlingApron, LakeAreaKind.CurlingSheet, LakeAreaKind.Shacks, LakeAreaKind.FishingApron, LakeAreaKind.FishingSpot })
                 {
                     for (int i = 0; i < 3; i++)
                     {
