@@ -172,6 +172,12 @@ namespace Shredsquatch.Art
         /// </summary>
         public bool TakesExtras => TakesHat;
 
+        /// <summary>
+        /// The rider's skin tone is the player's to choose: the Head slot, and the parts of the face named
+        /// SkinPart and LipsPart. The same outfits again: a costume has a face of its own.
+        /// </summary>
+        public bool TakesSkin => TakesHat;
+
         /// <summary>The goggles, gloves and hair it wears when these are picked: the default for a costume.</summary>
         public RiderExtras ExtrasWorn(RiderExtras picked) => TakesExtras ? picked : default;
 
@@ -375,7 +381,10 @@ namespace Shredsquatch.Art
         private const float GoldSkiTail = -0.45f;
         private const float GoldSkiTip = 0.95f;
 
-        // Shared colours
+        /// <summary>The parts of a face in the rider's skin tone, and in that of his lips (TakesSkin).</summary>
+        public const string SkinPart = "Skin", LipsPart = "Mouth";
+
+        // Shared colours. The skin is Gear.SkinTones' default
         private static readonly ArtColor SkinTone = new ArtColor(0.94f, 0.75f, 0.6f);
         private static readonly ArtColor EyeColor = new ArtColor(0.1f, 0.09f, 0.12f);
         private static readonly ArtColor SnowColor = new ArtColor(0.94f, 0.97f, 1f);
@@ -429,7 +438,7 @@ namespace Shredsquatch.Art
             var pants = new Finish("Pants", new ArtColor(0.12f, 0.15f, 0.25f), 0.2f);
             var trim = new Finish(ClothesArt.JacketTrimPart, new ArtColor(0.12f, 0.15f, 0.25f), 0.25f);
             outfit.Set(RiderSlot.Torso, jacket.Surface, 1f, ArtTexture.Knit);
-            outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.25f).Surface);
+            outfit.Set(RiderSlot.Head, new Finish(SkinPart, SkinTone, 0.25f).Surface);
             outfit.Set(RiderSlot.UpperArm, jacket.Surface, 1f, ArtTexture.Knit);
             outfit.Set(RiderSlot.Forearm, jacket.Surface, 1f, ArtTexture.Knit);
             outfit.Set(RiderSlot.Hand, new Finish("Gloves", new ArtColor(0.08f, 0.08f, 0.1f), 0.25f).Surface, 1f, ArtTexture.Knit);
@@ -477,7 +486,7 @@ namespace Shredsquatch.Art
         private static RiderOutfitArt SpikyMerc()
         {
             var top = new Finish("Top", new ArtColor(0.2f, 0.19f, 0.34f), 0.3f);
-            var skin = new Finish("Skin", SkinTone, 0.25f);
+            var skin = new Finish(SkinPart, SkinTone, 0.25f);
             var trousers = new Finish("Trousers", new ArtColor(0.17f, 0.17f, 0.24f), 0.25f);
             var boot = new Finish("Boot", new ArtColor(0.24f, 0.16f, 0.1f), 0.3f);
             var leather = new Finish("Leather", new ArtColor(0.42f, 0.25f, 0.12f), 0.3f);
@@ -532,7 +541,7 @@ namespace Shredsquatch.Art
         {
             var wool = new Finish("Wool", new ArtColor(0.96f, 0.95f, 0.92f), 0.2f);
             var red = new Finish("Red", new ArtColor(0.86f, 0.1f, 0.14f), 0.25f);
-            var skin = new Finish("Skin", SkinTone, 0.25f);
+            var skin = new Finish(SkinPart, SkinTone, 0.25f);
             var jeans = new Finish("Jeans", new ArtColor(0.22f, 0.34f, 0.68f), 0.2f);
             var boot = new Finish("Boot", new ArtColor(0.46f, 0.28f, 0.14f), 0.3f);
 
@@ -567,7 +576,7 @@ namespace Shredsquatch.Art
 
             var outfit = new RiderOutfitArt(RiderLook.NeonRad) { TakesHat = true };
             outfit.Set(RiderSlot.Torso, magenta.Surface);
-            outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.25f).Surface);
+            outfit.Set(RiderSlot.Head, new Finish(SkinPart, SkinTone, 0.25f).Surface);
             outfit.Set(RiderSlot.UpperArm, cyan.Surface);
             outfit.Set(RiderSlot.Forearm, yellow.Surface);
             outfit.Set(RiderSlot.Hand, white.Surface);

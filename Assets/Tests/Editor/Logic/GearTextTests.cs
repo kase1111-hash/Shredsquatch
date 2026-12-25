@@ -120,6 +120,8 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (HairDefinition d in Gear.Hairs) Apart(s, r, MenuLayout.HairStyle, SettingsText.Choice(d.Name, true), null, 0f, at);
                 ColoursApart(s, r, at, MenuLayout.HairMain);
+                foreach (uint tone in Gear.SkinTones) SkinFits(s, r, at, GearText.SkinTone(tone));
+                SkinFits(s, r, at, GearText.YourOwn);
             });
             Everywhere(MenuLayout.BuildGoggle, (s, r, at) =>
             {
@@ -172,6 +174,22 @@ namespace Shredsquatch.Tests.Editor
             });
         }
 
+        // Its arrows are the longest a chip's row has beside it: they have to stay in the box a tap is measured by
+        private static void SkinFits(UiScreen s, Dictionary<string, UiRect> r, string at, string tone)
+        {
+            string shown = SettingsText.Choice(tone, true), value = MenuLayout.HairSkin + MenuLayout.ValueSuffix;
+            Apart(s, r, MenuLayout.HairSkin, shown, null, 0f, at);
+            if (tone != GearText.YourOwn) Assert.LessOrEqual(Bold(shown, s.Find(value).FontSize), r[value].W, at + ": " + shown);
+        }
+
+        [Test]
+        public void ASkinTone_IsItsNumber()
+        {
+            Assert.AreEqual("1 OF 8", GearText.SkinTone(Gear.SkinTones[0]));
+            Assert.AreEqual("8 OF 8", GearText.SkinTone(Gear.SkinTones[7]));
+            Assert.AreEqual(GearText.YourOwn, GearText.SkinTone(0x00FF00));
+        }
+
         [Test]
         public void TheButtonsWords_FitTheirRows()
         {
@@ -213,9 +231,11 @@ namespace Shredsquatch.Tests.Editor
             foreach (RiderSkinDefinition rider in Cosmetics.RiderSkins)
             {
                 string hair = GearText.ExtrasCaption(rider, GearText.TheHair, GearText.Hair(HairStyle.OutfitsOwn));
+                string skin = GearText.ExtrasCaption(rider, GearText.TheSkin, GearText.SkinTone(Gear.SkinTones[0]));
                 string goggles = GearText.ExtrasCaption(rider, GearText.TheGoggles, GearText.Goggles(GoggleStyle.OutfitsOwn));
                 string gloves = GearText.ExtrasCaption(rider, GearText.TheGloves, GearText.Gloves(GloveStyle.OutfitsOwn));
                 Everywhere(MenuLayout.BuildHair, (s, r, at) => CaptionFits(s, r, MenuLayout.HairCaption, hair, at));
+                Everywhere(MenuLayout.BuildHair, (s, r, at) => CaptionFits(s, r, MenuLayout.HairCaption, skin, at));
                 Everywhere(MenuLayout.BuildGoggle, (s, r, at) => CaptionFits(s, r, MenuLayout.GoggleCaption, goggles, at));
                 Everywhere(MenuLayout.BuildGlove, (s, r, at) => CaptionFits(s, r, MenuLayout.GloveCaption, gloves, at));
                 Everywhere(MenuLayout.BuildGear, (s, r, at) =>
@@ -313,6 +333,8 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(!outfit.CoveredBoard, GearText.ShowsGear(rider.Type), rider.Name);
                 Assert.AreEqual(outfit.TakesHat, GearText.Caption(rider, true, "X") == "X", rider.Name);
                 Assert.AreEqual(outfit.TakesExtras, GearText.TakesExtras(rider.Type), rider.Name);
+                Assert.AreEqual(outfit.TakesSkin, GearText.TakesSkin(rider.Type), rider.Name);
+                Assert.AreEqual(outfit.TakesSkin, GearText.SkinWaitHint.Contains(rider.Name.ToUpperInvariant()), rider.Name + " in the line that names them");
                 Assert.AreEqual(outfit.TakesExtras, GearText.ExtrasCaption(rider, GearText.TheGloves, "X") == "X", rider.Name);
             }
         }

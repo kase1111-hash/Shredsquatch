@@ -9,7 +9,7 @@ using Shredsquatch.UI.Layout;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// MY GEAR: the board's two faces, and from there the pages of the hat, the hair, the goggles, the gloves,
+    /// MY GEAR: the board's two faces, and from there the pages of the hat, the hair and the skin tone, the goggles, the gloves,
     /// the clothes (jacket and pants) and the boots with their bindings and straps, the colour page every piece shares (its wheel and its three bars), and the rider beside
     /// them all. The page that fits a picture is in GameFlowUI.Picture.
     /// </summary>
@@ -26,7 +26,7 @@ namespace Shredsquatch.UI
             GearSlot.Boots, GearSlot.Bindings, GearSlot.Straps, GearSlot.Hat, GearSlot.HatTrim,
             GearSlot.Jacket, GearSlot.JacketTrim, GearSlot.Pants, GearSlot.PantsTrim,
             GearSlot.BikeFrame, GearSlot.BikeSkis, GearSlot.BikeSeat,
-            GearSlot.GoggleFrame, GearSlot.GoggleLens, GearSlot.Glove, GearSlot.GloveTrim, GearSlot.Hair
+            GearSlot.GoggleFrame, GearSlot.GoggleLens, GearSlot.Glove, GearSlot.GloveTrim, GearSlot.Hair, GearSlot.Skin
         };
 
         private Page _gearReturn = Page.Title;
@@ -224,6 +224,7 @@ namespace Shredsquatch.UI
                 case MenuLayout.HatStyle:
                 case MenuLayout.HatColours:
                 case MenuLayout.HairStyle:
+                case MenuLayout.HairSkin:
                 case MenuLayout.GoggleStyle:
                 case MenuLayout.GloveStyle:
                 case MenuLayout.ClothesJacket:
@@ -420,7 +421,7 @@ namespace Shredsquatch.UI
             if (IsGoggles(slot)) return Page.Goggles;
             if (IsGloves(slot)) return Page.Gloves;
             if (IsBoots(slot)) return Page.Boots;
-            return slot == GearSlot.Hair ? Page.Hair : Page.Hat;
+            return slot == GearSlot.Hair || slot == GearSlot.Skin ? Page.Hair : Page.Hat;
         }
 
         private static string RowOf(GearSlot slot)
@@ -431,6 +432,7 @@ namespace Shredsquatch.UI
                 case GearSlot.Bindings: return MenuLayout.BootsBindings;
                 case GearSlot.Straps: return MenuLayout.BootsStraps;
                 case GearSlot.Hair: return MenuLayout.HairMain;
+                case GearSlot.Skin: return MenuLayout.HairSkin;
                 case GearSlot.GoggleFrame: return MenuLayout.GoggleFrame;
                 case GearSlot.GoggleLens: return MenuLayout.GoggleLens;
                 case GearSlot.Glove: return MenuLayout.GloveMain;
@@ -486,6 +488,10 @@ namespace Shredsquatch.UI
                     break;
                 case MenuLayout.HairStyle:
                     GearSettings.Hair = Gear.Next(GearSettings.Hair, direction);
+                    AfterSettingChanged();
+                    break;
+                case MenuLayout.HairSkin:
+                    GearSettings.SetColor(GearSlot.Skin, Gear.NextSkinTone(GearSettings.GetColor(GearSlot.Skin), direction));
                     AfterSettingChanged();
                     break;
                 case MenuLayout.GoggleStyle:
@@ -694,6 +700,11 @@ namespace Shredsquatch.UI
                 edge.a = 1f;
                 view.SetColor(id + MenuLayout.ChipSuffix, edge);
                 view.SetColor(id + MenuLayout.ChipSuffix + MenuLayout.FaceSuffix, face);
+                if (slot == GearSlot.Skin)
+                {
+                    view.SetText(id + MenuLayout.ValueSuffix, SettingsText.Choice(GearText.SkinTone(rgb), true));
+                    continue;
+                }
                 // The first colours of a hat, of clothes and so on are colours like the others: only what an outfit or the board came with has no name
                 view.SetText(id + MenuLayout.ValueSuffix, GearText.Colour(!IsBoots(slot) || GearSettings.HasColor(slot), rgb));
             }
@@ -732,7 +743,8 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Hair:
                     SetGearLine(Page.Hair, MenuLayout.HairHint, ExtrasHintFor(id));
-                    SetHairCaption(MenuLayout.HairCaption);
+                    if (id == MenuLayout.HairSkin) SetExtrasCaption(MenuLayout.HairCaption, GearText.TheSkin, GearText.SkinTone(GearSettings.GetColor(GearSlot.Skin)));
+                    else SetHairCaption(MenuLayout.HairCaption);
                     break;
                 case Page.Goggles:
                     SetGearLine(Page.Goggles, MenuLayout.GoggleHint, ExtrasHintFor(id));
@@ -843,6 +855,7 @@ namespace Shredsquatch.UI
             {
                 case MenuLayout.HairStyle: return GearText.HairHint(GearSettings.Hair);
                 case MenuLayout.HairMain: return SlotHint(GearSlot.Hair);
+                case MenuLayout.HairSkin: return GearText.TakesSkin(CurrentRider(BestDistance()).Type) ? SlotHint(GearSlot.Skin) : GearText.SkinWaitHint;
                 case MenuLayout.GoggleStyle: return GearText.GogglesHint(GearSettings.Goggles);
                 case MenuLayout.GoggleFrame: return SlotHint(GearSlot.GoggleFrame);
                 case MenuLayout.GoggleLens: return SlotHint(GearSlot.GoggleLens);
@@ -941,7 +954,7 @@ namespace Shredsquatch.UI
             FitPreview();
         }
 
-        /// <summary>Turn the preview to what the cursor is on: the whole rider, the board, the boots, his head, his hands, the clothes, or the face being fitted.</summary>
+        /// <summary>Turn the preview to what the cursor is on: the whole rider, the board, the boots, his head, his face, his hands, the clothes, or the face being fitted.</summary>
         private void AimPreview()
         {
             if (_previewSource == null || _previewFailed) return;
@@ -972,8 +985,10 @@ namespace Shredsquatch.UI
                             break;
                     }
                     break;
-                case Page.Hat:
                 case Page.Hair:
+                    look = CurrentItem() == MenuLayout.HairSkin ? PreviewView.Skin : LookFor(_screen);
+                    break;
+                case Page.Hat:
                 case Page.Goggles:
                 case Page.Gloves:
                 case Page.Clothes:

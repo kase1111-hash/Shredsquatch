@@ -16,7 +16,8 @@ namespace Shredsquatch.Player
     /// skis crossed on the back while the run holds them (ShowGoldSkis). Every look but the toy
     /// soldier, who is moulded in one piece with his boots and base, rides the player's own gear
     /// (GearSettings, in GearLook's materials): the board, the bindings, the boots, and the hat, the
-    /// goggles, the gloves and the hair where the outfit lets go of its own. The Classic outfit wears the player's jacket and pants as well.
+    /// goggles, the gloves and the hair where the outfit lets go of its own; there his skin has the tone the
+    /// player picked too. The Classic outfit wears the player's jacket and pants as well.
     /// On the snow bike (Ride) the board and its bindings stay at home: every look, the toy soldier
     /// without his base, has a little ski under each boot instead. The bike itself is BikeRig's.
     /// </summary>
@@ -151,6 +152,7 @@ namespace Shredsquatch.Player
                 Transform root = ArtMeshFactory.AttachModel(gear.Key, gear.Build, _body.Socket(gear.Socket), _template);
                 AddGear(root, gear.Socket);
                 if (gear.Layer == RiderLayer.Clothes) WearSurfaces();
+                if (gear.Layer == RiderLayer.Face && art.TakesSkin) WearSkin();
                 if (playerGear && !gear.Fitted && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight))
                 {
                     // Down the shin is +Y
@@ -513,6 +515,15 @@ namespace Shredsquatch.Player
             }
         }
 
+        // The same for the face of an outfit whose skin tone is the player's
+        private void WearSkin()
+        {
+            for (int i = 0; i < _scratch.Count; i++)
+            {
+                if (GearLook.TryGetFaceSurface(_scratch[i].name, out GearSurface surface)) _scratch[i].sharedMaterial = GearLook.For(surface);
+            }
+        }
+
         #endregion
 
         /// <summary>
@@ -706,6 +717,7 @@ namespace Shredsquatch.Player
         {
             // The jacket and the pants are the player's, like the boots
             if (art.TryGetCloth(slot, out GearSurface cloth)) return GearLook.For(cloth);
+            if (slot == RiderSlot.Head && art.TakesSkin) return GearLook.For(GearSurface.Skin);
 
             RiderSurface surface = art.Surface(slot);
             var part = new ArtPart

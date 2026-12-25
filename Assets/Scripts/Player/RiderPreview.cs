@@ -72,6 +72,12 @@ namespace Shredsquatch.Player
         private static readonly Vector3 HandsElbowRight = new Vector3(0.35f, -1f, 0f);
         private const float HandsSwayDegrees = 38f;
         private const float HandsSwayRate = 0.8f;           // radians a second
+
+        // The face is seen from in front too, and from nearer than a hat is
+        private static readonly Vector3 SkinCamera = new Vector3(0f, 0.03f, 0.9f);      // from the head
+        private const float SkinTargetHeight = -0.01f;
+        private const float SkinSwayDegrees = 50f;
+
         private static readonly Vector3 ClothesCamera = new Vector3(0f, 1.05f, 3.55f);
         private const float ClothesTargetHeight = 0.93f;
 
@@ -334,14 +340,14 @@ namespace Shredsquatch.Player
             _boardAngle = ShowsTop ? 0f : 180f;
             _boardTurn = 0f;
 
-            bool close = View == PreviewView.Feet || View == PreviewView.Head || View == PreviewView.Hair || View == PreviewView.Hands;
+            bool close = View == PreviewView.Feet || View == PreviewView.Head || View == PreviewView.Hair || View == PreviewView.Hands || View == PreviewView.Skin;
             _camera.nearClipPlane = close ? CloseNearClip : NearClip;
             _camera.backgroundColor = Whole ? NoBackdrop : Backdrop;
             _camera.fieldOfView = View == PreviewView.Feet ? FeetFieldOfView : FieldOfView;
             _camera.orthographic = View == PreviewView.Face;
             _camera.orthographicSize = RiderProportions.BoardLength * 0.5f / FaceFill;
 
-            // The head and the hands are followed as they turn (Stand); the rest stays where it is
+            // The head, the face and the hands are followed as they turn (Stand); the rest stays where it is
             if (alone) Aim(new Vector3(0f, BoardHeight, BoardDistance), new Vector3(0f, BoardHeight, 0f));
             else if (View == PreviewView.Feet) Aim(FeetCamera, new Vector3(0f, FeetTargetHeight, 0f));
             else if (View == PreviewView.Clothes) Aim(ClothesCamera, new Vector3(0f, ClothesTargetHeight, 0f));
@@ -482,6 +488,11 @@ namespace Shredsquatch.Player
                 HoldUpHands(dt);
                 return;
             }
+            if (View == PreviewView.Skin)
+            {
+                TurnFace(dt);
+                return;
+            }
 
             bool hair = View == PreviewView.Hair;
             _turntable.localRotation = Quaternion.Euler(0f, StartAngle + _time * TurnDegreesPerSecond, 0f);
@@ -515,6 +526,22 @@ namespace Shredsquatch.Player
 
             Vector3 at = _stage.InverseTransformPoint((_body.Socket(RiderSocket.HandLeft).position + _body.Socket(RiderSocket.HandRight).position) * 0.5f);
             Aim(at + HandsCamera, at);
+        }
+
+        // The face to the camera, whichever way he looks, turning a little to either side to show an ear
+        private void TurnFace(float dt)
+        {
+            Pose(_solver.Step(new RiderPoseInput { Grounded = true }, dt));
+            _outfit.SetGearState(false, false);
+
+            Transform head = _body.Socket(RiderSocket.Head);
+            Vector3 front = _turntable.InverseTransformDirection(head.forward);
+            float facing = Mathf.Atan2(front.x, front.z) * Mathf.Rad2Deg;
+            _turntable.localRotation = Quaternion.Euler(0f, SkinSwayDegrees * Mathf.Sin(_time * HandsSwayRate) - facing, 0f);
+
+            Vector3 at = _stage.InverseTransformPoint(head.position);
+            at.y += SkinTargetHeight;
+            Aim(at + SkinCamera, at);
         }
 
         private void Pose(in RiderPose pose)

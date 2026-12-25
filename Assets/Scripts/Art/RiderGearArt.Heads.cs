@@ -63,7 +63,7 @@ namespace Shredsquatch.Art
 
         private static void NoseAndEars(ModelBuilder b, bool ears)
         {
-            b.Paint("Skin", SkinTone, 0.25f).Soft(180f);
+            b.Paint(SkinPart, SkinTone, 0.25f).Soft(180f);
             b.Push().Translate(0f, -0.041f, 0.123f).Scale(0.95f, 0.85f, 1.15f).Ball(0.019f, 1).Pop();
             if (!ears) return;
             for (int side = -1; side <= 1; side += 2)
@@ -74,7 +74,7 @@ namespace Shredsquatch.Art
 
         private static void Smile(ModelBuilder b)
         {
-            b.Paint("Mouth", Lips, 0.2f).Soft(180f);
+            b.Paint(LipsPart, Lips, 0.2f).Soft(180f);
             Patch(b, 6, 1, (s, t) =>
             {
                 float side = s * 2f - 1f;

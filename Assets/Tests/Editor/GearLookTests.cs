@@ -125,7 +125,28 @@ namespace Shredsquatch.Tests.Editor
             AssertSurface(GloveArt.CuffPart, GearSurface.GloveTrim);
             AssertSurface(HairArt.HairPart, GearSurface.Hair);
             AssertSurface(HairArt.TiePart, GearSurface.HatTrim);
-            Assert.IsFalse(GearLook.TryGetSurface(GloveArt.SkinPart, out _), "skin keeps its own colour");
+            AssertSurface(GloveArt.SkinPart, GearSurface.Skin);
+
+            // The names of a face's parts are a costume's too: they are only asked for of a face that takes a tone
+            Assert.IsFalse(GearLook.TryGetSurface(RiderGearArt.SkinPart, out _));
+            Assert.IsFalse(GearLook.TryGetSurface(RiderGearArt.LipsPart, out _));
+            Assert.IsTrue(GearLook.TryGetFaceSurface(RiderGearArt.SkinPart, out GearSurface surface));
+            Assert.AreEqual(GearSurface.Skin, surface);
+            Assert.IsTrue(GearLook.TryGetFaceSurface(RiderGearArt.LipsPart, out surface));
+            Assert.AreEqual(GearSurface.Lips, surface);
+            Assert.IsFalse(GearLook.TryGetFaceSurface("Eyes", out _));
+        }
+
+        [Test]
+        public void ASkinTone_ChangesTheFaceAndTheLipsInPlace()
+        {
+            Material skin = GearLook.For(GearSurface.Skin), lips = GearLook.For(GearSurface.Lips);
+            Assert.AreEqual(0xF0 / 255f, skin.color.r, 0.01f);
+            float red = lips.color.r;
+            GearSettings.SetColor(GearSlot.Skin, Gear.SkinTones[7]);
+            Assert.AreSame(skin, GearLook.For(GearSurface.Skin));
+            Assert.AreEqual(CosmeticColor.FromHex(Gear.SkinTones[7]).R, skin.color.r, 0.01f);
+            Assert.Less(lips.color.r, red, "the lips go with it");
         }
 
         private static void AssertSurface(string part, GearSurface expected)

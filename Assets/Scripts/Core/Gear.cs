@@ -141,7 +141,8 @@ namespace Shredsquatch.Core
         GoggleLens,
         Glove,
         GloveTrim,
-        Hair
+        Hair,
+        Skin            // the rider's own, one of Gear.SkinTones
     }
 
     /// <summary>The surfaces of the rider's gear that change with the player's choices: one material each.</summary>
@@ -169,7 +170,9 @@ namespace Shredsquatch.Core
         GoggleLens,
         Glove,
         GloveTrim,      // the cuff or the strap at the wrist
-        Hair
+        Hair,
+        Skin,           // face, ears and bare fingertips
+        Lips            // a shade of the skin
     }
 
     /// <summary>A board design: its name (at most ten letters, for the menu's row) and one line about it.</summary>
@@ -383,6 +386,15 @@ namespace Shredsquatch.Core
             new HatColorPair("SNOW", 0xEEF1F5, 0xD8432E)
         };
 
+        /// <summary>
+        /// The rider's skin tones, from the lightest to the deepest, as 0xRRGGBB. They have numbers and no
+        /// names. What is saved is the colour, so one more may go in anywhere.
+        /// </summary>
+        public static readonly uint[] SkinTones = { 0xFFDCC6, 0xF0BF99, 0xDFA377, 0xC4875A, 0xA66C45, 0x885436, 0x6E432C, 0x573624 };
+
+        /// <summary>The one he has until the player picks: what RiderGearArt has always painted him in.</summary>
+        public const int DefaultSkinTone = 1;
+
         /// <summary>Every jacket, in enum order. The first is what the Classic outfit has always worn.</summary>
         public static readonly JacketDefinition[] Jackets =
         {
@@ -433,6 +445,7 @@ namespace Shredsquatch.Core
                 case GearSlot.Glove: return 0x20242C;
                 case GearSlot.GloveTrim: return 0x5A6170;
                 case GearSlot.Hair: return 0x6B4226;
+                case GearSlot.Skin: return SkinTones[DefaultSkinTone];
                 default: return HatColors[0].Trim;
             }
         }
@@ -582,6 +595,25 @@ namespace Shredsquatch.Core
                 if (HatColors[i].Main == main && HatColors[i].Trim == trim) return i;
             }
             return -1;
+        }
+
+        /// <summary>Which of SkinTones a colour is, or -1 for a colour that is none of them.</summary>
+        public static int SkinToneIndex(uint rgb) => System.Array.IndexOf(SkinTones, rgb);
+
+        /// <summary>
+        /// The tone after (+1) or before (-1) this colour, wrapping round. From a colour that is none of them
+        /// the step starts at the default.
+        /// </summary>
+        public static uint NextSkinTone(uint current, int direction)
+        {
+            int at = SkinToneIndex(current);
+            return SkinTones[Round(at < 0 ? DefaultSkinTone : at, SkinTones.Length, direction)];
+        }
+
+        /// <summary>The colour of the mouth in a face of this colour: the same share darker and redder on every one.</summary>
+        public static CosmeticColor LipsOf(CosmeticColor skin)
+        {
+            return new CosmeticColor(skin.R * 0.532f, skin.G * 0.267f, skin.B * 0.283f);
         }
 
         /// <summary>

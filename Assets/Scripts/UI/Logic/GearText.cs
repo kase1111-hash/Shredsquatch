@@ -48,6 +48,13 @@ namespace Shredsquatch.UI
             return pair < 0 ? YourOwn : Gear.HatColors[pair].Name;
         }
 
+        /// <summary>"3 OF 8": a skin tone has a number and no name. YOUR OWN for a colour that is none of them.</summary>
+        public static string SkinTone(uint rgb)
+        {
+            int at = Gear.SkinToneIndex(rgb);
+            return at < 0 ? YourOwn : at + 1 + " OF " + Gear.SkinTones.Length;
+        }
+
         /// <summary>What a row with a colour chip says beside it: the colour's name once one is picked.</summary>
         public static string Colour(bool picked, uint rgb) => picked ? ColourWheel.Name(rgb) : Original;
 
@@ -72,6 +79,7 @@ namespace Shredsquatch.UI
                 case GearSlot.Glove: return "GLOVE COLOUR";
                 case GearSlot.GloveTrim: return "GLOVE TRIM";
                 case GearSlot.Hair: return "HAIR COLOUR";
+                case GearSlot.Skin: return "SKIN TONE";
                 default: return "TRIM COLOUR";
             }
         }
@@ -115,6 +123,9 @@ namespace Shredsquatch.UI
         /// </summary>
         public static bool TakesExtras(RiderSkinType rider) => TakesHat(rider);
 
+        /// <summary>Whether the outfit has the player's skin tone (RiderOutfitArt.TakesSkin): the same outfits again.</summary>
+        public static bool TakesSkin(RiderSkinType rider) => TakesHat(rider);
+
         /// <summary>
         /// Whether the hat page's colours change anything: on every hat it lists, and on the classic rider's
         /// own, which is one of them. Another outfit's own hat keeps its colours.
@@ -137,7 +148,7 @@ namespace Shredsquatch.UI
             return OutfitsOwn(rider, hat);
         }
 
-        /// <summary>The same for the goggles, the gloves or the hair; whose names them as the line does ("GLOVES").</summary>
+        /// <summary>The same for the goggles, the gloves, the hair or the skin; whose names them as the line does ("GLOVES").</summary>
         public static string ExtrasCaption(RiderSkinDefinition rider, string whose, string shown)
         {
             if (TakesExtras(rider.Type)) return shown;
@@ -147,6 +158,7 @@ namespace Shredsquatch.UI
         public const string TheGoggles = "GOGGLES";
         public const string TheGloves = "GLOVES";
         public const string TheHair = "HAIR";
+        public const string TheSkin = "SKIN";
 
         /// <summary>The same for the jacket and the pants.</summary>
         public static string ClothesCaption(RiderSkinDefinition rider, string shown)
@@ -211,6 +223,7 @@ namespace Shredsquatch.UI
                 case GearSlot.Glove: return "The gloves' own colour";
                 case GearSlot.GloveTrim: return "The cuff, or the strap at the wrist";
                 case GearSlot.Hair: return "Your own colour, or one no hair has ever had";
+                case GearSlot.Skin: return "The face and the ears, and the fingertips in FINGERLESS gloves";
                 default: return "The cuff, the ball on top and the stripes";
             }
         }
@@ -220,6 +233,7 @@ namespace Shredsquatch.UI
         public const string NoStyleHint = "Nothing here to colour yet: pick a style first";
         public const string ClothesHint = "Eight jackets and eight pairs of pants, in your own colours";
         public const string ClothesWaitHint = "Only the Classic outfit wears these. It is under RIDER in SETTINGS";
+        public const string SkinWaitHint = "This outfit keeps its own. CLASSIC, LOST HIKER and NEON RAD wear yours";
         public const string NoTrimHint = "These pants are all one colour: pick another style first";
         public const string NoHatHint = "The outfit's own has its own colours: pick a style first";
 
@@ -280,7 +294,7 @@ namespace Shredsquatch.UI
         /// <summary>The lines above, for checks that every one of them fits.</summary>
         public static readonly string[] Hints =
         {
-            OwnPictureHint, OwnPictureAgainHint, ResetHint, ResetArmedHint, ResetDoneHint, HatPairsHint, NoHatHint, NoStyleHint, BootsHint, ClothesHint, ClothesWaitHint, NoTrimHint,
+            OwnPictureHint, OwnPictureAgainHint, ResetHint, ResetArmedHint, ResetDoneHint, HatPairsHint, NoHatHint, NoStyleHint, BootsHint, ClothesHint, ClothesWaitHint, SkinWaitHint, NoTrimHint,
             FitHint, FitTouchHint, NeedPicture, TurnHint, FlipHint, AcrossFullHint, AlongFullHint, UseHint, CancelHint, FolderHint, NoFilesHint, FilesHint, BrowserHint, BrowserPadHint, FileHint, Reading,
             NotAPicture, TooBig, Failed, CannotOpen, NotKept
         };

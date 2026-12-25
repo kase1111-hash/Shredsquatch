@@ -27,7 +27,7 @@ namespace Shredsquatch.Player
         // A face being fitted may be drawn smaller, to keep up with the finger; never this small
         private const int MinFitWidth = 16;
 
-        private const int SurfaceCount = (int)GearSurface.Hair + 1;
+        private const int SurfaceCount = (int)GearSurface.Lips + 1;
 
         // What is on a face's texture, where it is not the number of a design
         private const int Nothing = -1;
@@ -163,8 +163,19 @@ namespace Shredsquatch.Player
                 case GloveArt.CuffPart: surface = GearSurface.GloveTrim; return true;
                 case HairArt.HairPart: surface = GearSurface.Hair; return true;
                 case HairArt.TiePart: surface = GearSurface.HatTrim; return true;
+                case GloveArt.SkinPart: surface = GearSurface.Skin; return true;    // only who takes these gloves takes a skin tone
                 default: surface = GearSurface.Metal; return false;
             }
+        }
+
+        /// <summary>
+        /// The same for the face of an outfit that takes the player's skin tone (RiderOutfitArt.TakesSkin), and
+        /// for no other: a costume's face has parts of these names in a colour of its own.
+        /// </summary>
+        public static bool TryGetFaceSurface(string partName, out GearSurface surface)
+        {
+            surface = partName == RiderGearArt.LipsPart ? GearSurface.Lips : GearSurface.Skin;
+            return partName == RiderGearArt.LipsPart || partName == RiderGearArt.SkinPart;
         }
 
         /// <summary>
@@ -246,6 +257,8 @@ namespace Shredsquatch.Player
                 case GearSurface.Glove:
                 case GearSurface.GloveTrim: smoothness = 0.2f; break;
                 case GearSurface.Hair: smoothness = 0.3f; break;
+                case GearSurface.Skin: smoothness = 0.25f; break;
+                case GearSurface.Lips: smoothness = 0.2f; break;
                 default: smoothness = 0.1f; break;
             }
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
@@ -305,6 +318,11 @@ namespace Shredsquatch.Player
                 case GearSurface.Glove: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Glove))); return;
                 case GearSurface.GloveTrim: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.GloveTrim))); return;
                 case GearSurface.Hair: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Hair))); return;
+                case GearSurface.Skin: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Skin))); return;
+                case GearSurface.Lips:
+                    CosmeticColor lips = Gear.LipsOf(CosmeticColor.FromHex(GearSettings.GetColor(GearSlot.Skin)));
+                    SetColor(surface, new Color(lips.R, lips.G, lips.B));
+                    return;
             }
         }
 

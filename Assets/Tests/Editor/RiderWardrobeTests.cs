@@ -328,6 +328,42 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(Mittens, "he takes them");
         }
 
+        [TestCase(RiderLook.Classic, 1)]
+        [TestCase(RiderLook.LostHiker, 0)]      // a beard and no mouth
+        [TestCase(RiderLook.NeonRad, 1)]
+        public void TheSkinTone_IsWornByHeadFaceAndBareFingers(RiderLook look, int mouths)
+        {
+            Wear(look);
+            Assert.AreEqual(2, Wearing(GearSurface.Skin), "the head, and the nose and ears");
+            Assert.AreEqual(mouths, Wearing(GearSurface.Lips));
+            GearSettings.SetColor(GearSlot.Skin, Gear.SkinTones[6]);
+            Assert.IsFalse(_outfit.GearChanged, "nothing to put on");
+            Assert.AreEqual(CosmeticColor.FromHex(Gear.SkinTones[6]).G, _rig.Find("Head").GetComponent<Renderer>().sharedMaterial.color.g, 0.01f);
+
+            GearSettings.Gloves = GloveStyle.Fingerless;
+            Wear(look);
+            int fingers = Parts(GloveArt.Build(GloveStyle.Fingerless, true), GloveArt.SkinPart) + Parts(GloveArt.Build(GloveStyle.Fingerless, false), GloveArt.SkinPart);
+            Assert.AreEqual(2 + fingers, Wearing(GearSurface.Skin));
+
+            // The one body, in a costume and out of it again
+            Wear(RiderLook.SpikyMerc);
+            Assert.AreEqual(0, Wearing(GearSurface.Skin));
+            Wear(look);
+            Assert.AreEqual(2 + fingers, Wearing(GearSurface.Skin));
+        }
+
+        [Test]
+        public void ACostume_HasASkinOfItsOwn()
+        {
+            GearSettings.SetColor(GearSlot.Skin, Gear.SkinTones[7]);
+            foreach (RiderLook look in new[] { RiderLook.ToySoldier, RiderLook.SpikyMerc, RiderLook.SnowBunny, RiderLook.YuleGrump, RiderLook.Scrooge })
+            {
+                Wear(look);
+                Assert.AreEqual(0, Wearing(GearSurface.Skin), look.ToString());
+                Assert.AreEqual(0, Wearing(GearSurface.Lips), look.ToString());
+            }
+        }
+
         [Test]
         public void AColour_OrADesign_IsNothingToPutOn()
         {

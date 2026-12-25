@@ -172,6 +172,23 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheFace_IsSeenFromInFront_AndStaysThere()
+        {
+            _preview.Show(PreviewView.Skin, true);
+            Transform head = _stage.Find("Turntable/RiderRig/Socket_Head");
+            for (int i = 0; i < 3; i++)
+            {
+                yield return i == 0 ? null : new WaitForSecondsRealtime(0.8f);
+                AssertInPicture(head.position + 0.12f * Vector3.up, "his forehead");
+                AssertInPicture(head.position + 0.12f * Vector3.down, "his chin");
+                Vector3 nose = head.position + 0.125f * head.forward;
+                AssertInPicture(nose, "his nose");
+                Assert.Less(_camera.WorldToViewportPoint(nose).z, _camera.WorldToViewportPoint(head.position).z, "he looks this way");
+            }
+            Assert.IsTrue(Wears(head, GearSurface.Skin), "in the tone being chosen");
+        }
+
+        [UnityTest]
         public IEnumerator TheHairsView_HasRoomForLongHair()
         {
             _preview.Show(PreviewView.Hair, true);

@@ -88,6 +88,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(5, (int)GloveStyle.PipeMitts);
             Assert.AreEqual(0, (int)HairStyle.OutfitsOwn);
             Assert.AreEqual(3, (int)HairStyle.Long);
+            Assert.AreEqual(16, (int)GearSlot.Hair);
+            Assert.AreEqual(17, (int)GearSlot.Skin);
         }
 
         [Test]
@@ -261,6 +263,54 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0x20242Cu, Gear.DefaultColor(GearSlot.Glove));
             Assert.AreEqual(0x5A6170u, Gear.DefaultColor(GearSlot.GloveTrim));
             Assert.AreEqual(0x6B4226u, Gear.DefaultColor(GearSlot.Hair));
+            Assert.AreEqual(0xF0BF99u, Gear.DefaultColor(GearSlot.Skin), "what he always was");
+        }
+
+        private static float Light(CosmeticColor c) => 0.3f * c.R + 0.59f * c.G + 0.11f * c.B;
+
+        [Test]
+        public void SkinTones_GoFromTheLightestToTheDeepest_InStepsThatShow()
+        {
+            Assert.AreEqual(8, Gear.SkinTones.Length);
+            for (int i = 0; i < Gear.SkinTones.Length; i++)
+            {
+                CosmeticColor c = CosmeticColor.FromHex(Gear.SkinTones[i]);
+                Assert.Greater(c.R, c.G, "tone " + (i + 1));
+                Assert.Greater(c.G, c.B, "tone " + (i + 1));
+                if (i > 0) Assert.Greater(Light(CosmeticColor.FromHex(Gear.SkinTones[i - 1])) - Light(c), 0.06f, "tone " + (i + 1));
+
+                // His eyes are near black, and are to be seen on every one
+                Assert.Greater(Light(c), 0.2f, "tone " + (i + 1));
+            }
+        }
+
+        [Test]
+        public void SkinTones_StepRound_FromAnyColour()
+        {
+            uint at = Gear.SkinTones[0];
+            for (int i = 0; i < Gear.SkinTones.Length; i++)
+            {
+                Assert.AreEqual(i, Gear.SkinToneIndex(at));
+                at = Gear.NextSkinTone(at, 1);
+            }
+            Assert.AreEqual(Gear.SkinTones[0], at, "round again");
+            Assert.AreEqual(Gear.SkinTones[7], Gear.NextSkinTone(at, -1));
+            Assert.AreEqual(at, Gear.NextSkinTone(at, 0));
+
+            Assert.AreEqual(-1, Gear.SkinToneIndex(0x00FF00));
+            Assert.AreEqual(Gear.SkinTones[Gear.DefaultSkinTone + 1], Gear.NextSkinTone(0x00FF00, 1));
+            Assert.AreEqual(Gear.SkinTones[Gear.DefaultSkinTone - 1], Gear.NextSkinTone(0x00FF00, -1));
+        }
+
+        [Test]
+        public void TheLips_AreAShadeOfTheSkin()
+        {
+            foreach (uint tone in Gear.SkinTones)
+            {
+                CosmeticColor skin = CosmeticColor.FromHex(tone), lips = Gear.LipsOf(skin);
+                Assert.Less(Light(lips), 0.6f * Light(skin), tone.ToString("X6"));
+                Assert.Greater(lips.R / lips.G, skin.R / skin.G, tone.ToString("X6") + ": and redder");
+            }
         }
 
         // Black boots and white ones alike: the trim is told from the boot

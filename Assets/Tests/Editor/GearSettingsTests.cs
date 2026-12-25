@@ -61,6 +61,7 @@ namespace Shredsquatch.Tests.Editor
             GearSettings.Hair = HairStyle.Long;
             GearSettings.SetColor(GearSlot.PantsTrim, 0x010203);
             GearSettings.SetColor(GearSlot.Hair, 0x00FFAA);
+            GearSettings.SetColor(GearSlot.Skin, Gear.SkinTones[5]);
             GearSettings.SetColor(GearSlot.Boots, 0x000000);
             GearSettings.SetColor(GearSlot.HatTrim, 0xFFFFFF);
             GearSettings.BaseFit = "v1;1.5";
@@ -76,6 +77,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(HairStyle.Long, GearSettings.Hair);
             Assert.AreEqual(0x010203u, GearSettings.GetColor(GearSlot.PantsTrim));
             Assert.AreEqual(0x00FFAAu, GearSettings.GetColor(GearSlot.Hair));
+            Assert.AreEqual(5, Gear.SkinToneIndex(GearSettings.GetColor(GearSlot.Skin)));
             Assert.IsTrue(GearSettings.HasColor(GearSlot.Boots), "black is a colour too");
             Assert.AreEqual(0x000000u, GearSettings.GetColor(GearSlot.Boots, 0x112233));
             Assert.AreEqual(0xFFFFFFu, GearSettings.GetColor(GearSlot.HatTrim));

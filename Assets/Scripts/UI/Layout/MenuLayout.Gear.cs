@@ -1,7 +1,7 @@
 namespace Shredsquatch.UI.Layout
 {
     /// <summary>
-    /// The pages of the rider's gear: MY GEAR (both faces of the board), and what opens from it: HAT, HAIR,
+    /// The pages of the rider's gear: MY GEAR (both faces of the board), and what opens from it: HAT, HAIR (and the skin tone),
     /// GOGGLES, GLOVES, CLOTHES and BOOTS (with the bindings and the straps), a colour page that every piece
     /// shares, and a page that fits the player's own picture on the board. They come in the same four versions as the
     /// other menus. The colour and the picture page have a square tool between the rows and the
@@ -52,16 +52,17 @@ namespace Shredsquatch.UI.Layout
         public const string HatCaption = "hatCaption";
         public static readonly string[] HatItems = { HatStyle, HatColours, HatMain, HatTrim, HatBack };
 
-        // HAIR
+        // HAIR, and the skin tone
         public const string HairStyle = "hairStyle";
         public const string HairMain = "hairMain";
+        public const string HairSkin = "hairSkin";
         public const string HairBack = "hairBack";
         public const string HairTitle = "hairTitle";
         public const string HairHint = "hairHint";
         public const string HairNavHint = "hairNavHint";
         public const string HairPreview = "hairPreview";
         public const string HairCaption = "hairCaption";
-        public static readonly string[] HairItems = { HairStyle, HairMain, HairBack };
+        public static readonly string[] HairItems = { HairStyle, HairMain, HairSkin, HairBack };
 
         // GOGGLES
         public const string GoggleStyle = "goggleStyle";
@@ -182,7 +183,7 @@ namespace Shredsquatch.UI.Layout
             new[] { GearGoggles, GearGloves }, new[] { GearClothes, GearBoots }, new[] { GearReset, GearBack }
         };
         private static readonly string[][] HatRows = { new[] { HatStyle }, new[] { HatColours }, new[] { HatMain }, new[] { HatTrim }, new[] { HatBack } };
-        private static readonly string[][] HairRows = { new[] { HairStyle }, new[] { HairMain }, new[] { HairBack } };
+        private static readonly string[][] HairRows = { new[] { HairStyle }, new[] { HairMain }, new[] { HairSkin }, new[] { HairBack } };
         private static readonly string[][] GoggleRows = { new[] { GoggleStyle }, new[] { GoggleFrame }, new[] { GoggleLens }, new[] { GoggleBack } };
         private static readonly string[][] GloveRows = { new[] { GloveStyle }, new[] { GloveMain }, new[] { GloveTrim }, new[] { GloveBack } };
         private static readonly string[][] BootsRows = { new[] { BootsMain }, new[] { BootsBindings }, new[] { BootsStraps }, new[] { BootsBack } };
@@ -215,7 +216,7 @@ namespace Shredsquatch.UI.Layout
         };
         private static readonly string[] ChipRows = 
         {
-            BootsMain, BootsBindings, BootsStraps, HatMain, HatTrim, HairMain, GoggleFrame, GoggleLens, GloveMain, GloveTrim, ClothesJacketMain, ClothesJacketTrim, ClothesPantsMain, ClothesPantsTrim,
+            BootsMain, BootsBindings, BootsStraps, HatMain, HatTrim, HairMain, HairSkin, GoggleFrame, GoggleLens, GloveMain, GloveTrim, ClothesJacketMain, ClothesJacketTrim, ClothesPantsMain, ClothesPantsTrim,
             RideFrame, RideSkis, RideSeat
         };
         private static readonly string[] TintBars = { TintHue, TintStrength, TintBright };
@@ -283,7 +284,7 @@ namespace Shredsquatch.UI.Layout
             PlainRow(s, "gearMenu", GearTopPicture, "TOP PICTURE");
             PlainRow(s, "gearMenu", GearBasePicture, "BASE PICTURE");
             PlainRow(s, "gearMenu", GearHat, "HAT");
-            PlainRow(s, "gearMenu", GearHair, "HAIR");
+            PlainRow(s, "gearMenu", GearHair, HairAndSkin);
             PlainRow(s, "gearMenu", GearGoggles, "GOGGLES");
             PlainRow(s, "gearMenu", GearGloves, "GLOVES");
             PlainRow(s, "gearMenu", GearClothes, "CLOTHES");
@@ -316,6 +317,7 @@ namespace Shredsquatch.UI.Layout
                 PlaceRow(s, GearRows[3 + i], UiPlace.TopRight(0f, i * WidePhonePitch, Right, WidePhoneRow), WidePhonePitch - WidePhoneRow, WidePhoneSettingFont);
             }
             PlaceRow(s, GearRows[6], UiPlace.TopStretch(0f, 3f * WidePhonePitch, WidePhoneRow), Between, WidePhoneSettingFont);
+            s.Find(GearHair).Sized(WidePhoneText);      // the longest of the half rows at the right
             BackSize(s, WidePhoneRowFont, GearBack);
             PhoneRowInsides(s, WidePhoneSettingFont);
             PlaceWidePhoneRider(s, "gear", 586f, WidePhoneFourRows);
@@ -420,9 +422,11 @@ namespace Shredsquatch.UI.Layout
 
         #endregion
 
-        #region HAIR
+        #region HAIR & SKIN
 
-        /// <summary>The landscape page of the hair (UiFormat.Wide).</summary>
+        private const string HairAndSkin = "HAIR & SKIN";
+
+        /// <summary>The landscape page of the hair and the skin tone (UiFormat.Wide).</summary>
         public static UiScreen BuildHair() => BuildHair(UiFormat.Wide);
 
         public static UiScreen BuildHair(UiFormat format) => BuildHair(format, false);
@@ -431,10 +435,12 @@ namespace Shredsquatch.UI.Layout
         public static UiScreen BuildHair(UiFormat format, bool phone)
         {
             var s = new UiScreen("Hair");
-            GearPage(s, "hair", HairTitle, "HAIR", HairHint, HairNavHint);
+            GearPage(s, "hair", HairTitle, HairAndSkin, HairHint, HairNavHint);
             s.Group("hairMenu", null, UiPlace.Center(SettingsRowsX, SettingsCentreY, SettingsRowsWidth, ItemRowsHeight(HairRows)));
             ChoiceRow(s, "hairMenu", HairStyle, "STYLE");
             ColourRow(s, "hairMenu", HairMain, "COLOUR");
+            ColourRow(s, "hairMenu", HairSkin, "SKIN TONE");
+            s.Find(HairSkin + ValueSuffix).Color = UiColors.White;      // arrows, as every row has that steps
             PlainRow(s, "hairMenu", HairBack, "BACK");
             RiderPanel(s, "hairPreviewPanel", HairPreview, HairCaption);
 
@@ -782,7 +788,7 @@ namespace Shredsquatch.UI.Layout
         }
 
         private const float GearChipSize = 38f;
-        private const float ColourNameWidth = 230f;
+        private const float ColourNameWidth = 240f;
 
         /// <summary>A level with a bar that fills.</summary>
         private static void LevelRow(UiScreen s, string menu, string id, string label)

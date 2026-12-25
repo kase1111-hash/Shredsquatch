@@ -5,7 +5,7 @@ namespace Shredsquatch.Core
 {
     /// <summary>
     /// The gear the player picked, persisted with PlayerPrefs: the board's two faces, the hat, the hair, the
-    /// goggles, the gloves, the jacket, the pants, and the colours. Nothing here is unlocked by anything. It has an event of its own, because a
+    /// goggles, the gloves, the jacket, the pants, the skin tone, and the colours. Nothing here is unlocked by anything. It has an event of its own, because a
     /// dragged colour raises it every frame, and GameSettings.Changed reaches half the game.
     /// </summary>
     public static class GearSettings
@@ -28,7 +28,8 @@ namespace Shredsquatch.Core
             "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim",
             "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim",
             "GearBikeFrame", "GearBikeSkis", "GearBikeSeat",
-            "GearGoggleFrame", "GearGoggleLens", "GearGloveColor", "GearGloveTrim", "GearHairColor"
+            "GearGoggleFrame", "GearGoggleLens", "GearGloveColor", "GearGloveTrim", "GearHairColor",
+            "GearSkin"
         };
 
         private static bool _loaded;

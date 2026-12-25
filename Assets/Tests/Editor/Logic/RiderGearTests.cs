@@ -339,6 +339,47 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        // Until a tone is picked nobody sees that it can be: the art is painted in the default
+        [Test]
+        public void WhoTakesASkinTone_HasAFaceOfItsParts_InTheDefault()
+        {
+            CosmeticColor tone = CosmeticColor.FromHex(Gear.DefaultColor(GearSlot.Skin)), red = Gear.LipsOf(tone);
+            var skin = new ArtColor(tone.R, tone.G, tone.B);
+            var lips = new ArtColor(red.R, red.G, red.B);
+            var takers = new List<RiderLook>();
+            foreach (RiderOutfitArt outfit in AllOutfits())
+            {
+                if (!outfit.TakesSkin) continue;
+                takers.Add(outfit.Look);
+                Assert.IsTrue(Close(skin, outfit.Surface(RiderSlot.Head).Color), outfit.Look.ToString());
+                Assert.AreEqual(0.25f, outfit.Surface(RiderSlot.Head).Smoothness, 1e-5f, outfit.Look + ": as GearLook makes it");
+
+                ArtModel face = outfit.Gear.Find(g => g.Layer == RiderLayer.Face).Build();
+                ArtPart nose = face.Parts.Find(p => p.Name == RiderGearArt.SkinPart), mouth = face.Parts.Find(p => p.Name == RiderGearArt.LipsPart);
+                Assert.IsNotNull(nose, outfit.Look.ToString());
+                Assert.IsTrue(Close(skin, nose.Color), outfit.Look.ToString());
+                if (mouth != null) Assert.IsTrue(Close(lips, mouth.Color), outfit.Look.ToString());
+
+                // Nothing else on him is of that colour, or it would stay as it is
+                foreach (RiderGear gear in outfit.Gear)
+                {
+                    foreach (ArtPart part in gear.Build().Parts)
+                    {
+                        if (Close(skin, part.Color)) Assert.IsTrue(gear.Layer == RiderLayer.Face && part.Name == RiderGearArt.SkinPart, gear.Key + ": " + part.Name);
+                    }
+                }
+            }
+            CollectionAssert.AreEquivalent(new[] { RiderLook.Classic, RiderLook.LostHiker, RiderLook.NeonRad }, takers);
+
+            ArtPart fingers = GloveArt.Build(GloveStyle.Fingerless, true).Parts.Find(p => p.Name == GloveArt.SkinPart);
+            Assert.IsTrue(Close(skin, fingers.Color), "and his fingertips");
+        }
+
+        private static bool Close(ArtColor a, ArtColor b)
+        {
+            return Math.Abs(a.R - b.R) < 0.005f && Math.Abs(a.G - b.G) < 0.005f && Math.Abs(a.B - b.B) < 0.005f;
+        }
+
         [Test]
         public void AFaceWhoseGogglesComeOff_HasEyes_BehindThem()
         {

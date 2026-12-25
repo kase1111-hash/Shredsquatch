@@ -355,6 +355,31 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheSkinTone_IsSteppedOnTheHairsPage()
+        {
+            yield return null;
+            Click(MenuLayout.TitleGear);
+            Click(MenuLayout.GearHair);
+            for (int i = 0; i < 2; i++) yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(GearText.ColourHint(GearSlot.Skin, true), Words(MenuLayout.HairHint));
+            string value = MenuLayout.HairSkin + MenuLayout.ValueSuffix;
+            Assert.AreEqual(SettingsText.Choice(GearText.SkinTone(Gear.DefaultColor(GearSlot.Skin)), true), Words(value));
+
+            // To the right is deeper; ENTER steps on too, as it does on every row with arrows
+            yield return Tap(_keyboard.rightArrowKey);
+            uint first = Gear.SkinTones[Gear.DefaultSkinTone + 1];
+            Assert.AreEqual(first, GearSettings.GetColor(GearSlot.Skin));
+            Assert.AreEqual(SettingsText.Choice(GearText.SkinTone(first), true), Words(value));
+            Assert.AreEqual(GearText.SkinTone(first), Words(MenuLayout.HairCaption));
+            Assert.AreEqual(CosmeticColor.FromHex(first).R, GearLook.For(GearSurface.Skin).color.r, 0.01f, "on the rider at once");
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(IsUp(MenuLayout.HairStyle), "no page of its own");
+            Assert.AreEqual(Gear.SkinTones[Gear.DefaultSkinTone + 2], GearSettings.GetColor(GearSlot.Skin));
+            for (int i = 0; i < 2; i++) yield return Tap(_gamepad.dpad.left);
+            Assert.AreEqual(Gear.DefaultColor(GearSlot.Skin), GearSettings.GetColor(GearSlot.Skin));
+        }
+
+        [UnityTest]
         public IEnumerator ACostume_SaysThatItKeepsItsOwn()
         {
             GameSettings.RiderSkin = RiderSkinType.SpikyMerc;
@@ -366,6 +391,9 @@ namespace Shredsquatch.Tests.PlayMode
             Click(MenuLayout.GoggleBack);
             Click(MenuLayout.GearHair);
             Assert.AreEqual(GearText.ExtrasCaption(merc, GearText.TheHair, string.Empty), Words(MenuLayout.HairCaption));
+            for (int i = 0; i < 2; i++) yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(GearText.ExtrasCaption(merc, GearText.TheSkin, string.Empty), Words(MenuLayout.HairCaption));
+            Assert.AreEqual(GearText.SkinWaitHint, Words(MenuLayout.HairHint));
             Click(MenuLayout.HairBack);
             Click(MenuLayout.GearGloves);
             Assert.AreEqual(GearText.ExtrasCaption(merc, GearText.TheGloves, string.Empty), Words(MenuLayout.GloveCaption));

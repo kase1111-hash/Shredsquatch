@@ -11,6 +11,7 @@ namespace Shredsquatch.Player
         Face,       // the board's face flat to the camera, for laying a picture on it
         Bike,       // the whole figure, turning, on the snow bike
         Hair,       // the head from far enough off to see all of long hair
-        Hands       // both gloves held up, from in front
+        Hands,      // both gloves held up, from in front
+        Skin        // his face, from in front
     }
 }
