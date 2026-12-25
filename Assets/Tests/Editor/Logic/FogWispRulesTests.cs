@@ -88,7 +88,7 @@ namespace Shredsquatch.Tests.Editor
             var output = new List<FogWispSpot>();
             Assert.AreEqual(0, FogWispLayout.Plan(42, On, 0, 2560, Chunk, (x, z) => -0.4f * z + 0.2f * x, output));
             int dips = 0;
-            for (int cz = 9; cz < 26; cz++)
+            for (int cz = 9; cz < 32; cz++)
             {
                 output.Clear();
                 FogWispLayout.Plan(42, On, 0, cz * Chunk, Chunk, (x, z) => -0.3f * z - 3f * MathF.Exp(-((x - 16) * (x - 16) + (z + 16) * (z + 16)) / 300f), output);

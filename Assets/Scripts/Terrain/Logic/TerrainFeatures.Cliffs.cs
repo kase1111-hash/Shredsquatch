@@ -86,7 +86,7 @@ namespace Shredsquatch.Terrain
                 }
             }
 
-            return true;
+            return !BigRideLayout.MeetsDrop(seed, s, in d);
         }
     }
 }

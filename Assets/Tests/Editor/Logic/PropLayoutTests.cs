@@ -54,7 +54,7 @@ namespace Shredsquatch.Tests.Editor
         // The sections with a row of signs before them
         private static readonly CourseSection[] SignedSections =
         {
-            CourseSection.Town, CourseSection.LightShow, CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir,
+            CourseSection.Town, CourseSection.LightShow, CourseSection.Boulders, CourseSection.IceRiver, CourseSection.Lake, CourseSection.Couloir,
             CourseSection.TreeLine, CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Resort, CourseSection.Moguls
         };
 

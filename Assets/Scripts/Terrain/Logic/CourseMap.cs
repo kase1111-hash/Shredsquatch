@@ -28,12 +28,14 @@ namespace Shredsquatch.Terrain
         TrickPark = 8,
         /// <summary>The Alpine Lodge, one to every lane of the slope.</summary>
         Lodge = 9,
-        /// <summary>The frozen lake between the boulder field and the couloir, one to every lane of the slope.</summary>
+        /// <summary>The frozen lake between the ice river and the couloir, one to every lane of the slope.</summary>
         Lake = 10,
         /// <summary>The Christmas light show below the glacier, ridden in full night on every lap.</summary>
         LightShow = 11,
         /// <summary>The mountain resort below the Alpine Lodge: streets, tall buildings and hot springs.</summary>
-        Resort = 12
+        Resort = 12,
+        /// <summary>The ice river between the boulder field and the lake it feeds: ridden on top of its ice or in the tunnel under it.</summary>
+        IceRiver = 13
     }
 
     /// <summary>One stretch of one section: which section, which cycle, and where it begins and ends (world z, metres).</summary>
@@ -65,7 +67,7 @@ namespace Shredsquatch.Terrain
     ///
     /// The run starts on the mountain. The bunny slope is the first BunnyEndZ metres at BunnyGrade;
     /// the grade then eases up to MainGrade by MainGradeZ. From HighCountryZ the course repeats a
-    /// cycle of twelve sections for ever, CycleLength metres in all. Each section is full width (the
+    /// cycle of thirteen sections for ever, CycleLength metres in all. Each section is full width (the
     /// world is endless in x) and sets its own grade.
     ///
     /// Everything that differs from section to section stands in one table (Rows): where a section
@@ -113,6 +115,12 @@ namespace Shredsquatch.Terrain
         public const double BouldersLength = 1000;
 
         /// <summary>
+        /// The ice river's length (m): nine whole chunks. No shorter and no longer: with it one Alpine Lodge goes on
+        /// standing just past a hundred kilometres (see LakeLength).
+        /// </summary>
+        public const double IceRiverLength = 2304;
+
+        /// <summary>
         /// The frozen lake's length (m): five whole chunks. With it one Alpine Lodge stands just past a
         /// hundred kilometres, so a section's length is never free: it moves that lodge.
         /// </summary>
@@ -147,16 +155,17 @@ namespace Shredsquatch.Terrain
         public const double GlacierOffset = TownOffset + TownLength;            // 1200
         public const double LightShowOffset = GlacierOffset + GlacierLength;    // 2640
         public const double BouldersOffset = LightShowOffset + LightShowLength; // 3664
-        public const double LakeOffset = BouldersOffset + BouldersLength;       // 4664
-        public const double CouloirOffset = LakeOffset + LakeLength;            // 5944
-        public const double TreeLineOffset = CouloirOffset + CouloirLength;     // 7344
-        public const double CliffsOffset = TreeLineOffset + TreeLineLength;     // 8744
-        public const double TrickParkOffset = CliffsOffset + CliffsLength;      // 9944
-        public const double LodgeOffset = TrickParkOffset + TrickParkLength;    // 10744
-        public const double ResortOffset = LodgeOffset + LodgeLength;           // 11464
-        public const double MogulsOffset = ResortOffset + ResortLength;         // 12232
+        public const double IceRiverOffset = BouldersOffset + BouldersLength;   // 4664
+        public const double LakeOffset = IceRiverOffset + IceRiverLength;       // 6968
+        public const double CouloirOffset = LakeOffset + LakeLength;            // 8248
+        public const double TreeLineOffset = CouloirOffset + CouloirLength;     // 9648
+        public const double CliffsOffset = TreeLineOffset + TreeLineLength;     // 11048
+        public const double TrickParkOffset = CliffsOffset + CliffsLength;      // 12248
+        public const double LodgeOffset = TrickParkOffset + TrickParkLength;    // 13048
+        public const double ResortOffset = LodgeOffset + LodgeLength;           // 13768
+        public const double MogulsOffset = ResortOffset + ResortLength;         // 14536
 
-        /// <summary>One cycle, all twelve sections (13,432 m). A day of the mountain is as long (DayCycle.DayKm).</summary>
+        /// <summary>One cycle, all thirteen sections (15,736 m). A day of the mountain is as long (DayCycle.DayKm).</summary>
         public const double CycleLength = MogulsOffset + MogulsLength;
 
         // ---- Section grades and the ramps between them ------------------------------------------
@@ -166,6 +175,12 @@ namespace Shredsquatch.Terrain
 
         /// <summary>The boulder field: just under the main grade.</summary>
         public const double BouldersGrade = 0.22;
+
+        /// <summary>
+        /// The ice river (about 11.3 degrees): steep enough that its bed goes on falling where it climbs back
+        /// out from under the ice (IceRiverLayout).
+        /// </summary>
+        public const double IceRiverGrade = 0.20;
 
         /// <summary>
         /// The frozen lake (about 2.3 degrees): the gentlest of the course and the least the rules allow. It
@@ -205,6 +220,8 @@ namespace Shredsquatch.Terrain
         public const double LightShowExit = 100;
         public const double BouldersEntry = 80;
         public const double BouldersExit = 80;
+        public const double IceRiverEntry = 120;
+        public const double IceRiverExit = 120;
         public const double LakeEntry = 120;
         public const double LakeExit = 120;
         public const double CouloirEntry = 200;
@@ -287,6 +304,13 @@ namespace Shredsquatch.Terrain
             },
             new SectionRow
             {
+                Section = CourseSection.IceRiver, Offset = IceRiverOffset, Length = IceRiverLength, Grade = IceRiverGrade,
+                Entry = IceRiverEntry, Exit = IceRiverExit,
+                Title = "ICE RIVER",
+                Flags = Wild | SectionFlags.NoProps
+            },
+            new SectionRow
+            {
                 Section = CourseSection.Lake, Offset = LakeOffset, Length = LakeLength, Grade = LakeGrade,
                 Entry = LakeEntry, Exit = LakeExit,
                 Title = "FROZEN LAKE",
@@ -346,10 +370,10 @@ namespace Shredsquatch.Terrain
         };
 
         /// <summary>How many sections a cycle has.</summary>
-        public const int SectionsPerCycle = 12;
+        public const int SectionsPerCycle = 13;
 
         /// <summary>
-        /// Where a section comes in its cycle: 0 for the town, which is first, to 11 for the moguls. -1
+        /// Where a section comes in its cycle: 0 for the town, which is first, to 12 for the moguls. -1
         /// for the mountain, which is in none.
         /// </summary>
         public static int OrderOf(CourseSection section)
@@ -623,7 +647,8 @@ namespace Shredsquatch.Terrain
         /// section with OwnGround has a method of its own, given v, the metres into the section. The
         /// couloir's walls are 0 on the gully floors, and every shape is 0 at both ends of its section
         /// so the snow never steps where two meet; the park and the lodge share the valley that runs
-        /// through them (LodgeValley), and the light show and the resort are level across. 0 everywhere
+        /// through them (LodgeValley), and the light show and the resort are level across. The ice river's bed is
+        /// its tunnel's floor, twelve metres down; the ice over it is built on top. 0 everywhere
         /// else. Called for every vertex: about 0.1 microseconds in the couloir and the moguls, a few
         /// nanoseconds elsewhere.
         /// </summary>
@@ -640,6 +665,7 @@ namespace Shredsquatch.Terrain
             {
                 case CourseSection.LightShow: return LightShowHeight(seed, cycle, x, v);
                 case CourseSection.Boulders: return BoulderHeight(seed, cycle, x, v);
+                case CourseSection.IceRiver: return IceRiverHeight(seed, cycle, x, v);
                 case CourseSection.Lake: return LakePointHeight(x, v);
                 case CourseSection.Couloir: return CouloirWallAt(seed, cycle, x, v);
                 case CourseSection.Cliffs: return CliffTerraceHeight(seed, cycle, x, v);
@@ -701,7 +727,7 @@ namespace Shredsquatch.Terrain
         /// How much of the base noise's own hills the ground keeps at (x, z): 1 (all) everywhere but
         /// round the sections that are built on a plane, which falls at the section's grade alone. Three
         /// stretches of a cycle are settled (0): the light show, easing from LightShowNoiseAbove metres before
-        /// it to LightShowNoiseFade into it; the frozen lake, easing over LakeNoiseFade metres above it; and
+        /// it to LightShowNoiseFade into it; the ice river and the frozen lake in one, easing over LakeNoiseFade metres above the river; and
         /// the trick park, the Alpine Lodge and the resort in one, easing from ParkNoiseAbove metres before the
         /// park to ParkNoiseFade into it. The hills come back over NoiseFade metres below each.
         /// </summary>
@@ -712,8 +738,8 @@ namespace Shredsquatch.Terrain
             if (u <= LightShowOffset - LightShowNoiseAbove || u >= MogulsOffset + NoiseFade) return 1;
             if (u < BouldersOffset) return 1 - Smooth01((u - (LightShowOffset - LightShowNoiseAbove)) / (LightShowNoiseAbove + LightShowNoiseFade));
             if (u < BouldersOffset + NoiseFade) return Smooth01((u - BouldersOffset) / NoiseFade);
-            if (u <= LakeOffset - LakeNoiseFade) return 1;
-            if (u < LakeOffset) return 1 - Smooth01((u - (LakeOffset - LakeNoiseFade)) / LakeNoiseFade);
+            if (u <= IceRiverOffset - LakeNoiseFade) return 1;
+            if (u < IceRiverOffset) return 1 - Smooth01((u - (IceRiverOffset - LakeNoiseFade)) / LakeNoiseFade);
             if (u < CouloirOffset + NoiseFade) return Smooth01((u - CouloirOffset) / NoiseFade);
             if (u <= TrickParkOffset - ParkNoiseAbove) return 1;
             if (u < LodgeOffset) return 1 - Smooth01((u - (TrickParkOffset - ParkNoiseAbove)) / (ParkNoiseAbove + ParkNoiseFade));

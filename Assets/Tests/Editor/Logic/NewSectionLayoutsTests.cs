@@ -209,7 +209,8 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (CourseSection section in (CourseSection[])Enum.GetValues(typeof(CourseSection)))
             {
-                bool own = section == CourseSection.Lake || section == CourseSection.LightShow || section == CourseSection.Resort;
+                bool own = section == CourseSection.Lake || section == CourseSection.LightShow || section == CourseSection.Resort
+                    || section == CourseSection.IceRiver;
                 Assert.AreEqual(own, TerrainFeatures.LaysOwnCoins(section), section.ToString());
             }
         }

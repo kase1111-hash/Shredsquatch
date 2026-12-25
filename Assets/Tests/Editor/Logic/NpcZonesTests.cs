@@ -18,12 +18,13 @@ namespace Shredsquatch.Tests.Editor
         private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
 
         [Test]
-        public void RidersRide_InSixSections_AndNeverOnTheGlacier_TheCliffs_InTownOrAtTheLodge()
+        public void RidersRide_InSevenSections_AndNeverOnTheGlacier_TheCliffs_InTownOrAtTheLodge()
         {
             foreach (CourseSection section in Enum.GetValues(typeof(CourseSection)))
             {
                 bool rides = section == CourseSection.Moguls || section == CourseSection.TreeLine || section == CourseSection.Couloir
-                    || section == CourseSection.Boulders || section == CourseSection.TrickPark || section == CourseSection.Lake;
+                    || section == CourseSection.Boulders || section == CourseSection.TrickPark || section == CourseSection.Lake
+                    || section == CourseSection.IceRiver;
                 Assert.AreEqual(rides, NpcZones.Count(section) > 0, section.ToString());
                 Assert.LessOrEqual(NpcZones.Count(section), NpcSpawnRules.MaxActive);
                 Assert.That(NpcZones.TopSpeed(section), Is.InRange(NpcSteering.MinSpeed, NpcSteering.MaxSpeed));
@@ -204,7 +205,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(found, 5);
 
             var clear = new NpcDetour();
-            clear.Update(42, new TerrainFeatureSettings { Crags = false, GreatRocks = false }, 0, 2000, 0f, 15f, 0);
+            clear.Update(42, new TerrainFeatureSettings { Crags = false, GreatRocks = false, BigRides = false }, 0, 2000, 0f, 15f, 0);
             Assert.IsFalse(clear.Active, "nothing to go round");
         }
 

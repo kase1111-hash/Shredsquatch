@@ -20,7 +20,7 @@ namespace Shredsquatch.Tests.Editor
 
         private static readonly CourseSection[] Announced =
         {
-            CourseSection.Town, CourseSection.LightShow, CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir, CourseSection.TreeLine,
+            CourseSection.Town, CourseSection.LightShow, CourseSection.Boulders, CourseSection.IceRiver, CourseSection.Lake, CourseSection.Couloir, CourseSection.TreeLine,
             CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Resort, CourseSection.Moguls
         };
 

@@ -302,6 +302,7 @@ namespace Shredsquatch.Powerups
                 || TownLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ)
                 || SectionLayouts.Blocks(terrain.Seed, terrain.Features, x, courseZ)
                 || CragLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
+                || BigRideLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0)
                 || AFrameLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || RailLineLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0);

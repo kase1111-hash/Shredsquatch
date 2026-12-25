@@ -237,10 +237,11 @@ namespace Shredsquatch.Rendering
             float distance = DayKm ?? (inMenu ? 0f : gm.CurrentRun.Distance);
             SkyState state = SkyModel.Evaluate(distance, gm.Progress.NightModeUnlocked || DayKm.HasValue);
 
-            // The air is clear over the light show, headlamp or not (but not in a storm)
+            // The air is clear over the light show, headlamp or not, and nearly so along the ice river (but not in a storm)
             if (!inMenu && _camera != null)
             {
-                state.Visibility = LightShowSight.Over(state.Visibility, CourseOrigin.CourseZ(_camera.transform.position.z));
+                double courseZ = CourseOrigin.CourseZ(_camera.transform.position.z);
+                state.Visibility = IceRiverSight.Over(LightShowSight.Over(state.Visibility, courseZ), courseZ);
             }
 
             if (!inMenu && !DayKm.HasValue && gm.CurrentMode == GameMode.Storm)

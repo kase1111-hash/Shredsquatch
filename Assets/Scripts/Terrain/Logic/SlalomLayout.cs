@@ -270,7 +270,7 @@ namespace Shredsquatch.Terrain
             return (s.Enabled ? 1 : 0) | (s.Rollers ? 2 : 0) | (s.Chutes ? 4 : 0) | (s.Drops ? 8 : 0)
                 | (s.ParkLines ? 16 : 0) | (s.Cliffs ? 32 : 0) | (s.Runs ? 64 : 0) | (s.Glacier ? 128 : 0)
                 | (s.Structures ? 256 : 0) | (s.Relief ? 512 : 0) | (s.Sections ? 1024 : 0) | (s.RollerGrowth ? 2048 : 0)
-                | (s.Lifts ? 4096 : 0) | (s.Slalom ? 8192 : 0);
+                | (s.Lifts ? 4096 : 0) | (s.Slalom ? 8192 : 0) | (s.BigRides ? 16384 : 0);
         }
 
         private static bool SameChances(TerrainFeatureSettings a, TerrainFeatureSettings b)
@@ -287,7 +287,7 @@ namespace Shredsquatch.Terrain
             {
                 Enabled = s.Enabled, Rollers = s.Rollers, Chutes = s.Chutes, Drops = s.Drops, ParkLines = s.ParkLines,
                 Cliffs = s.Cliffs, Runs = s.Runs, Glacier = s.Glacier, Structures = s.Structures, Relief = s.Relief,
-                Sections = s.Sections, RollerGrowth = s.RollerGrowth, Lifts = s.Lifts, Slalom = s.Slalom,
+                Sections = s.Sections, RollerGrowth = s.RollerGrowth, Lifts = s.Lifts, Slalom = s.Slalom, BigRides = s.BigRides,
                 ChuteLaneChance = s.ChuteLaneChance, DropChanceForest = s.DropChanceForest,
                 DropChanceExtreme = s.DropChanceExtreme, CliffChanceForest = s.CliffChanceForest,
                 CliffChanceExtreme = s.CliffChanceExtreme, ParkLineChance = s.ParkLineChance,

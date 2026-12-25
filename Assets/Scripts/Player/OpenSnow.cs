@@ -41,6 +41,7 @@ namespace Shredsquatch.Player
                 if (StructureLayout.Blocks(seed, terrain.Features, snow.x, z)) return false;
                 if (SectionLayouts.BlocksRider(seed, terrain.Features, snow.x, z)) return false;
                 if (CragLayout.BlocksWithGap(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
+                if (BigRideLayout.BlocksStone(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
                 if (AFrameLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
                 if (SnowBeltLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 0.5)) return false;
 
@@ -85,8 +86,8 @@ namespace Shredsquatch.Player
         /// the nearest clear line (CourseMap.NearestClearX), in town round the nearest safe x
         /// (TownLayout.NearestSafeX: a sidewalk), in the boulder field round the nearest creek that runs right
         /// through (BoulderFieldLayout.NearestCreekX), on the frozen lake round the nearest
-        /// place clear of thin ice and its run-up (LakeLayout.NearestOpenX: a gate), in the light show and the resort round the
-        /// nearest place clear of what is built there (NearestOpenX of their layouts). feet is where the rider's feet go (the rest
+        /// place clear of thin ice and its run-up (LakeLayout.NearestOpenX: a gate), in the light show, the resort and the ice river round the
+        /// nearest place clear of what is built there (NearestOpenX of their layouts), and on the open mountain beside a mine shaft (BigRideLayout.NearestOpenX). feet is where the rider's feet go (the rest
         /// gap plus RiderRelocation.Lift over the snow). A spot on the far side of a wall or a fence from the
         /// rider (IndoorFloor.WallBetween) only when no other will do. False when none of the 50 spots will.
         /// </summary>
@@ -111,6 +112,10 @@ namespace Shredsquatch.Player
                     centreX = LightShowLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
                 else if (section == CourseSection.Resort && ResortLayout.On(terrain.Features))
                     centreX = ResortLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.IceRiver && IceRiverLayout.On(terrain.Features))
+                    centreX = IceRiverLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
+                else if (courseZ < CourseMap.HighCountryZ)
+                    centreX = BigRideLayout.NearestOpenX(terrain.Seed, terrain.Features, from.x, courseZ);
             }
 
             int groundMask = physics.GroundMask;

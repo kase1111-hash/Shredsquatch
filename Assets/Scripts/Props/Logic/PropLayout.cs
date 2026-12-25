@@ -86,7 +86,8 @@ namespace Shredsquatch.Props
         public const double TownSignBefore = 60;       // HOLLYPINE row: this far above the town's first street
         public const double LightShowSignBefore = 60;  // LIGHT SHOW row: on the glacier's snow tail, past the end of its ice
         public const double BouldersSignBefore = 30;   // BOULDER FIELD row: on the light show's last, open snow
-        public const double LakeSignBefore = 30;       // FROZEN LAKE row: on the boulder field's open snow, below the last of its creeks
+        public const double IceRiverSignBefore = 30;   // ICE RIVER row: on the boulder field's open snow, below the last of its creeks
+        public const double LakeSignBefore = 30;       // FROZEN LAKE row: below the ice river's foot, where its bed is level with the banks again
         public const double CouloirWarning = 60;       // THE COULOIR row: on the lake's far bank
         public const double TreeLineSignBefore = 30;   // TREE LINE row: on the couloir's last, lowest walls
         public const double CliffsSignAfter = 10;      // THE CLIFFS row: just below the tree line's last trunks, well above the first lip
@@ -695,6 +696,8 @@ namespace Shredsquatch.Props
                     return Math.Max(CourseMap.SectionStart(section, cycle) - LightShowSignBefore, GlacierLayout.FieldEnd(seed, cycle) + 16);
                 case CourseSection.Boulders:
                     return CourseMap.SectionStart(section, cycle) - BouldersSignBefore;
+                case CourseSection.IceRiver:
+                    return CourseMap.SectionStart(section, cycle) - IceRiverSignBefore;
                 case CourseSection.Lake:
                     return CourseMap.SectionStart(section, cycle) - LakeSignBefore;
                 case CourseSection.Couloir:

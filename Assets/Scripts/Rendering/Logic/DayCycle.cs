@@ -15,7 +15,7 @@ namespace Shredsquatch.Rendering
     {
         /// <summary>
         /// A whole day, in km of descent: every this many km a new dawn begins. One lap of the course
-        /// (CourseMap.CycleLength, 13.432 km); on any other length the sections would drift through the hours.
+        /// (CourseMap.CycleLength, 15.736 km); on any other length the sections would drift through the hours.
         /// </summary>
         public const float DayKm = (float)(CourseMap.CycleLength / 1000.0);
 

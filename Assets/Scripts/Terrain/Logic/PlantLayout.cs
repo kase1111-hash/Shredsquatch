@@ -156,7 +156,9 @@ namespace Shredsquatch.Terrain
             new Row(CourseSection.Lodge, 0, Ground.None),
             new Row(CourseSection.Lake, 0.85, Ground.Water),
             new Row(CourseSection.LightShow, 0, Ground.None),
-            new Row(CourseSection.Resort, 0, Ground.None)
+            new Row(CourseSection.Resort, 0, Ground.None),
+            // Its banks: nothing with a trunk, as everybody drifts across them to the river
+            new Row(CourseSection.IceRiver, 0.60, Ground.Moguls)
         };
 
         // What each ground grows, in Kind's order: grass, seed heads, dogwood, willow, holly, juniper, heather, snow shrub, birch, dwarf pine, fern, cattails

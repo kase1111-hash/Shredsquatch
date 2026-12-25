@@ -93,7 +93,7 @@ namespace Shredsquatch.Modes
         /// <summary>
         /// Whether a skier may lie at a course z: not among crevasses, out on the frozen lake, in a gully (which
         /// the rider may be in the wrong one of), between close trees, on the lodge's own ground, among the light
-        /// show's crowd or in the resort's streets.
+        /// show's crowd, in the resort's streets or by the ice river, which the rider may be on top of or under.
         /// </summary>
         public static bool MayWaitAt(double z)
         {
@@ -105,6 +105,7 @@ namespace Shredsquatch.Modes
                 case CourseSection.Couloir:
                 case CourseSection.TreeLine:
                 case CourseSection.LightShow:
+                case CourseSection.IceRiver:
                 case CourseSection.Lodge:
                 case CourseSection.Resort: return false;
                 default: return true;

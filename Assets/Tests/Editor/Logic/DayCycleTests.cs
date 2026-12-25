@@ -27,7 +27,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(10f));
             Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(Day - 0.001f));
 
-            // A day is one lap of the course (13.432 km): then it all starts again
+            // A day is one lap of the course (15.736 km): then it all starts again
             Assert.AreEqual(CourseMap.CycleLength / 1000.0, Day, 1e-6);
             Assert.AreEqual(TimeOfDay.Dawn, DayCycle.PhaseAt(Day));
             Assert.AreEqual(TimeOfDay.Midday, DayCycle.PhaseAt(Day + 3.001f));

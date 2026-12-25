@@ -21,7 +21,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private const float Dt = 1f / 30f;
         private const float KmhToMs = 1f / 3.6f;
-        private const double EndKm = 100.9;     // past the lodge
+        private const double EndKm = 100.9;     // a little past the goal
         private const int Seeds = 30;
 
         private delegate double Slope(double z);
@@ -97,8 +97,9 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void OnHard_OneFallIsSurvived_AndASecondCloseBehindItIsTheEnd()
         {
-            // Not on a lodge's flat, where the ride goes indoors: this model has no lodges
-            foreach (double km in new[] { 8.0, 15.0, 30.0, 45.0, 58.0, 75.0, 88.0, 95.0 })
+            // Not on a lodge's flat, where the ride goes indoors: this model has no lodges. Nor on a frozen lake's (94.6 to
+            // 95.9 km), where getting under way again takes longest
+            foreach (double km in new[] { 8.0, 15.0, 30.0, 45.0, 58.0, 75.0, 88.0, 93.0 })
             {
                 var once = new Rider { FallAt = new[] { km } };
                 var twice = new Rider { FallAt = new[] { km, km + 0.3 } };
@@ -155,8 +156,8 @@ namespace Shredsquatch.Tests.Editor
             return new Slope[] { CourseMap.Grade, SteepCourse };
         }
 
-        private static readonly double[] Lengths = { 1200, 1440, 1024, 1000, 1280, 1400, 1400, 1200, 800, 720, 768, 1200 };
-        private static readonly double[] Grades = { 0.20, 0.23, 0.16, 0.22, 0.04, 0.42, 0.23, 0.45, 0.20, 0.08, 0.15, 0.20 };
+        private static readonly double[] Lengths = { 1200, 1440, 1024, 1000, 2304, 1280, 1400, 1400, 1200, 800, 720, 768, 1200 };
+        private static readonly double[] Grades = { 0.20, 0.23, 0.16, 0.22, 0.20, 0.04, 0.42, 0.23, 0.45, 0.20, 0.08, 0.15, 0.20 };
 
         private static double SteepCourse(double z)
         {

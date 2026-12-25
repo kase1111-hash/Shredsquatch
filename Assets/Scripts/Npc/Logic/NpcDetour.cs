@@ -4,7 +4,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Npc
 {
     /// <summary>
-    /// One rider's way round a crag, or an A-frame cabin, on open snow. A crag comes to a point uphill, so the choice of side
+    /// One rider's way round a crag, a canyon, a mine shaft or an A-frame cabin, on open snow. A crag comes to a point uphill, so the choice of side
     /// is made once, well above it, and kept until the rider is past: judged again every frame, a rider
     /// swinging across the point would change its mind and run into it. Course space, plain state,
     /// no engine.
@@ -53,10 +53,11 @@ namespace Shredsquatch.Npc
             Active = TryWayRound(seed, features, x, z, homeX, z + Look, out _x, out _z);
         }
 
-        // A crag first, then an A-frame cabin
+        // A crag first, then a canyon or a mine shaft, then an A-frame cabin
         private static bool TryWayRound(int seed, TerrainFeatureSettings features, double fromX, double fromZ, double toX, double toZ, out double x, out double z)
         {
             return CragLayout.TryWayRound(seed, features, fromX, fromZ, toX, toZ, out x, out z)
+                || BigRideLayout.TryWayRound(seed, features, fromX, fromZ, toX, toZ, true, out x, out z)
                 || AFrameLayout.TryWayRound(seed, features, fromX, fromZ, toX, toZ, out x, out z);
         }
 

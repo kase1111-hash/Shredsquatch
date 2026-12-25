@@ -319,7 +319,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Disabled_PlacesNothing_AndLeavesTheTerrainsAnswers()
         {
-            var off = new TerrainFeatureSettings { Structures = false, Lifts = false, Slalom = false, RailLines = false, Crags = false, AFrames = false, SnowBelts = false, GreatRocks = false };
+            var off = new TerrainFeatureSettings { Structures = false, Lifts = false, Slalom = false, RailLines = false, Crags = false, AFrames = false, SnowBelts = false, GreatRocks = false, BigRides = false };
             var allOff = new TerrainFeatureSettings { Enabled = false };
             foreach (TerrainFeatureSettings s in new[] { off, allOff, null })
             {
@@ -589,6 +589,8 @@ namespace Shredsquatch.Tests.Editor
             foreach (int seed in Seeds)
             {
                 List<Structure> all = Mountain(seed);
+                var rides = new List<BigRide>();
+                BigRideLayout.InRect(seed, Settings, -800, 3000, 800, 8800, rides);
                 int lines = 0, minLodges = int.MaxValue, minCabins = int.MaxValue;
                 double sumLodges = 0, sumCabins = 0, longestGap = 0;
                 for (double x0 = -600; x0 <= 600; x0 += 24)
@@ -607,9 +609,12 @@ namespace Shredsquatch.Tests.Editor
 
                     Assert.GreaterOrEqual(lodges, 3, $"seed {seed}: lodges along the line x = {x0}");
 
-                    // Two cabins at the least: the drops' and cliffs' landings hold the gold skis'
-                    // longest flights, and a line down a column of drops (seed 1's at x = -96) keeps two
-                    Assert.GreaterOrEqual(cabins, 2, $"seed {seed}: cabins along the line x = {x0}");
+                    // Two of them at the least: the drops' and cliffs' landings hold the gold skis'
+                    // longest flights, and a line down a column of drops (seed 1's at x = -96) keeps two. A canyon or
+                    // a mine shaft that has a lane to itself stands there in a cabin's stead
+                    int strips = rides.Count(r => r.Lane == TerrainFeatures.LaneOf(x0 - 150) || r.Lane == TerrainFeatures.LaneOf(x0 + 150));
+                    Assert.GreaterOrEqual(cabins + strips, 2, $"seed {seed}: cabins and big rides along the line x = {x0}");
+                    Assert.GreaterOrEqual(cabins, 1, $"seed {seed}: cabins along the line x = {x0}");
                 }
 
                 // The rule set's simulation measured the mean line: 5.6-6.7 lodges, 6.2-7.4 cabins

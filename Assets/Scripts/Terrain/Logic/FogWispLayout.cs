@@ -86,7 +86,8 @@ namespace Shredsquatch.Terrain
             (CourseSection.Cliffs, Low.None),
             (CourseSection.Lodge, Low.None),
             (CourseSection.LightShow, Low.None),
-            (CourseSection.Resort, Low.Springs)
+            (CourseSection.Resort, Low.Springs),
+            (CourseSection.IceRiver, Low.None)
         };
 
         public static int SectionRows => Sections.Length;
