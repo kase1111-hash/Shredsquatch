@@ -72,6 +72,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(hard, Difficulties.IsHardOrMore(difficulty), difficulty.ToString());
                 Assert.AreEqual(hard, GameModes.HasSasquatch(GameMode.Rescue, difficulty), difficulty.ToString());
                 Assert.AreEqual(hard, GameModes.HasRockfall(GameMode.Rescue, difficulty), difficulty.ToString());
+                Assert.AreEqual(hard, GameModes.HasIcicles(GameMode.Rescue, difficulty), difficulty.ToString());
                 Assert.AreEqual(!hard, PatrolRules.Distracts(difficulty, 1, 0, 1f), difficulty + ": a patroller in its way");
             }
         }

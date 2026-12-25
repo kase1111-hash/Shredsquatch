@@ -47,6 +47,7 @@ namespace Shredsquatch.Core
         private AvalancheDirector _avalanche;
         private StormDirector _storm;
         private CouloirRockfall _rockfall;
+        private IcicleDirector _icicles;
         private GhostRace _ghost;
         private RescueDirector _rescue;
         private CourseAnnouncer _courseAnnouncer;
@@ -288,6 +289,7 @@ namespace Shredsquatch.Core
             _avalanche = modes.AddComponent<AvalancheDirector>();
             _storm = modes.AddComponent<StormDirector>();
             _rockfall = modes.AddComponent<CouloirRockfall>();
+            _icicles = modes.AddComponent<IcicleDirector>();               // what comes down from the ceiling under the ice river
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
             _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
             _townFires = modes.AddComponent<Town.TownFires>();             // and the fires in its alleys
@@ -702,6 +704,7 @@ namespace Shredsquatch.Core
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
                 if (_rockfall != null) _rockfall.SetPlayer(_playerInstance);
+                if (_icicles != null) _icicles.SetPlayer(_playerInstance);
                 if (_ghost != null) _ghost.SetPlayer(_playerInstance);
                 if (_rescue != null) _rescue.SetPlayer(_playerInstance);
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);

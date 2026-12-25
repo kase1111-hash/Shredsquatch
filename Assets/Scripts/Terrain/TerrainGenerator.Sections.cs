@@ -145,6 +145,7 @@ namespace Shredsquatch.Terrain
                 try { IceRiver_AddChunk(chunk, coord); }
                 catch (System.Exception e) { Ws0_SeamFailed(ref _sectionIceRiverFailed, "ice river", e); }
             }
+            Icicles_AddChunk(chunk, coord);
         }
 
         /// <summary>One piece of every section's leftover work.</summary>
@@ -197,6 +198,7 @@ namespace Shredsquatch.Terrain
                 try { IceRiver_Continue(); }
                 catch (System.Exception e) { Ws0_SeamFailed(ref _sectionIceRiverFailed, "ice river", e); }
             }
+            Icicles_Continue();
         }
 
         /// <summary>Lets every section forget a chunk that is going away.</summary>
@@ -249,6 +251,7 @@ namespace Shredsquatch.Terrain
                 try { IceRiver_ForgetChunk(chunk); }
                 catch (System.Exception e) { Ws0_SeamFailed(ref _sectionIceRiverFailed, "ice river", e); }
             }
+            Icicles_ForgetChunk(chunk);
         }
     }
 }

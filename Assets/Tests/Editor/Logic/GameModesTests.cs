@@ -52,6 +52,9 @@ namespace Shredsquatch.Tests.Editor
                     // The couloir's rocks: on the mountain alone, and in a rescue from Hard on
                     bool rocks = GameModes.IsMountain(mode) || (mode == GameMode.Rescue && hard);
                     Assert.AreEqual(rocks, GameModes.HasRockfall(mode, difficulty), mode + " " + difficulty);
+
+                    // The ice river's icicles: everywhere, and in a rescue from Hard on
+                    Assert.AreEqual(mode != GameMode.Rescue || hard, GameModes.HasIcicles(mode, difficulty), mode + " " + difficulty);
                 }
             }
         }

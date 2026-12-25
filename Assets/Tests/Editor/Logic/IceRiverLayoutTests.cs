@@ -406,7 +406,7 @@ namespace Shredsquatch.Tests.Editor
                         }
                         moved++;
                         Assert.IsFalse(IceRiverLayout.BlocksRider(seed, On, open, start + v), $"from ({x}, {v}) to {open}");
-                        Assert.Less(Math.Abs(open - x), 9);
+                        Assert.Less(Math.Abs(open - x), 14);       // round a log, or a piece of clear ice (ClearIceLayout)
                     }
                 }
                 Assert.Greater(moved, 500);

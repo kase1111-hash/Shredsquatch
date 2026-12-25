@@ -298,14 +298,19 @@ namespace Shredsquatch.Terrain
         private const double Headroom = 2.6;
 
         /// <summary>
-        /// True where a rider may not be stood up on the snow: at the bed's sheer walls, and against a log where it lies low. The bed
+        /// True where a rider may not be stood up on the snow: at the bed's sheer walls, against a log where it lies low, and in and against the clear ice (ClearIceLayout). The rest of the bed
         /// and the banks are open. Says nothing of the ice: that is not the snow.
         /// </summary>
         public static bool BlocksRider(int seed, TerrainFeatureSettings s, double x, double z)
         {
             if (!On(s) || !TryGetPlace(z, out int cycle, out double v)) return false;
-            int lane = LaneOf(x);
-            return AtWall(Math.Abs(x - CentreX(seed, cycle, lane, (float)v)), v) || AtLog(seed, cycle, lane, x, v, out _);
+            return Blocked(seed, cycle, LaneOf(x), x, v);
+        }
+
+        private static bool Blocked(int seed, int cycle, int lane, double x, double v)
+        {
+            return AtWall(Math.Abs(x - CentreX(seed, cycle, lane, (float)v)), v) || AtLog(seed, cycle, lane, x, v, out _)
+                || ClearIceLayout.TryAt(seed, cycle, lane, x, v, (float)RiderRoom, out _);
         }
 
         // On or against a side too steep to stand on
@@ -347,14 +352,26 @@ namespace Shredsquatch.Terrain
             if (!TryGetPlace(z, out int cycle, out double v)) return x;
             int lane = LaneOf(x);
             double middle = CentreX(seed, cycle, lane, (float)v), side = x < middle ? -1 : 1, across = Math.Abs(x - middle);
+            double open = x;
             if (AtWall(across, v))
             {
                 Sides(v, out double foot, out double bank);
                 double inside = foot - RiderRoom - 0.5, outside = bank + RiderRoom + 0.5;
-                return middle + side * (across - inside < outside - across ? inside : outside);
+                open = middle + side * (across - inside < outside - across ? inside : outside);
             }
-            if (!AtLog(seed, cycle, lane, x, v, out float logX)) return x;
-            return logX + (x < logX ? -1 : 1) * (LogRadius + RiderRoom + 0.5);
+            else if (AtLog(seed, cycle, lane, x, v, out float logX))
+            {
+                open = logX + (x < logX ? -1 : 1) * (LogRadius + RiderRoom + 0.5);
+            }
+
+            // Clear ice there, or beside it: step by step to both sides until there is room
+            if (!Blocked(seed, cycle, lane, open, v)) return open;
+            for (double away = 0.5; away < 2 * BedHalf; away += 0.5)
+            {
+                if (!Blocked(seed, cycle, lane, open + away, v)) return open + away;
+                if (!Blocked(seed, cycle, lane, open - away, v)) return open - away;
+            }
+            return open;
         }
 
         /// <summary>The long grind lines whose top end stands in the rectangle (part of SectionLayouts.RailLines). None: the river's are its logs, and are built with its ice.</summary>

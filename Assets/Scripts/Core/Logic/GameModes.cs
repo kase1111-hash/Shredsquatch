@@ -31,6 +31,15 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
+        /// Whether icicles break off the ceiling under the ice river. In every mode, for whoever rides under the ice has gone there; but in a ski rescue,
+        /// as the rocks, only from Hard on.
+        /// </summary>
+        public static bool HasIcicles(GameMode mode, Difficulty difficulty)
+        {
+            return mode != GameMode.Rescue || Difficulties.IsHardOrMore(difficulty);
+        }
+
+        /// <summary>
         /// Whether the title names a mode at all. One that is still locked is listed with what opens it,
         /// but the ghost, whose key is a secret, is not there until it is open.
         /// </summary>
