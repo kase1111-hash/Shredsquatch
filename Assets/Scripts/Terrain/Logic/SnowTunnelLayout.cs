@@ -206,42 +206,104 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The way round a tunnel's side, or in at its mouth, for the one that chases from (fromX, fromZ) to (toX, toZ): where to
-        /// run to first. False where nothing of a tunnel stands between.
+        /// The way round a tunnel's side, in at its mouth, or up its ridge and along its hump, for the one that chases from (fromX, fromZ) to (toX, toZ): where to
+        /// run to first. fromUnder, toUnder: who is under its roof, and not on top of it. False where nothing of a tunnel stands between.
         /// </summary>
-        public static bool TryWayRound(int seed, TerrainFeatureSettings s, double fromX, double fromZ, double toX, double toZ, out double x, out double z)
+        public static bool TryWayRound(int seed, TerrainFeatureSettings s, double fromX, double fromZ, bool fromUnder, double toX, double toZ, bool toUnder, out double x, out double z)
         {
             x = toX;
             z = toZ;
-            const double Beside = 3, Further = 12;
-            if (!On(s) || !(toZ > fromZ)) return false;
-            if (!TryLine(seed, toX, toZ, out SnowTunnel t) && !TryLine(seed, fromX, fromZ, out t)) return false;
-            if (toZ <= t.TopZ || fromZ >= t.FootZ) return false;
+            const double Beside = 3, Further = 12, Climb = 20, OnTheRidge = 1.4, OnTheHump = 0.5, Level = 1.5, Slant = 2.1;
+            if (!On(s) || !TryLine(seed, toX, toZ, out SnowTunnel t) && !TryLine(seed, fromX, fromZ, out t)) return false;
+            if (toZ <= t.TopZ || Math.Min(fromZ, toZ) >= t.FootZ) return false;
 
-            double half = t.Shape.Half, wall = t.Shape.Outer + Beside;
+            double half = t.Shape.Half, wall = t.Shape.Outer + Beside, brow = t.Shape.OuterU[3] - 1, u;
             double to = t.Across(toX, toZ), from = t.Across(fromX, fromZ);
-            bool toIn = toZ < t.FootZ && Math.Abs(to) < half;
+            bool toOver = !toUnder && toZ >= t.StartZ && toZ <= t.EndZ && t.Shape.HumpAt(to) > UpOnIt;
+            bool fromOver = !fromUnder && fromZ >= t.StartZ && fromZ <= t.EndZ && t.Shape.HumpAt(from) > UpOnIt;
+            bool toIn = !toOver && toZ < t.FootZ && Math.Abs(to) < half;
+
+            // Down a gully the way that is not asked for here is its middle (GullyChase), and that is the tunnel's: a good way behind the rider it has to be told
+            // of the tunnel even when both are on the same side of it
+            bool told = t.Place == SnowTunnelPlace.Couloir && toZ - fromZ > 2 * Further;
             if (fromZ < t.TopZ)
             {
                 // From above: in at the mouth after a rider who is in there, else past it on the rider's side
                 double cross = from + (to - from) * (t.TopZ - fromZ) / (toZ - fromZ);
-                if (!toIn && Math.Abs(to) >= wall && Math.Abs(cross) >= wall && to * cross > 0) return false;
+                if (!toIn && !told && Math.Abs(to) >= wall && Math.Abs(cross) >= wall && to * cross > 0) return false;
                 if (toZ >= t.FootZ && Math.Abs(cross) < half) toIn = true;       // straight through
-                double side = toIn ? 0 : (Math.Abs(to) > half ? to : cross) < 0 ? -wall : wall;
+                u = toIn ? 0 : (Math.Abs(to) > half ? to : cross) < 0 ? -wall : wall;
                 z = t.TopZ + 2;
-                x = t.CentreX(z) + side * SnowTunnel.Widen(t.Drift(z));
-                return true;
             }
+            else if (fromZ >= t.FootZ)
+            {
+                // From below: in at that end, else up beside it on the rider's side
+                u = toIn ? 0 : (Math.Abs(to) > half ? to : from) < 0 ? -wall : wall;
+                if (toIn && Math.Abs(from + (to - from) * (fromZ - t.FootZ) / (fromZ - toZ)) < half) return false;
+                z = !toIn && from * u > 0 && Math.Abs(from) > wall - 1 ? fromZ - Further : t.FootZ + 2;
+            }
+            else if (!fromOver ? Math.Abs(from) >= half : toOver && Math.Abs(from) >= brow && Math.Abs(from) - (from < 0 ? -to : to) > Level)
+            {
+                // Beside it, or low on its flank with the rider further up. Up it by the ridge, or at a slant: straight across the flank is as steep as a wall
+                double side = from < 0 ? -1 : 1, down = toZ - fromZ;
+                if (toOver && fromZ < t.StartZ)
+                {
+                    u = side * (half + OnTheRidge);
+                    z = t.StartZ + 1;
+                }
+                else if (toOver && Math.Abs(down) >= Slant * (Math.Abs(from) - brow))
+                {
+                    u = side * (brow - OnTheHump);
+                    z = fromZ + Math.Max(-Climb, Math.Min(Climb, down));
+                }
+                else if (toOver)
+                {
+                    // Too close below them for that: further off first, on the side of them that it is on, unless the tunnel ends there
+                    bool on = toZ < t.StartZ + Climb || down < 0 && toZ < t.EndZ - Climb;
+                    u = from;
+                    z = fromZ + (on ? Further : -Further);
+                }
+                else if (!toIn && !told && toZ < t.FootZ && from * to > 0)
+                {
+                    // Off its foot first, which the straight way would cut, or a bend of it
+                    if (Math.Abs(from) >= t.Shape.Outer + 0.5) return false;
+                    u = side * wall;
+                    z = fromZ + Math.Max(-Further, Math.Min(Further, down));
+                }
+                else
+                {
+                    // On down until its end
+                    u = side * wall;
+                    z = Math.Min(fromZ + Further, t.FootZ + 2);
+                }
+            }
+            else if (fromOver && !toIn)
+            {
+                // On top of it after somebody who is up there too, or down beside it: round the holes in its roof
+                bool near = Math.Abs(toZ - fromZ) <= Climb;
+                u = Math.Max(-wall, Math.Min(wall, to));
+                z = near ? toZ : fromZ + (toZ < fromZ ? -Climb : Climb);
+                SnowTunnelHole hole = t.NearestHole(0.5 * (fromZ + z), out _);
+                Span<StandingBox> holes = stackalloc StandingBox[1];
+                holes[0] = new StandingBox(-hole.HalfWide - HoleRoom, hole.HalfWide + HoleRoom, hole.Z - hole.HalfLong - HoleRoom, hole.Z + hole.HalfLong + HoleRoom);
+                StandingBox.NextStop(holes, double.PositiveInfinity, from, fromZ, ref u, ref z);
+            }
+            else
+            {
+                if (toIn && (fromUnder || fromZ < t.StartZ || fromZ > t.EndZ)) return false;
 
-            bool fromIn = Math.Abs(from) < half;
-            if (fromIn && toIn) return false;
-            if (!fromIn && !toIn && toZ < t.FootZ && from * to > 0) return false;
-
-            // Beside it, or in it: on down until its end
-            z = Math.Min(fromZ + Further, t.FootZ + 2);
-            x = t.CentreX(z) + (fromIn ? 0 : from < 0 ? -wall : wall) * SnowTunnel.Widen(t.Drift(z));
+                // In it, or on top of it with the rider below: down its line to its end, or through the next hole. But between the ridges above its mouth
+                // there is still a way out to the side
+                bool out_ = !toIn && fromZ < t.StartZ && toZ < t.FootZ;
+                u = !out_ ? 0 : (Math.Abs(to) > half ? to : from) < 0 ? -wall : wall;
+                z = out_ ? Math.Min(fromZ + 0.5 * Further, t.StartZ - 1) : Math.Min(fromZ + Further, t.FootZ + 2);
+            }
+            x = t.CentreX(z) + u * SnowTunnel.Widen(t.Drift(z));
             return true;
         }
+
+        // Who runs on top of a tunnel keeps so far from the edge of a hole in its roof; and lower on its flank than this nobody is up on it (m)
+        private const double HoleRoom = 1.3, UpOnIt = 2;
 
         /// <summary>Adds every tunnel that has something in the course rectangle [minX, maxX) x [minZ, maxZ) to output (not cleared first).</summary>
         public static void InRect(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ, List<SnowTunnel> output)

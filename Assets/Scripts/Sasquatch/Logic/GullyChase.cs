@@ -44,6 +44,21 @@ namespace Shredsquatch.Sasquatch
             return true;
         }
 
+        /// <summary>
+        /// The same with the snow tunnel that stands in the middle of some gullies: past it on the rider's side, up on to it or in at its mouth
+        /// (SnowTunnelLayout.TryWayRound). under, riderUnder: who is under its roof.
+        /// </summary>
+        public static bool TrySteer(int seed, TerrainFeatureSettings s, double x, double z, bool under, double riderX, double riderZ, bool riderUnder, out double toX, out double toZ)
+        {
+            if (!TrySteer(seed, x, z, riderX, riderZ, out toX, out toZ)) return false;
+
+            // A long way above it the gully still bends in between
+            if (!SnowTunnelLayout.TryWayRound(seed, s, x, z, under, riderX, riderZ, riderUnder, out double wayX, out double wayZ) || wayZ - z > 2 * Ahead) return true;
+            toX = wayX;
+            toZ = wayZ;
+            return true;
+        }
+
         private const double RimAt = 31, FloorRoom = 1.4;     // it keeps so far from a canyon's middle up on its rim, and so far off the rock on its floor (m)
 
         /// <summary>

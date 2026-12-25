@@ -73,6 +73,9 @@ namespace Shredsquatch.Sasquatch
             double courseZ = CourseOrigin.CourseZ(z), riderZ = CourseOrigin.CourseZ(_player.position.z);
             if (FollowsGullies) x = (float)GullyChase.SpawnX(_terrain.Seed, x, riderZ, courseZ);
             x = (float)GullyChase.SpawnXInCanyon(_terrain.Seed, _terrain.Features, x, riderZ, courseZ);
+
+            // In a snow tunnel only behind somebody who is in it, and nobody's sides
+            x = (float)SnowTunnelLayout.NearestOpenX(_terrain.Seed, _terrain.Features, x, courseZ, IndoorZone.InTunnel(_player.position));
             if (!HasLevels || !IceRiverLayout.TryGetPlace(courseZ, out _, out _)) return x;
             _own = _want = RiderWay();
             return (float)RiverChase.SpawnX(_terrain.Seed, _terrain.Features, _own, x, courseZ);

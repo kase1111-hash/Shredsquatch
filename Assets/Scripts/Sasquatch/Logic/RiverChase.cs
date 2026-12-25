@@ -22,8 +22,25 @@ namespace Shredsquatch.Sasquatch
         /// <summary>...but does not wait for one slower than this (m/s): it goes on to the next hole and comes back for them.</summary>
         public const float SlowRider = 4f;
 
-        // Its middle from the foot of the bed's walls (and when it reaches for a rider there), from a hole's rim, and from a log's (m)
-        private const float WallRoom = 3f, WallReach = 1.2f, RimRoom = 2.5f, LogRoom = 2.2f;
+        // Its middle from the foot of the bed's walls (and when it reaches for a rider there), and from a hole's rim (m)
+        private const float WallRoom = 3f, WallReach = 1.2f, RimRoom = 2.5f;
+
+        // Where the frozen walls stand it runs no further on to their bend than this, but after a rider or round something up to so far short of where the
+        // bend ends (m)
+        private const double OntoBend = 0.5, BendRoom = 0.15;
+
+        // Its middle from clear ice and from a log's side; between it and the wall, where there is less, at least this, and to a rider who is in there it
+        // squeezes in (m)
+        private const double IceRoom = 1.6, LeastRoom = 0.6, NoRoom = 0.1;
+
+        // As near as this to a rider beside the ice it has them (m)
+        private const double AtTheRider = 2.4;
+
+        // Ice whose middle is so far up or down the river from the stretch it looks at counts too (m)
+        private const double LookBeside = 9;
+
+        // There the box's corner lies in the wall by nearly as much as a line may cut it (StandingBox), so that what passes by keeps to the wall and off the ice (m)
+        private const double Squeeze = 0.35;
 
         // On top at the head it keeps this far out from the middle, on the bank beside the ramp; under it, this near it (m)
         private const float BankLine = 33f, RampLine = 14f;
@@ -31,8 +48,8 @@ namespace Shredsquatch.Sasquatch
         // Below this far into the section it no longer changes over between the bank and the ramp: the ice begins too soon (m)
         private const float LastTurn = 145f;
 
-        // How far ahead a hole is gone round on top, and a log under the ice (m)
-        private const float LookForHoles = 45f, LookForLogs = 25f;
+        // How far ahead a hole is gone round on top (m)
+        private const float LookForHoles = 45f;
 
         // In a hole: this far inside its rim until it is through (m), its height, and how near the ice's top is out (m)
         private const float InsideRim = 1f, Tall = 3f, OutOfIt = 0.1f;
@@ -45,13 +62,32 @@ namespace Shredsquatch.Sasquatch
 
         /// <summary>
         /// How far its floor lies over the height field at (x, z), on its way own and wanting to be on want: the ice for one on
-        /// top, the bed under it; and in a hole the top of the ice for one who wants up through it, and nothing for one who wants down.
+        /// top, the bed under it and the bend of its frozen walls; and in a hole the top of the ice for one who wants up through it, and nothing for one who wants down.
         /// </summary>
         public static float Rise(int seed, TerrainFeatureSettings s, RiverLevel own, RiverLevel want, float x, double z)
         {
-            if (own != RiverLevel.Top && want != RiverLevel.Top) return 0f;
-            if (IceRiverLayout.TryTop(seed, s, x, z, out float rise)) return own == RiverLevel.Top ? rise : 0f;
+            if (own != RiverLevel.Top && want != RiverLevel.Top) return own == RiverLevel.Under ? OnTheBend(seed, s, x, z) : 0f;
+            if (IceRiverLayout.TryTop(seed, s, x, z, out float rise)) return own == RiverLevel.Top ? rise : own == RiverLevel.Under ? OnTheBend(seed, s, x, z) : 0f;
             return want == RiverLevel.Top && RiverFloors.TryPlane(seed, s, x, z, out rise) ? rise : 0f;
+        }
+
+        // How far the frozen wall's bend, as it is ridden, lies over the bed there: 0 on the level floor
+        private static float OnTheBend(int seed, TerrainFeatureSettings s, float x, double z)
+        {
+            if (!IceRiverLayout.TryAt(seed, s, x, z, out RiverPlace p) || p.V <= IceRiverLayout.WallFrom || p.V >= IceRiverLayout.WallTo) return 0f;
+            double off = x - IceRiverLayout.LineX(seed, p.Cycle, p.Lane, p.V), lastU = 0, last = 0;
+            int side = off < 0 ? -1 : 1;
+            off = Math.Abs(off);
+            for (int point = 0; point <= IceRiverLayout.WallRidden; point++)
+            {
+                IceRiverLayout.WallAt(seed, p.Cycle, p.Lane, side, point, p.V, out double u, out double height);
+                u = Math.Abs(u);
+                height = Math.Max(0, height + IceRiverLayout.DepthAt(p.V));
+                if (off <= u) return point == 0 ? 0f : (float)(last + (height - last) * (off - lastU) / (u - lastU));
+                lastU = u;
+                last = height;
+            }
+            return (float)last;
         }
 
         /// <summary>
@@ -71,7 +107,11 @@ namespace Shredsquatch.Sasquatch
             if (p.V < IceRiverLayout.SheetFrom + 4f && !turns) return want != RiverLevel.None && AtTheHead(seed, in p, own, want, riderX, close, ref toX, ref toZ);
             if (own == RiverLevel.None || p.V >= IceRiverLayout.SheetTo - 24f && own == want) return own == RiverLevel.Under && KeepOffWalls(seed, in p, riderX, dz, ref toX, ref toZ);
 
-            if (own != want && want != RiverLevel.None && ToAHole(seed, in p, own, dz, slow, ref toX, ref toZ)) return true;
+            if (own != want && want != RiverLevel.None && ToAHole(seed, in p, own, dz, slow, ref toX, ref toZ))
+            {
+                if (own == RiverLevel.Under) RoundTheIce(seed, in p, false, ref toX, ref toZ);
+                return true;
+            }
             if (close && own == want && own == RiverLevel.Top) return false;
             return own == RiverLevel.Under ? DownTheTunnel(seed, in p, riderX, riderZ, close, ref toX, ref toZ) : OverTheIce(seed, in p, riderX, riderZ, ref toX, ref toZ);
         }
@@ -103,10 +143,24 @@ namespace Shredsquatch.Sasquatch
 
         private static void Bed(int seed, in RiverPlace p, float riderX, float v, float room, out double toX, out double toZ)
         {
-            float middle = IceRiverLayout.CentreX(seed, p.Cycle, p.Lane, v);
-            float most = FootAt(v) - room;
-            toX = middle + Clamp(riderX - middle, -most, most);
+            Floor(seed, p.Cycle, p.Lane, v, room, out float least, out float most);
+            toX = Clamp(riderX, least, most);
             toZ = IceRiverLayout.Start(p.Cycle) + v;
+        }
+
+        // The course x between which its middle may be down there, room from the foot of the snow's walls (WallRoom or WallReach) and before the frozen ones,
+        // which stand further in and follow a line of their own
+        private static void Floor(int seed, int cycle, int lane, float v, float room, out float least, out float most)
+        {
+            float middle = IceRiverLayout.CentreX(seed, cycle, lane, v), half = FootAt(v) - room;
+            least = middle - half;
+            most = middle + half;
+            if (v <= IceRiverLayout.WallFrom || v >= IceRiverLayout.WallTo) return;
+            double line = IceRiverLayout.LineX(seed, cycle, lane, v);
+            IceRiverLayout.WallAt(seed, cycle, lane, 1, room < WallRoom ? IceRiverLayout.WallRidden : 0, v, out double u, out _);
+            u += room < WallRoom ? -BendRoom : OntoBend;
+            least = Math.Max(least, (float)(line - u));
+            most = Math.Min(most, (float)(line + u));
         }
 
         private static float FootAt(float v)
@@ -115,35 +169,85 @@ namespace Shredsquatch.Sasquatch
             return Math.Max((float)foot, WallRoom + 1f);
         }
 
-        // Under the ice: down the bed with its bends, over to the rider's side, and round the logs' feet
+        // Under the ice: down the bed with its bends, over to the rider's side, and round what stands on it
         private static bool DownTheTunnel(int seed, in RiverPlace p, float riderX, double riderZ, bool close, ref double toX, ref double toZ)
         {
             double start = IceRiverLayout.Start(p.Cycle);
             float v = close ? (float)(riderZ - start) : riderZ - start < p.V ? p.V - Ahead : p.V + Ahead;
             Bed(seed, in p, riderX, v, close ? WallReach : WallRoom, out toX, out toZ);
-
-            for (int i = IceRiverLayout.Logs(seed, p.Cycle, p.Lane) - 1; i >= 0; i--)
-            {
-                RiverLog log = IceRiverLayout.Log(seed, p.Cycle, p.Lane, i);
-                float low = LowUntil(in log);
-                if (p.V > low || p.V + LookForLogs < log.FootV) continue;
-                float from = p.CentreX + p.U - log.X, to = (float)toX - log.X;
-                if (Math.Abs(to) >= LogRoom && Math.Sign(to) == Math.Sign(from) || close && riderZ - start < log.FootV) break;
-
-                // By on the side it is on already
-                float side = from < 0f ? -1f : 1f;
-                toX = log.X + side * Math.Max(LogRoom + 0.3f, side * to);
-                break;
-            }
+            RoundTheIce(seed, in p, close, ref toX, ref toZ);
             return true;
         }
 
-        // How far down a log it has to go round it and not under (v)
-        private static float LowUntil(in RiverLog log)
+        #region What stands on the bed
+
+        // The first stretch of the shortest way to a place on the bed, round the clear ice and the logs' low ends. The rider may stand right against one of
+        // them: then to as near to them as it can be, and where that is not near enough to catch them (they are in some gap that is too narrow for it) the ice
+        // does not save them. close: that place is the rider's own
+        private static void RoundTheIce(int seed, in RiverPlace p, bool close, ref double toX, ref double toZ)
         {
-            float under = (float)-IceRiverLayout.Depth + Tall + 2f * IceRiverLayout.LogRadius;
-            return log.FootV + (log.TipV - log.FootV) * (under - log.FootHeight) / (log.TipHeight - log.FootHeight);
+            double start = IceRiverLayout.Start(p.Cycle), toV = toZ - start, from = Math.Min(p.V, toV) - LookBeside, to = Math.Max(p.V, toV) + LookBeside;
+            Span<StandingBox> boxes = stackalloc StandingBox[StandingBox.Most];
+            int count = 0;
+
+            // Logs, where they are too low to run under
+            const double Under = -IceRiverLayout.Depth + Tall + 2 * IceRiverLayout.LogRadius, Thick = IceRiverLayout.LogRadius;
+            for (int i = IceRiverLayout.Logs(seed, p.Cycle, p.Lane) - 1; i >= 0; i--)
+            {
+                RiverLog log = IceRiverLayout.Log(seed, p.Cycle, p.Lane, i);
+                double low = log.FootV + (log.TipV - log.FootV) * (Under - log.FootHeight) / (log.TipHeight - log.FootHeight);
+                if (low > from && log.FootV < to) Stand(seed, in p, log.X - Thick, log.X + Thick, log.FootV, low, toX, toV, boxes, ref count);
+            }
+            for (int i = IceRiverLayout.Slides(seed, p.Cycle, p.Lane) - 1; i >= 0; i--)
+            {
+                RiverSlide log = IceRiverLayout.Slide(seed, p.Cycle, p.Lane, i);
+                double low = log.FootV + (log.TopV - log.FootV) * (Under - log.FootHeight) / (log.TopHeight - log.FootHeight);
+                if (log.FootV > from && low < to) Stand(seed, in p, log.X - Thick, log.X + Thick, low, log.FootV, toX, toV, boxes, ref count);
+            }
+
+            ClearIce[] all = ClearIceLayout.All(seed, p.Cycle, p.Lane);
+            for (int i = 0; i < all.Length && all[i].V < to; i++)
+            {
+                ref ClearIce ice = ref all[i];
+                if (ice.V < from) continue;
+                double x0 = ice.X - ice.HalfWide, x1 = ice.X + ice.HalfWide, v0 = ice.V - ice.HalfLong, v1 = ice.V + ice.HalfLong;
+                if (ice.Kind != ClearIceKind.Arch)
+                {
+                    Stand(seed, in p, x0, x1, v0, v1, toX, toV, boxes, ref count);
+                    continue;
+                }
+
+                // Through an arch, or by it: only its legs are in the way
+                Stand(seed, in p, x0, ice.X - ClearIceLayout.ArchOpen, v0, v1, toX, toV, boxes, ref count);
+                Stand(seed, in p, ice.X + ClearIceLayout.ArchOpen, x1, v0, v1, toX, toV, boxes, ref count);
+            }
+
+            // Not for one who is over the ice itself, in a jump
+            bool beside = close && !ClearIceLayout.TryAt(seed, p.Cycle, p.Lane, toX, toV, 0f, out _);
+            StandingBox.NextStop(boxes.Slice(0, count), beside ? AtTheRider : double.PositiveInfinity, p.CentreX + p.U, p.V, ref toX, ref toV);
+            toZ = start + toV;
         }
+
+        // One of them, from x0 to x1 and v0 to v1: with room round it, as much as the wall leaves. to: where it wants to be
+        private static void Stand(int seed, in RiverPlace p, double x0, double x1, double v0, double v1, double toX, double toV, Span<StandingBox> boxes, ref int count)
+        {
+            if (count >= boxes.Length) return;
+            var box = new StandingBox(x0 - IceRoom, x1 + IceRoom, v0 - IceRoom, v1 + IceRoom);
+            Floor(seed, p.Cycle, p.Lane, (float)box.Z0, WallReach, out float least, out float most);
+            for (int i = 1; i <= 3; i++)
+            {
+                // The wall bends beside it: where that leaves the least
+                Floor(seed, p.Cycle, p.Lane, (float)(box.Z0 + (box.Z1 - box.Z0) * i / 3), WallReach, out float least1, out float most1);
+                least = Math.Max(least, least1);
+                most = Math.Min(most, most1);
+            }
+            bool beside = toV > box.Z0 && toV < box.Z1;
+            if (box.X0 < least) box.X0 = least <= x0 - (beside && toX < x0 ? NoRoom : LeastRoom) ? least - Squeeze : double.NegativeInfinity;
+            if (box.X1 > most) box.X1 = most >= x1 + (beside && toX > x1 ? NoRoom : LeastRoom) ? most + Squeeze : double.PositiveInfinity;
+            boxes[count++] = box;
+        }
+
+        #endregion
 
         // On top: straight for the rider, but round the holes in between, down the river or back up it
         private static bool OverTheIce(int seed, in RiverPlace p, float riderX, double riderZ, ref double toX, ref double toZ)
@@ -214,19 +318,16 @@ namespace Shredsquatch.Sasquatch
             float v = hole.V > p.V ? top : end;
             if (hole.Contains(p.U, p.V)) v = riderAhead < 0 ? hole.V - hole.HalfLong : hole.V + hole.HalfLong + 1f;
 
-            // Beside the log that comes up through it
+            // Beside the log that comes up or leads down through it
             float u = hole.U;
-            if (hole.Log >= 0) u += (p.U < hole.U ? -1f : 1f) * hole.HalfWide * 0.55f;
+            if (hole.Log >= 0 || hole.Slide >= 0) u += (p.U < hole.U ? -1f : 1f) * hole.HalfWide * 0.55f;
 
             // A long way off it comes down the river with its bends, and only the last stretch over to the hole
-            if (Math.Abs(v - p.V) > Ahead)
-            {
-                v = p.V + Math.Sign(v - p.V) * Ahead;
-                float most = FootAt(v) - WallRoom;
-                if (own == RiverLevel.Under) u = Clamp(u, -most, most);
-            }
+            bool far = Math.Abs(v - p.V) > Ahead;
+            if (far) v = p.V + Math.Sign(v - p.V) * Ahead;
             toX = IceRiverLayout.CentreX(seed, p.Cycle, p.Lane, v) + u;
             toZ = IceRiverLayout.Start(p.Cycle) + v;
+            if (far && own == RiverLevel.Under) Bed(seed, in p, (float)toX, v, WallRoom, out toX, out toZ);
             return true;
         }
 
@@ -254,8 +355,8 @@ namespace Shredsquatch.Sasquatch
             }
 
             if (own != RiverLevel.Under) return false;
-            float v = (float)(z - start), centre = IceRiverLayout.CentreX(seed, p.Cycle, p.Lane, v), most = FootAt(v) - 1f;
-            float kept = Clamp(x, centre - most, centre + most);
+            Floor(seed, p.Cycle, p.Lane, (float)(z - start), WallReach, out float least, out float most);
+            float kept = Clamp(x, least, most);
             if (kept == x) return false;
             x = kept;
             return true;
@@ -267,9 +368,13 @@ namespace Shredsquatch.Sasquatch
             if (way == RiverLevel.None || !IceRiverLayout.TryAt(seed, s, (float)riderX, z, out RiverPlace p) || p.V < IceRiverLayout.RampFrom || p.V > IceRiverLayout.RiseTo) return riderX;
             if (way == RiverLevel.Under)
             {
-                float most = FootAt(p.V) - WallRoom;
-                double x = p.CentreX + Clamp(p.U, -most, most);
-                return Math.Abs(p.V - IceRiverLayout.SheetFrom) > 4 ? IceRiverLayout.NearestOpenX(seed, x, z) : x;
+                Floor(seed, p.Cycle, p.Lane, p.V, WallRoom, out float least, out float most);
+                double x = Clamp((float)riderX, least, most);
+                if (Math.Abs(p.V - IceRiverLayout.SheetFrom) > 4) x = IceRiverLayout.NearestOpenX(seed, x, z);
+
+                // Not in the wall beside ice that reaches so far: on the way that is clear of it
+                Floor(seed, p.Cycle, p.Lane, p.V, WallReach, out least, out most);
+                return x >= least && x <= most ? x : IceRiverLayout.NearestOpenX(seed, p.CentreX + ClearIceLayout.Way(seed, p.Cycle, p.Lane, p.V), z);
             }
             if (p.V < IceRiverLayout.SheetFrom + 4f) return Math.Abs(p.U) >= BankLine ? riderX : p.CentreX + (p.U < 0f ? -BankLine : BankLine);
             int hole = IceRiverLayout.HoleAt(seed, p.Cycle, p.Lane, p.U, p.V);

@@ -30,8 +30,8 @@ namespace Shredsquatch.Tests.Editor
             public float X;
             public double Y, Z;
             public RiverLevel Own, Want;
+            public float Brushes;       // m of clear ice that it may brush: none
             public readonly SasquatchLeap Leap = new SasquatchLeap();
-            public float Slowest = float.MaxValue;
 
             private float Floor(float x, double z, double from) => (float)(Snow(Seed, x, z) - from + RiverChase.Rise(Seed, On, Own, Want, x, z));
 
@@ -60,10 +60,13 @@ namespace Shredsquatch.Tests.Editor
                 RiverChase.Hold(Seed, On, Own, Want, X, Z, over, Leap.InAir, ref nextX, ref nextZ);
                 double y = Leap.Tick(Dt, 0f, Floor(X, Z, Y), Floor(nextX, nextZ, Y), Floor(X + (float)dx * SasquatchLeap.Look, Z + dz * SasquatchLeap.Look, Y), pace * Dt);
                 CheckTheIce(nextX, nextZ, Y + y);
+                if (!Leap.InAir && Own == RiverLevel.Under) CheckTheBed(nextX, nextZ, Y + y);
                 X = nextX;
                 Y += y;
                 Z = nextZ;
             }
+
+            private void CheckTheBed(float x, double z, double y) => RiverChaseTests.CheckTheBed(Seed, x, z, y - Snow(Seed, x, z), Brushes);
 
             // Its body may not cross the ice's top or underside where there is ice
             private void CheckTheIce(float x, double z, double y)
@@ -75,6 +78,42 @@ namespace Shredsquatch.Tests.Editor
                 if (IceRiverLayout.TryTop(Seed, On, X, Z, out float was) && was > 4f)
                     Assert.AreEqual(Y > Snow(Seed, X, Z) + was - 0.6, above, $"seed {Seed}: through the ice at v {z - IceRiverLayout.Start(0):F1}");
             }
+        }
+
+        // How far its feet may be out from the river's line, and what is under them
+        private static void CheckTheBed(int seed, float x, double z, double over, float brushes)
+        {
+            IceRiverLayout.TryAt(seed, On, x, z, out RiverPlace p);
+            string at = $"seed {seed} at x {x:F1} v {p.V:F1} u {p.U:F1}";
+            if (ClearIceLayout.TryAt(seed, On, x, z, -brushes, out ClearIce ice)) Assert.Fail($"{at}: in the {ice.Kind} at {ice.V:F1} {ice.U:F1}, {ice.HalfWide:F1} by {ice.HalfLong:F1}");
+            for (int i = 0; i < IceRiverLayout.Logs(seed, p.Cycle, p.Lane); i++)
+            {
+                RiverLog log = IceRiverLayout.Log(seed, p.Cycle, p.Lane, i);
+                if (p.V > log.FootV && p.V < log.TipV && Math.Abs(x - log.X) < 0.6) Assert.Greater(log.HeightAt(p.V) + IceRiverLayout.Depth - 0.9 - over, 2.2, at + ": in a log");
+            }
+            for (int i = 0; i < IceRiverLayout.Slides(seed, p.Cycle, p.Lane); i++)
+            {
+                RiverSlide log = IceRiverLayout.Slide(seed, p.Cycle, p.Lane, i);
+                if (p.V > log.TopV && p.V < log.FootV && Math.Abs(x - log.X) < 0.6 && over < 1.5) Assert.Greater(log.HeightAt(p.V) + IceRiverLayout.Depth - 0.9 - over, 2.2, at + ": in a log down");
+            }
+
+            // On the frozen wall's bend and not in it
+            if (p.V < 200f || p.V > 1990f) return;
+            double off = x - IceRiverLayout.LineX(seed, p.Cycle, p.Lane, p.V), lastU = 0, last = 0;
+            for (int k = 0; k < IceRiverLayout.WallPoints; k++)
+            {
+                IceRiverLayout.WallAt(seed, p.Cycle, p.Lane, off < 0 ? -1 : 1, k, p.V, out double u, out double height);
+                u = Math.Abs(u);
+                height += IceRiverLayout.DepthAt(p.V);
+                if (Math.Abs(off) < u)
+                {
+                    if (k > 0) Assert.Greater(over + 0.15, last + (height - last) * (Math.Abs(off) - lastU) / (u - lastU), at + ": in the wall");
+                    return;
+                }
+                lastU = u;
+                last = height;
+            }
+            Assert.Fail(at + ": behind the wall");
         }
 
         private static float TheirX(int seed, float u, float v) => IceRiverLayout.CentreX(seed, 0, 0, v) + u;
@@ -107,6 +146,55 @@ namespace Shredsquatch.Tests.Editor
                     riderZ += speed * Dt;
                 }
                 Assert.IsTrue(caught, $"seed {seed}: never caught at {speed} m/s, {riderZ - beast.Z:F0} m behind at v {beast.Z - start:F0}");
+            }
+        }
+
+        [Test]
+        public void ItRunsTheWholeTunnel_RoundEverythingThatStandsThere_AndKeepsUp([Values(1, 42, 777, 2026, 31337)] int seed, [Values(14f, 26f, 40f)] float speed, [Values(8f, 30f, 60f)] float gap)
+        {
+            foreach (int lane in new[] { -1, 0, 1 })
+            {
+                double start = IceRiverLayout.Start(0), riderZ = start + 262;
+                float Clear(float v) => IceRiverLayout.CentreX(seed, 0, lane, v) + ClearIceLayout.Way(seed, 0, lane, v);
+                var beast = new Beast { Seed = seed };
+                beast.Put(RiverLevel.Under, Clear(262f - gap), riderZ - gap);
+                double most = 0;
+                for (; riderZ < start + 1970; riderZ += speed * Dt)
+                {
+                    beast.Step(Clear((float)(riderZ - start)), riderZ, RiverLevel.Under, speed, speed);
+                    Assert.AreEqual(RiverLevel.Under, beast.Own);
+                    most = Math.Max(most, riderZ - beast.Z);
+                }
+                Assert.Less(most, gap + 45, "at the rider's own pace it hardly falls back over the seventeen hundred metres");
+            }
+        }
+
+        [Test]
+        public void ARiderWhoStops_IsReached_WhereverTheyStand([Values(1, 42, 777)] int seed, [Values(-40f, 40f)] float from)
+        {
+            // Beside every formation and in front of it and behind it, out on the wall's bend, and by the logs' feet
+            double start = IceRiverLayout.Start(0);
+            foreach (ClearIce ice in ClearIceLayout.All(seed, 0, 0))
+            {
+                foreach (var (u, v) in new[] { (-ice.HalfWide - 0.55f, 0f), (ice.HalfWide + 0.55f, 0f), (0f, -ice.HalfLong - 0.55f), (0f, ice.HalfLong + 0.55f), (0.99f * ice.HalfWide, ice.HalfLong + 0.55f) })
+                {
+                    float x = (float)ice.X + u;
+                    double z = ice.Z + v, off = x - IceRiverLayout.LineX(seed, 0, 0, z - start), up = 0;
+                    if (Math.Abs(off) > 25.2 || ClearIceLayout.Blocks(seed, On, x, z, 0.5f) || z - start + from < 200) continue;
+                    if (Math.Abs(off) > 21.5) up = 1.45 * (Math.Abs(off) - 21.5) / 3.8;
+
+                    // Between the ice and the wall there may be less room than it takes up: then the ice does not keep it off them
+                    var beast = new Beast { Seed = seed, Brushes = 3f };
+                    beast.Put(RiverLevel.Under, x, z + from);
+                    double nearest = double.MaxValue, floor = Snow(seed, x, z) + up;
+                    for (int i = 0; i < 60 * 8 && nearest > Catch; i++)
+                    {
+                        beast.Step(x, z, RiverLevel.Under, 22f, 0f);
+                        double dx = x - beast.X, dy = floor - beast.Y, dz = z - beast.Z;
+                        nearest = Math.Min(nearest, Math.Sqrt(dx * dx + dy * dy + dz * dz));
+                    }
+                    Assert.LessOrEqual(nearest, Catch, $"seed {seed}: {ice.Kind} at {ice.V:F1} {ice.U:F1}, the rider {u:F1} {v:F1} from it");
+                }
             }
         }
 
@@ -202,6 +290,33 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
             }
+        }
+
+        [Test]
+        public void RoundBoxes_ByTheShortestWay_AndNeverByAClosedSide()
+        {
+            Span<StandingBox> boxes = stackalloc StandingBox[2];
+            double x = 0, z = 20;
+            boxes[0] = new StandingBox(-2, 3, 8, 12);
+            boxes[1] = new StandingBox(30, 40, 8, 12);
+            StandingBox.NextStop(boxes, double.PositiveInfinity, 0, 0, ref x, ref z);
+            Assert.AreEqual((-2.0, 8.0), (x, z), "by the nearer corner");
+
+            x = 0;
+            z = 20;
+            boxes[0] = new StandingBox(double.NegativeInfinity, 3, 8, 12);
+            StandingBox.NextStop(boxes, double.PositiveInfinity, 0, 0, ref x, ref z);
+            Assert.AreEqual((3.0, 8.0), (x, z), "that way is closed");
+
+            x = 5;
+            z = 20;
+            StandingBox.NextStop(boxes, double.PositiveInfinity, 5, 0, ref x, ref z);
+            Assert.AreEqual((5.0, 20.0), (x, z), "nothing in between");
+
+            x = 2;
+            z = 10;
+            StandingBox.NextStop(boxes, double.PositiveInfinity, 5, 0, ref x, ref z);
+            Assert.AreEqual((3.0, 10.0), (x, z), "beside what it is in");
         }
 
         [Test]

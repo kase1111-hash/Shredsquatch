@@ -134,6 +134,27 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(IndoorZone.InTunnel(_rider.transform.position), "down on its floor");
         }
 
+        [UnityTest]
+        public IEnumerator TheHump_IsAFloor_ForWhoIsOnTopOfIt()
+        {
+            // The Sasquatch gets up on it by this (RideLevels.TryMound)
+            Lay();
+            yield return null;
+            for (float z = 6f; z < 100f; z += 7f)
+            {
+                _tunnel.NearestHole(_tunnel.StartZ + z, out double hole);
+                foreach (float x in new[] { -10f, -7f, -4f, 0f, 4f, 7f, 10f })
+                {
+                    if (Mathf.Abs(x) < 5f && hole < 8.0) continue;
+                    float top = FloorY(z) + (float)_tunnel.Shape.HumpAt(x);
+                    Assert.IsTrue(RideLevels.TryMound(x, top, z, 2.5f, out float mound), $"on it at {x}, {z}");
+                    Assert.AreEqual(top, mound, 0.4f, $"{x}, {z}");
+                    if (Mathf.Abs(x) < 5f) Assert.IsFalse(RideLevels.TryMound(x, FloorY(z), z, 2.5f, out _), $"under it at {x}, {z}: the floor is the slope's");
+                    else Assert.IsTrue(RideLevels.TryMound(x, FloorY(z), z, 20f, out _), $"and from its foot at {x}, {z}");
+                }
+            }
+        }
+
         #region Rig
 
         private static float FloorY(float z) => -Grade * z;

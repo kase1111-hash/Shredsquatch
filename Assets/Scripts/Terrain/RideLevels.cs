@@ -198,11 +198,14 @@ namespace Shredsquatch.Terrain
             return true;
         }
 
-        // The first thing below that is ridden on, when it is a deck and no soft wall
+        // The hump's flanks across the couloir's slope are steeper than any floor, and are ridden: only less than this is a wall (the upward part of its normal)
+        private const float LeastUp = 0.5f;
+
+        // The first thing below that is ridden on, when it is a deck. The snow of a tunnel's hump is a soft wall as well
         private static bool RoofUnder(Vector3 from, float reach, out RaycastHit hit)
         {
             return Physics.Raycast(from, Vector3.down, out hit, reach, 1 << ParkFeatureBuilder.GroundLayer, QueryTriggerInteraction.Ignore)
-                && hit.collider.GetComponentInParent<SignedDeck>() != null && !SoftWall.Is(hit.collider);
+                && hit.collider.GetComponentInParent<SignedDeck>() != null && hit.normal.y > LeastUp;
         }
 
         #endregion

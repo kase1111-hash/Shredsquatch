@@ -265,16 +265,16 @@ namespace Shredsquatch.Tests
                 double z = t.StartZ + 200, x = t.CentreX(z), above = t.TopZ - 30;
 
                 // After a rider inside: by the mouth
-                Assert.That(SnowTunnelLayout.TryWayRound(t.Seed, S, t.CentreX(above) + 20, above, x, z, out double wx, out double wz));
+                Assert.That(SnowTunnelLayout.TryWayRound(t.Seed, S, t.CentreX(above) + 20, above, false, x, z, true, out double wx, out double wz));
                 Assert.That(Math.Abs(t.Across(wx, wz)), Is.LessThan(t.Shape.Flat));
                 Assert.That(wz, Is.EqualTo(t.TopZ + 2));
 
                 // After one beside it, from above on the other side: past it, not through it
-                Assert.That(SnowTunnelLayout.TryWayRound(t.Seed, S, t.CentreX(above) - 5, above, x + 1.1 * (t.Shape.Outer + 3), z, out wx, out wz));
+                Assert.That(SnowTunnelLayout.TryWayRound(t.Seed, S, t.CentreX(above) - 5, above, false, x + 1.1 * (t.Shape.Outer + 3), z, false, out wx, out wz));
                 Assert.That(t.Across(wx, wz), Is.GreaterThan(t.Shape.Outer));
 
                 // Both inside: nothing between them
-                Assert.That(SnowTunnelLayout.TryWayRound(t.Seed, S, t.CentreX(z - 50), z - 50, x, z, out _, out _), Is.False);
+                Assert.That(SnowTunnelLayout.TryWayRound(t.Seed, S, t.CentreX(z - 50), z - 50, true, x, z, true, out _, out _), Is.False);
             }
         }
 
