@@ -7,7 +7,7 @@ A 3D first-person snowboarding infinite runner game built in Unity - a spiritual
 - **Engine**: Unity 2023.2 LTS with URP
 - **Language**: C# 9+
 - **Primary Platform**: WebGL/HTML5
-- **Version**: 0.1.0-alpha
+- **Version**: 1.0.1 (`Constants.Version.Number`, `bundleVersion` in ProjectSettings, the README's badge and the CHANGELOG's heading go together)
 
 ## Project Structure
 

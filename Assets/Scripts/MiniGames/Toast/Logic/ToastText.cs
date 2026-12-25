@@ -5,13 +5,15 @@ namespace Shredsquatch.MiniGames
     /// <summary>What is said while marshmallows are toasted. Short, for somebody who has only just learnt to read. Engine-free.</summary>
     public static class ToastText
     {
-        public const string Closer = "HOLD IT NEARER THE FIRE";
-        public const string Toasting = "TOASTING...";
+        public const string Closer = "NEARER! INTO THE GREEN";
+        public const string Toasting = "JUST RIGHT! KEEP TURNING";
         public const string Turn = "GOLDEN! NOW TURN IT";
+        public const string TooHot = "TOO HOT! BACK A LITTLE";
         public const string Dark = "TOO DARK! TURN IT";
         public const string PullOut = "GOLDEN! PULL IT BACK OUT";
-        public const string Crackles = "CRACKLES! BACK A LITTLE!";
-        public const string Hot = "HOT, HOT, HOT!";
+        public const string Finished = "DONE! PULL IT BACK OUT";
+        public const string Crackles = "IT CRACKLES! GET READY!";
+        public const string Hot = "HOT, HOT, HOT! BACK!";
         public const string Burns = "FIRE! BLOW IT OUT!";
         public const string Next = "A FRESH ONE!";
         public const string TimeUp = "TIME IS UP!";

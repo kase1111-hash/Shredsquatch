@@ -15,9 +15,10 @@ namespace Shredsquatch.MiniGames
     }
 
     /// <summary>
-    /// Toasting marshmallows: three of them, golden on all sides, before the time is up. Held nearer the fire one browns
-    /// quicker; the side toward the fire does so, and holding the button turns the stick. While it turns no side gets hot, so it is
-    /// turned a bit, held still, and turned again. Now and then the fire flares up: whoever is right in it then has a torch.
+    /// Toasting marshmallows: three of them, golden on all sides, before the time is up. The bar shows how hot it is where the
+    /// marshmallow is held. In the green a side turns golden and never darker, however long it stays there; below it stays pale, and
+    /// above it goes brown, black and up in flames. The fire breathes, so the stick has to follow it, and holding the button turns
+    /// the next side to it. Now and then the fire flares up: whoever does not draw back then has a torch.
     /// Pulled all the way back it is done. Space: the middle of the hearth's edge on the floor, x to the right, y
     /// up, z into the fire. Steps of a fixed length inside, so that a slow picture plays the same game. Engine-free; a
     /// line of text a marshmallow is all the garbage.
@@ -27,7 +28,7 @@ namespace Shredsquatch.MiniGames
         /// <summary>Marshmallows in a game, and the sides that are looked at one by one.</summary>
         public const int Each = 3, Sides = 8;
 
-        public const float PlaySeconds = 60f, SkewerSeconds = 0.7f, AwaySeconds = 1.9f;
+        public const float PlaySeconds = 45f, SkewerSeconds = 0.7f, AwaySeconds = 1.9f;
         private const float Tick = 1f / 120f;
 
         /// <summary>A side toasted this much is catching fire.</summary>
@@ -36,11 +37,14 @@ namespace Shredsquatch.MiniGames
         /// <summary>No side gets darker than this: it is a coal.</summary>
         public const float Coal = 1.4f;
 
-        /// <summary>The bar's right end.</summary>
+        /// <summary>The bar's right end: this hot.</summary>
         public const float BarTo = 1.2f;
 
         // The stick: how quick it turns (radians a second), and how quick the arrows bring it nearer
         private const float TurnSpeed = 3.1f, Slides = 1.25f, DragAcross = 0.30f;
+
+        // ...which they do gently at first, this much of it: a tap is a small step on the bar, and a push goes the whole way
+        private const float Gently = 0.16f, PushSeconds = 1.2f;
 
         /// <summary>A little out of the fire nothing happens to it any more, and all the way back it is taken off.</summary>
         public const float Safe = 0.16f, OutAt = 0.03f;
@@ -49,13 +53,16 @@ namespace Shredsquatch.MiniGames
         /// <summary>The fire is heard this long before it flares up, and flares for this long (s).</summary>
         public const float CrackleSeconds = 1.0f, FlareSeconds = 1.25f;
 
-        private const float FromBarely = 0.42f, ToCharred = 0.24f;
+        // Past the green a side gets this much darker than golden for all the heat that is too much, and this much quicker
+        private const float Scorches = 3.2f, Hastens = 4f;
+
+        private const float FromBarely = 0.32f, ToCharred = 0.20f;
 
         private ArtRandom _random;
         private MiniGameNews _news;
         private float _rest;        // of a tick
         private bool _down, _fresh, _blew;
-        private float _spin, _settled, _out, _fire;
+        private float _spin, _push, _out, _fire, _breathA, _breathB;
         private readonly float[] _toasted = new float[Each * Sides];
         private readonly int[] _points = new int[Each];
         private int _total;
@@ -87,6 +94,12 @@ namespace Shredsquatch.MiniGames
         public float Crackle { get; private set; }
         public float Flare { get; private set; }
 
+        /// <summary>How much hotter than usual the fire burns by itself just now, or cooler: this share of it, up and down.</summary>
+        public float Breath { get; private set; }
+
+        /// <summary>How hot it is where the marshmallow is held: 0 none, 1 in the flames of a quiet fire. What the bar shows.</summary>
+        public float Hot => Math.Max(0f, (Near - Safe) / (1f - Safe)) * (1f + Breath) * (1f + (Level.FlareHeat - 1f) * Flare);
+
         public float Clock { get; private set; }
 
         /// <summary>How toasted a side of the i-th marshmallow is.</summary>
@@ -107,7 +120,7 @@ namespace Shredsquatch.MiniGames
             _random = new ArtRandom(seed);
             for (int i = 0; i < 4; i++) _random.Next();
             _news = MiniGameNews.None;
-            _rest = Clock = Crackle = Flare = 0f;
+            _rest = Clock = Crackle = Flare = Breath = 0f;
             _down = true;
             _fresh = _blew = false;
             Array.Clear(_toasted, 0, _toasted.Length);
@@ -115,6 +128,8 @@ namespace Shredsquatch.MiniGames
             _total = Now = Done = 0;
             Left = PlaySeconds;
             _fire = NextFlare();
+            _breathA = _random.Range(0f, 6.28f);
+            _breathB = _random.Range(0f, 6.28f);
             Skewer();
         }
 
@@ -129,7 +144,7 @@ namespace Shredsquatch.MiniGames
         private void Skewer()
         {
             Near = 0.22f;
-            Angle = _spin = _settled = _out = 0f;
+            Angle = _spin = _push = _out = 0f;
             Burning = false;
             SinceBlown = 99f;
             _said = Now > 0 ? ToastText.Next : null;
@@ -173,7 +188,7 @@ namespace Shredsquatch.MiniGames
                     if (InPhase >= SkewerSeconds) Enter(ToastPhase.Toast);
                     break;
                 case ToastPhase.Toast:
-                    Near = Math.Clamp(Near + y * Slides * Tick, 0f, 1f);
+                    Slide(y);
                     Toast(pressed, held);
                     if (Left <= 0f || _out >= OutSeconds) TakeOff();
                     break;
@@ -199,8 +214,23 @@ namespace Shredsquatch.MiniGames
             _fire -= Tick;
             Crackle = _fire < CrackleSeconds && _fire > 0f ? 1f - _fire / CrackleSeconds : 0f;
             bool flares = _fire <= 0f && _fire > -FlareSeconds;
-            Flare += ((flares ? 1f : 0f) - Flare) * Math.Min(1f, 9f * Tick);
+            Flare += ((flares ? 1f : 0f) - Flare) * Math.Min(1f, 3.5f * Tick);
+            Breath = Level.Breath * (0.65f * MathF.Sin(0.9f * Level.Pace * Clock + _breathA) + 0.35f * MathF.Sin(2.1f * Level.Pace * Clock + _breathB));
             if (_fire <= -FlareSeconds) _fire = NextFlare();
+        }
+
+        // _push is how long it has gone one way, less than nothing for back
+        private void Slide(float y)
+        {
+            if (Math.Abs(y) < 0.05f)
+            {
+                _push = 0f;
+                return;
+            }
+            if (y > 0f != _push > 0f) _push = 0f;
+            _push += y > 0f ? Tick : -Tick;
+            float t = Math.Min(1f, Math.Abs(_push) / PushSeconds);
+            Near = Math.Clamp(Near + y * Slides * (Gently + (1f - Gently) * t * t) * Tick, 0f, 1f);
         }
 
         private void Toast(bool pressed, bool held)
@@ -217,25 +247,21 @@ namespace Shredsquatch.MiniGames
             Angle += _spin * Tick;
             if (Angle > 2f * MathF.PI) Angle -= 2f * MathF.PI;
 
-            // A side has to stay a moment before it gets hot
-            float still = 1f - 0.8f * _spin / TurnSpeed;
-            _settled += (still - _settled) * Math.Min(1f, (still < _settled ? 8f : 2.6f) * Tick);
-
-            float near = Math.Clamp((Near - Safe) / (1f - Safe), 0f, 1f), heat = Level.Heat * (0.12f * MathF.Min(1f, near * 8f) + 0.88f * MathF.Pow(near, 1.4f));
-            heat *= _settled * (1f + (Level.FlareHeat - 1f) * Flare) * (1f + 0.10f * MathF.Sin(Clock * 2.3f));
+            float hot = Hot, ends = Becomes(hot), quick = Level.Heat * Tick * (hot <= Level.GreenTo ? Math.Min(1f, hot / Level.GreenFrom) : 1f + Hastens * (hot - Level.GreenTo));
             bool caught = false;
             float most = 0f;
             for (int i = 0; i < Sides; i++)
             {
                 float into = Math.Max(0f, MathF.Cos(Angle + i * 2f * MathF.PI / Sides)), at = _toasted[Now * Sides + i];
-                at += heat * into * MathF.Sqrt(into) * Tick;
+                // As dark as this heat makes it and no darker, and what is brown stays brown
+                if (at < ends) at = Math.Min(ends, at + quick * into * MathF.Sqrt(into));
                 if (Burning) at += 0.24f * (0.4f + 0.6f * into) * Tick;
                 _toasted[Now * Sides + i] = at = Math.Min(Coal, at);
                 if (at >= BurnsAt && into > 0.5f) caught = true;
                 most = Math.Max(most, at);
             }
-            // A coal does not burn a second time unless it is held right into the flames
-            if (caught && !Burning && near > 0.05f && SinceBlown > 1.2f)
+            // Only in a heat that burns a fresh side too, and a coal not again at once
+            if (caught && !Burning && ends >= BurnsAt && SinceBlown > 1.2f)
             {
                 Burning = true;
                 _news |= MiniGameNews.Flare | MiniGameNews.Poor;
@@ -243,6 +269,14 @@ namespace Shredsquatch.MiniGames
             if (Burning && Near < Safe * 0.6f) BlowOut();
 
             _out = Near <= OutAt && most >= OutFrom ? _out + Tick : 0f;
+        }
+
+        /// <summary>How toasted a side gets at this heat, however long it is held there.</summary>
+        public float Becomes(float hot)
+        {
+            if (hot < Level.GreenFrom) return Level.GoldFrom * hot / Level.GreenFrom;
+            if (hot > Level.GreenTo) return Math.Min(Coal, Level.GoldTo + Scorches * (hot - Level.GreenTo));
+            return Level.GoldFrom + (Level.GoldTo - Level.GoldFrom) * (0.3f + 0.5f * (hot - Level.GreenFrom) / (Level.GreenTo - Level.GreenFrom));
         }
 
         private void BlowOut()
@@ -297,13 +331,23 @@ namespace Shredsquatch.MiniGames
             }
         }
 
-        /// <summary>Every side of the one on the stick is golden, or as good as.</summary>
+        /// <summary>Every side of the one on the stick is golden, or as good as, or darker.</summary>
         public bool AllGolden
         {
             get
             {
                 for (int i = 0; i < Sides; i++) if (_toasted[Now * Sides + i] < Level.GoldFrom - 0.07f) return false;
                 return true;
+            }
+        }
+
+        private float Darkest
+        {
+            get
+            {
+                float most = 0f;
+                for (int i = 0; i < Sides; i++) most = Math.Max(most, _toasted[Now * Sides + i]);
+                return most;
             }
         }
 
@@ -326,19 +370,20 @@ namespace Shredsquatch.MiniGames
                 return;
             }
 
-            float facing = Facing;
+            float hot = Hot;
             view.HasBar = true;
-            view.Bar = Math.Min(1f, facing / BarTo);
-            view.GreenFrom = Level.GoldFrom / BarTo;
-            view.GreenTo = Level.GoldTo / BarTo;
+            view.Bar = Math.Min(1f, hot / BarTo);
+            view.GreenFrom = Level.GreenFrom / BarTo;
+            view.GreenTo = Level.GreenTo / BarTo;
             view.Button = Burning ? ToastText.Blow : ToastText.HoldToTurn;
             if (Burning) view.Headline = ToastText.Burns;
-            else if (Crackle > 0f && Near > Safe) view.Headline = ToastText.Crackles;
-            else if (Flare > 0.4f && Near > Safe) view.Headline = ToastText.Hot;
-            else if (AllGolden) view.Headline = ToastText.PullOut;
-            else if (facing > Level.GoldTo) view.Headline = ToastText.Dark;
-            else if (facing >= Level.GoldFrom) view.Headline = ToastText.Turn;
-            else view.Headline = Near <= Safe + 0.1f ? ToastText.Closer : ToastText.Toasting;
+            else if (AllGolden) view.Headline = Darkest > Level.GoldTo + 0.05f ? ToastText.Finished : ToastText.PullOut;
+            // Never against the bar: who does as it says is in the green
+            else if (hot > Level.GreenTo) view.Headline = Flare > 0.4f ? ToastText.Hot : ToastText.TooHot;
+            else if (hot < Level.GreenFrom) view.Headline = ToastText.Closer;
+            else if (Crackle > 0f) view.Headline = ToastText.Crackles;
+            else if (_spin > 0.5f * TurnSpeed || Facing < Level.GoldFrom) view.Headline = ToastText.Toasting;
+            else view.Headline = Facing > Level.GoldTo + 0.05f ? ToastText.Dark : ToastText.Turn;
         }
 
         public void Stage(bool tall, out Vec3 eye, out Vec3 look, out float fieldOfView) => ToastLook.Stage(this, tall, out eye, out look, out fieldOfView);

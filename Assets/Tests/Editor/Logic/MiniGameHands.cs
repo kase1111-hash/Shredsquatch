@@ -110,8 +110,7 @@ namespace Shredsquatch.Tests
 
         #region Toasting
 
-        private float _turn, _near, _dodge, _angle;
-        private int _turns;
+        private float _near, _dodge, _pause, _sure;
         private ToastPhase _toast = ToastPhase.Over;
 
         /// <summary>One game of toasting to its end.</summary>
@@ -129,15 +128,16 @@ namespace Shredsquatch.Tests
             var input = new MiniGameInput();
             bool began = game.Phase != _toast;
             _toast = game.Phase;
-            float facing = Late(game.Facing, Of(0.40f, 0.28f, 0.15f));
+            float hot = Late(game.Hot, Of(0.42f, 0.28f, 0.16f));
             if (game.Phase != ToastPhase.Toast) return input;
 
+            ToastLevel level = game.Level;
             if (began)
             {
-                // As near as each dares to
-                _near = About(Of(0.68f, 0.62f, 0.60f), Of(0.30f, 0.18f, 0.06f));
-                _turn = _dodge = 0f;
-                _turns = 0;
+                // Where on the bar each takes the right heat to be, and how soon it looks done to them
+                _near = 0.5f * (level.GreenFrom + level.GreenTo) + About(0f, Of(0.13f, 0.07f, 0.02f));
+                _sure = About(Of(0.9f, 0.4f, 0.2f), Of(0.9f, 0.4f, 0.1f));
+                _dodge = _pause = 0f;
             }
 
             if (game.Burning)
@@ -152,28 +152,22 @@ namespace Shredsquatch.Tests
             // Back a little when the fire crackles: who hears it
             if (game.Crackle > 0f && _dodge == 0f) _dodge = Chance(Of(0.35f, 0.70f, 0.97f)) ? 1f : -1f;
             if (game.Crackle <= 0f && game.Flare < 0.2f) _dodge = 0f;
-            bool back = _dodge > 0f && (game.Crackle > Of(0.7f, 0.5f, 0.3f) || game.Flare > 0.2f);
+            bool back = _dodge > 0f && (game.Crackle > Of(0.7f, 0.5f, 0.4f) || game.Flare > 0.2f);
 
-            // All round, and the last side is done: out with it. The clumsy one counts wrong now and then
-            float middle = 0.5f * (game.Level.GoldFrom + game.Level.GoldTo);
-            bool done = _turns >= 4 && _turn <= 0f;
-            float to = done ? 0f : back ? ToastGame.Safe : _near;
-            if (Math.Abs(game.Near - to) > 0.03f || done) input.Y = game.Near > to ? -1f : 1f;
-            if (done) return input;
+            // Golden all round, and it has been seen: out with it
+            if (game.AllGolden) _sure -= Frame;
+            if (_sure <= 0f)
+            {
+                input.Y = -1f;
+                return input;
+            }
 
-            if (_turn > 0f)
-            {
-                float on = game.Angle - _angle;
-                _turn -= on < -1f ? on + 2f * MathF.PI : on;
-                input.Button = _turn > 0f;
-            }
-            else if (facing > middle + About(Of(0f, -0.05f, -0.11f), Of(0.34f, 0.24f, 0.06f)))
-            {
-                // A quarter of the way round, more or less
-                _turn = About(1.45f, Of(0.8f, 0.6f, 0.15f));
-                _turns++;
-            }
-            _angle = game.Angle;
+            // The stick after the bar, a tap at a time, and turned on and on with a stop now and then
+            float off = hot - (back ? 0.72f * level.GreenFrom : _near), loose = Of(0.09f, 0.055f, 0.03f);
+            if (Math.Abs(off) > loose) input.Y = -Math.Sign(off) * Math.Min(1f, Math.Abs(off) * Of(1.5f, 2.4f, 4f));
+            _pause -= Frame;
+            if (_pause < -About(1.6f, 0.8f)) _pause = About(Of(1.2f, 0.6f, 0.25f), Of(1.2f, 0.5f, 0.2f));
+            input.Button = _pause <= 0f;
             return input;
         }
 

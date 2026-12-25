@@ -346,13 +346,13 @@ namespace Shredsquatch.Tests.Editor
         {
             Player clumsy = Clumsy, fair = Fair, good = Good;
             Assert.Greater(WinShare(Difficulty.Easy, clumsy), 0.6f, "a child's chance is a good one");
-            Assert.That(WinShare(Difficulty.Normal, clumsy), Is.InRange(0.2f, 0.7f));
-            Assert.Greater(WinShare(Difficulty.Normal, fair), 0.75f);
-            Assert.That(WinShare(Difficulty.Hard, fair), Is.InRange(0.45f, 0.95f));
+            Assert.That(WinShare(Difficulty.Normal, clumsy), Is.InRange(0.02f, 0.4f));
+            Assert.That(WinShare(Difficulty.Normal, fair), Is.InRange(0.5f, 0.8f), "a game that can be lost");
+            Assert.That(WinShare(Difficulty.Hard, fair), Is.InRange(0.2f, 0.5f));
 
             Difficulty last = Difficulties.Order[Difficulties.Order.Length - 1];
-            Assert.That(WinShare(last, fair), Is.InRange(0.1f, 0.7f));
-            Assert.Greater(WinShare(last, good), 0.6f, "nobody is unbeatable");
+            Assert.That(WinShare(last, fair), Is.InRange(0.02f, 0.3f));
+            Assert.Greater(WinShare(last, good), 0.5f, "nobody is unbeatable");
 
             foreach (Player who in new[] { clumsy, fair })
             {
@@ -363,6 +363,18 @@ namespace Shredsquatch.Tests.Editor
                     Assert.LessOrEqual(now, before + 0.02f, difficulty.ToString());
                     before = now;
                 }
+            }
+        }
+
+        [Test]
+        public void ASteadyHand_StillHasToPickItsMoment_ButOnEasy()
+        {
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                DartsLevel level = DartsLevel.For(difficulty);
+                float wanders = level.Wander * level.Steady, bullseye = DartsBoard.ReachOf(0);
+                if (difficulty == Difficulty.Easy) Assert.Less(wanders, bullseye);
+                else Assert.Greater(wanders, 1.4f * bullseye, difficulty + ": holding on the middle alone is no fifty");
             }
         }
 

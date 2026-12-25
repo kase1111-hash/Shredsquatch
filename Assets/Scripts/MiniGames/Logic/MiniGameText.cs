@@ -61,7 +61,7 @@ namespace Shredsquatch.MiniGames
                 case MiniGameKind.Darts:
                     return "Beat the regular!\n1. Lean the dart to the middle\n2. Hold to steady your hand\n3. Let go to throw. Three rounds of three";
                 case MiniGameKind.Marshmallow:
-                    return "Golden all round is best!\n1. Closer to the fire is quicker\n2. Hold to turn the stick\n3. Out before it burns! Three to toast";
+                    return "Golden all round is best!\n1. Follow the fire: stay in the green\n2. Hold to turn the stick\n3. Golden? Pull it out! Three to toast";
                 case MiniGameKind.Shuffleboard:
                     return "Stop near the far edge, not over it!\n1. Point your puck\n2. Hold, and let go in the green\n3. Knock the others off. Four pucks each";
                 default:

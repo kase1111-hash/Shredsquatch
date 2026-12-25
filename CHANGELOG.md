@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-25
+
 ### Fixed
 
+- Marshmallows no longer burn while the bar is in the green. The bar now shows
+  the heat where the marshmallow is held: in the green a side turns golden and
+  stays golden, below it stays pale, and above it burns. The fire rises and
+  sinks, so the stick has to follow it, and a tap moves it only a little
+  (`ToastGame`, `ToastLevel`)
 - The game needs far less memory in the browser: about 50 MB less on the title
   screen and in a ride. The pieces of the mountain are now built in buffers used
   over and over, where each used to leave megabytes behind (`ArtLists`,
@@ -39,7 +46,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the gully floors now (`GroundItemsLayout`)
 - The trick park has no nearly level spots left where a slow rider could come
   to a stop (`CourseMap`)
-
 - Coming down on a car, a shop, a lift station, a gondola's cabin, a log
   lodge, a cliff cabin or a shop in the Alpine Lodge's upper hall is a landing
   now, not a crash. Only their sides and walls still crash you (`RoofDeck`,
@@ -52,234 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   went back to the title without a word. The ramps can be ridden now
 - An error that is only logged never ends a run. One that keeps coming back
   still does, and the title then says what happened (`RecoveryRule`)
-- The mouse turns the view and spins the rider at the same speed however
-  finely a browser draws the page (`MouseTravel`, `WebPage.DrawingRatio`)
-- The clock and the distance of a run are taken after the rider has moved in
-  a frame, not before, so they are of the same moment as what is on the
-  screen (`GameManager`, execution order 5)
-- The gable ends of the log lodges and the cabins no longer show through
-  their roofs (`LodgeArt`, `CabinArt`)
-- The mountain no longer shakes far down a long run. Every 4,096 m the whole
-  world is moved back under the rider at a quiet moment on the snow, so
-  positions keep their precision however long a run lasts (`CourseOrigin`,
-  `CourseOriginShifter`)
-- The Sasquatch keeps after a rider over steep edges: it throws itself off a
-  cliff's lip, leaps up a step it cannot run up, and keeps to the
-  rider's gully in the couloir (`SasquatchLeap`, `GullyChase`)
-- A rider who gets nowhere for a few seconds without braking, or goes to and
-  fro in a closed corner, is put on open ground a little further down, indoors
-  or out, and one who has fallen under the snow is put back on top of it
-  (`IndoorRescue`, `OutdoorRescue`, `PacingWatch`, `FallGuard`)
-- Riding into the upright end of a terrace, a kerb too high to climb or the
-  side of a deck turns the board along it. Caught between two rocks, trees or
-  walls, the board picks one way out and keeps to it (`WallRules`,
-  `CornerSwing`)
-- Closing a page with SPACE or (A) no longer makes the rider jump
-  (`ReleaseFirst`)
-- Falling off a long rail still counts the metres ridden, and "Tricks landed"
-  on the results counts tricks in the air only: grinds have their own line
-- A car or plow drawing level with the rider between two frames now counts as
-  a close call; about one pass in two hundred was missed
-- Riding into a tree or a rock too slowly for a wipeout no longer pins the
-  rider against it. The board slides round and keeps at least 14 km/h
-  (`TreeBump`)
-- Hop, hop, hop no longer builds a combo. Any landing that scored used to
-  extend the chain, plain jumps included. A link now needs a spin, a grab, a
-  flip or a rodeo, a plain jump pays at x1 and leaves the combo alone, and
-  the same trick twice in a row adds no link (`ComboRules`)
-- Jump pressed in the air and held through the landing now counts: the hold
-  starts whenever the board is on the snow with jump held
-- The Sasquatch could get stuck or fall off the loaded snow and never come
-  back. One that stops making ground is put back on its feet behind the
-  rider, and one left a kilometre behind counts as escaped (`StuckWatch`,
-  `ChaseCycle`)
-- A lift whose top station lay above the loaded snow was never built when
-  the rider reached it part way down. It now starts at the first tower in
-  reach
-- Far from the origin, shop windows had corners cut off by the wall behind.
-  They stand further off the wall, and the camera's near plane moved out from
-  0.10 m to 0.14 m, which steadies the depth of everything far down the course
-
-- The project now opens, compiles and runs in Unity 2023.2.20f1. Opening it
-  for the first time turned up, in order:
-  - `Assets/csc.rsp` had comments in it. Unity passes every word of that file
-    to the compiler, which took them for source files (CS2001) and built
-    nothing. It holds only the two options now
-  - `ProjectSettings/TagManager.asset` was written in a form Unity read as
-    having no custom layers. `LayerMask.NameToLayer("Ground")` returned -1,
-    so ground raycasts hit the rider's own collider and each new run started
-    the rider a body-height higher. Unity has rewritten the file
-  - The scene's skybox setting pointed at a shader instead of a material,
-    which raised a cast error from `RenderSettings` during a run and tripped
-    error recovery
-  - Shader errors: hyphens inside `[Header(...)]` in SnowTracks and
-    SasquatchFur, and four shadow passes that used `LerpWhiteTo` without
-    including `CommonMaterial.hlsl`
-  - `ShredsquatchControls.inputactions` used ids that are not GUIDs and
-    failed to import
-  - Two Play Mode tests were wrong (one moved a CharacterController by its
-    transform, one expected a catch from a Sasquatch that had not spawned)
-- `StartingGround`, a 1 km by 2 km plane left in the scene from before the
-  terrain was procedural, lay above the real slope from about 0.3 km to
-  1 km. Its renderer is off (the collider under the spawn point stays), so
-  the first kilometre is no longer hidden under it or in its shadow
 - Snowflakes were drawn as squares. They have shapes of their own now (see
   Changed)
-
-- Going back to the title screen left the world where the last run ended.
-  The rider, terrain, powerups, camera, snowfall and sky now return to the
-  start line (`GameManager.OnReturnedToMenu`)
-- After a short run, the coins already collected near the start stayed gone
-  on the next run, because the chunks they were on were still loaded. A
-  mountain that has been ridden is now rebuilt from the start of its seed for
-  the next run (`TerrainGenerator.RebuildForNewRun`), which also puts the
-  trees and rocks at the start in the same places every run
-- The headlamp burned the snow at the rider's feet to plain white: its
-  bright core was 20° wide. The core is now 6°, so the beam lays a soft
-  pool of light ahead
-- The daylight was tuned as if colours were added up the way they look on
-  screen; the project renders in linear light, where the same numbers
-  washed the snow out. The sun, ambient light and sky colours are worked
-  out in linear light now
-- The best trick score was never saved: only the best distance was. Runs are
-  now folded into the saved progress in one place (`PlayerProgress.RecordRun`),
-  which also keeps the best combo and lifetime totals
-- Restarting from the pause menu left the new run frozen (time scale 0) and
-  threw the old run away; quitting to the menu lost it too. Any run that went
-  somewhere is now banked, and achievements and the local leaderboard record
-  every finished run (`GameManager.OnRunRecorded`), not only the ones the
-  Sasquatch ended
-- The Golden Board's x2 was shown but never applied to trick or grind points
-- A combo never ended on its own: the counter stayed up until the next
-  landing or a crash, so the coin magnet (which only works during a combo)
-  stayed on for the rest of the run. A combo now ends when its one-second
-  chain window lapses
-- Every coin searched the scene for the `Player` tag every frame; coins now
-  share one cached lookup
-- Coin and powerup prefabs carried a component written as an AudioSource but
-  tagged with the AudioListener class ID, giving every pickup on the slope
-  its own listener. Collected pickups now hide at once instead of hanging in
-  the air until their delayed destroy
-- Controller rumble from the Sasquatch being close never switched off again
-  after it fell back
-- Powerups still running when a run ended carried into the next one
-- The cursor was locked at boot regardless of the game state, which would
-  have left the new title screen unclickable; it is now locked only while riding
-
-- Terrain streaming no longer regenerates chunks every frame: chunks loaded
-  in a square but unloaded by radius, so the corners were rebuilt and
-  destroyed nonstop. Loading and unloading now share a circular distance
-  (512 m load, 768 m unload) with a chunk of hysteresis
-- Landing a 180 no longer sends the rider back uphill at full speed into
-  the Sasquatch: a rider landing facing uphill rides away switch, and the
-  heading stays within 80° of straight downhill
-- A rider who drops 150 m below their last grounded spot is put back on the
-  slope instead of falling for the rest of the run
-- Terrain chunk borders no longer show a lighting seam: normals come from a
-  one-vertex apron of the neighbouring heights instead of each chunk's own
-  triangles
-- The ground check counted trigger volumes as ground, so any trigger inside
-  the ground mask acted as an invisible floor
-- Leaving one of two overlapping same-type ramp triggers cancelled the ramp
-  bonus; `JumpController` now reference-counts ramp triggers
-- Grinds did not end on crash, teleport, run reset or game over, so a stale
-  grind could carry into the next run
-- Grind score lost points to per-frame rounding (a 150 pts/s rail scored
-  about 120 pts/s at 60 fps)
-- The jump force used a hard-coded gravity of 20 instead of the
-  `SnowboardPhysics` gravity
-- Project compiles again in the Editor: `ProjectSetupValidator` caught an
-  unqualified `Exception` with no `using System;`, and the PlayMode tests had
-  an ambiguous `Object` reference plus `SafeExecution.Try` calls that resolved
-  to the `Func<T>` overload. Added `com.unity.test-framework` to the manifest,
-  which the test asmdefs already referenced
-- Runs no longer start in the void: `PlayerController` reset the rider to the
-  world origin (below the start plane and inside the terrain). Runs now start
-  from a spawn point that `SceneInitializer` snaps onto the generated terrain,
-  and restarts regenerate the terrain around it first
-- Terrain chunks now line up: noise offsets were in metres but sampled by
-  vertex index, so every chunk border was a cliff. The mesh row index also ran
-  toward -Z while the slope bias and obstacle placement assumed +Z, leaving
-  trees and rails floating or buried. The mountain now descends continuously
-  (`_slopeBias` is the drop per metre) instead of flattening to zero after
-  ~2.5 km
-- `TerrainGenerator` no longer throws when `SceneInitializer` generates the
-  first chunks before its own `Start` has run
-- Jumping works: the ground check re-grounded the rider on the frame after a
-  jump and wiped the vertical velocity, so no airtime, landing, or trick score
-  ever happened
-- Crashes work: `CrashHandler` only listened for `OnCollisionEnter`, which a
-  CharacterController never sends. Obstacle hits now come through
-  `OnControllerColliderHit`, stop the board, and lock movement during ragdoll
-- Speed constants (km/h) were compared directly against metres-per-second
-  speeds, giving a 180 km/h cruise cap and a 108 km/h post-crash speed
-- Pausing could never be undone because pause input was ignored while paused
-- Steering did nothing to the first-person view: the camera holder was given
-  a world-space rotation that cancelled the rider's yaw
-- Rail prefabs were tagged `Rail_Fence`/`Rail_Metal`/`Rail_Pipe`/
-  `Rail_FallenPine`, none of which exist; grinding only checks for `Rail`
-- Nitro had no effect on the scene player (`PowerupManager` had no physics
-  reference fallback); coins and powerups are now placed on the terrain
-  surface instead of at a fixed world height
-- Sasquatch follows the terrain surface and no longer carries a NavMeshAgent
-  that logged errors on every enable (no NavMesh exists on procedural terrain)
-- Letting go of W mid-frontflip reversed the flip (and could score it as a
-  backflip); a flip now keeps the direction it started in
-- Tucking (W) or braking (S) through a kicker or drop that launched the rider
-  on its own started a flip they never asked for; a W/S already held at a
-  no-button launch must be released and pressed again (the other key, or
-  holding Jump through the lip, still flips straight away)
-- A lip launch in the middle of a rail grind left the grind running in the
-  air, where a jump press launched the rider a second time; launching now
-  ends the grind
-- The Sasquatch placeholder used Unity's built-in default material, which
-  renders magenta under URP; it now uses `SasquatchFur.mat`
-- The game's assembly definition did not list `UnityEngine.UI`, which its HUD
-  code uses and an assembly definition has to reference explicitly; added
-- `ProjectSettings.asset` set the colour space under a key Unity does not
-  read (`colorSpace`), so the Linear setting was never applied; it now uses
-  `m_ActiveColorSpace`
-- The manifest pinned TextMesh Pro 3.0.6, which Unity 2023.2 ships inside
-  `com.unity.ugui` 2.0 and nothing here uses; the pin and the asmdef
-  reference are removed
-- Camera shake only died away while playing, so it carried on behind any
-  menu; crash, trick and jump state survived a restart; the Sasquatch,
-  powerup timers and magnetised coins kept running after a run ended
-- The Sasquatch reported a distance of 0 on the frame it first appeared
-- On a platform whose default quality level is Low or Medium (the web,
-  Android and iOS) the game stopped on its first frame. The Low and Medium
-  URP assets did not name the two dithering textures URP reads every frame,
-  so URP threw a NullReferenceException each frame, which in a web build
-  ends the page. They now point at URP's own blue noise and Bayer matrix
-  textures, as the High asset already did. The Editor uses High, which is
-  why it never showed
-- The HUD's small captions were hard to read on a phone. Phones now get
-  their own HUD, with no text under 10 CSS px (see Added)
-- A rider who wiped out beside a rock could get up on it, or stay held up
-  on something that was not snow. After a wipeout the rider now gets up
-  on open snow, 1.5 m clear of rocks and solids, downhill or beside where
-  they fell and never uphill (`PlayerController.StandOnOpenSnow`,
-  `OpenSnow`, `RiderRelocation`), and a rider held up on something that
-  is not snow for a second is slid off onto the snow at 30 km/h
-- Snowballs thrown without aiming went to the middle of the screen, which
-  in first person while carving could be well off the way the rider was
-  going. Quick throws now go forward along the rider's travel (see
-  Changed)
-- A sound loop or a music track that fell silent kept its last volume
-  while stopped, so when it started again it began at that stale level.
-  Silent loops and music now stop at a volume of 0
-  (`AudioManager`)
-- Ground scatter (drifts, grass, pebbles and twigs) was placed on the
-  smooth height, which cuts through the drawn triangles, so it could float
-  over a mogul's crest. It now sits on the snow as drawn
-  (`TerrainChunk.SampleSurfaceHeight`)
-- On the touch controls, a speech bubble's edge caption could sit under
-  the stick or the buttons. Captions now keep clear of them (see Added)
-- An aimed-throw Play Mode test failed now and then: the Input System
-  drops key and mouse events stamped between the Editor leaving Edit Mode
-  and entering Play Mode, and the test fixture's clock, which starts near
-  zero, could put a key press there. The input test fixtures move their
-  clock past that window (`InputClock`)
 
 ### Added
 
@@ -442,7 +222,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`RabbitSpecies`, `RabbitBrain`)
 - Three achievements: Sweeping Victory (win a game of curling), No Wheels Needed
   (get the snow bike) and End to End (ride a 250 m rail from start to finish)
-
 - **Easy, Normal and Hard**, picked beside DROP IN on the title and remembered.
   On Easy no trick can make you wreck: the rider is brought round upright just
   before the snow, and what is met in the air only brushes past. The Sasquatch
@@ -486,9 +265,324 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ClothesArt`, `ClothesPaint`)
 - In Avalanche Mode each boulder brings one to three smaller rocks down in its
   track. They cannot hit you (`AvalancheFollowers`)
-
 - The game tells the web page around it what it is doing every two seconds, for
   a crash report (`SessionNotes`)
+- Rockfall in the couloir, in Standard runs and in Ski Rescue on Hard
+  (`CouloirRockfall`, `RockfallSim`, `RockfallFormation`). From 150 m into a
+  couloir, rocks come down in groups, rolling down the rider's gully from
+  95-170 m ahead or spilling off its walls: every 9 s in the first couloir,
+  down to every 5.5 s from the fourth. Three or four come at once at first and
+  up to seven from the fourth couloir (three at most on Easy, one more on
+  Hard), one of them clearly the biggest, and there is always a way past.
+  ROCKFALL lights the side to go to with an arrow, or without one the side the
+  rocks will pass close on. A hit knocks the rider down; a gap threaded pays
+  +600, hopping a rock a +2,500 Boulder Hop and a close pass a +300 Close
+  Call. The rocks are jagged and pale, with a dusting of snow and a faint glow,
+  so they show at night, and they break on the boulders of the floor
+
+### Changed
+
+- Darts are harder, on Easy only a little: a steady hand drifts across the
+  bullseye, and the regular throws closer to it (`DartsLevel`)
+- A lap of the course, and a day, are 15,736 m long. A run kept from before cannot
+  be ridden on from; its coins and distance count all the same
+- The Sasquatch follows a rider down a canyon's floor, through a snow tunnel, and
+  over or under the ice of the river, and changes over through a hole
+- In a tunnel the view stays under the roof, the light turns blue in snow and ice
+  and warm in a mine, and whoever falls gets up inside
+- The hearth's flames in the Alpine Lodge stay in their niche
+- Boots, bindings and straps have a page of their own in MY GEAR. A board nobody
+  has picked is SUNRISE on top and RACING on the base
+- The voices of the Toy Soldier, Spiky Merc, Lost Hiker and Neon Rad moved a
+  little apart to make room for two more (`RiderVoices`)
+- A lap of the course is 13,432 m with twelve sections, and the day is one lap
+  long, so every section keeps its hour. Night Owl unlocks at 13.4 km. A run
+  saved before this update is counted but cannot be ridden on
+- Nobody comes off a rail without a warning any more: the meter flashes red with
+  a large arrow, knocks speed up, the view tips and the pad rumbles for at least
+  0.6 s, and steering back in that time works. Bends tip you over a moment
+  instead of in one frame, and a sharp one ticks before you reach it (`GrindTilt`,
+  `GrindWarning`)
+- On Hard, a rider steering against the fall slips off beside the rail up to
+  120 km/h instead of 95 (`GrindFallRules`)
+- Rodeos turn more slowly: a Rodeo 360 and a Double Rodeo 720 take the places of
+  the 540 and the 1080, for the same points (`FlipRules`)
+- **Repellent Cloud** lasts 5 seconds (was 15)
+- The snow bike pulls away from a stand on flat ground (`RideProfile`)
+- The banners of the slalom's arches hang higher, over a full jump
+- The CREVASSE warning comes earlier the faster you ride
+- Rails and lift cables have to be balanced on Normal and Hard. The rider leans
+  further and further until you push the other way, early and a little at a
+  time, and an arrow by the meter shows which way. A hop helps only after some
+  real riding. Falling off is a slip to the side, but on Hard it can be a
+  wipeout. Easy balances as before (`GrindTilt`, `GrindFallRules`)
+- Fences and rails are solid. Meet one at a slight angle and you bounce off,
+  hop and you are over, but go into it at more than 55, 40 or 35 km/h on Easy,
+  Normal and Hard and it is a wipeout. The low end of a rail can still be ridden
+  onto, and a high one ridden under (`FenceSolids`, `BounceFenceRules`)
+- Storm Mode's wind has to be fought. It blows between the gusts too, turns the
+  board as well as pushing it, and the gusts are much stronger. Steer into it,
+  tuck or carve. Arrows on the HUD show which way it pushes. It is gentle on
+  Easy and hardest on Hard, and always leaves at least two fifths of the
+  steering (`WindModel`, `WindTuning`)
+- New falling snow: big soft clumps, six-armed stars and small round grains,
+  right to the edges of the screen however wide it is. A clear morning has a
+  few, the evening a thick flurry, and a storm drives grains sideways
+  (`Snowfall`, `SnowfallMix`, the `Snowfall` shader)
+- When the Sasquatch gives up after ten minutes, the next one comes after
+  exactly one minute. After an escape it is still one to two, or half a minute
+  to one on Hard, where it never gives up (`ChaseRules`)
+- Chairlifts run up to 2.6 km, up from 1.5 km, the first town's gondola up to
+  2 km and the later ones 1.2 km (`LiftLayout`)
+- The title's "Coins" is now "Coins saved": what there is left to spend, where
+  it used to show every coin ever picked up (`PlayerProgress.Purse`)
+- RIDE shares a row with QUIT on the title. On touch, QUIT's second tap reads
+  TAP AGAIN
+- A jump goes by how long the button is held, off the snow, a box or a rail. A
+  tap is a small hop, 1.25 m off the slope at any speed; a longer hold jumps
+  higher, up to the full 3 m at 1.5 s. The jump bar is gone: the rider's crouch
+  shows the hold and a soft tick says it is full. Hopping a car or a rolling
+  rock takes a hold (`JumpRules`)
+- JUMP! turns gold while letting go would be a PERFECT POP
+- Spins turn at 270° a second and flips at 300°, slower than before, so there
+  is time to see where you are (`SpinRules`, `FlipRules`)
+- Throws go by how long and how far you pull. A tap tosses a snowball short, a
+  full pull held for 0.45 s throws it furthest, and the cone helps at every
+  strength (`ThrowCharge`, `QuickAim`)
+- A long title on the results is written smaller to stay on one line
+- The coffee bar's receipt has rows for the skiers rescued, the rescue score
+  and how far short of the lodge the last one was
+
+## [1.0.0] - 2026-12-22
+
+### Fixed
+
+- The mouse turns the view and spins the rider at the same speed however
+  finely a browser draws the page (`MouseTravel`, `WebPage.DrawingRatio`)
+- The clock and the distance of a run are taken after the rider has moved in
+  a frame, not before, so they are of the same moment as what is on the
+  screen (`GameManager`, execution order 5)
+- The gable ends of the log lodges and the cabins no longer show through
+  their roofs (`LodgeArt`, `CabinArt`)
+- The mountain no longer shakes far down a long run. Every 4,096 m the whole
+  world is moved back under the rider at a quiet moment on the snow, so
+  positions keep their precision however long a run lasts (`CourseOrigin`,
+  `CourseOriginShifter`)
+- The Sasquatch keeps after a rider over steep edges: it throws itself off a
+  cliff's lip, leaps up a step it cannot run up, and keeps to the
+  rider's gully in the couloir (`SasquatchLeap`, `GullyChase`)
+- A rider who gets nowhere for a few seconds without braking, or goes to and
+  fro in a closed corner, is put on open ground a little further down, indoors
+  or out, and one who has fallen under the snow is put back on top of it
+  (`IndoorRescue`, `OutdoorRescue`, `PacingWatch`, `FallGuard`)
+- Riding into the upright end of a terrace, a kerb too high to climb or the
+  side of a deck turns the board along it. Caught between two rocks, trees or
+  walls, the board picks one way out and keeps to it (`WallRules`,
+  `CornerSwing`)
+- Closing a page with SPACE or (A) no longer makes the rider jump
+  (`ReleaseFirst`)
+- Falling off a long rail still counts the metres ridden, and "Tricks landed"
+  on the results counts tricks in the air only: grinds have their own line
+- A car or plow drawing level with the rider between two frames now counts as
+  a close call; about one pass in two hundred was missed
+- Riding into a tree or a rock too slowly for a wipeout no longer pins the
+  rider against it. The board slides round and keeps at least 14 km/h
+  (`TreeBump`)
+- Hop, hop, hop no longer builds a combo. Any landing that scored used to
+  extend the chain, plain jumps included. A link now needs a spin, a grab, a
+  flip or a rodeo, a plain jump pays at x1 and leaves the combo alone, and
+  the same trick twice in a row adds no link (`ComboRules`)
+- Jump pressed in the air and held through the landing now counts: the hold
+  starts whenever the board is on the snow with jump held
+- The Sasquatch could get stuck or fall off the loaded snow and never come
+  back. One that stops making ground is put back on its feet behind the
+  rider, and one left a kilometre behind counts as escaped (`StuckWatch`,
+  `ChaseCycle`)
+- A lift whose top station lay above the loaded snow was never built when
+  the rider reached it part way down. It now starts at the first tower in
+  reach
+- Far from the origin, shop windows had corners cut off by the wall behind.
+  They stand further off the wall, and the camera's near plane moved out from
+  0.10 m to 0.14 m, which steadies the depth of everything far down the course
+- The project now opens, compiles and runs in Unity 2023.2.20f1. Opening it
+  for the first time turned up, in order:
+  - `Assets/csc.rsp` had comments in it. Unity passes every word of that file
+    to the compiler, which took them for source files (CS2001) and built
+    nothing. It holds only the two options now
+  - `ProjectSettings/TagManager.asset` was written in a form Unity read as
+    having no custom layers. `LayerMask.NameToLayer("Ground")` returned -1,
+    so ground raycasts hit the rider's own collider and each new run started
+    the rider a body-height higher. Unity has rewritten the file
+  - The scene's skybox setting pointed at a shader instead of a material,
+    which raised a cast error from `RenderSettings` during a run and tripped
+    error recovery
+  - Shader errors: hyphens inside `[Header(...)]` in SnowTracks and
+    SasquatchFur, and four shadow passes that used `LerpWhiteTo` without
+    including `CommonMaterial.hlsl`
+  - `ShredsquatchControls.inputactions` used ids that are not GUIDs and
+    failed to import
+  - Two Play Mode tests were wrong (one moved a CharacterController by its
+    transform, one expected a catch from a Sasquatch that had not spawned)
+- `StartingGround`, a 1 km by 2 km plane left in the scene from before the
+  terrain was procedural, lay above the real slope from about 0.3 km to
+  1 km. Its renderer is off (the collider under the spawn point stays), so
+  the first kilometre is no longer hidden under it or in its shadow
+- Going back to the title screen left the world where the last run ended.
+  The rider, terrain, powerups, camera, snowfall and sky now return to the
+  start line (`GameManager.OnReturnedToMenu`)
+- After a short run, the coins already collected near the start stayed gone
+  on the next run, because the chunks they were on were still loaded. A
+  mountain that has been ridden is now rebuilt from the start of its seed for
+  the next run (`TerrainGenerator.RebuildForNewRun`), which also puts the
+  trees and rocks at the start in the same places every run
+- The headlamp burned the snow at the rider's feet to plain white: its
+  bright core was 20° wide. The core is now 6°, so the beam lays a soft
+  pool of light ahead
+- The daylight was tuned as if colours were added up the way they look on
+  screen; the project renders in linear light, where the same numbers
+  washed the snow out. The sun, ambient light and sky colours are worked
+  out in linear light now
+- The best trick score was never saved: only the best distance was. Runs are
+  now folded into the saved progress in one place (`PlayerProgress.RecordRun`),
+  which also keeps the best combo and lifetime totals
+- Restarting from the pause menu left the new run frozen (time scale 0) and
+  threw the old run away; quitting to the menu lost it too. Any run that went
+  somewhere is now banked, and achievements and the local leaderboard record
+  every finished run (`GameManager.OnRunRecorded`), not only the ones the
+  Sasquatch ended
+- The Golden Board's x2 was shown but never applied to trick or grind points
+- A combo never ended on its own: the counter stayed up until the next
+  landing or a crash, so the coin magnet (which only works during a combo)
+  stayed on for the rest of the run. A combo now ends when its one-second
+  chain window lapses
+- Every coin searched the scene for the `Player` tag every frame; coins now
+  share one cached lookup
+- Coin and powerup prefabs carried a component written as an AudioSource but
+  tagged with the AudioListener class ID, giving every pickup on the slope
+  its own listener. Collected pickups now hide at once instead of hanging in
+  the air until their delayed destroy
+- Controller rumble from the Sasquatch being close never switched off again
+  after it fell back
+- Powerups still running when a run ended carried into the next one
+- The cursor was locked at boot regardless of the game state, which would
+  have left the new title screen unclickable; it is now locked only while riding
+- Terrain streaming no longer regenerates chunks every frame: chunks loaded
+  in a square but unloaded by radius, so the corners were rebuilt and
+  destroyed nonstop. Loading and unloading now share a circular distance
+  (512 m load, 768 m unload) with a chunk of hysteresis
+- Landing a 180 no longer sends the rider back uphill at full speed into
+  the Sasquatch: a rider landing facing uphill rides away switch, and the
+  heading stays within 80° of straight downhill
+- A rider who drops 150 m below their last grounded spot is put back on the
+  slope instead of falling for the rest of the run
+- Terrain chunk borders no longer show a lighting seam: normals come from a
+  one-vertex apron of the neighbouring heights instead of each chunk's own
+  triangles
+- The ground check counted trigger volumes as ground, so any trigger inside
+  the ground mask acted as an invisible floor
+- Leaving one of two overlapping same-type ramp triggers cancelled the ramp
+  bonus; `JumpController` now reference-counts ramp triggers
+- Grinds did not end on crash, teleport, run reset or game over, so a stale
+  grind could carry into the next run
+- Grind score lost points to per-frame rounding (a 150 pts/s rail scored
+  about 120 pts/s at 60 fps)
+- The jump force used a hard-coded gravity of 20 instead of the
+  `SnowboardPhysics` gravity
+- Project compiles again in the Editor: `ProjectSetupValidator` caught an
+  unqualified `Exception` with no `using System;`, and the PlayMode tests had
+  an ambiguous `Object` reference plus `SafeExecution.Try` calls that resolved
+  to the `Func<T>` overload. Added `com.unity.test-framework` to the manifest,
+  which the test asmdefs already referenced
+- Runs no longer start in the void: `PlayerController` reset the rider to the
+  world origin (below the start plane and inside the terrain). Runs now start
+  from a spawn point that `SceneInitializer` snaps onto the generated terrain,
+  and restarts regenerate the terrain around it first
+- Terrain chunks now line up: noise offsets were in metres but sampled by
+  vertex index, so every chunk border was a cliff. The mesh row index also ran
+  toward -Z while the slope bias and obstacle placement assumed +Z, leaving
+  trees and rails floating or buried. The mountain now descends continuously
+  (`_slopeBias` is the drop per metre) instead of flattening to zero after
+  ~2.5 km
+- `TerrainGenerator` no longer throws when `SceneInitializer` generates the
+  first chunks before its own `Start` has run
+- Jumping works: the ground check re-grounded the rider on the frame after a
+  jump and wiped the vertical velocity, so no airtime, landing, or trick score
+  ever happened
+- Crashes work: `CrashHandler` only listened for `OnCollisionEnter`, which a
+  CharacterController never sends. Obstacle hits now come through
+  `OnControllerColliderHit`, stop the board, and lock movement during ragdoll
+- Speed constants (km/h) were compared directly against metres-per-second
+  speeds, giving a 180 km/h cruise cap and a 108 km/h post-crash speed
+- Pausing could never be undone because pause input was ignored while paused
+- Steering did nothing to the first-person view: the camera holder was given
+  a world-space rotation that cancelled the rider's yaw
+- Rail prefabs were tagged `Rail_Fence`/`Rail_Metal`/`Rail_Pipe`/
+  `Rail_FallenPine`, none of which exist; grinding only checks for `Rail`
+- Nitro had no effect on the scene player (`PowerupManager` had no physics
+  reference fallback); coins and powerups are now placed on the terrain
+  surface instead of at a fixed world height
+- Sasquatch follows the terrain surface and no longer carries a NavMeshAgent
+  that logged errors on every enable (no NavMesh exists on procedural terrain)
+- Letting go of W mid-frontflip reversed the flip (and could score it as a
+  backflip); a flip now keeps the direction it started in
+- Tucking (W) or braking (S) through a kicker or drop that launched the rider
+  on its own started a flip they never asked for; a W/S already held at a
+  no-button launch must be released and pressed again (the other key, or
+  holding Jump through the lip, still flips straight away)
+- A lip launch in the middle of a rail grind left the grind running in the
+  air, where a jump press launched the rider a second time; launching now
+  ends the grind
+- The Sasquatch placeholder used Unity's built-in default material, which
+  renders magenta under URP; it now uses `SasquatchFur.mat`
+- The game's assembly definition did not list `UnityEngine.UI`, which its HUD
+  code uses and an assembly definition has to reference explicitly; added
+- `ProjectSettings.asset` set the colour space under a key Unity does not
+  read (`colorSpace`), so the Linear setting was never applied; it now uses
+  `m_ActiveColorSpace`
+- The manifest pinned TextMesh Pro 3.0.6, which Unity 2023.2 ships inside
+  `com.unity.ugui` 2.0 and nothing here uses; the pin and the asmdef
+  reference are removed
+- Camera shake only died away while playing, so it carried on behind any
+  menu; crash, trick and jump state survived a restart; the Sasquatch,
+  powerup timers and magnetised coins kept running after a run ended
+- The Sasquatch reported a distance of 0 on the frame it first appeared
+- On a platform whose default quality level is Low or Medium (the web,
+  Android and iOS) the game stopped on its first frame. The Low and Medium
+  URP assets did not name the two dithering textures URP reads every frame,
+  so URP threw a NullReferenceException each frame, which in a web build
+  ends the page. They now point at URP's own blue noise and Bayer matrix
+  textures, as the High asset already did. The Editor uses High, which is
+  why it never showed
+- The HUD's small captions were hard to read on a phone. Phones now get
+  their own HUD, with no text under 10 CSS px (see Added)
+- A rider who wiped out beside a rock could get up on it, or stay held up
+  on something that was not snow. After a wipeout the rider now gets up
+  on open snow, 1.5 m clear of rocks and solids, downhill or beside where
+  they fell and never uphill (`PlayerController.StandOnOpenSnow`,
+  `OpenSnow`, `RiderRelocation`), and a rider held up on something that
+  is not snow for a second is slid off onto the snow at 30 km/h
+- Snowballs thrown without aiming went to the middle of the screen, which
+  in first person while carving could be well off the way the rider was
+  going. Quick throws now go forward along the rider's travel (see
+  Changed)
+- A sound loop or a music track that fell silent kept its last volume
+  while stopped, so when it started again it began at that stale level.
+  Silent loops and music now stop at a volume of 0
+  (`AudioManager`)
+- Ground scatter (drifts, grass, pebbles and twigs) was placed on the
+  smooth height, which cuts through the drawn triangles, so it could float
+  over a mogul's crest. It now sits on the snow as drawn
+  (`TerrainChunk.SampleSurfaceHeight`)
+- On the touch controls, a speech bubble's edge caption could sit under
+  the stick or the buttons. Captions now keep clear of them (see Added)
+- An aimed-throw Play Mode test failed now and then: the Input System
+  drops key and mouse events stamped between the Editor leaving Edit Mode
+  and entering Play Mode, and the test fixture's clock, which starts near
+  zero, could put a key press there. The input test fixtures move their
+  clock past that window (`InputClock`)
+
+### Added
+
 - **MY GEAR**, a page beside Settings on the title and pause pages, where the
   player puts the board together. Everything on it is free from the start, is
   saved, and shows at once on a turning picture of the rider that goes to the
@@ -529,7 +623,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   smooths the edges of the view and draws up to two pixels for each CSS px. A
   phone that falls under 28 frames a second steps down by itself
   (`ViewSurface`, `ViewSharpness`, `ViewGuard`)
-
 - **The Alpine Lodge**, near the end of every course cycle: ride in at the
   front doors, through a lobby with a fireplace and down an open hall of shops, and
   out to the slopes on the far side. A garden lane and a lane past two floors
@@ -571,7 +664,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`WildlifeRange`)
 - A run counts far more of what it does, by where each point came from
   (`RunStats`, `ScoreSource`)
-
 - **Hollypine**, a ski town that opens every course cycle from 9 km. Its
   streets run down the slope between painted shops with lit windows, wreaths
   and string lights. Snow banks against the parked cars are ramps, bench rows
@@ -601,7 +693,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Achievements: Escape Artist and Slalom Ace (28 in all)
 - Sounds for the stomp, the perfect pop, the slalom gates, the escape, car
   horns, the plow's scrape and the town's bells
-
 - The course (`CourseMap`). A run starts on the bunny slope, the first
   600 m at a 0.15 grade (about 8.5°), and the grade eases up to the main
   slope's 0.23 (about 13°) by 1.5 km. From 9 km a cycle of four sections
@@ -617,18 +708,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   walls and the ridges are solid rock (one collider tagged `Rock` per
   chunk), so riding into them is a crash. Bare boulders lie on the gully
   floors, always clear of each gully's centre line
-- Rockfall in the couloir, in Standard runs and in Ski Rescue on Hard
-  (`CouloirRockfall`, `RockfallSim`, `RockfallFormation`). From 150 m into a
-  couloir, rocks come down in groups, rolling down the rider's gully from
-  95-170 m ahead or spilling off its walls: every 9 s in the first couloir,
-  down to every 5.5 s from the fourth. Three or four come at once at first and
-  up to seven from the fourth couloir (three at most on Easy, one more on
-  Hard), one of them clearly the biggest, and there is always a way past.
-  ROCKFALL lights the side to go to with an arrow, or without one the side the
-  rocks will pass close on. A hit knocks the rider down; a gap threaded pays
-  +600, hopping a rock a +2,500 Boulder Hop and a close pass a +300 Close
-  Call. The rocks are jagged and pale, with a dusting of snow and a faint glow,
-  so they show at night, and they break on the boulders of the floor
 - The tree line (`TreeLineArt`): conifers 18-28 m tall in lanes, as
   tunnels and tight glades. A tunnel's edge trees lean in over a clear
   corridor 8-12 m wide with their lowest boughs more than 5 m up, and a
@@ -811,7 +890,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`TerrainFeatures.IsReserved` includes it). If one cannot be built, a
   warning is logged once and the cabins and lodges stay off for the
   session; the chunk's halfpipes and park lines are still built
-
 - A log ramp in the park lines (`ParkPiece.LogRamp`, `LogRampArt`): a snow
   kicker 4.5 m wide with an 18° deck and a 1.6 m lip, five trunks laid up
   the deck and a cross log under the lip. It launches with 2 m of launch
@@ -823,7 +901,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A park kicker, the log ramp among them, is built only if its landing
   area and a margin round it stay clear of every cabin's and lodge's
   solid parts
-
 - Forest down both sides of the groomed runs (`ForestLayout`,
   `ForestArt`): three staggered rows of trees along every open, fenced
   and lit run, the trunks 22-37 m from its centre line, so a run reads as
@@ -859,7 +936,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A kind with no prefab hands its share to the others. The kind takes the
   one seeded draw that used to pick the prefab, so every tree stands
   where it stood
-
 - Rock outcrops, stumps, logs and split-rail fences (`GroundItemsLayout`,
   `OutcropArt`, `MarginWoodArt`, `RailFenceArt`), so the slopes are not
   all white. An outcrop is two or three warm grey boulders with caps of
@@ -884,7 +960,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   two merged models: the boulders, which cast shadows and show from 400 m, and
   the rest, with no shadows, from 240 m. Like the forest, they keep off the
   park lines' snow
-
 - The ground has colour (`GroundTint`, `TerrainGenerator.Tint.cs`) with no
   new shader and no extra draw call. Every chunk vertex carries
   coordinates into an 8 by 4 palette in its UV0, which URP Lit samples as
@@ -909,7 +984,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   up to about 5 m. It is added to the height last, so with it off
   (`TerrainFeatureSettings.Relief`, on by default) the slope is exactly
   what it was
-
 - Wooded foothills round the horizon (`SkyFoothills`, drawn by
   `SkyBackdrop`): a ring of low hills between the rider and the far
   ridges, their skyline 1.3-3.7° above the slope's horizon, dark with
@@ -925,7 +999,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on the slope's horizon. They are one mesh of 1,734 vertices and 2,880
   triangles, built once, recoloured as the sky changes and drawn in one
   call
-
 - Engine-free rules for the world, tested without Unity
   (1071 engine-free tests in all): where the cabins and
   lodges stand and what they keep off (`StructureLayout`), the cabin,
@@ -953,7 +1026,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`RiderPreviewLightingTests`). No one has yet ridden the cabins, lodges
   or log ramps by hand; they were checked by these tests and by
   screenshots taken in Unity with software rendering
-
 - A web build. **Shredsquatch > Build for Web** in the Editor, or
   `-executeMethod Shredsquatch.Editor.WebBuild.BuildFromCommandLine` from a
   terminal (`-buildPath`, `-development`), writes a WebGL 2 build to
@@ -1013,7 +1085,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about 1 cm into a crest. With many riders and animals about at once the
   oldest marks go before they have faded. The `SnowTracks` shader is still
   unused, and the chosen board trail still draws over the groove
-
 - Animals on the mountain (`WildlifeDirector`): birds in the trees, elk
   herds and snow foxes in every mode, and a bear to chase in Standard runs.
   They are placed from the run's seed between 0.5 and 8.8 km, 200 m above
@@ -1031,7 +1102,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lands under the foot as it comes down. Taking on the snow (a fox hiding,
   the bear fading away), every part but the dark eyes, nose and claws goes
   white with the coat
-
 - Flocks of 5-8 slate-grey birds with dark hoods perch in the crowns of
   pines, birches and dead snags ahead of the rider (`BirdSpecies`,
   `BirdFlock`): in 25% of those trees before 2 km, 12% to 5 km and 10%
@@ -1042,7 +1112,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lands within 10 m of the tree, when the Sasquatch comes within 40 m, or
   when the tree goes (an avalanche flattens it). The birds fan out up and
   away from what flushed them and are gone within 5 s
-
 - Elk herds, a bull and two to four cows, graze on open snow off the runs
   (`ElkSpecies`, `ElkHerd`): the first once the rider is 0.7-1.1 km down,
   then one every 0.9-1.6 km, placed 140-260 m ahead and 20-60 m to one side
@@ -1063,7 +1132,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   herd bunched across the slope. They steer round trees and steep ground,
   which can turn one further for a moment. An elk leaves once it has run
   2 s and is out of sight, or 4 s after its 6-10 s run ends
-
 - Snow foxes, one in five with a partner 2-4 m away (`FoxSpecies`,
   `SnowFox`): the first 1.2-1.8 km down, then one every 0.7-1.3 km, placed
   90-160 m ahead and 8-28 m to one side, on or off the runs, out of sight
@@ -1078,7 +1146,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   within 12 m: its white coat comes back in a fifth of a second, and it
   springs up in a puff of snow and zig-zags away at 11-14 m/s, off the
   rider's line
-
 - A bear to chase down the slope, in Standard runs (`BearSpecies`,
   `BearActor`, `BearChase`): the first once the rider is 1.5-2.5 km down,
   then one every 2.5-4 km, at most three a run and none past 7.4 km. A bear
@@ -1122,7 +1189,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   than the fog line (held to 140-200 m) or after 45 s. It lopes off at
   13 m/s, 35-60° off the fall line, and fades into the snow if still in
   view 12 s later. A run that ends during a chase lets it lope off quietly
-
 - Throws hit the elk, the foxes and the bear (each an `IShotTarget`): a puff
   of snow and the white hit marker. A hit scatters the herd, makes the fox
   bolt, and startles a waiting bear or trips a running one. Birds have no
@@ -1143,7 +1209,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A bear tag brings the rider's big cheer, even straight after a trick's
   cheer, and a 0.25 s gamepad rumble. Animal calls play only during a run,
   and none reach the bottom of a crevasse
-
 - A bear meter under the chase meter while a bear runs (`BearMeter`):
   "BEAR" in honey, a bar that fills as the rider closes in, and the gap in
   metres. It reads "BEAR  STUMBLED" while a throw has the bear down, and
@@ -1167,7 +1232,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after it has blended in, not one the Sasquatch flushes on its own). Bears and flocks count over any number of runs, in two new
   save fields (`TotalBearsTagged`, `TotalFlocksFlushed`) that older saves
   load as 0
-
 - Animals can be placed and set off from code, whether or not the director
   places its own (`WildlifeDirector.Spawning`): `SpawnFlock` and `Flush`,
   `SpawnHerd` and `Scatter`, `SpawnFox` and `Bolt`, `SpawnBear` and
@@ -1209,7 +1273,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Unity checks that a fading bear takes on the snow in every part but its
   dark eyes, nose and claws, and keeps no property block at rest or fully
   hidden (`CritterCamouflageTests`)
-
 - Rider outfits, chosen on a new RIDER row in Settings and all free from the
   start (`RiderSkinType`, `Cosmetics.RiderSkins`, `RiderOutfit`,
   `RiderGearArt`):
@@ -1236,7 +1299,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - While the camera is at the rider's eyes (in first person, as a switch of
   view leaves or reaches them, or with the chase view pulled right in), the
   rider's head and torso only cast shadows, outfit pieces included
-
 - Throwing (`ProjectileThrower`): F, the left mouse button or the gamepad's
   right trigger throws a snowball at up to 38 m/s, at most one every 0.45 s.
   The Toy Soldier fires pellets in its colour instead, at 65 m/s, every 0.16 s
@@ -1265,7 +1327,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Throws land in a puff of snow or with a plastic tick. The click that starts
   or resumes a run never throws, and nothing is thrown in a wipeout or a fall
   into a crevasse
-
 - Things to hit (`GameManager.ScoreTarget`, `Constants.Targets`). Each pays
   once in a run, into the trick score, with a popup of a word and the points:
   - Snowmen, alone or in twos and threes, topple when hit or ridden into,
@@ -1281,13 +1342,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gather at the tops of runs, Christmas trees and snowmen in the glades.
   Scattered props keep off the runs, the ice, chutes, drops, cliffs and the
   spawn
-
 - A throw that hits the Sasquatch dazes it for 1 s (`SasquatchAI.Stun`): it
   staggers to a stop and sways on sagging knees under a ring of gold stars,
   and cannot catch the rider. 500 points, "DAZED!"
 - It cannot be dazed again until 3 s after it comes round. The chase bar says
   when it is dazed
-
 - Other riders share the slope (`NpcDirector`, `NpcRider`): eleven kinds of
   skier and boarder, among them the Neon Hot-Dogger, Powder Bro, Ski
   Instructor, Lodge Snob, Team Rival, Old-Timer and Ski Bunny, each with its
@@ -1304,7 +1363,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   off the line of the shot and speeds away, then shakes a fist and keeps a
   grudge for 25 s. Hitting them scores nothing
 - When a run ends they ride on quietly behind the results
-
 - The rider has a voice (`RiderMood`, `RiderVoices`): a gasp at the
   Sasquatch's roar and when it comes within 150 m (again only once it has
   dropped back past 300 m), yelps while it is within 50 m, an "oof" at a
@@ -1328,7 +1386,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   crevasse. In a fall the ride's sounds cut out, the Sasquatch's breathing
   fades and the music sinks under rushing wind; a crunch at the bottom, then
   silence and no game-over sting
-
 - Ski runs from 768 m (`RunLayout`), in 384 m stretches between the chute
   lanes: 32 m groomed runs cleared of trees and rocks, and narrow 10 m tree
   runs from about 2 km, cut through the forest and lined with trees every
@@ -1349,7 +1406,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - DROP or CLIFF warning signs on both sides of each run-up, a HALFPIPE board
   above each chute's opening, a BUNNY HILL board and a SLOW sign at the
   start, and other boards about the slope (TRAIL MAP, HOT COCOA, NO YETIS)
-
 - Cliff jumps from 2 km (`TerrainFeatures`, `CliffArt`), in 25% of the drop
   cells that hold no drop (35% from about 5 km): a 10 m face, 13 m from
   about 5 km, after a long run-up and a 12 m table
@@ -1361,7 +1417,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rock above the lip is solid and tagged `Rock`, so riding into it
   beside the lane is a crash, as with any rock. Nothing solid stands below
   the lip, where riders land, and the poles have no collider
-
 - A glacier from 9 km, late in a run at dusk (`GlacierLayout`): every
   1,280 m an ice field of 900-1,150 m, then snow again. Bare ice is drawn
   pale blue, with a faint glow so it still shows at night
@@ -1383,7 +1438,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   then the screen goes black and the run ends, 2 s after the drop
 - The results read "SQUASHED!" (`RunEndReason.Crevasse`), lost in the dark
   at the bottom of a crevasse. The Sasquatch cannot catch a falling rider
-
 - The results screen has a "Targets hit" row after "Best combo", with the
   points they paid in brackets. It is left out when nothing was hit
 - A CREVASSE warning on the HUD when one lies within 25 m ahead along the
@@ -1411,7 +1465,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   priority (`HudHazardTests`), the preview's light
   (`RiderPreviewLightingTests`) and the Sasquatch's breathing in a fall
   (`SasquatchBreathTests`)
-
 - Models. The trees, rocks, logs, coins, powerups, rails and chairlifts were
   placeholder cubes, cylinders and capsules, several of them on Unity's
   built-in default material, which URP draws as solid magenta. They are now
@@ -1475,7 +1528,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   progression and unlocks, the sound synthesis and the in-key pitch ladders
 - P pauses as well as Esc (a browser keeps Esc for itself while the pointer
   is locked)
-
 - Animations for every movement and trick, driven in code (the project has no
   rigged models or animation clips). `RiderAnimator` gives the first-person
   rider a body (legs, boots, arms, gloves; the torso and head only cast
@@ -1496,7 +1548,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The HUD trick name pops in and fades out
 - Edit Mode tests for the limb IK, rider poses, and Sasquatch gait
   (`ProceduralAnimationTests`)
-
 - Terrain features (`TerrainFeatures`), pure world-space height terms so
   chunk seams stay exact. None of them appear within 320 m of the spawn:
   - Rolling "whoops" fields: 60 m swells across the fall line on about a
@@ -1522,7 +1573,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - EditMode tests for the terrain features and the park builders
 - Minimal in-game overlay for Game Over ("press R"), Paused, and the reset
   state error recovery returns to; the scene has no menu or game-over canvas
-
 - Project now imports cleanly: added the 66 missing `.meta` files (scene,
   shaders, scripts, asmdefs, materials, WebGL plugin, folders) so GUID
   references no longer break on first import
@@ -1550,76 +1600,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A lap of the course, and a day, are 15,736 m long. A run kept from before cannot
-  be ridden on from; its coins and distance count all the same
-- The Sasquatch follows a rider down a canyon's floor, through a snow tunnel, and
-  over or under the ice of the river, and changes over through a hole
-- In a tunnel the view stays under the roof, the light turns blue in snow and ice
-  and warm in a mine, and whoever falls gets up inside
-- The hearth's flames in the Alpine Lodge stay in their niche
-- Boots, bindings and straps have a page of their own in MY GEAR. A board nobody
-  has picked is SUNRISE on top and RACING on the base
-- The voices of the Toy Soldier, Spiky Merc, Lost Hiker and Neon Rad moved a
-  little apart to make room for two more (`RiderVoices`)
-- A lap of the course is 13,432 m with twelve sections, and the day is one lap
-  long, so every section keeps its hour. Night Owl unlocks at 13.4 km. A run
-  saved before this update is counted but cannot be ridden on
-- Nobody comes off a rail without a warning any more: the meter flashes red with
-  a large arrow, knocks speed up, the view tips and the pad rumbles for at least
-  0.6 s, and steering back in that time works. Bends tip you over a moment
-  instead of in one frame, and a sharp one ticks before you reach it (`GrindTilt`,
-  `GrindWarning`)
-- On Hard, a rider steering against the fall slips off beside the rail up to
-  120 km/h instead of 95 (`GrindFallRules`)
-- Rodeos turn more slowly: a Rodeo 360 and a Double Rodeo 720 take the places of
-  the 540 and the 1080, for the same points (`FlipRules`)
-- **Repellent Cloud** lasts 5 seconds (was 15)
-- The snow bike pulls away from a stand on flat ground (`RideProfile`)
-- The banners of the slalom's arches hang higher, over a full jump
-- The CREVASSE warning comes earlier the faster you ride
-- Rails and lift cables have to be balanced on Normal and Hard. The rider leans
-  further and further until you push the other way, early and a little at a
-  time, and an arrow by the meter shows which way. A hop helps only after some
-  real riding. Falling off is a slip to the side, but on Hard it can be a
-  wipeout. Easy balances as before (`GrindTilt`, `GrindFallRules`)
-- Fences and rails are solid. Meet one at a slight angle and you bounce off,
-  hop and you are over, but go into it at more than 55, 40 or 35 km/h on Easy,
-  Normal and Hard and it is a wipeout. The low end of a rail can still be ridden
-  onto, and a high one ridden under (`FenceSolids`, `BounceFenceRules`)
-- Storm Mode's wind has to be fought. It blows between the gusts too, turns the
-  board as well as pushing it, and the gusts are much stronger. Steer into it,
-  tuck or carve. Arrows on the HUD show which way it pushes. It is gentle on
-  Easy and hardest on Hard, and always leaves at least two fifths of the
-  steering (`WindModel`, `WindTuning`)
-- New falling snow: big soft clumps, six-armed stars and small round grains,
-  right to the edges of the screen however wide it is. A clear morning has a
-  few, the evening a thick flurry, and a storm drives grains sideways
-  (`Snowfall`, `SnowfallMix`, the `Snowfall` shader)
-- When the Sasquatch gives up after ten minutes, the next one comes after
-  exactly one minute. After an escape it is still one to two, or half a minute
-  to one on Hard, where it never gives up (`ChaseRules`)
-- Chairlifts run up to 2.6 km, up from 1.5 km, the first town's gondola up to
-  2 km and the later ones 1.2 km (`LiftLayout`)
-- The title's "Coins" is now "Coins saved": what there is left to spend, where
-  it used to show every coin ever picked up (`PlayerProgress.Purse`)
-- RIDE shares a row with QUIT on the title. On touch, QUIT's second tap reads
-  TAP AGAIN
-
-- A jump goes by how long the button is held, off the snow, a box or a rail. A
-  tap is a small hop, 1.25 m off the slope at any speed; a longer hold jumps
-  higher, up to the full 3 m at 1.5 s. The jump bar is gone: the rider's crouch
-  shows the hold and a soft tick says it is full. Hopping a car or a rolling
-  rock takes a hold (`JumpRules`)
-- JUMP! turns gold while letting go would be a PERFECT POP
-- Spins turn at 270° a second and flips at 300°, slower than before, so there
-  is time to see where you are (`SpinRules`, `FlipRules`)
-- Throws go by how long and how far you pull. A tap tosses a snowball short, a
-  full pull held for 0.45 s throws it furthest, and the cone helps at every
-  strength (`ThrowCharge`, `QuickAim`)
-- A long title on the results is written smaller to stay on one line
-- The coffee bar's receipt has rows for the skiers rescued, the rescue score
-  and how far short of the lodge the last one was
-
 - The lodge at the foot of the trick park is the Alpine Lodge, on its signs
   and its banner too
 - The board trails are drawn anew. Fire licks up off both edges of the board
@@ -1641,14 +1621,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses
 - The High quality level no longer makes a depth and an opaque texture that
   nothing read
-
-- The course cycle is 11,640 m long with ten sections: town, glacier, boulder
-  field, frozen lake, couloir, tree line, cliffs, trick park, Alpine Lodge and
-  moguls. The first glacier is at 10.2 km, the first boulder field at 11.64 km,
-  the lake at 12.64 km, the couloir at 13.92 km, the tree line at 15.32 km, the
-  cliffs at 16.72 km, the park at 17.92 km, the lodge at 18.72 km, the moguls at
-  19.44 km and the second town at 20.64 km. All that differs between sections
-  stands in one table (`CourseMap`)
+- The course cycle is 10,360 m long with nine sections: town, glacier, boulder
+  field, couloir, tree line, cliffs, trick park, Alpine Lodge and moguls. The
+  first glacier is at 10.2 km, the first boulder field at 11.64 km, the
+  couloir at 12.64 km, the tree line at 14.04 km, the cliffs at 15.44 km, the
+  park at 16.64 km, the lodge at 17.44 km and the moguls at 18.16 km. All that
+  differs between sections stands in one table (`CourseMap`)
 - Crevasses are bigger and look torn: 152-208 m long and 12-24 m across at
   their widest, with ragged edges, layered walls of ice, snow cornices and the
   stumps of snow bridges. On about four in ten one lip stands 1.5-4 m higher
@@ -1675,7 +1653,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The frame rate is held to 60 by default. In a browser it used to follow the
   screen's
 - Rail Rider asks for 1,000 metres of grinding, up from 100
-
 - Controls. In the air the left stick (A/D) spins and the bumpers (Q/E) do
   rodeos; on the snow the bumpers carve. The right trigger throws, and how long
   and how far it is pulled sets how hard. Tuck is the stick forward (W), X, or
@@ -1692,7 +1669,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The course cycle is 6,280 m with the town at its head, so the first glacier
   is at 10.2 km, the first couloir at 11.48 km, the first tree line at
   12.68 km and the first moguls at 14.08 km
-
 - The mountain falls at the course's grade instead of a steady 0.15
   (`CourseMap.Drop`): 0.15 on the bunny slope, 0.23 from 1.5 km and
   steeper in the couloir. The rollers grow with the grade (up to 1.53
@@ -1846,7 +1822,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gains `LogRamp` at its end. `TerrainFeatures.IsReserved` and
   `BlocksPark` include the cabins and lodges, and `IsReservedByTerrain`
   and `BlocksParkByTerrain` give the terrain's own features alone
-
 - Four of the achievements are for the animals. They come after `GetMeOff`
   (ids 17-20), so no saved id changes, and one is hidden as before.
   `AchievementId` moved, unchanged apart from them, to
@@ -1893,7 +1868,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ScoreTargetKind` gains `Bear` at its end, `HUDController` gains
   `IsBearMeterVisible` and `IsAnnouncing`, and `GameAudioDirector` is
   partial, with the animals in `GameAudioDirector.Wildlife.cs`
-
 - `RampZone.ExtraLaunchHeight` adds metres of launch height on top of the
   ramp type's bonus, for the lip's own launch and for a jump pressed on it.
   Cliff lips add 2.5 m (`ParkFeatureBuilder.CliffExtraLaunchHeight`)
@@ -1924,7 +1898,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ninth cuts off the oldest), and gives the rider's voice a source of its
   own. Pitched sounds take turns over four sources, so one pitch no longer
   bends another
-
 - The slope is planted far more thickly. Tree and rock counts were a
   fraction of what the zone names promise (about one tree per two hectares
   in the "dense forest"); they are now set per hectare
@@ -1949,7 +1922,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without `GameFlowUI`
 - One MonoBehaviour per file: `CoinSpinner` and `SasquatchSkinManager` moved
   out of files named after other classes
-
 - The registry ramp prefabs no longer spawn
   (`TerrainGenerator._spawnLegacyRamps`, off by default): Ramp_Medium
   spawned as a blocking cube, Ramp_Large's bonus trigger was unreachable,
