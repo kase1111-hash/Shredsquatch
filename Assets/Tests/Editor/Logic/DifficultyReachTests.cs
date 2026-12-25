@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Lake;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Modes;
 using Shredsquatch.Npc;
 using Shredsquatch.Player;
@@ -49,7 +50,10 @@ namespace Shredsquatch.Tests.Editor
                 ("the gusts' turn", d => WindTuning.For(d).GustTurn),
                 ("the nose's give", d => WindTuning.For(d).NoseLimit),
                 ("a bar that fills faster", d => -CurlingLevel.For(d).FillSeconds),
-                ("a Keeper who aims better", d => -CurlingLevel.For(d).KeeperAim)
+                ("a Keeper who aims better", d => -CurlingLevel.For(d).KeeperAim),
+                ("a hand at the darts that sways wider", d => DartsLevel.For(d).Wander),
+                ("...and quicker", d => DartsLevel.For(d).Pace),
+                ("a regular who throws closer", d => -DartsLevel.For(d).Spread)
             };
             Assert.AreEqual(Enum.GetValues(typeof(Difficulty)).Length, Difficulties.Order.Length);
             for (int i = 1; i < Difficulties.Order.Length; i++)

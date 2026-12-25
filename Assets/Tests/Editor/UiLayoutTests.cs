@@ -51,7 +51,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildRide(),
                 MenuLayout.BuildShop(),
                 MenuLayout.BuildTitle(UiFormat.Wide, false, true),
-                MenuLayout.BuildFilm()
+                MenuLayout.BuildFilm(),
+                MenuLayout.BuildMiniGame()
             };
         }
 
@@ -253,7 +254,7 @@ namespace Shredsquatch.Tests.Editor
                 Dictionary<string, UiRect> rects = Solve(screen, ScreenSizes[0], out _);
                 foreach (UiNode node in screen.Nodes)
                 {
-                    if (node.Parent == null || node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle) continue;
+                    if (node.Parent == null || node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle || node.Id == MenuLayout.MiniNeedle) continue;
 
                     // Groups are only layout boxes; what they hold may be laid out relative to them
                     UiNode parent = screen.Find(node.Parent);
@@ -457,6 +458,12 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlGameItems);
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlAskItems);
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlEndItems);
+            // ...and the mini games' too
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniCardItems);
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniTabItems);
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniGameItems);
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniAskItems);
+            AssertMenuItems(MenuLayout.BuildMiniGame(), MenuLayout.MiniEndItems);
             AssertMenuItems(MenuLayout.BuildRide(), MenuLayout.RideItems);
             AssertMenuItems(MenuLayout.BuildShop(), MenuLayout.ShopItems);
             AssertMenuItems(MenuLayout.BuildFilm(), MenuLayout.FilmItems);

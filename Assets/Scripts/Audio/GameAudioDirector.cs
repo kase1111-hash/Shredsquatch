@@ -373,8 +373,9 @@ namespace Shredsquatch.Audio
             {
                 audio.SilenceLoops();
 
-                // The ride stands still for a game of curling, which has beds of its own
+                // The ride stands still for a game of curling or another, which have beds of their own
                 if (gm.AtCurling && CurlingDirector.Instance != null) CurlingDirector.Instance.DriveLoops(audio);
+                else if (gm.AtGame != MiniGameKind.None && MiniGameDirector.Instance != null) MiniGameDirector.Instance.DriveLoops(audio);
                 if (state == GameState.Film && SasquatchFilmDirector.Instance != null) SasquatchFilmDirector.Instance.DriveLoops(audio);
             }
 

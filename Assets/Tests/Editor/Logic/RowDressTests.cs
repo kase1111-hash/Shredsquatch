@@ -23,7 +23,7 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildTitle, MenuLayout.BuildPause, MenuLayout.BuildGameOver, MenuLayout.BuildSettings, MenuLayout.BuildDisplay,
                 MenuLayout.BuildReceipt, MenuLayout.BuildCredits, MenuLayout.BuildGear, MenuLayout.BuildHat, MenuLayout.BuildClothes,
                 MenuLayout.BuildTint, MenuLayout.BuildPicture, MenuLayout.BuildCurling, MenuLayout.BuildRide, MenuLayout.BuildShop,
-                MenuLayout.BuildFilm, MenuLayout.BuildHair, MenuLayout.BuildGoggle, MenuLayout.BuildGlove, MenuLayout.BuildBoots
+                MenuLayout.BuildFilm, MenuLayout.BuildHair, MenuLayout.BuildGoggle, MenuLayout.BuildGlove, MenuLayout.BuildBoots, MenuLayout.BuildMiniGame
             };
             foreach (Func<UiFormat, bool, UiScreen> page in pages) yield return page(format, phone);
             yield return MenuLayout.BuildTitle(format, phone, true);

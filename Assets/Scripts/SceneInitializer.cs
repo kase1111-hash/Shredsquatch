@@ -68,6 +68,7 @@ namespace Shredsquatch.Core
         private Slalom.SlalomDirector _slalom;
         private Lake.Curling.CurlingDirector _curling;
         private Yukigassen.YukigassenDirector _gauntlet;
+        private MiniGames.MiniGameDirector _miniGames;
         private SweatBonus _sweat;
         private ViewSurface _viewSurface;
 
@@ -398,6 +399,13 @@ namespace Shredsquatch.Core
             if (_gauntlet == null)
             {
                 _gauntlet = new GameObject("SnowGauntlet").AddComponent<Yukigassen.YukigassenDirector>();
+            }
+
+            // The games in the lodge's corner, and the fishing on the lake
+            _miniGames = MiniGames.MiniGameDirector.Instance;
+            if (_miniGames == null)
+            {
+                _miniGames = new GameObject("MiniGameDirector").AddComponent<MiniGames.MiniGameDirector>();
             }
 
             // The settings page's picture of the chosen rider skin
@@ -738,6 +746,7 @@ namespace Shredsquatch.Core
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
                 if (_curling != null) _curling.SetPlayer(_playerInstance);
                 if (_gauntlet != null) _gauntlet.SetPlayer(_playerInstance);
+                if (_miniGames != null) _miniGames.SetPlayer(_playerInstance);
             }
 
             if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
@@ -767,6 +776,7 @@ namespace Shredsquatch.Core
             if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
             if (_curling != null) _curling.SetTerrain(_terrainGenerator);
             if (_gauntlet != null) _gauntlet.SetTerrain(_terrainGenerator);
+            if (_miniGames != null) _miniGames.SetTerrain(_terrainGenerator);
 
             Debug.Log("[SceneInitializer] Managers wired");
         }

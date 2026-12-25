@@ -7,6 +7,7 @@ using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Modes;
 using Shredsquatch.Progression;
 using Shredsquatch.Sasquatch;
@@ -52,7 +53,8 @@ namespace Shredsquatch.UI
             Hair,
             Goggles,
             Gloves,
-            Boots
+            Boots,
+            MiniGame
         }
 
         private const int SortingOrder = 20;
@@ -308,6 +310,7 @@ namespace Shredsquatch.UI
             AddScreen(Page.Ride, PageLayout(Page.Ride, _format, _phone), MenuLayout.RideItems);
             AddScreen(Page.Shop, PageLayout(Page.Shop, _format, _phone), MenuLayout.ShopItems);
             AddScreen(Page.Film, PageLayout(Page.Film, _format, _phone), MenuLayout.FilmItems);
+            AddScreen(Page.MiniGame, PageLayout(Page.MiniGame, _format, _phone), MenuLayout.MiniItems);
             AddScreen(Page.Hair, PageLayout(Page.Hair, _format, _phone), MenuLayout.HairItems);
             AddScreen(Page.Goggles, PageLayout(Page.Goggles, _format, _phone), MenuLayout.GoggleItems);
             AddScreen(Page.Gloves, PageLayout(Page.Gloves, _format, _phone), MenuLayout.GloveItems);
@@ -320,6 +323,7 @@ namespace Shredsquatch.UI
             BuildPreview(_views[Page.Settings]);
             BuildGearPages();
             BuildCurlingPage();
+            BuildMiniGamePage();
             BuildFilmPage();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -430,6 +434,7 @@ namespace Shredsquatch.UI
             FitPreview();
             PlaceEndingPages();
             PlaceGearPages();
+            PlaceMiniGamePage();
             KeepOverTitleSize();
             FitOverTitle();
         }
@@ -473,6 +478,7 @@ namespace Shredsquatch.UI
                 case Page.Shop: return MenuLayout.BuildShop(format, phone);
                 case Page.Picture: return MenuLayout.BuildPicture(format, phone, PicturePicker.Source.HasFolder);
                 case Page.Curling: return MenuLayout.BuildCurling(format, phone);
+                case Page.MiniGame: return MenuLayout.BuildMiniGame(format, phone);
                 case Page.Film: return MenuLayout.BuildFilm(format, phone);
                 default: return null;
             }
@@ -549,7 +555,8 @@ namespace Shredsquatch.UI
             _inputLockedUntil = ending || screen == Page.Shop ? Time.unscaledTime + GameOverInputDelay
                 : screen == Page.Receipt ? Time.unscaledTime + ReceiptInputDelay
                 : screen == Page.Film ? Time.unscaledTime + FilmInputDelay
-                : screen == Page.Curling ? Time.unscaledTime + CurlingInputDelay : 0f;
+                : screen == Page.Curling ? Time.unscaledTime + CurlingInputDelay
+                : screen == Page.MiniGame ? Time.unscaledTime + MiniGameInputDelay : 0f;
 
             switch (screen)
             {
@@ -588,6 +595,9 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Curling:
                     RefreshCurling();
+                    break;
+                case Page.MiniGame:
+                    RefreshMiniGame();
                     break;
                 case Page.Film:
                     RefreshFilm();
@@ -1154,6 +1164,7 @@ namespace Shredsquatch.UI
         {
             if (!WebPage.TakeHidden()) return false;
             if (_screen == Page.Curling && CurlingDirector.Instance != null) CurlingDirector.Instance.LookAway();
+            if (_screen == Page.MiniGame && MiniGameDirector.Instance != null) MiniGameDirector.Instance.LookAway();
             if (_screen != Page.None || gm.CurrentState != GameState.Playing) return false;
 
             PauseRun(gm);
@@ -1189,6 +1200,7 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Tint, MenuLayout.TintNavHint, TouchText.TintNav, touch);
             SetControlHint(Page.Picture, MenuLayout.PicNavHint, TouchText.PictureNav, touch);
             SetControlHint(Page.Curling, MenuLayout.CurlNavHint, TouchText.CurlingNav, touch);
+            SetControlHint(Page.MiniGame, MenuLayout.MiniNavHint, TouchText.MiniGameNav, touch);
             SetControlHint(Page.Film, MenuLayout.FilmNavHint, TouchText.FilmNav, touch);
         }
 
@@ -1454,6 +1466,11 @@ namespace Shredsquatch.UI
             if (_screen == Page.Curling)
             {
                 UpdateCurling(gm, keyboard, gamepad, pausePressed, now);
+                return;
+            }
+            if (_screen == Page.MiniGame)
+            {
+                UpdateMiniGame(gm, keyboard, gamepad, pausePressed, now);
                 return;
             }
             if (_screen == Page.Film)
@@ -1739,7 +1756,7 @@ namespace Shredsquatch.UI
         {
             if (string.IsNullOrEmpty(id)) return;
             GameManager gm = GameManager.Instance;
-            if (gm == null || ActivateCurling(id)) return;
+            if (gm == null || ActivateCurling(id) || ActivateMiniGame(id)) return;
 
             switch (id)
             {

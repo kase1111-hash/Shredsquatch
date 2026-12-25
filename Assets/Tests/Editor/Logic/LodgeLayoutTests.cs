@@ -387,7 +387,7 @@ namespace Shredsquatch.Tests.Editor
         {
             return !b.Fence && (b.Kind == LodgeSolidKind.Ledge || b.Kind == LodgeSolidKind.Bench || b.Kind == LodgeSolidKind.Planter
                 || b.Kind == LodgeSolidKind.Post || b.Kind == LodgeSolidKind.FirePit || b.Kind == LodgeSolidKind.Trunk || b.Kind == LodgeSolidKind.Porch
-                || b.Kind == LodgeSolidKind.Canopy || b.Kind == LodgeSolidKind.FrontDesk);
+                || b.Kind == LodgeSolidKind.Canopy || b.Kind == LodgeSolidKind.FrontDesk || b.Kind == LodgeSolidKind.GameTable);
         }
 
         // The walls as they are built, seen from above: the lodge's boxes and the last panels of the park's fences

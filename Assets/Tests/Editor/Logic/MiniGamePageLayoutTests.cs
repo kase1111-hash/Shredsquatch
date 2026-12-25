@@ -1,0 +1,201 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using Shredsquatch.MiniGames;
+using Shredsquatch.UI;
+using Shredsquatch.UI.Layout;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// The mini games' page and its words, in all four versions on the shapes of canvas there are: the parts of each
+    /// layer apart, everything it can say on its line, and the game in the middle left clear.
+    /// </summary>
+    [TestFixture]
+    public class MiniGamePageLayoutTests
+    {
+        private static readonly float[][] Wide = { new[] { 1610f, 1288f }, new[] { 1663f, 1247f }, new[] { 1920f, 1080f }, new[] { 2218f, 935f } };
+        private static readonly float[][] Tall = { new[] { 1440f, 1440f }, new[] { 1247f, 1663f }, new[] { 980f, 2116f }, new[] { 900f, 2304f } };
+        private static readonly MiniGameKind[] Kinds = { MiniGameKind.Darts, MiniGameKind.Marshmallow, MiniGameKind.Shuffleboard, MiniGameKind.IceFishing };
+
+        private delegate void Look(UiScreen page, Dictionary<string, UiRect> r, string at);
+
+        private static void Everywhere(Look look)
+        {
+            foreach (bool phone in new[] { false, true })
+            {
+                foreach (float[] c in Wide) See(UiFormat.Wide, c);
+                foreach (float[] c in Tall) See(UiFormat.Tall, c);
+
+                void See(UiFormat format, float[] c)
+                {
+                    UiScreen page = MenuLayout.BuildMiniGame(format, phone);
+                    look(page, UiLayoutSolver.Solve(page, c[0], c[1]), $"{format}{(phone ? " phone" : "")} {c[0]}x{c[1]}");
+                }
+            }
+        }
+
+        // A capital of the built-in font in bold is about 0.62 of its size wide, a mixed-case letter half
+        private static float Bold(string text, int size) => text.Length * size * 0.62f;
+
+        private static void Fits(UiScreen page, Dictionary<string, UiRect> r, string id, string line, string at)
+        {
+            int size = page.Find(id).FontSize;
+            Assert.LessOrEqual(Bold(line, size), r[id].W, $"\"{line}\" in {id}, {at}");
+            Assert.LessOrEqual(size * 1.1f, r[id].H, id + ", " + at);
+        }
+
+        [Test]
+        public void TheGamesParts_AreApart()
+        {
+            string[] parts =
+            {
+                "miniTop", MenuLayout.MiniHintPanel, MenuLayout.MiniYou, MenuLayout.MiniOther, MenuLayout.MiniLeave, MenuLayout.MiniBar, MenuLayout.MiniHold, "miniFoot"
+            };
+            Everywhere((page, r, at) =>
+            {
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    for (int j = i + 1; j < parts.Length; j++) Assert.IsFalse(r[parts[i]].Overlaps(r[parts[j]]), $"{parts[i]} on {parts[j]}, {at}");
+                }
+
+                // The needle's ends are clear of the button, and no thumb on the button is on the page's foot
+                Assert.Greater(r[MenuLayout.MiniNeedle].Y, r[MenuLayout.MiniHold].Top, at);
+                Assert.Greater(r[MenuLayout.MiniHold].Y, r["miniFoot"].Top, at);
+            });
+        }
+
+        [Test]
+        public void TheMiddle_IsLeftClear()
+        {
+            Everywhere((page, r, at) =>
+            {
+                UiRect screen = r[MenuLayout.MiniGame];
+                var middle = new UiRect(screen.W * 0.5f - 130f, screen.H * 0.4f, 260f, screen.H * 0.3f);
+                foreach (UiNode node in page.Nodes)
+                {
+                    if (node.Parent != MenuLayout.MiniGame || node.Id == MenuLayout.MiniPad) continue;
+                    Assert.IsFalse(r[node.Id].Overlaps(middle), node.Id + ", " + at);
+                }
+            });
+        }
+
+        [Test]
+        public void AFramesCounter_IsClearOfIt()
+        {
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            foreach (float[] c in format == UiFormat.Wide ? Wide : Tall)
+            {
+                UiRect counter = UiLayoutSolver.Solve(FpsLayout.Build(format, true, true), c[0], c[1])[FpsLayout.Counter];
+                Dictionary<string, UiRect> r = UiLayoutSolver.Solve(MenuLayout.BuildMiniGame(format, true), c[0], c[1]);
+                foreach (string id in new[] { "miniTop", MenuLayout.MiniYou, MenuLayout.MiniOther, MenuLayout.MiniLeave }) Assert.IsFalse(counter.Overlaps(r[id]), id);
+            }
+        }
+
+        [Test]
+        public void EveryCard_FitsItsPanel()
+        {
+            Everywhere((page, r, at) =>
+            {
+                foreach (MiniGameKind kind in Kinds)
+                {
+                    Fits(page, r, MenuLayout.MiniTitle, MiniGameText.Name(kind), at);
+                    Fits(page, r, MenuLayout.MiniNote, MiniGameText.Note(kind), at);
+                    for (int i = 0; i < MenuLayout.MiniTabs; i++) Fits(page, r, MenuLayout.MiniTabItems[i], MiniGameText.Name(kind), at);
+
+                    UiNode text = page.Find(MenuLayout.MiniCardText);
+                    string[] lines = MiniGameText.Card(kind).Split('\n');
+                    Assert.LessOrEqual(lines.Length * text.FontSize * 1.15f, r[MenuLayout.MiniCardText].H, at);
+                    foreach (string line in lines) Assert.LessOrEqual(line.Length * text.FontSize * 0.5f, r[MenuLayout.MiniCardText].W, $"\"{line}\", {at}");
+                }
+                Assert.Greater(r[MenuLayout.MiniTab + "0"].Y, r[MenuLayout.MiniTitle].Top, at);
+                Assert.Greater(r[MenuLayout.MiniTitle].Y, r[MenuLayout.MiniCardText].Top - 1f, at);
+                Assert.Greater(r[MenuLayout.MiniCardText].Y, r[MenuLayout.MiniPlay].Top, at);
+            });
+        }
+
+        [Test]
+        public void ThreeTabsOrTwo_StayOnTheCard()
+        {
+            // GameFlowUI centres as many as there are, by the width they have
+            Everywhere((page, r, at) =>
+            {
+                float width = r[MenuLayout.MiniTab + "0"].W, panel = r["miniCardPanel"].W;
+                Assert.LessOrEqual(3 * width + 2 * MenuLayout.MiniTabGap, panel, at);
+                Assert.AreEqual(width + MenuLayout.MiniTabGap, r[MenuLayout.MiniTab + "1"].X - r[MenuLayout.MiniTab + "0"].X, 0.5f, at);
+                Assert.AreEqual(r[MenuLayout.MiniDone].W + MenuLayout.MiniEndGap, r[MenuLayout.MiniDone].X - r[MenuLayout.MiniAnother].X, 0.5f, at + ": the score's two buttons");
+            });
+        }
+
+        [Test]
+        public void EverythingItSaysOfTheDarts_FitsItsLine()
+        {
+            var headlines = new List<string>
+            {
+                DartsText.RegularsTurn, DartsText.YourTurn, DartsText.Lean, DartsText.HoldLonger, DartsText.Steady, DartsText.LetGoNow, DartsText.Tired,
+                DartsText.Total(false, 150), DartsText.Total(true, 150)
+            };
+            for (int i = 0; i < DartsBoard.Rings; i++) headlines.Add(DartsText.Points(DartsBoard.PointsOf(i)));
+            headlines.Add(DartsText.Points(0));
+            Everywhere((page, r, at) =>
+            {
+                foreach (string line in headlines) Fits(page, r, MenuLayout.MiniHeadline, line, at);
+                foreach (string line in new[] { DartsText.Hold, DartsText.LetGo, DartsText.HoldToHurry }) Fits(page, r, MenuLayout.MiniHold, line, at);
+                foreach (string line in new[] { DartsText.RoundOf(1), DartsText.RoundOf(3), DartsText.Need(1, 3), DartsText.Need(150, 3) }) Fits(page, r, MenuLayout.MiniHint, line, at);
+                Fits(page, r, MenuLayout.MiniOther + MenuLayout.MiniSideName, DartsText.Regular, at);
+                Fits(page, r, MenuLayout.MiniYou + MenuLayout.MiniSideName, MiniGameText.You, at);
+                Fits(page, r, MenuLayout.MiniYou + MenuLayout.MiniSideValue, "450", at);
+            });
+        }
+
+        [Test]
+        public void TheScore_FitsItsPanel()
+        {
+            Everywhere((page, r, at) =>
+            {
+                foreach (MiniGameKind kind in Kinds)
+                foreach (MiniGameOutcome outcome in new[] { MiniGameOutcome.Won, MiniGameOutcome.Even, MiniGameOutcome.Lost })
+                {
+                    var result = new MiniGameResult { Kind = kind, Outcome = outcome, Score = 288, Against = 288 };
+                    Fits(page, r, MenuLayout.MiniEndTitle, MiniGameText.ScoreLine(result), at);
+                    Assert.LessOrEqual(MiniGameText.PayLine(outcome).Length * page.Find(MenuLayout.MiniEndText).FontSize * 0.5f, r[MenuLayout.MiniEndText].W, at);
+                }
+                Fits(page, r, MenuLayout.MiniEndBest, MiniGameText.NewBest, at);
+                Assert.Greater(r[MenuLayout.MiniEndBest].Y, r[MenuLayout.MiniDone].Top, at);
+                Fits(page, r, MenuLayout.MiniWaitText, MiniGameText.LookedAway, at);
+                Fits(page, r, MenuLayout.MiniWaitText, MiniGameText.LookedAwayKeys, at);
+                for (int i = 1; i <= MiniGameSession.CountFrom; i++) Fits(page, r, MenuLayout.MiniCount, MiniGameText.Count(i), at);
+            });
+        }
+
+        [Test]
+        public void TheMarks_StayOnTheirPanel()
+        {
+            Everywhere((page, r, at) =>
+            {
+                float half = r[MenuLayout.MiniYou].W * 0.5f, mark = r[MenuLayout.MiniYou + MenuLayout.MiniSideLeft + "0"].W * 0.5f;
+                for (int of = 1; of <= MenuLayout.MiniMarks; of++)
+                {
+                    Assert.LessOrEqual(MenuLayout.MiniMarkX(of - 1, of) + mark, half, at);
+                    Assert.AreEqual(0f, MenuLayout.MiniMarkX(0, of) + MenuLayout.MiniMarkX(of - 1, of), 1e-3f);
+                }
+            });
+        }
+
+        [Test]
+        public void TheButtons_AreThereToBePressed()
+        {
+            foreach (string[] items in new[]
+            {
+                MenuLayout.MiniCardItems, MenuLayout.MiniTabItems, MenuLayout.MiniGameItems, MenuLayout.MiniAskItems, MenuLayout.MiniEndItems, MenuLayout.MiniLastItems
+            })
+            {
+                foreach (string id in items) CollectionAssert.Contains(MenuLayout.MiniItems, id);
+            }
+            UiScreen page = MenuLayout.BuildMiniGame();
+            foreach (string id in MenuLayout.MiniItems) Assert.AreEqual(UiKind.Button, page.Find(id).Kind, id);
+            Assert.AreEqual("PLAY", page.Find(MenuLayout.MiniPlay).Text);
+            Assert.AreEqual("RIDE ON", page.Find(MenuLayout.MiniLeave).Text);
+            Assert.AreEqual(MenuLayout.MiniStay, MenuLayout.MiniAskItems[0], "a hasty press leaves nothing");
+        }
+    }
+}

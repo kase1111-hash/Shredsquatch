@@ -68,8 +68,7 @@ namespace Shredsquatch.UI
         {
             GameManager gm = GameManager.Instance;
             if (gm != null && gm.AtCurling) return Page.Curling;
-            // The mini games' own page belongs here. Without it the pause menu's RESUME takes the ride up again
-            if (gm != null && gm.AtGame != MiniGameKind.None) return Page.Pause;
+            if (gm != null && gm.AtGame != MiniGameKind.None) return Page.MiniGame;
 
             bool sold = _saleToPrint, shop = _shopToOpen;
             _saleToPrint = false;

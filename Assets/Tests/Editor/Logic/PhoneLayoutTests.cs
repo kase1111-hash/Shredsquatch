@@ -134,7 +134,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildTitle(format, false, true), MenuLayout.BuildFilm(format),
                 Encore(format, false, false), Encore(format, false, true),
                 MenuLayout.BuildHair(format), MenuLayout.BuildGoggle(format),
-                MenuLayout.BuildGlove(format), MenuLayout.BuildBoots(format)
+                MenuLayout.BuildGlove(format), MenuLayout.BuildBoots(format),
+                MenuLayout.BuildMiniGame(format)
             };
         }
 
@@ -154,7 +155,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildTitle(format, phone, true), MenuLayout.BuildFilm(format, phone),
                 Encore(format, phone, false), Encore(format, phone, true),
                 MenuLayout.BuildHair(format, phone), MenuLayout.BuildGoggle(format, phone),
-                MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone)
+                MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone),
+                MenuLayout.BuildMiniGame(format, phone)
             };
         }
 
@@ -210,6 +212,7 @@ namespace Shredsquatch.Tests.Editor
                 case "Tint": return MenuLayout.TintItems;
                 case "Picture": return MenuLayout.PictureItems;
                 case "Curling": return MenuLayout.CurlItems;
+                case "MiniGame": return MenuLayout.MiniItems;
                 case "Ride": return MenuLayout.RideItems;
                 case "Shop": return MenuLayout.ShopItems;
                 case "Film": return MenuLayout.FilmItems;
@@ -218,13 +221,13 @@ namespace Shredsquatch.Tests.Editor
         }
 
         /// <summary>
-        /// The curling's page is made of layers over the ice (the card, the game, the question, the score, the
-        /// wait, the count), of which one is up at a time: parts of two of them are never seen together.
-        /// CurlingPageLayoutTests holds the parts of each apart.
+        /// The curling's page and the mini games' are made of layers over the world (the card, the game, the question, the
+        /// score, the wait, the count), of which one is up at a time: parts of two of them are never seen together.
+        /// CurlingPageLayoutTests and MiniGamePageLayoutTests hold the parts of each apart.
         /// </summary>
         private static bool TakeTurns(UiScreen menu, string a, string b)
         {
-            return menu.Name == "Curling" && Layer(menu, a) != Layer(menu, b);
+            return (menu.Name == "Curling" || menu.Name == "MiniGame") && Layer(menu, a) != Layer(menu, b);
         }
 
         private static string Layer(UiScreen menu, string id)
@@ -393,6 +396,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildGoggle()), Placement(wideMenus[20]));
             Assert.AreEqual(Placement(MenuLayout.BuildGlove()), Placement(wideMenus[21]));
             Assert.AreEqual(Placement(MenuLayout.BuildBoots()), Placement(wideMenus[22]));
+            Assert.AreEqual(Placement(MenuLayout.BuildMiniGame()), Placement(wideMenus[23]));
 
             // The title goes from four rows to five and back where it stands as well
             foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
@@ -483,8 +487,8 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Greater(rect.W, 0f, at);
                 Assert.Greater(rect.H, 0f, at);
 
-                // The balance marker is taller than its track on purpose, and so is the curling bar's needle
-                if (node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle) continue;
+                // The balance marker is taller than its track on purpose, and so are the needles of the games' bars
+                if (node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle || node.Id == MenuLayout.MiniNeedle) continue;
                 Assert.IsTrue(rect.Inside(canvas, 0.5f), $"{at} leaves the canvas: x {rect.X:0}..{rect.Right:0}, y {rect.Y:0}..{rect.Top:0}");
 
                 // Groups are only layout boxes; what they hold may be laid out relative to them
@@ -766,6 +770,7 @@ namespace Shredsquatch.Tests.Editor
                 { "Tint", new[] { MenuLayout.TintNavHint, MenuLayout.TintHint } },
                 { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } },
                 { "Curling", new[] { MenuLayout.CurlNavHint } },
+                { "MiniGame", new[] { MenuLayout.MiniNavHint } },
                 { "Film", new[] { MenuLayout.FilmNavHint } },
                 { "Ride", new[] { MenuLayout.RideNavHint, MenuLayout.RideHint } },
                 { "Shop", new[] { MenuLayout.ShopNavHint, MenuLayout.ShopHint } }
@@ -1156,6 +1161,7 @@ namespace Shredsquatch.Tests.Editor
             { MenuLayout.TintNavHint, TouchText.TintNav },
             { MenuLayout.PicNavHint, TouchText.PictureNav },
             { MenuLayout.CurlNavHint, TouchText.CurlingNav },
+            { MenuLayout.MiniNavHint, TouchText.MiniGameNav },
             { MenuLayout.FilmNavHint, TouchText.FilmNav }
         };
 

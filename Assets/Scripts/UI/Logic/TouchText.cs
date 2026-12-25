@@ -49,6 +49,7 @@ namespace Shredsquatch.UI
         public const string TintNav = "Drag on the wheel and along the bars";
         public const string PictureNav = "USE IT keeps the picture      CANCEL leaves the board as it was";
         public const string CurlingNav = "Drag: point your stone     Hold the big button: throw and sweep";
+        public const string MiniGameNav = "Drag: move     Hold the big button, and let go";
         public const string FilmNav = "Drag: look round     Two fingers: nearer, farther";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
 
@@ -70,7 +71,7 @@ namespace Shredsquatch.UI
         public static readonly string[] Footers =
         {
             TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav,
-            GearNav, HatNav, HairNav, GoggleNav, GloveNav, BootsNav, ClothesNav, RideNav, ShopNav, TintNav, PictureNav, CurlingNav
+            GearNav, HatNav, HairNav, GoggleNav, GloveNav, BootsNav, ClothesNav, RideNav, ShopNav, TintNav, PictureNav, CurlingNav, MiniGameNav
         };
 
         /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>

@@ -609,6 +609,7 @@ namespace Shredsquatch.Art
                     case LodgeSolidKind.Post:
                     case LodgeSolidKind.Chimney:
                     case LodgeSolidKind.CoffeeBar:
+                    case LodgeSolidKind.GameTable:
                         break;      // drawn with what stands on it
                 }
             }

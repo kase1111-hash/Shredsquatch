@@ -14,6 +14,9 @@ namespace Shredsquatch.MiniGames
         public const string Ask = "LEAVE THE GAME?";
         public const string LookedAway = "TAP TO GO ON";
         public const string LookedAwayKeys = "PRESS SPACE TO GO ON";
+        /// <summary>The sign over the lodge's games.</summary>
+        public const string Corner = "GAME CORNER";
+
         public const string TooFast = "SLOW DOWN TO PLAY";
         public const string Towing = "TAKE THE SKIER HOME FIRST";
         public const string You = "YOU";
@@ -23,6 +26,17 @@ namespace Shredsquatch.MiniGames
 
         // The numbers a page shows from frame to frame, made as they first come up
         private static readonly string[] Numbers = new string[1000];
+
+        // On the way to a mat: which side it is on (-1 left, 0 straight ahead, +1 right), and once more just before it
+        private static readonly string[] GamesAhead = { "GAMES ON THE LEFT\n", "GAMES STRAIGHT AHEAD\n", "GAMES ON THE RIGHT\n" };
+        private static readonly string[] FishingAhead = { "ICE FISHING ON THE LEFT\n", "ICE FISHING STRAIGHT AHEAD\n", "ICE FISHING ON THE RIGHT\n" };
+        private const string InTheLodge = "IN THE LODGE, PAST THE STAIRS", OnTheIce = "NEAR THE SHORE", OnTheRug = "SLOW DOWN ON THE RUG", OnTheMat = "SLOW DOWN ON THE MAT";
+
+        /// <summary>A good way before it.</summary>
+        public static string ComingUp(bool lake, int side) => (lake ? FishingAhead : GamesAhead)[side + 1] + (lake ? OnTheIce : InTheLodge);
+
+        /// <summary>...and in time to brake.</summary>
+        public static string SlowDown(bool lake, int side) => (lake ? FishingAhead : GamesAhead)[side + 1] + (lake ? OnTheMat : OnTheRug);
 
         public static string Name(MiniGameKind kind)
         {
@@ -47,13 +61,16 @@ namespace Shredsquatch.MiniGames
                 case MiniGameKind.Darts:
                     return "Beat the regular!\n1. Lean the dart to the middle\n2. Hold to steady your hand\n3. Let go to throw. Three rounds of three";
                 case MiniGameKind.Marshmallow:
-                    return "Golden all round is best!\n1. Closer to the fire is quicker\n2. Hold to turn the stick\n3. Take it out before it burns. Three to toast";
+                    return "Golden all round is best!\n1. Closer to the fire is quicker\n2. Hold to turn the stick\n3. Out before it burns! Three to toast";
                 case MiniGameKind.Shuffleboard:
                     return "Stop near the far edge, not over it!\n1. Point your puck\n2. Hold, and let go in the green\n3. Knock the others off. Four pucks each";
                 default:
                     return string.Empty;
             }
         }
+
+        /// <summary>Over the card of a game that is the only one there, or the last of three.</summary>
+        public static string Note(MiniGameKind kind) => kind == MiniGameKind.IceFishing ? "ON THE FROZEN LAKE" : "IN THE GAME CORNER";
 
         /// <summary>3, 2, 1.</summary>
         public static string Count(int left) => left > 0 && left < Counts.Length ? Counts[left] : string.Empty;
