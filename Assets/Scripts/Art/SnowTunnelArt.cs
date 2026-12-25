@@ -105,6 +105,8 @@ namespace Shredsquatch.Art
                 proud += 0.045 * (1 - Smooth((away - hole.HalfLong) / 4));
             }
 
+            bool ridge = t.Place == SnowTunnelPlace.Ridge;
+            SnowTunnelHood hood = ridge ? SnowTunnelHood.At(in t, z) : default;
             for (int side = 0; side < 2; side++)
             {
                 double sign = side == 0 ? -1 : 1;
@@ -115,7 +117,8 @@ namespace Shredsquatch.Art
                     s.InnerY[k] = y;
                     at[k] = Place(s, u * sign, k == 0 ? -SnowTunnelShape.Toe : y, middle, originX, originZ, snow);
                 }
-                for (int k = 0; k < Outer; k++)
+                if (ridge) Lean(s, in hood, side, ArchBump(in t, z), middle, originX, originZ, snow);
+                else for (int k = 0; k < Outer; k++)
                 {
                     // From the cut down to the foot
                     SnowTunnelShape.Point(shape.OuterU, shape.OuterY, Math.Min(Outer - 1 - k, cut), out double u, out double y);
@@ -129,6 +132,32 @@ namespace Shredsquatch.Art
                 at[Rim] = mid;
             }
             return s;
+        }
+
+        // How much further the arch of a tunnel through a ridge stands out than its hump
+        private static double ArchBump(in SnowTunnel t, double z) => 0.26 * Bump(z, t.StartZ + 1, 11) + 0.14 * Bump(z, t.EndZ - 1, 8);
+
+        // One side of the outside of such a tunnel, from the cut out to its foot in the gully, or on into the rock beside it. Inside the mountain all its points fall together, over the roof
+        private static void Lean(Station s, in SnowTunnelHood hood, int side, double proud, double middle, double originX, double originZ, Func<double, double, double> snow)
+        {
+            int sign = side == 0 ? -1 : 1;
+            bool rock = sign == hood.Wall;
+            double from = rock ? Math.Min(hood.Cut, hood.WallTo) : hood.OpenFrom, to = rock ? hood.WallTo : hood.OpenTo;
+            bool gone = rock && to < 0;
+            if (gone) from = to = 0;
+            // Nothing left on the open side either: all in one place, so that nothing hangs over to the other side in the middle, where the two change
+            bool shut = !rock && from >= to;
+            if (shut) from = to = Math.Min(to, SnowTunnelShape.Of(SnowTunnelPlace.Ridge).Half + 1.5);
+
+            // Cut open, the ridge has a rim as wide as this
+            if (!s.Whole && from == hood.Cut) from = Math.Min(to, from + 0.5);
+            for (int k = 0; k < Outer; k++)
+            {
+                double u = from + (to - from) * k / (Outer - 1), y = gone ? SnowTunnelShape.Of(SnowTunnelPlace.Ridge).Top : hood.Height(u * sign), x = s.CentreX + u * sign * s.Widen;
+                y *= 1 + proud * Smooth((y - 1.5) / 4) * (1 - Smooth((u - 5) / 5));
+                bool foot = !rock && !shut && k == Outer - 1;
+                s.At[side][Inner + 1 + k] = Place(s, u * sign, foot ? -SnowTunnelShape.Foot : y + Wind(x, s.Z) * Smooth(y / 3), middle, originX, originZ, snow);
+            }
         }
 
         private static Vec3 Place(Station s, double u, double y, double middle, double originX, double originZ, Func<double, double, double> snow)
@@ -424,7 +453,7 @@ namespace Shredsquatch.Art
                 Lantern(part, new Vec3(hook.X, hook.Y - 0.04f, hook.Z), 1.5f);
             }
 
-            double mouth = t.TopZ + SnowTunnel.Lead * Math.Pow(0.62, 1 / 2.4);
+            double mouth = t.TopZ + t.LeadLong * t.RiseAt(0.62);
             if (mouth < from || mouth >= to) return;
             for (int side = 0; side < 2; side++)
             {
@@ -477,7 +506,7 @@ namespace Shredsquatch.Art
                 for (int k = 0; k < along; k++)
                 {
                     double u = t.Shape.Half * 0.86 * (2 * (k + 0.5) / along - 1), y = t.Shape.RoofAt(u);
-                    double s = Math.Pow(y / t.Shape.High, 1 / 2.4), z = end == 0 ? t.TopZ + SnowTunnel.Lead * s : t.FootZ - SnowTunnel.Tail * s;
+                    double s = t.RiseAt(y / t.Shape.High), z = end == 0 ? t.TopZ + t.LeadLong * s : t.FootZ - t.TailLong * s;
                     if (z >= from && z < to) Icicle(part, in t, u, y, z, end * 32 + k, originX, originZ, snow);
                 }
             }

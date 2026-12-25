@@ -15,7 +15,7 @@ namespace Shredsquatch.Tests
 
         private static SnowTunnel One(SnowTunnelPlace place, int seed = 42)
         {
-            CourseSection section = place == SnowTunnelPlace.Glacier ? CourseSection.Glacier : place == SnowTunnelPlace.Couloir ? CourseSection.Couloir : CourseSection.TreeLine;
+            CourseSection section = place == SnowTunnelPlace.Glacier ? CourseSection.Glacier : place == SnowTunnelPlace.Ridge ? CourseSection.Couloir : CourseSection.TreeLine;
             var found = new List<SnowTunnel>();
             SnowTunnelLayout.InRect(seed, S, -900, CourseMap.SectionStart(section, 0), 900, CourseMap.SectionEnd(section, 0), found);
             return found.OrderBy(t => Math.Abs(t.CentreX(t.StartZ))).First();
@@ -119,7 +119,7 @@ namespace Shredsquatch.Tests
         public void TwoChunksPieces_MeetWithoutAGap([Values] SnowTunnelPlace place)
         {
             SnowTunnel t = One(place);
-            double at = t.StartZ + 48, x = Chunk(t.CentreX(at)), z = Chunk(at);
+            double at = t.StartZ + (place == SnowTunnelPlace.Ridge ? 16 : 48), x = Chunk(t.CentreX(at)), z = Chunk(at);     // where one goes through the rock it has no hump further in
             Func<double, double, double> first = Snow(t.Seed, x, z), second = Snow(t.Seed, x, z + 256);
             ArtPart above = SnowTunnelArt.BuildSolid(in t, at - 24, at, x, z, first).Hump, below = SnowTunnelArt.BuildSolid(in t, at, at + 24, x, z + 256, second).Hump;
             List<Vec3> a = above.Vertices.Where(v => Math.Abs(v.Z + z - at) < 0.01).ToList(), b = below.Vertices.Where(v => Math.Abs(v.Z + z + 256 - at) < 0.01).ToList();
@@ -139,9 +139,9 @@ namespace Shredsquatch.Tests
             {
                 double a = t.SideHeight(z), b = t.SideHeight(z + 0.5);
                 Assert.That(b, Is.GreaterThanOrEqualTo(a));
-                Assert.That((b - a) / 0.5, Is.LessThan(place == SnowTunnelPlace.TreeLine ? 0.7 : 0.6));
+                Assert.That((b - a) / 0.5, Is.LessThan(place == SnowTunnelPlace.Glacier ? 0.6 : 0.7));
             }
-            Assert.That(t.SideHeight(t.TopZ + 4), Is.LessThan(0.15), "it begins with nothing");
+            Assert.That(t.SideHeight(t.TopZ + (place == SnowTunnelPlace.Ridge ? 0.5 : 4)), Is.LessThan(0.15), "it begins with nothing");
             Assert.That(t.SideHeight(t.StartZ), Is.EqualTo(t.Shape.High));
         }
 
@@ -149,6 +149,13 @@ namespace Shredsquatch.Tests
         public void SkylightsEveryFiftyMetres_AndDuskBetween([Values] SnowTunnelPlace place)
         {
             SnowTunnel t = One(place);
+            if (place == SnowTunnelPlace.Ridge)
+            {
+                // There is a mountain on it: light comes in at its ends alone
+                Assert.That(t.Holes, Is.EqualTo(0));
+                Assert.That(t.Dark(0.5 * (t.StartZ + t.EndZ)), Is.EqualTo(1));
+                return;
+            }
             Assert.That(t.Holes, Is.InRange(8, 11));
             for (int k = 1; k < t.Holes; k++) Assert.That(t.HoleAt(k).Z - t.HoleAt(k - 1).Z, Is.InRange(30, 75));
             Assert.That(t.OpenAt(t.HoleAt(2).Z), Is.LessThan(SnowTunnelShape.InnerPoints - 1));
@@ -174,7 +181,7 @@ namespace Shredsquatch.Tests
             double ox = Chunk(t.CentreX(t.StartZ)), oz = Chunk(t.StartZ);
             Func<double, double, double> snow = Snow(t.Seed, ox, oz);
             var rooms = new List<SnowTunnelRoom>();
-            double longest = SnowTunnelRoom.LongestAt(place);
+            double longest = SnowTunnelRoom.Long;
             for (double z = t.StartZ; z < t.EndZ; z += longest)
             {
                 double to = Math.Min(z + longest, t.EndZ);

@@ -32,6 +32,9 @@ namespace Shredsquatch.Art
             /// <summary>The piece that starts here is in a lane riders use: only low, loose rubble at its foot.</summary>
             public bool Clear;
 
+            /// <summary>Nothing of the wall reaches down past its foot here: there is a way through under it.</summary>
+            public bool Over;
+
             /// <summary>
             /// This model draws the piece from here to the next point. The others are only there so that
             /// the pieces two chunks share meet: give at least two pieces of 4 m past the last one drawn.

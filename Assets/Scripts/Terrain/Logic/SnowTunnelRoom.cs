@@ -9,8 +9,8 @@ namespace Shredsquatch.Terrain
     /// </summary>
     public readonly struct SnowTunnelRoom
     {
-        /// <summary>How long a box is at the most (m): shorter in the couloir, whose bends it has to follow.</summary>
-        public const double Long = 16, LongInBends = 12;
+        /// <summary>How long a box is at the most (m).</summary>
+        public const double Long = 16;
 
         /// <summary>The boxes begin this far under the floor, and overlap by this much at each end (m).</summary>
         public const double Under = 1, Overlap = 0.9;
@@ -96,8 +96,5 @@ namespace Shredsquatch.Terrain
             across = side * Math.Cos(roll) + dy * Math.Sin(roll);
             up = -side * Math.Sin(roll) + dy * Math.Cos(roll) + grade * along;
         }
-
-        /// <summary>The longest a box is there.</summary>
-        public static double LongestAt(SnowTunnelPlace place) => place == SnowTunnelPlace.Couloir ? LongInBends : Long;
     }
 }

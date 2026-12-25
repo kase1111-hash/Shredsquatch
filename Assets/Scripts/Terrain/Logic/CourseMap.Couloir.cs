@@ -256,10 +256,16 @@ namespace Shredsquatch.Terrain
             return FloorHalfMin + (FloorHalfMax - FloorHalfMin) * TerrainFeatures.U01(seed, index, cycle, SaltGullyWidth);
         }
 
+        /// <summary>Where in its swing a cycle's couloir begins (radians): the gullies stand CouloirSway * sin(2 pi v / CouloirSwayWavelength + this) to the right, v metres in.</summary>
+        internal static double CouloirPhase(int seed, int cycle) => 2 * Math.PI * TerrainFeatures.U01(seed, cycle, 0, SaltCouloirSway);
+
+        /// <summary>World x minus lattice x (index * GullyPitch and up to GullyJitter is a gully's middle there), v metres into the cycle's couloir.</summary>
+        internal static double CouloirShiftAt(int seed, int cycle, double v) => CouloirShift(seed, cycle, v);
+
         // World x minus lattice x, v metres into the cycle's couloir
         private static double CouloirShift(int seed, int cycle, double v)
         {
-            double phase = 2 * Math.PI * TerrainFeatures.U01(seed, cycle, 0, SaltCouloirSway);
+            double phase = CouloirPhase(seed, cycle);
             double offset = GullyPitch * TerrainFeatures.U01(seed, cycle, 0, SaltCouloirOffset);
             double swing = TerrainFeatures.Smooth(SwayFrom, SwayFull, v)
                 * (1 - TerrainFeatures.Smooth(CouloirLength - SwayUntil, CouloirLength - SwayGone, v));

@@ -436,7 +436,9 @@ namespace Shredsquatch.Sasquatch
             Vector3 p = transform.position;
             float pace = _stun.IsStunned ? 0f : _targetPace * (_isRepelled ? Constants.Powerup.RepellentSlowdown : 1f);
             float snow = _leap.WatchedSnow(p.y, GroundY(p.x, p.z, p.y));
-            if (!_stuck.Tick(dt, p.x, p.y, p.z, snow, movedZ, pace)) return;
+            bool stuck = _stuck.Tick(dt, p.x, p.y, p.z, snow, movedZ, pace);
+            if (!CutOffByTheRidge(dt) && !stuck) return;
+            _stuck.Restart();
             _leap.Reset();
 
             float gap = StuckWatch.PutBackGap(_gap, _tuning);

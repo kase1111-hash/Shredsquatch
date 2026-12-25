@@ -24,7 +24,7 @@ namespace Shredsquatch.Terrain
         /// <summary>One step makes no more of a tunnel than this (m).</summary>
         private const double SnowTunnelStep = 48;
 
-        private const string SnowTunnelsName = "SnowTunnels", SnowTunnelText = "SNOW TUNNEL";
+        private const string SnowTunnelsName = "SnowTunnels", SnowTunnelText = "SNOW TUNNEL", NextGullyText = "NEXT GULLY";
 
         private readonly List<SnowTunnel> _snowTunnels = new List<SnowTunnel>();
         private readonly List<SnowTunnelCoin> _snowTunnelCoins = new List<SnowTunnelCoin>();
@@ -94,8 +94,9 @@ namespace Shredsquatch.Terrain
             SnowTunnelLayout.Board(in tunnel, out double courseX, out double courseZ, out bool right);
             if (Math.Abs(courseX - originX) > half || courseZ < originZ - half || courseZ >= originZ + half) return;
 
-            // Turned a little toward the way in
-            var plan = new PropPlan { Kind = PropKind.InfoSign, X = courseX, Z = courseZ, Yaw = right ? 12f : -12f, Variant = 3, Count = 1, Text = SnowTunnelText };
+            // Turned a little toward the way in. In the couloir it says where that leads
+            string text = tunnel.Place != SnowTunnelPlace.Ridge ? SnowTunnelText : right ? NextGullyText + PropArt.ArrowRight : PropArt.ArrowLeft + NextGullyText;
+            var plan = new PropPlan { Kind = PropKind.InfoSign, X = courseX, Z = courseZ, Yaw = right ? 12f : -12f, Variant = 3, Count = 1, Text = text };
             GameObject board = PropFactory.Build(plan, PlainMaterial);
             if (board == null) return;
             float x = (float)(courseX - originX), z = (float)(courseZ - originZ);

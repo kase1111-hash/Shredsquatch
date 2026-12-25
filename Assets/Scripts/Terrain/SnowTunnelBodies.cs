@@ -57,14 +57,28 @@ namespace Shredsquatch.Terrain
             }
 
             // Only where there is a roof: between the ridges at both ends it is out of doors
-            double longest = SnowTunnelRoom.LongestAt(tunnel.Place), end = Math.Min(to, tunnel.EndZ);
-            for (double z = Math.Max(from, tunnel.StartZ); z < end - 0.01; z += longest)
+            const double Longest = SnowTunnelRoom.Long;
+            double end = Math.Min(to, tunnel.EndZ);
+            for (double z = Math.Max(from, tunnel.StartZ); z < end - 0.01; z += Longest)
             {
-                double next = Math.Min(z + longest, end);
+                double next = Math.Min(z + Longest, end);
                 bodies.AddRoom(new SnowTunnelRoom(in tunnel, z, next, false, snow), originX, originZ);
                 bodies.AddRoom(new SnowTunnelRoom(in tunnel, z, next, true, snow), originX, originZ);
             }
             return bodies;
+        }
+
+        /// <summary>The snow over a tunnel through a ridge (SnowTunnelLid), drawn and ridden like the mountain's; the mesh goes with it. Whoever looks for the mountain looks through it, to the floor below.</summary>
+        public static GameObject Lid(string name, Mesh mesh, Material snow, int layer)
+        {
+            var lid = new GameObject(name) { layer = layer };
+            lid.AddComponent<SnowTunnelBodies>()._meshes[0] = mesh;
+            lid.AddComponent<MeshFilter>().sharedMesh = mesh;
+            lid.AddComponent<MeshRenderer>().sharedMaterial = snow;
+            lid.AddComponent<MeshCollider>().sharedMesh = mesh;
+            lid.AddComponent<SignedDeck>();
+            RoofDeck.Mark(lid, 0f);
+            return lid;
         }
 
         private GameObject Stand(int slot, string name, ArtPart part)

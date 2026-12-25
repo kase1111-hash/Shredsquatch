@@ -10,6 +10,7 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The chase at a snow tunnel, played out frame by frame as SasquatchAI plays it, with the tunnel's hump and hollow from its shape: the Sasquatch goes in
     /// after a rider who is in it, up on it after one who is up there and by it after one who goes by, and never through its walls or its roof.
+    /// On the glacier and in the tree line: those between the couloir's gullies are in SnowTunnelThroughTests.
     /// </summary>
     [TestFixture]
     public class SnowTunnelChaseTests
@@ -21,7 +22,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (int seed in new[] { 1, 42, 777 })
             {
-                foreach (CourseSection section in new[] { CourseSection.Glacier, CourseSection.Couloir, CourseSection.TreeLine })
+                foreach (CourseSection section in new[] { CourseSection.Glacier, CourseSection.TreeLine })
                 {
                     var found = new List<SnowTunnel>();
                     SnowTunnelLayout.InRect(seed, S, -900, CourseMap.SectionStart(section, 0), 900, CourseMap.SectionEnd(section, 0), found);
@@ -177,7 +178,6 @@ namespace Shredsquatch.Tests.Editor
                     double x = X(in t, u, riderZ);
                     beast.Step(x, riderZ, 0, speed + 6);
                     Assert.IsFalse(beast.In, $"{t.Place} {t.Seed}: in it at {beast.Z - t.StartZ:F0}");
-                    if (t.Place == SnowTunnelPlace.Couloir) Assert.IsTrue(CourseMap.TryGetGully(t.Seed, beast.X, beast.Z, out CouloirGully g) && g.OnFloor, $"{t.Seed}: on the rock at {beast.Z - t.StartZ:F0}");
                     caught = beast.Off(x, riderZ, 0) <= Catch;
                 }
                 if (gap < 100) Assert.IsTrue(caught, $"{t.Place} {t.Seed}: it {t.Across(beast.X, beast.Z):F1} at {beast.Z - t.StartZ:F0}");

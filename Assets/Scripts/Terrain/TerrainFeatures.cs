@@ -50,7 +50,7 @@ namespace Shredsquatch.Terrain
         /// <summary>The canyons cut into the open mountain and the mine shafts with rails through them (BigRideLayout).</summary>
         public bool BigRides = true;
 
-        /// <summary>The snow tunnels on the glacier, in the couloir and in the tree line (SnowTunnelLayout).</summary>
+        /// <summary>The snow tunnels on the glacier, between the couloir's gullies and in the tree line (SnowTunnelLayout).</summary>
         public bool SnowTunnels = true;
 
         public float ChuteLaneChance = 0.55f;
@@ -412,6 +412,8 @@ namespace Shredsquatch.Terrain
 
             double relief = s.Relief ? Relief(seed, s, wx, wz) : 0;
             double section = s.Sections ? CourseMap.SectionHeight(seed, wx, wz) : 0;
+            // A tunnel through a ridge has its floor cut out of the snow (its roof is built over it)
+            if (section > 0 && s.SnowTunnels && SnowTunnelThrough.InSlot(seed, wx, wz)) section = 0;
             double lip = s.Glacier ? GlacierLayout.LipRise(seed, s, wx, wz) : 0;
             double ride = s.BigRides ? BigRideLayout.HeightAt(seed, s, wx, wz) : 0;
             return roll + chute + drop + relief + section + lip + ride;

@@ -32,7 +32,8 @@ namespace Shredsquatch.Tests.Editor
                     foreach (RailLineSpec line in Lines(seed, -1400, start, 1400, start + CourseMap.CouloirLength))
                     {
                         Assert.AreEqual(RailLineLook.SteelCable, line.Look);
-                        Assert.That(line.PlanLength, Is.InRange(80.0, 120.0));
+                        // Between two snow tunnels that open into the gully there may be no room for more
+                        Assert.That(line.PlanLength, Is.InRange(CouloirRails.ShortRun, 120.0));
                         int gully = -1;
                         for (int i = 0; i < line.X.Length; i++)
                         {
@@ -43,7 +44,7 @@ namespace Shredsquatch.Tests.Editor
                             Assert.Greater(Math.Min(line.X[i] - g.FloorLeftX, g.FloorRightX - line.X[i]), 5, "clear of the banks");
                         }
 
-                        if (Math.Abs(line.X[0]) > 1200) continue;
+                        if (Math.Abs(gully) > 7) continue;     // at the edge of what was asked for
                         if (!count.TryGetValue(gully, out int[] rows)) count[gully] = rows = new int[2];
                         rows[(int)((line.Z[0] - start) / CouloirRails.RowLength)]++;
                     }

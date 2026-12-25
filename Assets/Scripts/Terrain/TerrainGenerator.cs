@@ -348,6 +348,7 @@ namespace Shredsquatch.Terrain
                 // coordinates into the ground material's palette; null leaves the plain snow
                 Vector2[] tint = BuildGroundTint(coord, apronMap);
                 GenerateChunkMesh(chunk, coord, heightMap, apronMap, tint);
+                SnowTunnels_AddLid(chunk, coord, apronMap);
 
                 // Spawn obstacles based on distance/zone
                 SpawnObstacles(chunk, coord, heightMap);

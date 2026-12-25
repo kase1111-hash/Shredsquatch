@@ -378,7 +378,8 @@ namespace Shredsquatch.Modes
             var origin = new Vector3(x, nearY + GroundProbeHeight, z);
             if (RoofDeck.TryGround(origin, GroundProbeDepth, _groundMask, out RaycastHit hit))
             {
-                height = hit.point.y;
+                // On a ridge of the couloir over the tunnel that goes through it, not down in it
+                height = hit.point.y + (float)SnowTunnelThrough.CutAt(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
                 normal = hit.normal;
                 return true;
             }

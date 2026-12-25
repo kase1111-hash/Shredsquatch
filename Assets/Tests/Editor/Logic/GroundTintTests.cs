@@ -131,7 +131,9 @@ namespace Shredsquatch.Tests.Editor
                     for (int x = 0; x < Resolution; x++, i++)
                     {
                         double wx = (cx * span + x) * spacing - ChunkSize * 0.5;
-                        if (CourseMap.CouloirRock(seed, wx, wz) >= GroundTint.CouloirRockTo)
+
+                        // Where a snow tunnel goes through the rock the chunk's snow is the tunnel's floor (SnowTunnelThroughTests)
+                        if (CourseMap.CouloirRock(seed, wx, wz) >= GroundTint.CouloirRockTo && !SnowTunnelThrough.InSlot(seed, wx, wz))
                         {
                             rock++;
                             Assert.AreEqual(7.5f / 8, uv[2 * i], 1e-6f, $"rock at ({wx}, {wz})");

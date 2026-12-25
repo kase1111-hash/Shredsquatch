@@ -205,6 +205,55 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(new Vector2Int(Mathf.RoundToInt(x / 256f), Mathf.RoundToInt(z / 256f)), look.GetComponent<TerrainChunk>().ChunkCoord);
         }
 
+        [UnityTest]
+        public IEnumerator ThroughARidgeOfTheCouloir_TheWayIsFree_AndTheMountainIsWholeOverIt()
+        {
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            var holder = new GameObject("TerrainGenerator");
+            _made.Add(holder);
+            TerrainGenerator terrain = holder.AddComponent<TerrainGenerator>();
+            typeof(TerrainGenerator).GetField("_loadDistance", Private).SetValue(terrain, 512f);
+            typeof(TerrainGenerator).GetField("_unloadDistance", Private).SetValue(terrain, 768f);
+            terrain.SetSeed(42);
+            yield return null;
+
+            SnowTunnel tunnel = SnowTunnelThrough.Of(42, 0, 0)[0];
+            float middle = (float)tunnel.MiddleZ, x = (float)tunnel.CentreX(middle);
+            var rider = new GameObject("Rider");
+            _made.Add(rider);
+            rider.transform.position = new Vector3(x, 0f, middle);
+            terrain.SetPlayerReference(rider.transform);
+            terrain.GenerateInitialChunks();
+
+            // All of the couloir's rock, and what is left of the tunnel
+            MethodInfo rock = typeof(TerrainGenerator).GetMethod("Couloir_Continue", Private), step = typeof(TerrainGenerator).GetMethod("SnowTunnels_Continue", Private);
+            Assert.IsNotNull(rock, "TerrainGenerator.Couloir_Continue");
+            for (int i = 0; i < 2000 && (bool)rock.Invoke(terrain, null); i++) { }
+            for (int i = 0; i < 40; i++) step.Invoke(terrain, null);
+            Physics.SyncTransforms();
+
+            const int Solid = (1 << 0) | (1 << 10);
+            for (double z = tunnel.TopZ - 10; z < tunnel.FootZ + 10; z += 3)
+            {
+                float at = (float)z, cx = (float)tunnel.CentreX(z);
+                var feet = new Vector3(cx, terrain.GroundHeightAt(cx, at), at);
+                Assert.IsTrue(Physics.Raycast(feet + 2f * Vector3.up, Vector3.down, out RaycastHit floor, 6f, 1 << Ground, QueryTriggerInteraction.Ignore), "a floor at " + (z - tunnel.StartZ));
+                Assert.AreEqual(feet.y, floor.point.y, 0.3f, "the snow at " + (z - tunnel.StartZ));
+                Assert.IsFalse(Physics.CheckSphere(feet + 1.5f * Vector3.up, 1.1f, Solid | (1 << Ground), QueryTriggerInteraction.Ignore), "nothing in the way at " + (z - tunnel.StartZ));
+                if (z < tunnel.StartZ + 8 || z > tunnel.EndZ - 8) continue;
+                Assert.IsTrue(IndoorZone.InTunnel(feet), "in it at " + (z - tunnel.StartZ));
+                Assert.IsTrue(Physics.Raycast(feet + 2f * Vector3.up, Vector3.up, 10f, 1 << Ground, QueryTriggerInteraction.Ignore), "its vault at " + (z - tunnel.StartZ));
+            }
+
+            // From above there is the ridge as it ever was, and whoever asks for the mountain finds the floor
+            float cut = (float)SnowTunnelThrough.CutAt(42, terrain.Features, x, middle), low = terrain.GroundHeightAt(x, middle);
+            Assert.Greater(cut, 10f);
+            var above = new Vector3(x, low + cut + 5f, middle);
+            Assert.IsTrue(Physics.Raycast(above, Vector3.down, out RaycastHit ridge, 40f, 1 << Ground, QueryTriggerInteraction.Ignore));
+            Assert.AreEqual(low + cut, ridge.point.y, 1.5f, "the snow of the ridge");
+            Assert.IsNull(ridge.collider.GetComponent<TerrainChunk>(), "the tunnel's lid");
+        }
+
         #region Rig
 
         private static float FloorY(float z) => -Grade * z;

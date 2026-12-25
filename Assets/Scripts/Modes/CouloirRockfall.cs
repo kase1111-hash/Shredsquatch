@@ -260,7 +260,7 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>
-        /// Rocks that have rolled into a boulder lying on the gully's floor: a crack, splinters and a burst of powder where
+        /// Rocks that have rolled into a boulder lying on the gully's floor, or up against the hood of a tunnel that leans into it: a crack, splinters and a burst of powder where
         /// each was, and it is gone. Every rock is looked at every other frame.
         /// </summary>
         private void BreakOnTheFloor(Vector3 riderPosition)
@@ -272,13 +272,16 @@ namespace Shredsquatch.Modes
             {
                 RockfallBoulder b = boulders[i];
                 if ((b.Id & 1) == 0 == _oddTurn || !b.Landed || b.Age < RollingRockBodies.GrowTime) continue;
-                if (!_bodies.TryGet(b.Id, out Vector3 at) || !OnSolidRock(at, b.Radius * SolidShare)) continue;
+                if (!_bodies.TryGet(b.Id, out Vector3 at) || !(OnAHood(b.X, b.Z) || OnSolidRock(at, b.Radius * SolidShare))) continue;
 
                 _bodies.Burst(b.Id, BrokenChips, BrokenPuffs);
                 PlayImpact(at, b.Radius, riderPosition);
                 _sim.Break(b.Id);
             }
         }
+
+        // A mouth is never where the rocks are: whoever gets there is out of their way
+        private bool OnAHood(float x, float z) => SnowTunnelLayout.On(_terrain.Features) && SnowTunnelThrough.StopsRock(_terrain.Seed, x, CourseOrigin.CourseZ(z));
 
         private bool OnSolidRock(Vector3 at, float radius)
         {
@@ -334,7 +337,7 @@ namespace Shredsquatch.Modes
             float step = Mathf.Max(1f, radius);
             if (_terrain.TryGetSurfaceHeight(x, z + step, out float further))
             {
-                // Over the side of a snow tunnel, not through it. Down the middle it rolls in at the mouth and out below
+                // Up the ridges of a snow tunnel's hood as far as it gets (OnAHood)
                 height += (float)SnowTunnelLayout.FlankAt(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
                 further += (float)SnowTunnelLayout.FlankAt(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z + step));
                 normal = new Vector3(0f, step, height - further).normalized;

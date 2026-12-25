@@ -102,18 +102,27 @@ namespace Shredsquatch.Terrain
                 {
                     Model = new ArtModel { Name = "CouloirRock_" + chunk.ChunkCoord.x + "_" + chunk.ChunkCoord.y + "_" + work.Gully }
                 };
-                work.Snow = RockFaces_Snow(chunk);
+                work.Snow = Couloir_Snow(chunk);
             }
 
             int side = work.Faces < CouloirFaces.Tiers ? -1 : 1, tier = 1 + work.Faces % CouloirFaces.Tiers;
             double originX = chunk.ChunkCoord.x * (double)_chunkSize, originZ = chunk.ChunkCoord.y * (double)_chunkSize;
             double half = _chunkSize * 0.5;
             RockFaceSpec spec = CouloirFaces.Line(_seed, work.Cycle, work.Gully, side, tier, originZ - half, originZ + half,
-                originX, originZ, work.Snow, LightTreeLine);
+                originX, originZ, work.Snow, LightTreeLine, SnowTunnelLayout.On(_features));
             if (spec == null) return;
 
             spec.OriginY = CourseOrigin.CourseY(chunk.transform.position.y);
             CouloirFaces.AddTo(work.Built, spec, work.Cycle, work.Gully, side, tier);
+        }
+
+        // The drawn snow as it was before the tunnels through the ridges were cut out of it: what the rock stands on, and what hides its back
+        private Func<double, double, double> Couloir_Snow(TerrainChunk chunk)
+        {
+            double originX = chunk.ChunkCoord.x * (double)_chunkSize, originZ = chunk.ChunkCoord.y * (double)_chunkSize;
+            var snow = new DrawnSnow(originX, originZ, VertexSpacing, chunk.SampleSurfaceHeight(0f, 0f) + SnowTunnelThrough.CutAt(_seed, _features, originX, originZ),
+                (x, z) => CourseOrigin.CourseY(ModelledGroundHeight((float)x, CourseOrigin.WorldZ(z))) + SnowTunnelThrough.CutAt(_seed, _features, x, z));
+            return snow.At;
         }
 
         private void Couloir_Forget(TerrainChunk chunk)

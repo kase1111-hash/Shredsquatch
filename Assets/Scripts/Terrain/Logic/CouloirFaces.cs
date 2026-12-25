@@ -21,11 +21,15 @@ namespace Shredsquatch.Terrain
         /// <summary>The smooth wall stands this far (m) out from the rock's line at the foot: at its buttresses' fronts, so nobody rides into a corner between two blocks.</summary>
         public const float Guide = 1.2f;
 
+        /// <summary>This near a tunnel's end (m) the first face's line has twice as many points: its foot is cut away over the arch.</summary>
+        public const double FineBy = 48;
+
         public const int SaltCouloirHorns = 318;
 
         private const double Cell = CliffStep.Cell;
         private const double CapLift = 0.04;        // the caps lie this far over the snow they lap onto
         private const float GuideFoot = 2f;         // the smooth wall goes this far under the snow,
+        private const float GuideOver = 0.3f;       // but over a tunnel only this far under its foot,
         private const float GuideUpright = 4f;      // stands straight for this far over it,
         private const float GuideLip = 2f;          // and leans back to the line this far under the edge
         private const float GuideTop = 0.35f;       // it ends just under the cap
@@ -33,10 +37,11 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// The line of one face for the part of a gully in [minZ, maxZ): side -1 is the gully's left wall,
         /// +1 its right wall; tier 1 is the face at the floor. snow gives the drawn snow's height at a course
-        /// (x, z). Null where the face has no line there.
+        /// (x, z), with nothing cut out of it. tunnels: the tunnels through the ridges go in and come out under the first face (SnowTunnelThrough).
+        /// Null where the face has no line there.
         /// </summary>
         public static RockFaceSpec Line(int seed, int cycle, int gully, int side, int tier, double minZ, double maxZ,
-            double originX, double originZ, Func<double, double, double> snow, bool light)
+            double originX, double originZ, Func<double, double, double> snow, bool light, bool tunnels = false)
         {
             double start = CourseMap.SectionStart(CourseSection.Couloir, cycle);
             CourseMap.CouloirFaceSpan(tier, out double from, out double to);
@@ -62,11 +67,15 @@ namespace Shredsquatch.Terrain
             spec.Rubble = 0.35f;                   // less of it: the floor below is where the rider rides
 
             int ridge = side < 0 ? gully - 1 : gully;
-            var wall = new Wall(seed, cycle, ridge, -side, tier, start, snow);
+            var wall = new Wall(seed, cycle, ridge, -side, tier, start, snow, tunnels && tier == 1);
 
             double z0 = Math.Max(from, minZ - 2 * Step), z1 = Math.Min(to, maxZ + 2 * Step);
             Add(spec, wall, z0, minZ, maxZ);
-            for (double z = (Math.Floor(z0 / Step) + 1) * Step; z < z1 - 1e-6; z += Step) Add(spec, wall, z, minZ, maxZ);
+            for (double z = (Math.Floor(z0 / Step) + 1) * Step; z < z1 - 1e-6; z += Step)
+            {
+                if (z - 0.5 * Step > z0 + 1e-6 && wall.AtAnEnd(z - 0.5 * Step)) Add(spec, wall, z - 0.5 * Step, minZ, maxZ);
+                Add(spec, wall, z, minZ, maxZ);
+            }
             Add(spec, wall, z1, minZ, maxZ);
             spec.Ground = wall.Foot(originX, originZ);
             return spec;
@@ -76,18 +85,19 @@ namespace Shredsquatch.Terrain
         {
             CouloirProfile p = wall.At(z);
             double metres = p.W(wall.Tier), back = wall.CapStart(z);
-            double x = wall.X(z, metres), backX = wall.X(z, back);
+            double x = wall.X(z, metres), backX = wall.X(z, back), over = wall.Over(x, z);
             spec.Line.Add(new RockFaceSpec.Point
             {
                 X = (float)(x - spec.OriginX),
                 Z = (float)(z - spec.OriginZ),
                 LipY = (float)(wall.Bare(x, z) + p.Y(wall.Tier)),
-                FootY = (float)(wall.Bare(x, z) + p.Below(wall.Tier, metres)),
+                FootY = (float)(wall.Bare(x, z) + (over < 0 ? p.Below(wall.Tier, metres) : over)),
                 BackX = (float)(backX - spec.OriginX),
                 BackZ = (float)(z - spec.OriginZ),
                 BackY = (float)(wall.Bare(backX, z) + p.OnTop(wall.Tier, back) + CapLift),
                 Crest = wall.Tier == 1 && !spec.Light ? wall.Horns(z) : 0f,
                 Clear = true,
+                Over = over > 0,
                 Draw = z >= minZ - 1e-6 && z < maxZ - 1e-6
             });
         }
@@ -128,7 +138,7 @@ namespace Shredsquatch.Terrain
                 ? new Vec3(p.X, 0f, p.Z + (tip ? -Guide : Guide))
                 : new Vec3(p.X + turn * Guide, 0f, p.Z);
             var lip = new Vec3(p.X, 0f, p.Z);
-            up[0] = foot + Vec3.Up * (p.FootY - GuideFoot);
+            up[0] = foot + Vec3.Up * (p.FootY - (p.Over ? GuideOver : GuideFoot));
             up[1] = foot + Vec3.Up * (p.FootY + Math.Min(GuideUpright, 0.35f * height));
             up[2] = lip + Vec3.Up * (p.LipY - Math.Min(GuideLip, 0.25f * height));
             up[3] = lip + Vec3.Up * (p.LipY - GuideTop);
@@ -209,7 +219,8 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// Whether the rock of a gully (its part from minZ to maxZ) can be seen by an eye at course (x, z): the
         /// eye's own gully always; its neighbours' from above the couloir and below it, where no ridge stands
-        /// between, and near its end, where the ridges run out.
+        /// between, near its end, where the ridges run out, and where a snow tunnel goes
+        /// from one to the other.
         /// </summary>
         public static bool Shows(int seed, int cycle, int gully, double minZ, double maxZ, double x, double z)
         {
@@ -217,7 +228,7 @@ namespace Shredsquatch.Terrain
             if (into < OpenAbove || into >= CourseMap.CouloirLength) return true;
             if (into > CourseMap.CouloirLength - OpenBelow
                 && maxZ > CourseMap.SectionEnd(CourseSection.Couloir, cycle) - EndShown) return true;
-            return CourseMap.TryGetGully(seed, x, z, out CouloirGully own) && own.Index == gully;
+            return CourseMap.TryGetGully(seed, x, z, out CouloirGully own) && (own.Index == gully || SnowTunnelThrough.Joins(seed, cycle, own.Index, gully, z));
         }
 
         /// <summary>One side of one ridge, and the snow it stands on.</summary>
@@ -228,9 +239,11 @@ namespace Shredsquatch.Terrain
             private readonly double _start;
             private readonly Func<double, double, double> _snow;
             private readonly Dictionary<long, double> _bare = new Dictionary<long, double>();
+            private readonly bool _tunnels;
 
-            public Wall(int seed, int cycle, int ridge, int side, int tier, double start, Func<double, double, double> snow)
+            public Wall(int seed, int cycle, int ridge, int side, int tier, double start, Func<double, double, double> snow, bool tunnels)
             {
+                _tunnels = tunnels;
                 _seed = seed;
                 _cycle = cycle;
                 _ridge = ridge;
@@ -241,6 +254,33 @@ namespace Shredsquatch.Terrain
             }
 
             public CouloirProfile At(double z) => CourseMap.CouloirSide(_seed, _cycle, _ridge, _side, z - _start);
+
+            /// <summary>True beside an arch in this wall.</summary>
+            public bool AtAnEnd(double z)
+            {
+                if (!_tunnels) return false;
+                foreach (SnowTunnel t in SnowTunnelThrough.Of(_seed, _cycle, _ridge))
+                {
+                    if (Math.Abs(z - (_side == t.Dir ? t.EndZ : t.StartZ)) < FineBy) return true;
+                }
+                return false;
+            }
+
+            /// <summary>
+            /// The height of the face's foot over the floor where a tunnel goes under it, or where the bank it stands on is cut away beside one; less than 0 elsewhere.
+            /// </summary>
+            public double Over(double x, double z)
+            {
+                if (!AtAnEnd(z)) return -1;
+                double lift = SnowTunnelHood.RockLift(_seed, x, z);
+                return lift > 0 ? lift : NearSlot(x, z) ? 0 : -1;
+            }
+
+            private bool NearSlot(double x, double z)
+            {
+                for (int k = 0; k < 4; k++) if (SnowTunnelThrough.InSlot(_seed, x + (k < 2 ? -Cell : Cell), z + ((k & 1) == 0 ? -Cell : Cell))) return true;
+                return false;
+            }
 
             /// <summary>How high rock may stand through the snow at the first face's edge: here and there, a few metres of it at a time.</summary>
             public float Horns(double z)
@@ -310,6 +350,9 @@ namespace Shredsquatch.Terrain
                 {
                     double x = originX + localX, z = originZ + localZ;
                     double metres = _side * (x - X(z, 0));
+
+                    // At a tunnel it is the snow heaped over the arch
+                    if (AtAnEnd(z) && SnowTunnelThrough.InSlot(_seed, x, z)) return (float)(Bare(x, z) + SnowTunnelHood.HeightAt(_seed, x, z));
                     return (float)(Bare(x, z) + At(z).Below(Tier, metres));
                 };
             }
