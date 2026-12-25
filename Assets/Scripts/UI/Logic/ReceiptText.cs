@@ -113,7 +113,7 @@ namespace Shredsquatch.UI
             Count(labels, values, "Boulders hopped", run.TimesFrom(ScoreSource.BoulderHop));
             Count(labels, values, "Obstacles brushed", run.NearMisses);
             Count(labels, values, "Car close calls", run.TimesFrom(ScoreSource.TrafficCloseCall));
-            Count(labels, values, "Rock close calls", run.TimesFrom(ScoreSource.RockCloseCall));
+            Count(labels, values, "Rock/ice close calls", run.TimesFrom(ScoreSource.RockCloseCall));
 
             Count(labels, values, "Balloons popped", run.TimesFrom(ScoreSource.Balloon));
             Count(labels, values, "Signs hit", run.TimesFrom(ScoreSource.WarningSign) + run.TimesFrom(ScoreSource.InfoSign));

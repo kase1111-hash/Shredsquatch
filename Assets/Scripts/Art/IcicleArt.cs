@@ -6,8 +6,8 @@ namespace Shredsquatch.Art
 {
     /// <summary>
     /// The ice that hangs in the ice river's tunnel (IcicleLayout), in a chunk's own space: ribs across the ceiling with
-    /// curtains of icicles, icicles between them and round the holes, and falls of ice down the walls. And the icicles that
-    /// come down (Falling), one metre long, with the ring on the bed that shows where (Mark). Opaque and glowing a little, so that they show in the
+    /// curtains of icicles, icicles between them and round the holes. The frozen falls down the walls are the walls' own
+    /// (IceRiverArt). And the icicles that come down (Falling), one metre long, with the ring on the bed that shows where (Mark). Opaque and glowing a little, so that they show in the
     /// dim and in the haze. Two shades: pale tips, deep roots. Engine-free.
     /// </summary>
     public static class IcicleArt
@@ -60,8 +60,6 @@ namespace Shredsquatch.Art
                 IcicleHang h = hanging[i];
                 Hang(pale, deep, At(h.U, h.V, -0.12f), h.Length + 0.12f, h.Radius, h.Id, light);
             }
-
-            Falls(pale, deep, seed, cycle, lane, vFrom, vTo, At, light);
         }
 
         // A keel of ice under the ceiling, broken off at the holes
@@ -85,50 +83,6 @@ namespace Shredsquatch.Art
         {
             float edge = Math.Abs(u) / IcicleLayout.CeilingHalf;
             return 0.32f + 0.55f * edge * edge + 0.14f * MathF.Sin(u * 0.9f + index * 1.7f);
-        }
-
-        // Frozen falls: flutes of ice down the wall, from the ceiling to a swollen foot on the bed
-        private static void Falls(ArtPart pale, ArtPart deep, int seed, int cycle, int lane, float vFrom, float vTo, Func<float, float, float, Vec3> at, bool light)
-        {
-            const float pitch = 22f;
-            int key = unchecked(cycle * 65536 + lane);
-            for (int j = (int)Math.Floor((vFrom - pitch) / pitch); j * pitch < vTo; j++)
-            {
-                for (int s = 0; s < 2; s++)
-                {
-                    double U(int k) => TerrainFeatures.U01(seed, key ^ 0x3C3C, j * 32 + s * 16 + k, IcicleLayout.SaltIcicleHang);
-                    if (U(0) < 0.3) continue;
-                    float from = j * pitch + 8f * (float)U(1), length = 4f + 8f * (float)U(2), side = s == 0 ? -1f : 1f, step = light ? 1.8f : 1.3f;
-                    int n = 0;
-                    for (float v = from; v < from + length; v += step, n++)
-                    {
-                        if (v < vFrom || v >= vTo || v < IceRiverLayout.SheetFrom + 4f || v > IcicleLayout.HangTo - 6f) continue;
-                        IceRiverLayout.Sides(v, out double foot, out double bank);
-                        if (bank - foot > IceRiverLayout.Cell + 0.5) continue;
-                        float room = IcicleLayout.RoomAt(v), deepness = (float)IceRiverLayout.DepthAt(v), middle = 1f - Math.Abs(2f * (v - from) / length - 1f);
-                        double roll = TerrainFeatures.U01(seed, key ^ 0x3C3C, 0x100000 + j * 64 + s * 32 + n, IcicleLayout.SaltIcicleHang);
-
-                        // The outer ones do not reach the bed
-                        float reach = room * Math.Min(1f, 0.35f + 1.1f * middle + 0.25f * (float)roll), thick = 0.52f + 0.36f * (float)roll;
-                        float Out(float under) => side * ((float)(foot + (bank - foot) * ((room - under) / deepness)) + 0.15f);
-                        bool whole = reach >= room - 0.3f;
-                        Vec3 top = at(Out(0f), v, -0.1f), knee = at(Out(reach * 0.45f), v, reach * 0.45f), low = at(Out(reach), v + 0.1f, whole ? room + 0.4f : reach);
-                        Flute(n % 3 == 1 ? deep : pale, top, knee, thick, thick * 0.8f, side);
-                        Flute(n % 3 == 1 ? deep : pale, knee, low, thick * 0.8f, whole ? thick * 1.7f : 0.05f, side);
-                    }
-                }
-            }
-        }
-
-        // The three faces of a flute that look into the tunnel
-        private static void Flute(ArtPart part, Vec3 a, Vec3 b, float ra, float rb, float side)
-        {
-            Vec3 inward = new Vec3(-side, 0f, 0f), along = new Vec3(0f, 0f, 1f);
-            Vec3 a0 = a - along * ra, a1 = a + inward * (0.8f * ra) - along * (0.4f * ra), a2 = a + inward * (0.8f * ra) + along * (0.4f * ra), a3 = a + along * ra;
-            Vec3 b0 = b - along * rb, b1 = b + inward * (0.8f * rb) - along * (0.4f * rb), b2 = b + inward * (0.8f * rb) + along * (0.4f * rb), b3 = b + along * rb;
-            Quad(part, a0, b0, b1, a1, inward - along);
-            Quad(part, a1, b1, b2, a2, inward);
-            Quad(part, a2, b2, b3, a3, inward + along);
         }
 
         // One icicle, root upward

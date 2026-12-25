@@ -10,12 +10,16 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// The snow tunnels' share of building a chunk (SnowTunnelLayout, SnowTunnelArt). A tunnel is longer than a chunk, so every chunk makes
     /// the stretches of it whose middle is in it. Its own frame only lays the coins and puts up the board; frames that built
-    /// no chunk make the rest a step at a time, and first what is ridden and run into. A fault switches the tunnels off with one warning.
+    /// no chunk make the rest a step at a time, and first what is ridden and run into. A chunk the rider is already at gets
+    /// that at once: they may be riding on inside (CONTINUE). A fault switches the tunnels off with one warning.
     /// </summary>
     public partial class TerrainGenerator
     {
         /// <summary>How far off the tunnels are drawn (m), and on light settings: the arch is a mark to steer for.</summary>
         private const float SnowTunnelShowDistance = 420f, SnowTunnelShowDistanceLight = 300f;
+
+        // With its middle nearer than this the rider is at it, or nearly (m)
+        private const float SnowTunnelAtOnce = 190f;
 
         /// <summary>One step makes no more of a tunnel than this (m).</summary>
         private const double SnowTunnelStep = 48;
@@ -61,7 +65,10 @@ namespace Shredsquatch.Terrain
                     SnowTunnels_LayCoins(chunk, in tunnel, work.Snow, originX, originZ, half);
                     SnowTunnels_PutBoard(chunk, in tunnel, originX, originZ, half);
                 }
-                if (work.Pieces.Count > 0) _snowTunnelWork.Add(work);
+                if (work.Pieces.Count == 0) return;
+                _snowTunnelWork.Add(work);
+                if (_player == null || HorizontalDistanceToChunk(coord) >= SnowTunnelAtOnce) return;
+                while (work.Solid < work.Pieces.Count) SnowTunnels_Step(work);
             }
             catch (Exception ex)
             {
@@ -95,27 +102,40 @@ namespace Shredsquatch.Terrain
             chunk.AdoptObject(board, new Vector3(x, PropFactory.BaseHeight(plan, chunk, x, z), z), Quaternion.Euler(0f, plan.Yaw, 0f));
         }
 
-        // One step of the first chunk's tunnels still on their way, on a frame that built no chunk. Every waiting
-        // chunk's solids come before anybody's look: a tunnel is ridden before it is admired
+        // One step of the tunnels still on their way whose turn it is, on a frame that built no chunk
         private void SnowTunnels_Continue()
         {
             if (_snowTunnelsFailed || _snowTunnelWork.Count == 0) return;
 
             try
             {
-                SnowTunnelWork work = _snowTunnelWork[0];
+                SnowTunnelWork work = null;
+                float first = float.PositiveInfinity;
                 foreach (SnowTunnelWork other in _snowTunnelWork)
                 {
-                    if (other.Solid == other.Pieces.Count) continue;
+                    float turn = SnowTunnels_Turn(other);
+                    if (turn >= first) continue;
+                    first = turn;
                     work = other;
-                    break;
                 }
+                if (work == null) return;
                 if (work.Chunk == null || SnowTunnels_Step(work)) _snowTunnelWork.Remove(work);
             }
             catch (Exception ex)
             {
                 SnowTunnels_Fail(ex);
             }
+        }
+
+        // The lowest is next: a chunk the rider is at, for its walls must be seen; then the solids of all the others, for a tunnel is
+        // ridden before it is admired; then their looks. The nearest first each time, and with no rider yet first come first served
+        private float SnowTunnels_Turn(SnowTunnelWork work)
+        {
+            if (work.Chunk == null) return -1f;
+            const float Later = 100000f;
+            float away = _player != null ? HorizontalDistanceToChunk(work.Chunk.ChunkCoord) : SnowTunnelAtOnce;
+            if (away < SnowTunnelAtOnce) return away;
+            return work.Solid < work.Pieces.Count ? Later + away : 2f * Later + away;
         }
 
         // True when nothing is left to do for it

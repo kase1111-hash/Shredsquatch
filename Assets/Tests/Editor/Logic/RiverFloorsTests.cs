@@ -129,5 +129,20 @@ namespace Shredsquatch.Tests.Editor
             if (under) Assert.AreEqual(0, told);
             else Assert.Greater(told, 0);
         }
+
+        [TestCase(7.2f, false)]
+        [TestCase(1.5f, true)]
+        public void OnASnowTunnelsHump_TheAvalancheGoesThroughBelow(float heap, bool met)
+        {
+            // Stood on top, or in the air over it: neither knocked down, nor paid for a hop or a close call. Low on its side they are in the way
+            var sim = new AvalancheSim(11);
+            int told = 0;
+            for (int i = 0; i < 60 * 120; i++)
+            {
+                sim.Step(1f / 60f, new AvalancheRider { X = 0f, Z = 0f, Speed = 0f, Altitude = i % 2 == 0 ? 12f : 0f, Vulnerable = true, Heap = heap }, 5f);
+                told += sim.Events.Count;
+            }
+            Assert.AreEqual(met, told > 0);
+        }
     }
 }

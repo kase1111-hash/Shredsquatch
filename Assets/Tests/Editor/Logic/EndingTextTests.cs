@@ -213,7 +213,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (string label in new[]
             {
                 "Foxes found", "Flocks put up", "Elk herds scattered", "Wipeouts", "Cars jumped", "Plows jumped", "Chairs hopped",
-                "Gondolas hopped", "Boulders hopped", "Car close calls", "Rock close calls", "Grabs", "Moguls mugged", "Power-ups"
+                "Gondolas hopped", "Boulders hopped", "Car close calls", "Rock/ice close calls", "Grabs", "Moguls mugged", "Power-ups"
             })
             {
                 Value(rows, label);

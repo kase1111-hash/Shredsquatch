@@ -154,5 +154,11 @@ namespace Shredsquatch.Terrain
             double u = Math.Abs(Across(x, z));
             return u < Shape.Half ? 0 : Math.Min(Shape.HumpAt(u), SideHeight(z));
         }
+
+        /// <summary>True in line with the hollow where the roof is over it: what rolls down there is out of sight from on top.</summary>
+        public bool Covers(double x, double z) => z > StartZ && z < EndZ && Math.Abs(Across(x, z)) < Shape.Half;
+
+        /// <summary>How high the top of the hump is over the mountain's own snow at a place; 0 between the ridges and outside.</summary>
+        public double HeapAt(double x, double z) => Covers(x, z) ? Shape.HumpAt(Across(x, z)) : FlankAt(x, z);
     }
 }

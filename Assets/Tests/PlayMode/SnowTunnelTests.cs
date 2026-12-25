@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -153,6 +154,55 @@ namespace Shredsquatch.Tests.PlayMode
                     else Assert.IsTrue(RideLevels.TryMound(x, FloorY(z), z, 20f, out _), $"and from its foot at {x}, {z}");
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator PutDownInsideOne_ItStandsAtOnce_AndIsTheFirstToBeSeen()
+        {
+            // The mountain itself, as a run that is ridden on with (CONTINUE) finds it
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            var holder = new GameObject("TerrainGenerator");
+            _made.Add(holder);
+            TerrainGenerator terrain = holder.AddComponent<TerrainGenerator>();
+            typeof(TerrainGenerator).GetField("_loadDistance", Private).SetValue(terrain, 512f);
+            typeof(TerrainGenerator).GetField("_unloadDistance", Private).SetValue(terrain, 768f);
+            terrain.SetSeed(42);
+            yield return null;
+
+            var tunnels = new List<SnowTunnel>();
+            SnowTunnelLayout.InRect(42, terrain.Features, -900, CourseMap.SectionStart(CourseSection.Glacier, 0), 900, CourseMap.SectionEnd(CourseSection.Glacier, 0), tunnels);
+            Assert.Greater(tunnels.Count, 0);
+            SnowTunnel tunnel = tunnels[0];
+            float z = (float)(0.5 * (tunnel.HoleAt(4).Z + tunnel.HoleAt(5).Z)), x = (float)tunnel.CentreX(z);
+            var rider = new GameObject("Rider");
+            _made.Add(rider);
+            rider.transform.position = new Vector3(x, 0f, z);
+            terrain.SetPlayerReference(rider.transform);
+            terrain.GenerateInitialChunks();
+            Physics.SyncTransforms();
+
+            var feet = new Vector3(x, terrain.GroundHeightAt(x, z), z);
+            Assert.IsTrue(IndoorZone.InTunnel(feet), "in it, and not on open snow");
+            Assert.IsTrue(Physics.Raycast(feet + Vector3.up, Vector3.up, 10f, 1 << Ground, QueryTriggerInteraction.Ignore), "its vault");
+            foreach (Vector3 side in new[] { Vector3.left, Vector3.right })
+            {
+                Assert.IsTrue(Physics.Raycast(feet + 3f * Vector3.up, side, 10f, 1 << Ground, QueryTriggerInteraction.Ignore), "its walls");
+            }
+
+            // Then the looks of the stretch the rider is in, before anything of a chunk far off
+            MethodInfo step = typeof(TerrainGenerator).GetMethod("SnowTunnels_Continue", Private);
+            Assert.IsNotNull(step, "TerrainGenerator.SnowTunnels_Continue");
+            Transform look = null;
+            for (int i = 0; i < 10 && look == null; i++)
+            {
+                step.Invoke(terrain, null);
+                foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None))
+                {
+                    if (chunk.transform.Find("SnowTunnels") != null) look = chunk.transform;
+                }
+            }
+            Assert.IsNotNull(look, "seen within a few frames");
+            Assert.AreEqual(new Vector2Int(Mathf.RoundToInt(x / 256f), Mathf.RoundToInt(z / 256f)), look.GetComponent<TerrainChunk>().ChunkCoord);
         }
 
         #region Rig

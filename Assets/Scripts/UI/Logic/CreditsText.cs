@@ -190,7 +190,7 @@ namespace Shredsquatch.UI
                 case ScoreSource.CarHop: return "Cars jumped";
                 case ScoreSource.PlowHop: return "Snow plows jumped";
                 case ScoreSource.TrafficCloseCall: return "Close calls with cars";
-                case ScoreSource.RockCloseCall: return "Close calls with rocks";
+                case ScoreSource.RockCloseCall: return "Rock and ice close calls";
                 case ScoreSource.BoulderHop: return "Boulders hopped";
                 case ScoreSource.Sweat: return "Sweats worked up";
                 case ScoreSource.Rescue: return "Skiers rescued";

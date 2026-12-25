@@ -316,12 +316,12 @@ namespace Shredsquatch.Tests.Editor
         // A rider standing still 100 m into the first couloir (before any boulder falls) and one
         // boulder rolling down at them from 30 m above, side metres across from their line, for
         // a little longer than a boulder lasts
-        private static List<BoulderEvent> Meet(float side, float altitude, bool vulnerable, out int left)
+        private static List<BoulderEvent> Meet(float side, float altitude, bool vulnerable, out int left, float heap = 0f, Func<float, float, bool> covered = null)
         {
-            var sim = new RockfallSim(42, CourseSeed);
+            var sim = new RockfallSim(42, CourseSeed) { Covered = covered };
             float z = (float)(CouloirStart + 100);
             float x = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z);
-            var rider = new AvalancheRider { X = x, Z = z, Speed = 0f, LateralSpeed = 0f, Altitude = altitude, Vulnerable = vulnerable };
+            var rider = new AvalancheRider { X = x, Z = z, Speed = 0f, LateralSpeed = 0f, Altitude = altitude, Vulnerable = vulnerable, Heap = heap };
             sim.Launch(x + side, z - 30f, 0f, 12f, 1.2f);
 
             var events = new List<BoulderEvent>();
@@ -362,6 +362,27 @@ namespace Shredsquatch.Tests.Editor
 
             events = Meet(0f, 0f, false, out _);
             Assert.AreEqual(0, events.Count, "a rider already down is not hit again");
+        }
+
+        [Test]
+        public void ARockThatRollsThroughATunnel_IsNothingToARiderOnTopOfIt([Values(0f, 3.5f)] float side, [Values(0f, 9f)] float altitude)
+        {
+            const float hump = 7.2f;
+            Assert.AreEqual(0, Meet(side, altitude, true, out _, hump, (x, z) => true).Count, "no hit, no hop and no close call");
+            Assert.AreEqual(1, Meet(side, altitude, true, out _, hump, (x, z) => false).Count, "one that comes over its flank is met");
+            Assert.AreEqual(1, Meet(side, altitude, true, out _, 0f, (x, z) => true).Count, "so is one that comes out at its end, by a rider beside it");
+        }
+
+        [Test]
+        public void ARockInATunnel_IsNotWarnedOf_OnTopOfIt()
+        {
+            var sim = new RockfallSim(42, CourseSeed) { Covered = (x, z) => true };
+            float z0 = (float)(CouloirStart + 20), x0 = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z0);
+            sim.Launch(x0, z0 + 60f, 0f, 12f, 1.0f);
+            sim.Step(Dt, new AvalancheRider { X = x0, Z = z0, Speed = 30f, Vulnerable = true, Heap = 7.2f });
+            Assert.IsFalse(sim.Warning.Any);
+            sim.Step(Dt, new AvalancheRider { X = x0, Z = z0, Speed = 30f, Vulnerable = true });
+            Assert.IsTrue(sim.Warning.Any, "down off it, there it is");
         }
 
         [Test]

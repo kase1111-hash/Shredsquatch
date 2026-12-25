@@ -68,7 +68,7 @@ namespace Shredsquatch.Core
         CarHop,           // over a car in town
         PlowHop,          // over a snow plow
         TrafficCloseCall, // a car passed very close
-        RockCloseCall,    // a boulder passed very close
+        RockCloseCall,    // a boulder or a falling icicle passed very close
         BoulderHop,       // over a rolling boulder
         Sweat,            // every 10 km
         Rescue,           // an injured skier brought to the lodge

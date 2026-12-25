@@ -32,6 +32,7 @@ namespace Shredsquatch.Modes
         private const float LandedRise = 2.2f;          // m/s: a rock off a wall bounds up again
         private const float ImpactRange = 110f;         // m: rocks landing or breaking further off are not heard
         private const float ImpactGap = 0.15f;          // s between two such sounds
+        private const float HeapSlack = 1f;             // m: the snow is not as even as a tunnel's hump
         private const float SolidShare = 0.5f;          // of its radius: how near a rock's middle comes to a boulder on the floor before it breaks on it
 
         private RockfallSim _sim;
@@ -138,7 +139,7 @@ namespace Shredsquatch.Modes
             int courseSeed = _terrain.Seed;
             if (_sim == null || _sim.CourseSeed != courseSeed)
             {
-                _sim = new RockfallSim(_seed, courseSeed);
+                _sim = new RockfallSim(_seed, courseSeed) { Covered = InATunnel };
                 _sim.SetOrigin(CourseOrigin.OffsetZ);
                 SetDifficulty();
                 _bodies.Clear();
@@ -186,7 +187,8 @@ namespace Shredsquatch.Modes
                 Speed = Mathf.Max(0f, velocity.z),
                 LateralSpeed = velocity.x,
                 Altitude = _physics.IsGrounded || _sim.Boulders.Count == 0 ? 0f : HeightAboveGround(riderPosition),
-                Vulnerable = !down
+                Vulnerable = !down,
+                Heap = _sim.Boulders.Count == 0 ? 0f : HeapUnder(riderPosition)
             };
 
             _sim.Step(Time.deltaTime, rider);
@@ -381,6 +383,24 @@ namespace Shredsquatch.Modes
                 return Mathf.Max(0f, origin.y - hit.point.y - 0.2f);
             }
             return 0f;
+        }
+
+        // How much of a snow tunnel's hump is under the rider, on it or in the air over it: 0 for one in the tunnel or beside it
+        private float HeapUnder(Vector3 position)
+        {
+            if (!SnowTunnelLayout.On(_terrain.Features)) return 0f;
+            double z = CourseOrigin.CourseZ(position.z);
+            if (!SnowTunnelLayout.TryLine(_terrain.Seed, position.x, z, out SnowTunnel tunnel)) return 0f;
+            float heap = (float)tunnel.HeapAt(position.x, z);
+            return heap > 0f && HeightAboveGround(position) > heap - HeapSlack ? heap : 0f;
+        }
+
+        // A rock down the middle of a snow tunnel rolls in at the mouth, under the hump (SnowAt)
+        private bool InATunnel(float x, float z)
+        {
+            if (_terrain == null || !SnowTunnelLayout.On(_terrain.Features)) return false;
+            double courseZ = CourseOrigin.CourseZ(z);
+            return SnowTunnelLayout.TryLine(_terrain.Seed, x, courseZ, out SnowTunnel tunnel) && tunnel.Covers(x, courseZ);
         }
 
         private static void Play(SoundId sound, float volume = 1f)

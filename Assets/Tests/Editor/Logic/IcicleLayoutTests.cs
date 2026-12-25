@@ -92,6 +92,19 @@ namespace Shredsquatch.Tests.Editor
                     Assert.IsTrue(IceRiverLayout.OnSheet(seed, cycle, lane, h.U, h.V), $"off the ice at {h.U:F1}, {h.V:F1}");
                     float tip = IcicleLayout.RoomAt(h.V) - h.Length;
                     Assert.Greater(tip, Math.Abs(h.U) < 14f ? 5.9f : 3.4f, $"low over the bed at {h.U:F1}, {h.V:F1}");
+
+                    // Nor in the face of anybody on a log, up or down
+                    double x = IceRiverLayout.CentreX(seed, cycle, lane, h.V) + h.U;
+                    for (int i = 0; i < IceRiverLayout.Logs(seed, cycle, lane); i++)
+                    {
+                        RiverLog log = IceRiverLayout.Log(seed, cycle, lane, i);
+                        if (h.V >= log.FootV && h.V <= log.TipV) Assert.Greater(Math.Abs(x - log.X), 2.3, $"over a log up at {h.V:F1}");
+                    }
+                    for (int i = 0; i < IceRiverLayout.Slides(seed, cycle, lane); i++)
+                    {
+                        RiverSlide slide = IceRiverLayout.Slide(seed, cycle, lane, i);
+                        if (h.V >= slide.TopV && h.V <= slide.FootV) Assert.Greater(Math.Abs(x - slide.X), 2.3, $"over a log down at {h.V:F1}");
+                    }
                 }
             }
         }
@@ -270,6 +283,16 @@ namespace Shredsquatch.Tests.Editor
                 IcicleArt.AddTunnel(pale, deep, 42, 0, 0, from, from + 256f, 0, z, Bed, light);
                 Assert.LessOrEqual(pale.TriangleCount + deep.TriangleCount, most, $"from {from}");
                 foreach (Vec3 p in pale.Vertices) Assert.IsFalse(float.IsNaN(p.X + p.Y + p.Z));
+
+                // It hangs, all of it: the falls down to the bed are the walls' own, and any here would be hidden behind those
+                foreach (ArtPart part in new[] { pale, deep })
+                {
+                    foreach (Vec3 p in part.Vertices)
+                    {
+                        double bed = Bed(IceRiverLayout.CentreX(42, 0, 0, (float)(z + p.Z - IceRiverLayout.Start(0))), z + p.Z);
+                        Assert.Greater(p.Y - bed, 3.0, $"on the bed at {p.X:F1}, {p.Z:F1}");
+                    }
+                }
             }
         }
 

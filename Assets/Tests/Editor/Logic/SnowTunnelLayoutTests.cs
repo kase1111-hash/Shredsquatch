@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Shredsquatch.Modes;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests
@@ -236,6 +237,30 @@ namespace Shredsquatch.Tests
         private static bool Free(in SnowTunnel t, double x, double z, double off)
         {
             return z < t.TopZ - 4 || z > t.FootZ + 4 || Math.Abs(t.Across(x, z)) > t.Shape.Outer + off;
+        }
+
+        [Test]
+        public void TheHump_IsHighEnoughOverTheHollow_ToHideABoulder()
+        {
+            foreach (SnowTunnel t in All(500))
+            {
+                double z = 0.5 * (t.StartZ + t.EndZ), wide = SnowTunnel.Widen(t.Drift(z)), last = double.MaxValue;
+                for (double u = 0; u < t.Shape.Outer + 1; u += 0.25)
+                {
+                    double x = t.CentreX(z) + u * wide, heap = t.HeapAt(x, z);
+                    Assert.That(heap, Is.LessThanOrEqualTo(last + 1e-6), "highest in the middle");
+                    last = heap;
+                    if (t.Covers(x, z)) Assert.That(new AvalancheRider { Heap = (float)heap }.IsOver(AvalancheSim.MaxRadius), $"{t.Place} at {u}");
+                }
+                Assert.That(t.HeapAt(t.CentreX(z), z), Is.EqualTo(t.Shape.Top).Within(1e-6));
+                Assert.That(last, Is.EqualTo(0), "nothing beside it");
+
+                // Between the ridges it is open to the sky: there is nothing to be on top of
+                double lead = t.StartZ - 5;
+                Assert.That(t.Covers(t.CentreX(lead), lead), Is.False);
+                Assert.That(t.HeapAt(t.CentreX(lead), lead), Is.EqualTo(0));
+                Assert.That(t.HeapAt(t.CentreX(lead) + (t.Shape.Half + 0.5) * SnowTunnel.Widen(t.Drift(lead)), lead), Is.GreaterThan(1), "a ridge");
+            }
         }
 
         [Test]

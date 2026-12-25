@@ -297,7 +297,7 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        // One icicle, share of as long as there is room for; none in a hole, off the ice or where a log comes up
+        // One icicle, share of as long as there is room for; none in a hole, off the ice or where a log comes up or leads down
         private static void Add(int seed, int cycle, int lane, float u, float v, float share, float radius, int id, List<IcicleHang> output)
         {
             if (v > HangTo || !IceRiverLayout.OnSheet(seed, cycle, lane, u, v) || v > IceRiverLayout.SheetTo - 24f) return;
@@ -310,6 +310,12 @@ namespace Shredsquatch.Terrain
                 if (v < log.FootV || v > log.TipV) continue;
                 float logU = log.X - IceRiverLayout.CentreX(seed, cycle, lane, v);
                 if (Math.Abs(u - logU) < 2.4f) return;
+            }
+            for (int i = 0; i < IceRiverLayout.Slides(seed, cycle, lane); i++)
+            {
+                RiverSlide slide = IceRiverLayout.Slide(seed, cycle, lane, i);
+                if (v < slide.TopV || v > slide.FootV) continue;
+                if (Math.Abs(u - (slide.X - IceRiverLayout.CentreX(seed, cycle, lane, v))) < 2.4f) return;
             }
             output.Add(new IcicleHang { U = u, V = v, Length = Math.Max(0.35f, share * most), Radius = radius, Id = id });
         }

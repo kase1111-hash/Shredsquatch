@@ -44,6 +44,10 @@ namespace Shredsquatch.Modes
         public float Altitude;          // m above the snow
         public bool Vulnerable;         // false while already down or still invincible
         public bool Under;              // the river's ice is between them and the boulders: those pass over
+        public float Heap;              // m of a snow tunnel's hump under them: what is no higher rolls through it below them
+
+        /// <summary>True when a boulder that rolls on the mountain's own snow goes through the hump under them.</summary>
+        public bool IsOver(float radius) => Heap >= 2f * radius * AvalancheSim.HopClearance;
     }
 
     /// <summary>
@@ -265,9 +269,9 @@ namespace Shredsquatch.Modes
                         if (offset * offset + along * along < reach * reach)
                         {
                             b.Resolved = true;
-                            if (rider.Under)
+                            if (rider.Under || rider.IsOver(b.Radius))
                             {
-                                // Over their heads: nothing was hopped, and nothing was close
+                                // Over their heads, or under the hump they are on: nothing was hopped, and nothing was close
                             }
                             else if (rider.Altitude >= 2f * b.Radius * HopClearance)
                             {
@@ -282,7 +286,7 @@ namespace Shredsquatch.Modes
                         {
                             // Level without touching: decide once whether it was close
                             b.Resolved = true;
-                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable && !rider.Under)
+                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable && !rider.Under && !rider.IsOver(b.Radius))
                             {
                                 Emit(b.Id, BoulderOutcome.NearMiss, offset);
                             }

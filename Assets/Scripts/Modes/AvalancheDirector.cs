@@ -34,6 +34,7 @@ namespace Shredsquatch.Modes
         private const int BurstChips = 9, BurstPuffs = 10;
         private const float FadeTime = 2f;              // s: the same for the rare one that times out before it gets that far
         private const float FadeDistance = 25f;         // shrinks away over the last metres before it is removed
+        private const float HeapSlack = 1f;             // m: the snow is not as even as a tunnel's hump
 
         private AvalancheSim _sim;
         private RollingRockBodies _bodies;
@@ -176,7 +177,8 @@ namespace Shredsquatch.Modes
                 LateralSpeed = velocity.x,
                 Altitude = _physics.IsGrounded ? 0f : HeightAboveGround(riderPosition),
                 Vulnerable = !down,
-                Under = RideLevels.RiderUnderIce
+                Under = RideLevels.RiderUnderIce,
+                Heap = HeapUnder(riderPosition)
             };
 
             _sim.Step(Time.deltaTime, rider, gm.CurrentRun.Distance);
@@ -302,7 +304,7 @@ namespace Shredsquatch.Modes
             for (int i = 0; i < boulders.Count; i++)
             {
                 Boulder b = boulders[i];
-                if (b.Resolved) continue;
+                if (b.Resolved || rider.IsOver(b.Radius)) continue;
 
                 float offset = b.X - rider.X;
                 float reach = b.Radius + AvalancheSim.RiderRadius;
@@ -398,6 +400,16 @@ namespace Shredsquatch.Modes
                 return Mathf.Max(0f, origin.y - hit.point.y - 0.2f);
             }
             return 0f;
+        }
+
+        // How much of a snow tunnel's hump is under the rider, on it or in the air over it: 0 for one in the tunnel or beside it
+        private float HeapUnder(Vector3 position)
+        {
+            if (_terrain == null || !SnowTunnelLayout.On(_terrain.Features)) return 0f;
+            double z = CourseOrigin.CourseZ(position.z);
+            if (!SnowTunnelLayout.TryLine(_terrain.Seed, position.x, z, out SnowTunnel tunnel)) return 0f;
+            float heap = (float)tunnel.HeapAt(position.x, z);
+            return heap > 0f && HeightAboveGround(position) > heap - HeapSlack ? heap : 0f;
         }
 
         private static void Play(SoundId sound, float volume = 1f)
