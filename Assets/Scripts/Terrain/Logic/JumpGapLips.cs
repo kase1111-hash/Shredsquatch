@@ -65,6 +65,9 @@ namespace Shredsquatch.Terrain
         /// <summary>A place looked at has to be free this far before a ramp's foot and past its lip (m).</summary>
         public const double RunIn = 18, Landing = 40;
 
+        // ...where there is no room for that
+        private const double ShortLanding = 28;
+
         public const int SaltPlace = 770, SaltLook = 771;
 
         private const int MemoLimit = 4000;
@@ -354,10 +357,11 @@ namespace Shredsquatch.Terrain
             double start = CourseMap.SectionStart(CourseSection.Couloir, cycle);
             // The gully is straight where its swing goes through the middle, twice in every one
             double phase = CourseMap.CouloirPhase(seed, cycle), length = CourseMap.CouloirSwayWavelength;
-            for (int turn = 0; turn < 2 && output.Count < 5; turn++)
+            for (int turn = 0; turn < 4 && output.Count < 5; turn++)
             {
-                // Where there is no room at enough of those, at the bends between them too, where it runs straight down the hill for a little way
-                double between = 0.5 * turn, above = turn == 0 ? AboveStraight : AboveBend;
+                // Where there is no room at enough of those, at the bends between them too, where it runs straight down the hill for a little
+                // way, and then at both again with a shorter landing kept free
+                double between = 0.5 * (turn & 1), above = (turn & 1) == 0 ? AboveStraight : AboveBend, landing = turn < 2 ? Landing : ShortLanding;
                 int k0 = (int)Math.Ceiling((CouloirFrom + above) / (0.5 * length) + phase / Math.PI - between);
                 for (int k = k0; output.Count < 5; k++)
                 {
@@ -365,7 +369,8 @@ namespace Shredsquatch.Terrain
                     if (straight - above > CouloirUntil) break;
 
                     JumpGapLip lip = Lip(seed, CourseSection.Couloir, cycle, gully, output.Count, JumpGapLook.WindLip, 2.8, 6.5, 1.35, 24);
-                    if (InGully(seed, s, ref lip, cycle, gully, start, straight - above)) output.Add(lip);
+                    if (!InGully(seed, s, ref lip, cycle, gully, start, straight - above, landing)) continue;
+                    if (turn < 2 || !NearOne(output, lip.Z)) output.Add(lip);
                 }
             }
             if (output.Count < 2) return;
@@ -378,7 +383,14 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        private static bool InGully(int seed, TerrainFeatureSettings s, ref JumpGapLip lip, int cycle, int gully, double start, double wanted)
+        // One of them stands there already: the next would be in its landing
+        private static bool NearOne(List<JumpGapLip> lips, double z)
+        {
+            foreach (JumpGapLip lip in lips) if (Math.Abs(lip.Z - z) < 70) return true;
+            return false;
+        }
+
+        private static bool InGully(int seed, TerrainFeatureSettings s, ref JumpGapLip lip, int cycle, int gully, double start, double wanted, double landing)
         {
             for (int t = 0; t < 3 * Shifts; t++)
             {
@@ -389,7 +401,7 @@ namespace Shredsquatch.Terrain
                 lip.Z = z;
                 lip.X = CourseMap.GullyCentreX(seed, cycle, gully, z) + off;
                 Turn(ref lip, CourseMap.GullyCentreX(seed, cycle, gully, z + lip.Gap) - CourseMap.GullyCentreX(seed, cycle, gully, z - 8), lip.Gap + 8);
-                if (Clear(in lip, 0.6, RunIn, Landing, (x, y) => TerrainFeatures.IsReservedByTerrain(seed, s, x, y) || RailLineLayout.IsReserved(seed, s, x, y)
+                if (Clear(in lip, 0.6, RunIn, landing, (x, y) => TerrainFeatures.IsReservedByTerrain(seed, s, x, y) || RailLineLayout.IsReserved(seed, s, x, y)
                     || SnowTunnelLayout.IsReserved(seed, s, x, y) || SnowTunnelThrough.PastHoods(seed, x, y) != x || SnowBeltLayout.TryNear(seed, s, x, y, 2, 4, 4, out _)))
                 {
                     return true;
@@ -409,17 +421,20 @@ namespace Shredsquatch.Terrain
                 lip.Z = start + v;
                 int best = int.MaxValue;
                 JumpGapLip found = lip;
-                for (int t = 0; t < TreeModules + 4; t++)
+                for (int t = 0; t < 2 * (TreeModules + 4); t++)
                 {
+                    // The whole landing free, or, where there is none such, the shorter one
+                    if (t == TreeModules + 4 && best < int.MaxValue) break;
+                    double landing = t < TreeModules + 4 ? Landing : ShortLanding;
                     // Its own modules, then the ones to either side
-                    int over = t - TreeModules, which = over < 0 ? lane * TreeModules + t : (over & 1) == 0 ? lane * TreeModules - 1 - over / 2 : (lane + 1) * TreeModules + over / 2;
+                    int one = t % (TreeModules + 4), over = one - TreeModules, which = over < 0 ? lane * TreeModules + one : (over & 1) == 0 ? lane * TreeModules - 1 - over / 2 : (lane + 1) * TreeModules + over / 2;
                     lip.X = CourseMap.LaneCentreX(seed, cycle, which, lip.Z);
                     lip.DirX = 0;
                     lip.DirZ = 1;
                     Turn(ref lip, CourseMap.LaneCentreX(seed, cycle, which, lip.Z + 40) - lip.X, 40);
                     // Down a corridor and on into the next one is better than among the columns of a glade, at either end of the clearing
                     int cost = (over < 0 ? 0 : 4) + (Corridor(seed, lip.X, lip.Z - 14) ? 0 : 1) + (Corridor(seed, lip.X, lip.Z + 40) ? 0 : 2);
-                    if (cost >= best || !Clear(in lip, 0.4, RunIn, Landing, (x, z) => RailLineLayout.IsReserved(seed, s, x, z) || SnowTunnelLayout.IsReserved(seed, s, x, z))) continue;
+                    if (cost >= best || !Clear(in lip, 0.4, RunIn, landing, (x, z) => RailLineLayout.IsReserved(seed, s, x, z) || SnowTunnelLayout.IsReserved(seed, s, x, z))) continue;
                     best = cost;
                     found = lip;
                 }

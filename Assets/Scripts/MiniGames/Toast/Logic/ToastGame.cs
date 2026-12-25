@@ -312,13 +312,13 @@ namespace Shredsquatch.MiniGames
 
         private void Toast(bool pressed, bool held)
         {
-            // Its first press blows a burning one out; the stick turns with the next
+            // Its first press blows a burning one out; the stick turns with the next, or once it is held on
             if (Burning && pressed)
             {
                 BlowOut();
                 _blew = true;
             }
-            if (!held) _blew = false;
+            if (!held || SinceBlown >= MeansIt) _blew = false;
             Turn(held && !_blew);
 
             float hot = Hot, ends = Becomes(hot), quick = Level.Heat * Tick * (hot <= Level.GreenTo ? Math.Min(1f, hot / Level.GreenFrom) : 1f + Level.Scorch * (hot - Level.GreenTo));
@@ -364,7 +364,7 @@ namespace Shredsquatch.MiniGames
 
             string says = Burning ? ToastText.Burns
                 : AllGolden ? Darkest > Level.GoldTo + TooDark ? ToastText.Finished : ToastText.PullOut
-                : _still >= StillSeconds ? ToastText.HoldTheButton
+                : _still >= StillSeconds && !_blew ? ToastText.HoldTheButton
                 : _off >= OffSeconds ? ToastText.Back
                 : _off <= -OffSeconds ? ToastText.Nearer
                 : ToastText.JustRight;
@@ -475,7 +475,14 @@ namespace Shredsquatch.MiniGames
             if (Phase == ToastPhase.Toast || Phase == ToastPhase.Skewer && _said == null) view.Headline = _says;
             else view.Headline = _said;
             if (view.Headline == ToastText.HoldTheButton) view.HeadlineKeys = ToastText.HoldTheKey;
-            if (Phase != ToastPhase.Toast && Phase != ToastPhase.Skewer) return;
+            if (Phase != ToastPhase.Toast && Phase != ToastPhase.Skewer)
+            {
+                // The button stays between two of them: a thumb that never left it holds the next one's too
+                if (Phase != ToastPhase.Away || Done >= Each || Left <= 0f) return;
+                view.Button = ToastText.HoldToTurn;
+                view.ButtonLit = MiniGameButton.Idle;
+                return;
+            }
 
             // The bar is the way to the fire: the needle the hand, the green the fire's
             view.HasBar = true;

@@ -34,9 +34,9 @@ namespace Shredsquatch.Wildlife
         public const float AheadMin = 120f;
         public const float AheadMax = 190f;
 
-        /// <summary>It stands this far to the side of the rider's line, metres.</summary>
-        public const float StandMin = 6f;
-        public const float StandMax = 16f;
+        /// <summary>It stands this far to the side of the rider's line, metres: near enough to warn whoever holds it (MooseRules.WarnPass), and now and then to come.</summary>
+        public const float StandMin = 3f;
+        public const float StandMax = 12f;
 
         /// <summary>This many tries near by before it is placed far off, past the fog.</summary>
         public const int NearTries = 5;

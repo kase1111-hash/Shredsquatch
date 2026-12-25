@@ -146,6 +146,7 @@ namespace Shredsquatch.UI.Layout
         /// <summary>Its other side: how many there are, and what comes before the name of the next.</summary>
         public const string UnlockNext = "Next: ";
         public const string UnlockAll = "Every one of them!", UnlockAllSub = "Nothing left";
+        public const string UnlockNearly = "Nearly all of them", UnlockNearlySub = "Keep riding";
 
         public static string UnlockCount(int unlocked, int total, bool narrow)
         {

@@ -214,13 +214,13 @@ namespace Shredsquatch.Wildlife
             _flight.Start(_at.x, _at.y, _at.z, heading);
         }
 
-        // From (x, z) low over the snow, that far on
+        // From (x, z) low over the snow, that far on. What it sits on is in nobody's way
         private bool Blocked(Vector3 from, float heading, float distance)
         {
             float x = from.x + Mathf.Sin(heading) * distance;
             float z = from.z + Mathf.Cos(heading) * distance;
             float y = _director.TryGetHeight(x, z, out float ground) ? ground + OwlRules.LowHeight : from.y;
-            return _director.IsSolidBetween(from + Vector3.up * 0.4f, new Vector3(x, y, z), ProbeRadius);
+            return _director.IsSolidBetween(from + Vector3.up * 0.4f, new Vector3(x, y, z), ProbeRadius, _seat);
         }
 
         private void Fly(float dt)

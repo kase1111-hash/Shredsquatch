@@ -607,7 +607,7 @@ namespace Shredsquatch.Tricks
         private int OwnHalfTurns(float airTime, bool rodeo)
         {
             if (!rodeo) return _paidSpin != TrickType.None ? SpinRules.PaidTier(_currentTrick.Rotation, airTime) : 0;
-            return SpinRules.TierFor(_currentTrick.Rotation - _flip.RodeoYaw);
+            return SpinRules.TierFor(_settle.On ? _settle.OwnYaw : _currentTrick.Rotation - _flip.RodeoYaw);
         }
 
         private void Note(LastTrick trick)

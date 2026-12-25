@@ -51,6 +51,37 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        /// <summary>Lanes in which no ramp had the whole landing free.</summary>
+        [Test]
+        public void WhereThereIsLittleRoom_ThereAreFiveToo()
+        {
+            Assert.AreEqual(5, JumpGapLayout.Of(190069, Settings, CourseSection.TreeLine, 0, -5).Length, "tree line");
+            Assert.AreEqual(5, JumpGapLayout.Of(55446, Settings, CourseSection.Couloir, 4, 5).Length, "couloir");
+        }
+
+        /// <summary>On the ice river the terrain is the bed, and the ski jump's table stands over the snow: the take-off is looked for from above what is ridden.</summary>
+        [Test]
+        public void WhatIsRiddenOverTheTerrain_IsLookedForFromAbove()
+        {
+            int jumps = 0;
+            foreach (var (seed, section, cycle, lane, gaps) in Lanes())
+            {
+                foreach (JumpGap gap in gaps)
+                {
+                    string where = $"{gap.Name}, seed {seed}, lap {cycle}, lane {lane}";
+                    if (section == CourseSection.IceRiver)
+                    {
+                        Assert.IsTrue(IceRiverLayout.TryTop(seed, Settings, (float)gap.X, gap.Z - 1.2, out float rise), where + ": no ice before it");
+                        Assert.AreEqual(rise, gap.Over, 0.3, where);
+                    }
+                    if (section != CourseSection.Cliffs || gap.Length < JumpGapLayout.SkiJumpGap) continue;
+                    jumps++;
+                    Assert.Greater(gap.Over, 3.2, where);
+                }
+            }
+            Assert.Greater(jumps, 0);
+        }
+
         [Test]
         public void EachGap_LiesInItsSection_AndIsWhole()
         {

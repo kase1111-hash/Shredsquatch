@@ -201,7 +201,9 @@ namespace Shredsquatch.Terrain
                 double v = hole.V - hole.HalfLong;
                 output.Add(new JumpGap
                 {
-                    X = IceRiverLayout.CentreX(seed, cycle, lane, (float)v) + hole.U, Z = start + v, HalfWidth = hole.HalfWide - 1, Length = 2 * hole.HalfLong + 0.5, Zone = 6
+                    X = IceRiverLayout.CentreX(seed, cycle, lane, (float)v) + hole.U, Z = start + v, HalfWidth = hole.HalfWide - 1, Length = 2 * hole.HalfLong + 0.5, Zone = 6,
+                    // The terrain is the bed; what is ridden is the ice over it
+                    Over = IceRiverLayout.DepthAt((float)v)
                 });
                 left--;
             }
@@ -220,7 +222,9 @@ namespace Shredsquatch.Terrain
                 output.Add(new JumpGap
                 {
                     X = way.X, Z = way.LipZ, HalfWidth = jump ? SkiJumpLayout.TableHalf : 0.5 * CliffTerraces.LaneAtLip, Length = jump ? SkiJumpGap : TerraceGap,
-                    Name = jump ? SkiJump : NameOf(CourseSection.Cliffs, row + 1)
+                    Name = jump ? SkiJump : NameOf(CourseSection.Cliffs, row + 1),
+                    // Looked for from above the table, which stands some 3 m over the snow at its lip
+                    Over = jump ? 4 : 0
                 });
             }
         }

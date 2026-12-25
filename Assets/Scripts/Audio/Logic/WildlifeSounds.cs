@@ -106,7 +106,7 @@ namespace Shredsquatch.Audio
             new AnimalCall(new CueSound(SoundId.RabbitDash, 0.4f, 0.85f, 1f, 4f, 40f, 0.4f)),
 
             // MooseWarned: heard as far off as it warns a fast rider, for this is what they turn away from
-            new AnimalCall(new CueSound(SoundId.MooseSnort, 1f, 0.96f, 1.04f, 14f, 160f, 0.5f)),
+            new AnimalCall(new CueSound(SoundId.MooseSnort, 1f, 0.96f, 1.04f, 14f, 170f, 0.5f)),
 
             // MooseCharged: the hooves come with it
             new AnimalCall(new CueSound(SoundId.MooseHooves, 1f, 0.97f, 1.05f, 10f, 130f, 0.4f), follows: true),

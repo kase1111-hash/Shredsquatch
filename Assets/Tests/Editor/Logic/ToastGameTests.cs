@@ -97,6 +97,39 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(angle, game.Angle, 1e-3f, "that press only blew");
         }
 
+        /// <summary>The press that blew it out, held on: the stick turns with it after a moment, and nobody is told to hold what they hold.</summary>
+        [Test]
+        public void ThePressThatBlewItOut_HeldOn_TurnsIt()
+        {
+            ToastGame game = New();
+            for (int i = 0; i < 1200 && !game.Burning; i++) game.Step(Frame, new MiniGameInput { Y = 1f });
+            Assert.IsTrue(game.Burning);
+            Run(game, 0.8f);
+            for (int i = 0; i < 90; i++)
+            {
+                game.Step(Frame, new MiniGameInput { Y = -1f, Button = true });
+                Assert.AreNotEqual(ToastText.HoldTheButton, View(game).Headline, "after " + i + " frames");
+            }
+            Assert.IsFalse(game.Burning);
+            Assert.IsTrue(game.Turning);
+        }
+
+        /// <summary>One comes off and the next goes on: the button is there all the while, so that a thumb on it stays on it.</summary>
+        [Test]
+        public void TheButton_StaysBetweenTwoOfThem()
+        {
+            ToastGame game = New();
+            int away = 0;
+            for (int i = 0; i < 60 * 40 && game.Done < 2; i++)
+            {
+                float hot = game.Hot, y = game.AllGolden ? -1f : hot < game.Level.GreenFrom + 0.03f ? 1f : hot > game.Level.GreenTo - 0.03f ? -1f : 0f;
+                game.Step(Frame, new MiniGameInput { Y = y, Button = true });
+                if (game.Phase == ToastPhase.Away && game.Done < ToastGame.Each) away++;
+                if (game.Phase != ToastPhase.Over) Assert.IsNotNull(View(game).Button, game.Phase.ToString());
+            }
+            Assert.Greater(away, 0, "none came off");
+        }
+
         [Test]
         public void AFlare_IsHeardBefore()
         {
@@ -363,7 +396,8 @@ namespace Shredsquatch.Tests.Editor
                                 still = turned = off = 0f;
                                 return;
                             }
-                            still = game.Turning ? 0f : still + Frame;
+                            // (nothing turns one that burns: what is to be done then is another thing)
+                            still = game.Turning || game.Burning ? 0f : still + Frame;
                             turned = game.Turning ? turned + Frame : 0f;
                             off = game.InGreen ? 0f : off + Frame;
                             // A line may be a moment late, for it has to stand; never longer

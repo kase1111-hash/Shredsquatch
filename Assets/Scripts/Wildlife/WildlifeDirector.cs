@@ -666,8 +666,8 @@ namespace Shredsquatch.Wildlife
             return WildlifeRange.Contains(courseZ) && !TerrainFeatures.IsReserved(Seed, _terrain.Features, x, courseZ);
         }
 
-        /// <summary>Something solid (a tree, a rock, a park piece; not the snow, not the rider) within radius of the straight way from from to to.</summary>
-        internal bool IsSolidBetween(Vector3 from, Vector3 to, float radius)
+        /// <summary>Something solid (a tree, a rock, a park piece; not the snow, not the rider, not but) within radius of the straight way from from to to.</summary>
+        internal bool IsSolidBetween(Vector3 from, Vector3 to, float radius, Collider but = null)
         {
             Vector3 way = to - from;
             float length = way.magnitude;
@@ -678,7 +678,7 @@ namespace Shredsquatch.Wildlife
             for (int i = 0; i < count; i++)
             {
                 Collider collider = _wayHits[i].collider;
-                if (collider == null || IsSnow(collider)) continue;
+                if (collider == null || collider == but || IsSnow(collider)) continue;
                 if (_playerTransform != null && collider.transform.IsChildOf(_playerTransform)) continue;
                 return true;
             }

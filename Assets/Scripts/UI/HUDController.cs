@@ -1299,8 +1299,9 @@ namespace Shredsquatch.UI
                 }
                 else
                 {
-                    name = HudLayout.UnlockAll;
-                    sub = HudLayout.UnlockAllSub;
+                    // What only turns up by chance is never named, but it is missing all the same
+                    name = unlocked >= total ? HudLayout.UnlockAll : HudLayout.UnlockNearly;
+                    sub = unlocked >= total ? HudLayout.UnlockAllSub : HudLayout.UnlockNearlySub;
                 }
             }
             _view.SetText(HudLayout.ToastTitle, title);

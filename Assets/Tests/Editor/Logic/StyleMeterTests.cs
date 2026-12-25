@@ -210,6 +210,42 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        /// <summary>A lone rodeo on Easy, brought round to the next half turn by the help: that turn is not one of the rider's own.</summary>
+        [Test]
+        public void TheHelpsYaw_IsNoSpinOfTheRidersOwn()
+        {
+            const float dt = 1f / 60f;
+            for (float air = 1f; air <= 2.5f; air += 0.01f)
+            {
+                foreach (float from in new[] { 0.1f, 0.25f })
+                {
+                    foreach (bool held in new[] { false, true })
+                    {
+                        var flip = new FlipState();
+                        var settle = new LandingSettle();
+                        float yaw = 0f;
+                        for (float t = 0f; t < air; t += dt)
+                        {
+                            float left = air - t;
+                            if (left <= LandingSettle.Seconds)
+                            {
+                                if (!settle.On) settle.Begin(flip, yaw, 0f, FlipRules.FlipRate, true, left);
+                                break;
+                            }
+                            bool push = t >= from && (held || t < from + 0.05f);
+                            yaw += FlipRules.Step(ref flip, 0, push ? 1 : 0, yaw, dt, FlipRules.FlipRate, left);
+                        }
+                        Assert.AreEqual(0, SpinRules.TierFor(settle.OwnYaw), $"{air:F2} s, from {from}, held {held}: {settle.YawTarget} of which {settle.OwnYaw}");
+                    }
+                }
+            }
+
+            // And a spin that was the rider's own is
+            var spun = new LandingSettle();
+            spun.Begin(new FlipState { RodeoSide = 1, RodeoYaw = 360f, Pitch = -360f }, 500f, 270f, FlipRules.FlipRate, true, 0.2f);
+            Assert.AreEqual(1, SpinRules.TierFor(spun.OwnYaw));
+        }
+
         [Test]
         public void TheSnowBike_IsMeasuredByItsOwnSpeed()
         {

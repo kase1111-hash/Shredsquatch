@@ -67,6 +67,8 @@ namespace Shredsquatch.Tricks
         // A hop off a grouped or high line keeps the grind for a re-snap: the score, timer and cap wait
         // here (with _isGrinding false) until the rider lands back on the line or the hold runs out
         private bool _hopHeld;
+        private int _hopNoted;          // the last trick's serial as it began
+        private bool _payingHop;
         private float _heldSince;
         private float _heldOffFor;           // Seconds grounded off the line while held
         private bool _heldAirborne;          // The hop has left the deck (a re-snap needs that first)
@@ -452,7 +454,9 @@ namespace Shredsquatch.Tricks
                 EndGrind(false);
                 return;
             }
+            _payingHop = true;
             EndBoxGrind(true);
+            _payingHop = false;
         }
 
         private void UpdateGrind()
@@ -839,6 +843,7 @@ namespace Shredsquatch.Tricks
         {
             _isGrinding = false;
             _hopHeld = true;
+            _hopNoted = _trickController != null ? _trickController.Last.Serial : 0;
             _heldSince = Time.time;
             _heldOffFor = 0f;
             _heldAirborne = false;
@@ -966,10 +971,14 @@ namespace Shredsquatch.Tricks
             _lineEarned = 0;
         }
 
-        // Paid and in the run's score: the last trick now (TrickController.Last)
+        // Paid and in the run's score: the last trick now (TrickController.Last), unless this is a hop off a line paid
+        // late and what was done off it has been landed since
         private void NoteTrick(string what, int points, float multiplier)
         {
-            if (_trickController != null) _trickController.NoteGrind(what, points, multiplier);
+            if (_trickController == null) return;
+            LastTrick last = _trickController.Last;
+            if (_payingHop && last.Serial > _hopNoted && (last.Kind == LastTrickKind.Air || last.Kind == LastTrickKind.Bail)) return;
+            _trickController.NoteGrind(what, points, multiplier);
         }
 
         /// <summary>

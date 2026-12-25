@@ -129,6 +129,46 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        /// <summary>Whoever it runs at and who does nothing about it is hit: a dodge is made, not given.</summary>
+        [Test]
+        public void HoldingALineItMinds_IsNeverPaidAsADodge()
+        {
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                MooseLevel level = MooseLevel.For(difficulty);
+                foreach (float speed in new[] { 8f, 12f, 16f, 20f, 25f, 30f, 35f })
+                {
+                    for (float aside = 0f; aside <= level.TooClose; aside += 0.5f)
+                    {
+                        Assert.IsTrue(Go(level, aside, speed, -1f).Hit, difficulty + " at " + speed + " m/s, " + aside + " m aside");
+                    }
+                }
+            }
+        }
+
+        /// <summary>From where they are placed: each one warns, and riding straight on past them all, some come, and more the harder it is.</summary>
+        [Test]
+        public void ThoseDownARun_AllWarn_AndSomeCome()
+        {
+            int before = 0;
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                const int Of = 200;
+                int warned = 0, charged = 0;
+                for (int key = 0; key < Of; key++)
+                {
+                    float aside = -MooseSchedule.SpotAt(7, key, 0f, 1600f, 0f).X;
+                    Ride ride = Go(MooseLevel.For(difficulty), aside, 22f, -1f);
+                    if (ride.Warned) warned++;
+                    if (ride.Charged) charged++;
+                }
+                Assert.GreaterOrEqual(warned, Of * 9 / 10, difficulty.ToString());
+                Assert.That(charged, Is.InRange(Of / 10, Of * 3 / 4), difficulty.ToString());
+                Assert.Greater(charged, before, difficulty.ToString());
+                before = charged;
+            }
+        }
+
         [Test]
         public void TurningAwayWhenItWarns_IsAlwaysInTime()
         {

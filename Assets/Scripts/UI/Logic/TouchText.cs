@@ -49,7 +49,7 @@ namespace Shredsquatch.UI
         public const string TintNav = "Drag on the wheel and along the bars";
         public const string PictureNav = "USE IT keeps the picture      CANCEL leaves the board as it was";
         public const string CurlingNav = "Drag: point your stone     Hold the big button: throw and sweep";
-        public const string MiniGameNav = "Drag: move     Hold the big button, and let go";
+        public const string MiniGameNav = "Drag: move     Hold the big button";
         public const string FilmNav = "Drag: look round     Two fingers: nearer, farther";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
 
