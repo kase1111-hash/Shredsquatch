@@ -19,7 +19,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private const float Dt = 1f / 60f;
 
-        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer };
+        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer, CritterKind.Moose };
 
         private static CritterPose Settle(CritterKind kind, CritterMotion motion, float seconds = 3f)
         {
@@ -55,10 +55,12 @@ namespace Shredsquatch.Tests.Editor
             yield return new CritterMotion { Stumble = 1f, Speed = 8f };
             yield return new CritterMotion { Slide = 1f, Speed = 25f, TurnRate = 0.5f };
             yield return new CritterMotion { Airborne = true, Speed = 12f };
+            yield return new CritterMotion { EarsBack = 1f, Stamp = 1f, Alert = 1f, LookYaw = 0.5f };
+            yield return new CritterMotion { EarsBack = 1f, Threat = 1f, Speed = 10f };
             yield return new CritterMotion
             {
                 Speed = 20f, TurnRate = 3f, LookYaw = 2f, LookPitch = 0.5f, Graze = 1f, Alert = 1f,
-                Lie = 1f, Rear = 1f, Stumble = 1f, Slide = 1f, Airborne = true
+                Lie = 1f, Rear = 1f, Stumble = 1f, Slide = 1f, Airborne = true, EarsBack = 1f, Threat = 1f, Stamp = 1f
             };
         }
 
@@ -671,6 +673,72 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(rest, P(pose, CritterBone.Head).Y, 0.01f, kind + " recovers");
                 Assert.AreEqual(0f, pose.Stumble, kind.ToString());
             }
+        }
+
+        [Test]
+        public void AMoosesEars_GoBack_AndItsHeadGoesDownToThreaten()
+        {
+            CritterPose rest = Settle(CritterKind.Moose, new CritterMotion(), 1f);
+            CritterPose cross = Settle(CritterKind.Moose, new CritterMotion { EarsBack = 1f }, 1f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vec3 up = A(rest, CritterRig.Ear(side)), back = A(cross, CritterRig.Ear(side));
+                Assert.Less(back.Z, up.Z - 0.3f, "ear " + side + " laid back");
+                Assert.Less(back.Y, up.Y, "ear " + side + " lower");
+                Assert.Greater(side * up.X, 0f, "ear " + side + " on its own side");
+            }
+
+            CritterPose charge = Settle(CritterKind.Moose, new CritterMotion { EarsBack = 1f, Threat = 1f, Speed = 10f }, 1f);
+            CritterPose run = Settle(CritterKind.Moose, Moving(10f), 1f);
+            Assert.Less(P(charge, CritterBone.Head).Y, P(run, CritterBone.Head).Y - 0.15f, "head low");
+            Assert.Less(F(charge, CritterBone.Head).Y, F(run, CritterBone.Head).Y - 0.3f, "nose down, antlers forward");
+        }
+
+        [Test]
+        public void AMooseStampsItsForefoot_TwiceASecond_AndLeavesAPrintEachTime()
+        {
+            CritterPose pose = Settle(CritterKind.Moose, new CritterMotion(), 1f);
+            var stamping = new CritterMotion { Stamp = 1f, EarsBack = 1f, Alert = 1f };
+            ArtModel[] body = WildlifeArt.BuildBody(CritterKind.Moose);
+            int falls = 0;
+            float high = 0f, first = -1f;
+            for (int frame = 0; frame < 120; frame++)
+            {
+                pose.Step(Dt, stamping);
+                high = Math.Max(high, pose.Foot(1).Y);
+                for (int leg = 0; leg < CritterRig.LegCount; leg++)
+                {
+                    if (leg != 1) Assert.AreEqual(0f, pose.Foot(leg).Y, 1e-3f, "leg " + leg + " stands");
+                }
+                if (frame % 3 == 0)
+                {
+                    Extent(pose, body, out float low, out _);
+                    Assert.GreaterOrEqual(low, -0.03f, "frame " + frame);
+                }
+                if (pose.FootfallCount == 0) continue;
+                Assert.AreEqual(1, pose.FootfallCount);
+                Assert.Less(pose.Foot(1).Y, 0.06f, "the print is made as the foot comes down");
+                falls++;
+                if (first < 0f) first = (frame + 1) * Dt;
+            }
+            Assert.AreEqual(4, falls, "in two seconds");
+            Assert.AreEqual(CritterPose.StampSeconds * CritterPose.StampDown, first, 2f * Dt, "where the sound has it");
+            Assert.Greater(high, 0.2f, "it can be seen");
+        }
+
+        [Test]
+        public void WarningAndThreat_EaseIn_AndAreNeverMoreThanWhole()
+        {
+            var pose = new CritterPose(CritterKind.Moose);
+            pose.Step(Dt, new CritterMotion());
+            pose.Step(Dt, new CritterMotion { EarsBack = 1f, Threat = 1f, Stamp = 1f });
+            Assert.Less(pose.EarsBack, 0.5f);
+            Assert.Less(pose.Threat, 0.5f);
+            Assert.Less(pose.Stamp, 0.5f);
+            Run(pose, new CritterMotion { EarsBack = 9f, Threat = float.NaN, Stamp = 9f }, 2f);
+            Assert.AreEqual(1f, pose.EarsBack);
+            Assert.AreEqual(0f, pose.Threat);
+            Assert.AreEqual(1f, pose.Stamp);
         }
 
         [Test]

@@ -11,7 +11,9 @@ namespace Shredsquatch.Wildlife
     /// forward); the neck's +Z is its throat; the head's +Z is its snout; a leg's +Y runs down
     /// to the next joint, the lower leg's to the sole of the foot; a paw (or hoof) has its
     /// joint on the sole with +Y down through the sole and +Z toward the toes, so a foot that
-    /// bears weight stands flat on the snow; a tail bone's +Y runs away from the body.
+    /// bears weight stands flat on the snow; a tail bone's +Y runs away from the body. A kind with
+    /// ears of their own (CritterShape.EarLength) moves them on the two outer tail bones, +Y along
+    /// the ear from its root and +Z its open side.
     /// </summary>
     public enum CritterBone
     {
@@ -89,6 +91,14 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>How thick the tail is (its radius): how far above the snow it rests when it would droop into it.</summary>
         public float TailRadius { get; private set; }
+
+        /// <summary>
+        /// Ears that turn by themselves (the moose's, big enough to tell its mood by): the right one's root in the
+        /// Head bone's space and an ear's length. 0 = the ears are part of the head. They move on the two tail bones
+        /// such a kind has no use for (CritterRig.Ear), so nobody else carries a bone for them.
+        /// </summary>
+        public Vec3 EarSocket { get; private set; }
+        public float EarLength { get; private set; }
 
         /// <summary>The right shoulder in Chest space and the right hip in Hips space (the left ones mirror x).</summary>
         public Vec3 FrontSocket { get; private set; }
@@ -172,6 +182,8 @@ namespace Shredsquatch.Wildlife
             s.TailMid *= k;
             s.TailTip *= k;
             s.TailRadius *= k;
+            s.EarSocket = EarSocket * k;
+            s.EarLength *= k;
             s.FrontSocket = FrontSocket * k;
             s.HindSocket = HindSocket * k;
             s.FrontUpper *= k;
@@ -217,6 +229,8 @@ namespace Shredsquatch.Wildlife
             s.TailTip = TailTip;
             s.TailHang = TailHang;
             s.TailRadius = TailRadius;
+            s.EarSocket = EarSocket;
+            s.EarLength = EarLength;
             s.FrontSocket = FrontSocket;
             s.HindSocket = HindSocket;
             s.FrontUpper = FrontUpper;
@@ -326,6 +340,63 @@ namespace Shredsquatch.Wildlife
                 new[] { 0.75f, 1.5f, 1.8f },
                 new[] { 0.12f, 0.22f, 0.3f },
                 new[] { 0.013f, 0.035f, 0.07f });
+            return s;
+        }
+
+        /// <summary>
+        /// The moose: a head taller than an elk, on stilts of legs, deep in the chest and high over the shoulders, its
+        /// short neck carried low with the long head out in front. In metres as it stands, not a scaled elk.
+        /// Its trot is long and high; it breaks into a gallop late.
+        /// </summary>
+        internal static CritterShape Moose()
+        {
+            var s = new CritterShape
+            {
+                Kind = CritterKind.Moose,
+                Scale = 1.25f,
+                SpineHeight = 1.53f,
+                Belly = 0.47f,
+                NeckBase = new Vec3(0f, 0.2f, 0.98f),
+                NeckLength = 0.6f,
+                NeckPitch = 12f,
+                HeadDown = 24f,
+                HeadTop = 0.92f,
+                NeckYaw = 45f,
+                HeadYaw = 60f,
+                GrazeNeck = 60f,
+                GrazeHead = 66f,
+                TailSocket = new Vec3(0f, 0.18f, -1.16f),
+                TailBase = 0.12f,
+                TailHang = 62f,
+                TailRadius = 0.05f,
+                EarSocket = new Vec3(0.14f, 0.15f, -0.08f),
+                EarLength = 0.31f,
+                FrontSocket = new Vec3(0.23f, -0.16f, 0.74f),
+                HindSocket = new Vec3(0.22f, -0.08f, -0.76f),
+                FrontUpper = 0.68f,
+                FrontLower = 0.74f,
+                HindUpper = 0.7f,
+                HindLower = 0.8f,
+                PawToe = 0.115f,
+                PawHeel = 0.06f,
+                PawWidth = 0.14f,
+                FrontKnee = 1f,
+                HindKnee = -1f,
+                WalkTop = 1.7f,
+                TrotFrom = 2.7f,
+                TrotTop = 7f,
+                GallopFrom = 8.5f,
+                MaxRate = 3f,
+                Flex = 6f,
+                GallopDrop = 0.09f
+            };
+            Gaits(s,
+                new[] { 0.66f, 0.48f, 0.38f },
+                new[] { 0.8f, 1.25f, 1.55f },
+                new[] { 0.7f, 1.3f, 1.55f },
+                new[] { 0.18f, 0.3f, 0.4f },
+                new[] { 0.018f, 0.045f, 0.08f });
+            SetGallop(s, 0.5f, 0.6f, 0f, 0.1f);
             return s;
         }
 
@@ -463,6 +534,7 @@ namespace Shredsquatch.Wildlife
         private static readonly CritterShape BearShape = CritterShape.Bear();
         private static readonly CritterShape FoxShape = CritterShape.Fox();
         private static readonly CritterShape ReindeerShape = CritterShape.Reindeer(ElkBullShape, ReindeerScale, ReindeerHeadTop);
+        private static readonly CritterShape MooseShape = CritterShape.Moose();
 
         public static CritterShape Shape(CritterKind kind)
         {
@@ -472,6 +544,7 @@ namespace Shredsquatch.Wildlife
                 case CritterKind.ElkCow: return ElkCowShape;
                 case CritterKind.Bear: return BearShape;
                 case CritterKind.Reindeer: return ReindeerShape;
+                case CritterKind.Moose: return MooseShape;
                 default: return FoxShape;
             }
         }
@@ -523,6 +596,12 @@ namespace Shredsquatch.Wildlife
         public static CritterBone Tail(int index)
         {
             return index <= 0 ? CritterBone.TailBase : index == 1 ? CritterBone.TailMid : CritterBone.TailTip;
+        }
+
+        /// <summary>The bone an ear turns on, for a kind with EarLength (side -1 left, +1 right): the outer tail bones, which only a fox's brush uses.</summary>
+        public static CritterBone Ear(int side)
+        {
+            return side < 0 ? CritterBone.TailMid : CritterBone.TailTip;
         }
     }
 }

@@ -442,6 +442,13 @@ namespace Shredsquatch.Toys
                 }
             }
 
+            MooseActor moose = wild.Moose != null ? wild.Moose.Current : null;
+            if (moose != null)
+            {
+                way = moose.Body.Velocity;
+                if (Over(moose.transform.position, way, PeelRules.AnimalHalf) && moose.Slip()) return true;
+            }
+
             for (int i = 0; wild.Foxes != null && i < FoxSpecies.PoolSize; i++)
             {
                 SnowFox fox = wild.Foxes.FoxAt(i);

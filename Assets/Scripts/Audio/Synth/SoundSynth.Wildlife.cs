@@ -1,9 +1,11 @@
+using Shredsquatch.Wildlife;
+
 namespace Shredsquatch.Audio.Synth
 {
     // The animals: birds bursting out of a tree, the elk herd, the bear the rider chases, the
-    // snow fox and the rabbits. Toy-sized calls, every one under 1.2 s and nearly all dry, so they can play often
-    // out in the world without crowding the toys. Each starts on a transient (a wing clap, a
-    // snort, a hoof, a voice's first step) so it speaks at once.
+    // snow fox, the rabbits and the moose. Toy-sized calls, every one under 1.2 s and nearly all
+    // dry, so they can play often out in the world without crowding the toys. Each starts on a
+    // transient (a wing clap, a snort, a hoof, a voice's first step) so it speaks at once.
     public static partial class SoundSynth
     {
         #region Birds
@@ -340,6 +342,95 @@ namespace Shredsquatch.Audio.Synth
                 at += 0.07f - 0.005f * i;
             }
             return Finish(sound, 0.45f);
+        }
+
+        #endregion
+
+        #region Moose
+
+        // The grunt under the snort: the lowest voice of any animal but the bear, and short
+        private static readonly Utterance MooseGruntVoice = new Utterance
+        {
+            Pitch = new[] { (0f, 105f), (0.06f, 118f), (0.24f, 82f) },
+            Formant1 = new[] { (0f, 380f), (0.08f, 460f), (0.24f, 350f) },
+            Formant2 = new[] { (0f, 900f), (0.08f, 1000f), (0.24f, 820f) },
+            Formant3 = 2300f,
+            Level = new[] { (0f, 0f), (0.004f, 0.4f), (0.03f, 1f), (0.14f, 0.7f), (0.24f, 0f) },
+            GrowlHz = 24f,
+            GrowlDepth = 0.35f,
+            Breath = 0.6f,
+            Chest = 0.5f,
+            Drive = 1.8f
+        };
+
+        /// <summary>
+        /// Keep off: a long blast through a big nose with a grunt under it, and then the forefoot, twice, where the
+        /// body stamps it (CritterPose.StampSeconds).
+        /// </summary>
+        private static float[] MooseSnort(ref Rng rng)
+        {
+            var sound = new float[Samples(1.05f)];
+
+            float[] blast = NoiseBand(0.36f, ref rng, Pass.Band, 640f, 330f, 1.2f);
+            Tremolo(blast, 26f, 0.4f);
+            Shape(blast, (0f, 0.5f), (0.01f, 1f), (0.1f, 0.65f), (0.36f, 0f));
+            Mix(sound, blast, 0f, 1f);
+            Mix(sound, Vocal(0.24f, ref rng, MooseGruntVoice), 0f, 0.6f);
+
+            float first = CritterPose.StampSeconds * CritterPose.StampDown;
+            HeavyHoof(sound, ref rng, first, 0.8f, 1f);
+            HeavyHoof(sound, ref rng, first + CritterPose.StampSeconds, 0.95f, 0.96f);
+            return Finish(sound, 0.7f);
+        }
+
+        /// <summary>One big animal running through snow: three strides of two beats, slower and heavier than a herd's drumming.</summary>
+        private static float[] MooseHooves(ref Rng rng)
+        {
+            var sound = new float[Samples(1.05f)];
+            float[] times = { 0f, 0.11f, 0.33f, 0.44f, 0.66f, 0.77f };
+            float[] gains = { 1f, 0.8f, 0.95f, 0.75f, 0.75f, 0.55f };
+            for (int i = 0; i < times.Length; i++)
+            {
+                HeavyHoof(sound, ref rng, times[i], gains[i], i % 2 == 0 ? 1f : 1.1f);
+            }
+
+            Punch(sound, 1.25f);
+            return Finish(sound, 0.75f);
+        }
+
+        /// <summary>It has met the rider: a shoulder into a padded jacket, and the snow that flies.</summary>
+        private static float[] MooseHit(ref Rng rng)
+        {
+            var sound = new float[Samples(0.6f)];
+
+            float[] thump = Tone(0.26f, 135f, 48f, 0.04f, Pure);
+            Perc(thump, 0.001f, 0.07f);
+            Saturate(thump, 1.8f);
+            Mix(sound, thump, 0f, 1f);
+
+            float[] cloth = NoiseBand(0.14f, ref rng, Pass.Band, 520f, 300f, 0.8f);
+            Perc(cloth, 0.001f, 0.035f);
+            Mix(sound, cloth, 0f, 0.9f);
+
+            float[] spray = NoiseBand(0.5f, ref rng, Pass.High, 2800f, 3600f, 0.7f);
+            Granulate(spray, ref rng, 260f, 0.004f);
+            Shape(spray, (0f, 0f), (0.03f, 1f), (0.2f, 0.45f), (0.5f, 0f));
+            Mix(sound, spray, 0.05f, 0.35f);
+
+            return Finish(sound, 0.8f);
+        }
+
+        // A hoof that sinks in: lower and longer than the elk's, with more snow about it
+        private static void HeavyHoof(float[] sound, ref Rng rng, float at, float gain, float lift)
+        {
+            float[] thud = Tone(0.18f, 130f * lift, 48f * lift, 0.03f, Pure);
+            Perc(thud, 0.001f, 0.045f);
+            Mix(sound, thud, at, gain);
+
+            float[] snow = NoiseBand(0.15f, ref rng, Pass.Band, 1050f * lift, 600f * lift, 0.9f);
+            Granulate(snow, ref rng, 350f, 0.004f);
+            Shape(snow, (0f, 0f), (0.003f, 1f), (0.05f, 0.5f), (0.15f, 0f));
+            Mix(sound, snow, at, gain * 0.6f);
         }
 
         #endregion

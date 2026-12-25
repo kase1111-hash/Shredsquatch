@@ -16,7 +16,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class WildlifeArtTests
     {
-        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer };
+        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer, CritterKind.Moose };
 
         private static readonly ArtColor Snow = new ArtColor(0.95f, 0.97f, 1f);
 
@@ -363,6 +363,35 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheMoose_IsDarkAndHumped_WithPalmsOrWithout()
+        {
+            Assert.AreEqual(WildlifeArt.MooseLooks, WildlifeArt.VariantCount(CritterKind.Moose));
+            ArtModel[] elk = WildlifeArt.BuildBody(CritterKind.ElkBull);
+            var spans = new HashSet<float>();
+            for (int look = 0; look < WildlifeArt.MooseLooks; look++)
+            {
+                ArtModel[] body = WildlifeArt.BuildBody(CritterKind.Moose, look);
+                ArtColor hide = Parts(body, "Hide")[0].Color;
+                Assert.Greater(hide.R, hide.G, "warm");
+                Assert.Greater(hide.G, hide.B, "brown");
+                Assert.Less(Luminance(hide), 0.6f * Luminance(Parts(elk, "Hide")[0].Color), "much darker than an elk: that is how it is told from one far off");
+                Assert.Greater(Luminance(Parts(body, "Stocking")[0].Color), Luminance(hide) + 0.1f, "pale legs");
+
+                ArtModel head = body[(int)CritterBone.Head];
+                Assert.AreEqual(look != WildlifeArt.MooseCow, HasPart(head, WildlifeArt.AntlerPart), "look " + look);
+                Assert.IsTrue(head.Bounds(out Vec3 min, out Vec3 max));
+                Assert.IsTrue(spans.Add((float)Math.Round(max.X - min.X, 3)), "look " + look + " is as wide as another");
+            }
+
+            // The full palms are the widest thing on the slope's animals, and flat ones: they lie, they do not stand like an elk's
+            ArtModel bull = WildlifeArt.BuildBone(CritterKind.Moose, 0, CritterBone.Head), stag = WildlifeArt.BuildBone(CritterKind.ElkBull, 0, CritterBone.Head);
+            Assert.IsTrue(bull.Bounds(out Vec3 low, out Vec3 high));
+            Assert.IsTrue(stag.Bounds(out Vec3 stagLow, out Vec3 stagHigh));
+            Assert.Greater(high.X - low.X, 1.3f * (stagHigh.X - stagLow.X), "wider than an elk's");
+            Assert.Greater((high.X - low.X) / high.Y, 1.5f * (stagHigh.X - stagLow.X) / stagHigh.Y, "and flatter");
+        }
+
+        [Test]
         public void Legs_RunJointToJoint_DownToPawsThatStandOnTheirSoles()
         {
             foreach (CritterKind kind in Kinds)
@@ -401,6 +430,13 @@ namespace Shredsquatch.Tests.Editor
                     ArtModel tail = body[(int)CritterRig.Tail(i)];
                     if (s.TailLength(i) <= 0f)
                     {
+                        // An animal with ears that move has them on the bones its short tail leaves over
+                        if (s.EarLength > 0f)
+                        {
+                            Assert.IsTrue(tail.Bounds(out _, out Vec3 ear), kind + " ear " + i);
+                            Assert.AreEqual(s.EarLength, ear.Y, 0.06f, kind + " ear " + i + " length");
+                            continue;
+                        }
                         Assert.AreEqual(0, tail.TriangleCount, kind + " tail " + i);
                         continue;
                     }

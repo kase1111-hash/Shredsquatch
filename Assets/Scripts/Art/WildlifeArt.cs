@@ -73,11 +73,12 @@ namespace Shredsquatch.Art
         private static readonly Finish FoxFur = F("Fur", 0.97f, 0.955f, 0.92f, 0.4f);
         private static readonly Finish FoxDark = F(DarkPart, 0.06f, 0.05f, 0.06f, 0.8f);
 
-        /// <summary>How many looks a kind comes in (antler sets for a bull and for a reindeer, a bare or a collared neck for a bear; one for the rest).</summary>
+        /// <summary>How many looks a kind comes in (antler sets for a bull and for a reindeer, two bulls and a cow for a moose, a bare or a collared neck for a bear; one for the rest).</summary>
         public static int VariantCount(CritterKind kind)
         {
             if (kind == CritterKind.ElkBull) return AntlerSets;
             if (kind == CritterKind.Reindeer) return ReindeerSets;
+            if (kind == CritterKind.Moose) return MooseLooks;
             return kind == CritterKind.Bear ? 2 : 1;
         }
 
@@ -91,7 +92,8 @@ namespace Shredsquatch.Art
         /// <summary>The surface that is the animal's coat: what a hiding fox turns snow-coloured.</summary>
         public static string CoatPart(CritterKind kind)
         {
-            return kind == CritterKind.ElkBull || kind == CritterKind.ElkCow || kind == CritterKind.Reindeer ? ElkHide.Name : "Fur";
+            return kind == CritterKind.ElkBull || kind == CritterKind.ElkCow || kind == CritterKind.Reindeer || kind == CritterKind.Moose
+                ? ElkHide.Name : "Fur";
         }
 
         /// <summary>
@@ -119,7 +121,7 @@ namespace Shredsquatch.Art
         {
             variant = Variant(kind, variant);
             string name = "Wild/" + kind + "/" + bone;
-            if ((kind == CritterKind.ElkBull || kind == CritterKind.Reindeer) && bone == CritterBone.Head) name += "/" + variant;
+            if ((kind == CritterKind.ElkBull || kind == CritterKind.Reindeer || kind == CritterKind.Moose) && bone == CritterBone.Head) name += "/" + variant;
             if (kind == CritterKind.Bear && bone == CritterBone.Neck) name += "/" + variant;
 
             var b = new ModelBuilder(name);
@@ -134,6 +136,9 @@ namespace Shredsquatch.Art
                     break;
                 case CritterKind.Reindeer:
                     Reindeer(b, variant, bone);
+                    break;
+                case CritterKind.Moose:
+                    Moose(b, variant, bone);
                     break;
                 default:
                     Fox(b, bone);

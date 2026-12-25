@@ -67,6 +67,19 @@ namespace Shredsquatch.Wildlife
         private static readonly float[] FoxCurlYaw = { 32f, 110f, 168f };
         private static readonly float[] FoxCurlPitch = { 3f, 0f, 14f };
 
+        // A stamping forefoot (the right one): how long one stamp takes, by when it is highest and by when it is down
+        // again (shares of it), and how high and how far ahead it goes (shares of the leg)
+        public const float StampSeconds = 0.5f;
+        private const float StampTop = 0.5f;
+        public const float StampDown = 0.62f;
+        private const float StampHigh = 0.24f;
+        private const float StampAhead = 0.14f;
+        private const int StampLeg = 1;
+
+        // Ears on bones of their own flick now and then, one after the other
+        private const float EarFlickEvery = 4.3f;
+        private const float EarFlickSeconds = 0.3f;
+
         private readonly CritterShape _shape;
         private readonly Vec3[] _hint = new Vec3[CritterRig.LegCount];
         private readonly Vec3[] _foot = new Vec3[CritterRig.LegCount];
@@ -88,6 +101,7 @@ namespace Shredsquatch.Wildlife
         private float _trot;
         private float _gallop;
         private float _moving;
+        private float _stamp;       // how far into a stamp, 0..1
 
         public CritterPose(CritterKind kind)
         {
@@ -123,6 +137,9 @@ namespace Shredsquatch.Wildlife
         public float Stumble { get; private set; }
         public float Slide { get; private set; }
         public float Air { get; private set; }
+        public float EarsBack { get; private set; }
+        public float Threat { get; private set; }
+        public float Stamp { get; private set; }
 
         /// <summary>Feet that came down on the snow during the last Step.</summary>
         public int FootfallCount { get; private set; }
@@ -165,6 +182,9 @@ namespace Shredsquatch.Wildlife
             m.Rear = Finite(m.Rear, 0f, 1f);
             m.Stumble = Finite(m.Stumble, 0f, 1f);
             m.Slide = Finite(m.Slide, 0f, 1f);
+            m.EarsBack = Finite(m.EarsBack, 0f, 1f);
+            m.Threat = Finite(m.Threat, 0f, 1f);
+            m.Stamp = Finite(m.Stamp, 0f, 1f);
             return m;
         }
 
@@ -182,6 +202,7 @@ namespace Shredsquatch.Wildlife
             if (Time > 3600f) Time -= 3600f;
 
             AdvanceGait(dt, m.Speed, snap);
+            AdvanceStamp(dt);
             Solve();
             PlaceFootfalls();
         }
@@ -205,6 +226,9 @@ namespace Shredsquatch.Wildlife
                 Stumble = m.Stumble;
                 Slide = m.Slide;
                 Air = air;
+                EarsBack = m.EarsBack;
+                Threat = m.Threat;
+                Stamp = m.Stamp;
                 return;
             }
 
@@ -220,6 +244,9 @@ namespace Shredsquatch.Wildlife
             Stumble = Toward(Stumble, m.Stumble, 7f * dt);
             Slide = Toward(Slide, m.Slide, 3f * dt);
             Air = Toward(Air, air, 6f * dt);
+            EarsBack = Toward(EarsBack, m.EarsBack, 6f * dt);
+            Threat = Toward(Threat, m.Threat, 5f * dt);
+            Stamp = Toward(Stamp, m.Stamp, 8f * dt);
         }
 
         #endregion
@@ -290,6 +317,39 @@ namespace Shredsquatch.Wildlife
                 _footfallLegs[FootfallCount] = leg;
                 FootfallCount++;
             }
+        }
+
+        /// <summary>The stamping foot goes up and down on its own clock; each time it strikes the snow is a footfall.</summary>
+        private void AdvanceStamp(float dt)
+        {
+            if (Stamp <= 0f)
+            {
+                _stamp = 0f;
+                return;
+            }
+
+            float before = _stamp;
+            _stamp += dt / StampSeconds;
+            bool down = before < StampDown && _stamp >= StampDown;
+            if (_stamp >= 1f) _stamp = Frac(_stamp);
+            if (!down || Stamping() < 0.5f || FootfallCount >= CritterRig.LegCount) return;
+            _footfallLegs[FootfallCount] = StampLeg;
+            FootfallCount++;
+        }
+
+        /// <summary>How much of a stamp shows: only an animal standing on its feet stamps.</summary>
+        private float Stamping()
+        {
+            return Ease01(Stamp) * (1f - _moving) * (1f - Ease01(Lie)) * (1f - Ease01(Rear)) * (1f - Ease01(Slide)) * (1f - Ease01(Air));
+        }
+
+        /// <summary>How high the stamping foot is, 0..1: up smoothly, struck down fast, then still.</summary>
+        private float StampLift()
+        {
+            if (_stamp < StampTop) return Smooth01(_stamp / StampTop);
+            if (_stamp >= StampDown) return 0f;
+            float u = (_stamp - StampTop) / (StampDown - StampTop);
+            return 1f - u * u;
         }
 
         /// <summary>
@@ -530,6 +590,12 @@ namespace Shredsquatch.Wildlife
                 Vec3 target = GaitFoot(leg, stepping);
                 Vec3 hint = trunk.Dir(new Vec3(0f, 0f, s.Knee(leg)));
 
+                if (leg == StampLeg && Stamp > 0f)
+                {
+                    float up = StampLift() * Stamping() * length;
+                    target = target + new Vec3(0f, StampHigh * up, StampAhead * up);
+                }
+
                 if (lie > 0f)
                 {
                     Vec3 rest;
@@ -666,6 +732,14 @@ namespace Shredsquatch.Wildlife
             headDown = Lerp(headDown, s.GrazeHead, graze);
             neckPitch += 15f * alert;
             headDown -= 12f * alert;
+            float threat = Ease01(Threat);
+            if (threat > 0f)
+            {
+                // Down and forward, the brow (and what grows on it) first
+                neckPitch = Lerp(neckPitch, -24f, threat);
+                headDown = Lerp(headDown, 48f, threat);
+            }
+            if (Stamp > 0f) headDown += 9f * StampLift() * Stamping();
 
             if (lie > 0f)
             {
@@ -719,6 +793,34 @@ namespace Shredsquatch.Wildlife
             Vec3 snout = Turn(Fwd, headTurn, down, lean);
             Vec3 headUp = Turn(Up, headTurn, down, lean);
             Set(CritterBone.Head, head, headUp, snout);
+            if (s.EarLength > 0f) SolveEars(alert, gallop);
+        }
+
+        /// <summary>
+        /// Ears on bones of their own (CritterRig.Ear): out to the sides at ease, with a flick now and then, up and
+        /// forward on guard, flat back along the neck when it has had enough.
+        /// </summary>
+        private void SolveEars(float alert, float gallop)
+        {
+            const int h = (int)CritterBone.Head;
+            Frame head;
+            head.O = Position[h];
+            head.U = Axis[h];
+            head.F = Front[h];
+            head.R = Vec3.Cross(head.U, head.F);
+
+            float flat = Math.Max(Ease01(EarsBack), 0.6f * gallop);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float t = (Time + (side < 0 ? 0f : 0.37f * EarFlickEvery)) % EarFlickEvery / EarFlickSeconds;
+                float flick = t < 1f ? 0.55f * MathF.Sin(MathF.PI * t) * (1f - alert) * (1f - flat) : 0f;
+                Vec3 axis = NpcMath.Lerp(new Vec3(side * 0.8f, 0.55f, -0.1f), new Vec3(side * 0.42f, 0.9f, 0.12f), alert);
+                axis = NpcMath.Lerp(axis, new Vec3(side * 0.42f, 0.1f, -0.9f), Math.Max(flat, flick));
+                Vec3 open = NpcMath.Lerp(new Vec3(side * 0.3f, -0.1f, 1f), new Vec3(side, -0.4f, 0.3f), flat);
+                Vec3 a = head.Dir(NpcMath.Normalize(axis, Up));
+                Set(CritterRig.Ear(side), head.Point(new Vec3(side * _shape.EarSocket.X, _shape.EarSocket.Y, _shape.EarSocket.Z)), a,
+                    NpcMath.Square(head.Dir(open), a, head.F));
+            }
         }
 
         private void SolveTail(Frame hips, float graze, float alert, float lie, float slide, float gallop, float stepping)
@@ -727,7 +829,8 @@ namespace Shredsquatch.Wildlife
             Vec3 at = hips.Point(s.TailSocket);
             float swish = 15f * Math.Max(_trot, _gallop) * stepping * MathF.Sin(MathF.PI * 2f * _phase);
 
-            for (int i = 0; i < CritterRig.TailBones; i++)
+            int bones = s.EarLength > 0f ? 1 : CritterRig.TailBones;     // the others are its ears
+            for (int i = 0; i < bones; i++)
             {
                 float hang;
                 float yaw = 0f;

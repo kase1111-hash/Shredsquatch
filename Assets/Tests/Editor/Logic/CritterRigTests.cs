@@ -15,7 +15,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class CritterRigTests
     {
-        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer };
+        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer, CritterKind.Moose };
 
         [Test]
         public void TheRig_HasABoneForEveryName_AndEveryLegItsOwnBones()
@@ -225,6 +225,30 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void OnlyTheMoose_HasEarsOnBonesOfTheirOwn_AndTheyAreTailBonesItDoesNotUse()
+        {
+            foreach (CritterKind kind in Kinds)
+            {
+                CritterShape s = CritterRig.Shape(kind);
+                Assert.AreEqual(kind == CritterKind.Moose, s.EarLength > 0f, kind.ToString());
+                if (s.EarLength <= 0f) continue;
+                Assert.AreEqual(0f, s.TailLength(1), "its tail is one bone");
+                Assert.AreEqual(0f, s.TailLength(2), "its tail is one bone");
+                Assert.AreEqual(CritterRig.Tail(1), CritterRig.Ear(-1));
+                Assert.AreEqual(CritterRig.Tail(2), CritterRig.Ear(1));
+            }
+        }
+
+        [Test]
+        public void TheMoose_IsBiggerThanAnElk_AndSmallEnoughToBeJumped()
+        {
+            CritterSize moose = CritterSize.Of(CritterKind.Moose), elk = CritterSize.Of(CritterKind.ElkBull);
+            Assert.Greater(moose.Shoulder, 1.2f * elk.Shoulder);
+            Assert.Greater(moose.Length, elk.Length);
+            Assert.Greater(moose.Shoulder, MooseRules.JumpOver, "a jump counts from its back down, not from its antlers");
+        }
+
+        [Test]
         public void Bodies_StayInsideTheirTriangleBudgets()
         {
             AssertBudget(CritterKind.ElkBull, 1400);
@@ -233,6 +257,8 @@ namespace Shredsquatch.Tests.Editor
             AssertBudget(CritterKind.Fox, 1100);
             // Up to four of them and their harness go out in one skin
             AssertBudget(CritterKind.Reindeer, 850);
+            // One at a time, close by
+            AssertBudget(CritterKind.Moose, 1100);
         }
 
         private static void AssertBudget(CritterKind kind, int most)

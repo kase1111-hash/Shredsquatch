@@ -10,6 +10,7 @@ namespace Shredsquatch.Wildlife
         ElkCow,     // no antlers, a little smaller
         Bear,       // the brown bear the rider chases
         Fox,        // the white snow fox that lies down and hides
-        Reindeer    // a smaller, stockier elk with a pale ruff: only ever before a sleigh
+        Reindeer,   // a smaller, stockier elk with a pale ruff: only ever before a sleigh
+        Moose       // the biggest of them, dark and humped: a bull with palmate antlers or a cow without
     }
 }

@@ -15,10 +15,10 @@ namespace Shredsquatch.Wildlife
 {
     /// <summary>
     /// The animals on the mountain: birds in the trees, elk herds, snow foxes, the bear the rider
-    /// chases and the rabbits that dash out in front. One species object per kind of animal places them and runs them; this
-    /// director calls the species from its own Update and gives them what they all share: the
-    /// rider (where, how fast, whether down), the Sasquatch, the ground, the camera's view and
-    /// the fog, the run's seed, the materials, and the snow bits and prints they leave.
+    /// chases, the rabbits that dash out in front and the moose that will not be crowded. One
+    /// species object per kind of animal places them and runs them; this director calls the species
+    /// from its own Update and gives them what they all share: the rider (where, how fast, whether
+    /// down), the Sasquatch, the ground, the camera's view and the fog, the run's seed, the materials, and the snow bits and prints they leave.
     ///
     /// Animals move only while playing. Once a run ends they carry on quietly behind the results;
     /// paused or at the title everything holds still. Every animal goes when a run starts and at
@@ -57,6 +57,7 @@ namespace Shredsquatch.Wildlife
         private FoxSpecies _foxes;
         private BearSpecies _bears;
         private RabbitSpecies _rabbits;
+        private MooseSpecies _moose;
         private WildlifeSpecies[] _species;
         private bool[] _speciesOff;
         private int _warmIndex;
@@ -118,6 +119,9 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>The little grey rabbits that dash out in front of the rider.</summary>
         public RabbitSpecies Rabbits => _rabbits;
+
+        /// <summary>The moose that charges whoever comes too near.</summary>
+        public MooseSpecies Moose => _moose;
 
         /// <summary>The bear chase as the HUD shows it (default: no chase).</summary>
         public BearStatus Bear => _bears != null ? _bears.Status : default;
@@ -182,6 +186,9 @@ namespace Shredsquatch.Wildlife
         /// <summary>The rider is down: tumbling, getting up, or falling into a crevasse.</summary>
         internal bool RiderDown => _riderDown;
 
+        /// <summary>The rider's crashes, for an animal that knocks them down (null in a bare scene).</summary>
+        internal CrashHandler RiderCrash => _crash;
+
         /// <summary>The rider cannot steer round anything now: on a rail, or carried.</summary>
         internal bool RiderHeld => (_rails != null && _rails.IsGrinding) || (_physics != null && _physics.MovementLocked);
 
@@ -225,7 +232,12 @@ namespace Shredsquatch.Wildlife
             _foxes = new FoxSpecies(this);
             _bears = new BearSpecies(this);
             _rabbits = new RabbitSpecies(this);
-            _species = new WildlifeSpecies[] { _birds, _elk, _foxes, _bears, _rabbits };
+            _moose = new MooseSpecies(this);
+            _species = new WildlifeSpecies[]
+            {
+                _birds, _elk, _foxes, _bears, _rabbits,
+                _moose
+            };
             _speciesOff = new bool[_species.Length];
 
             // A rise in the snow hides a new animal from the camera (no Ground layer: never)

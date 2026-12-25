@@ -95,7 +95,7 @@ namespace Shredsquatch.Wildlife
 
         public CritterSize Size => CritterSize.Of(_kind);
 
-        /// <summary>Which look the body wears (a bull's antler set, a bear's bare or collared neck; 0 for the other kinds).</summary>
+        /// <summary>Which look the body wears (a bull's antler set, a bear's bare or collared neck, a moose's palms or none; 0 for the other kinds).</summary>
         public int Variant => _variant;
 
         /// <summary>
@@ -510,6 +510,8 @@ namespace Shredsquatch.Wildlife
                 case CritterKind.ElkCow:
                 case CritterKind.Reindeer:
                     return new Bounds(new Vector3(0f, 1.45f, 0.25f), new Vector3(3.2f, 3.4f, 4.4f));
+                case CritterKind.Moose:
+                    return new Bounds(new Vector3(0f, 1.6f, 0.35f), new Vector3(3.6f, 3.8f, 5.4f));
                 case CritterKind.Bear:
                     return new Bounds(new Vector3(0f, 1.15f, 0f), new Vector3(2.6f, 2.9f, 3.6f));
                 default:

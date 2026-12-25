@@ -192,6 +192,11 @@ namespace Shredsquatch.Audio.Synth
         // The jump gaps
         GapCleared,         // over and down on the far side: three glass notes, quick and light
 
+        // The moose
+        MooseSnort,         // it has had enough: a deep blast through the nose, and a forefoot stamped twice into the snow
+        MooseHooves,        // it comes, or goes: few hooves, and heavy ones
+        MooseHit,           // it has run somebody down: a thump, and the snow it threw up
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,
