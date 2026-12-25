@@ -168,10 +168,11 @@ namespace Shredsquatch.UI.Layout
             return s;
         }
 
-        // One side's panel: whose, the score, and a mark for each dart or puck still to come
+        // One side's panel: whose, the score, and a mark for each dart or puck still to come. Nearly
+        // solid: the darts' own chalkboards hang behind the two scores
         private static void MiniSide(UiScreen s, string id, float top, uint colour)
         {
-            s.Panel(id, MiniGame, UiPlace.TopLeft(36f, top, 264f, 152f), UiColors.Panel).Hide();
+            s.Panel(id, MiniGame, UiPlace.TopLeft(36f, top, 264f, 152f), UiColors.PanelStrong).Hide();
             s.Text(id + MiniSideName, id, UiPlace.TopStretch(10f, 6f, 40f), "", 28, colour, UiAlign.Center, true);
             s.Text(id + MiniSideValue, id, UiPlace.TopStretch(10f, 44f, 66f), "", 56, UiColors.White, UiAlign.Center, true);
             for (int i = 0; i < MiniMarks; i++)

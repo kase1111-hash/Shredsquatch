@@ -74,6 +74,38 @@ namespace Shredsquatch.Tests.PlayMode
             return obj;
         }
 
+        [UnityTest]
+        public IEnumerator TheShowsLamps_FallOnTheRider_AtNightInTheShow_AndNowhereElse()
+        {
+            yield return null;
+            var lamps = new FestiveLamps();
+            Transform home = Make("Home").transform;
+            var rider = new Vector3(3f, 2f, 40f);
+
+            lamps.Step(home, rider, Start - 50, 1f);
+            Assert.AreEqual(0, home.childCount, "not even made before the first show");
+
+            lamps.Step(home, rider, Start + 300, 1f);
+            Light[] lights = home.GetComponentsInChildren<Light>();
+            Assert.AreEqual(2, lights.Length);
+            foreach (Light light in lights)
+            {
+                Assert.IsTrue(light.enabled);
+                Assert.Greater(light.intensity, 1f);
+                Assert.Less(Vector3.Distance(light.transform.position, rider), light.range * 0.5f, "it goes with the rider");
+                Assert.AreEqual(0, light.cullingMask & LayerMask.GetMask("Ground"), "the snow keeps the few lights it has room for");
+                Assert.AreNotEqual(0, light.cullingMask & LayerMask.GetMask("Player"));
+            }
+
+            lamps.Step(home, rider, Start + 300, 0f);
+            Assert.IsFalse(lights[0].enabled || lights[1].enabled, "by day");
+            lamps.Step(home, rider, Start + 310, 1f);
+            Assert.IsTrue(lights[0].enabled && lights[1].enabled);
+            lamps.Step(home, rider, CourseMap.SectionEnd(CourseSection.LightShow, 0) + 5, 1f);
+            Assert.IsFalse(lights[0].enabled || lights[1].enabled, "below the show");
+            Assert.AreEqual(2, home.GetComponentsInChildren<Light>().Length, "the same two, not new ones");
+        }
+
         private static double Start => CourseMap.SectionStart(CourseSection.LightShow, 0);
 
         private static List<LightShowItem> ItemsOf(LightShowKind kind)

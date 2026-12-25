@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Unity](https://img.shields.io/badge/Unity-2023.2-black.svg)](https://unity.com/)
 
-![A snowboarder grabs the board in mid-air at sunset while the Sasquatch roars up from behind, with coins, pines and snowy mountains around them](docs/screenshot-chase.jpg)
+![At night the Sasquatch roars after a snowboarder through a village of Christmas lights: a street of glowing candy canes, a lit-up big wheel and falling snow](docs/screenshot-chase.jpg)
 
 A 3D first-person snowboarding game and SkiFree spiritual successor—an infinite runner snowboard experience where a relentless Sasquatch pursues you down procedurally generated peaks. This winter sports game combines the nostalgia of the retro ski game with modern 3D graphics and a thrilling yeti chase mechanic. If you're looking for games like SkiFree or a snowboard endless runner, shred the powder, nail tricks, and survive the chase—distance is king.
 

@@ -56,6 +56,7 @@ namespace Shredsquatch.Rendering
 
         private const float DayReflections = 0.6f;      // the scene's reflections are its daytime sky
         private const float NightReflections = 0.1f;
+        private const float FilmLook = 5f;              // metres: a camera looks at somebody about this far off
         private const float HeadlampReach = 10f;        // metres: the headlamp is aimed for the snow this far ahead
 
         private Light _headlamp;
@@ -67,6 +68,8 @@ namespace Shredsquatch.Rendering
         private bool _hasApplied;
         private float _appliedStorm;
         private readonly TunnelShade _tunnel = new TunnelShade();
+        private readonly FestiveLamps _showLamps = new FestiveLamps();
+        private PlayerController _rider;
         private bool _announcePhases;
 
         // The slope the sky's backdrop lies on and the slope the headlamp is aimed at (metres
@@ -102,6 +105,9 @@ namespace Shredsquatch.Rendering
 
         /// <summary>How far the light has gone over to that of the tunnel the rider is in (TunnelShadeRules), 0 (outside) to 1.</summary>
         public float TunnelDepth => _tunnel.Depth;
+
+        /// <summary>How much the light show's lights fall on the rider, 0 (elsewhere) to 1.</summary>
+        public float ShowGlowShare => _showLamps.Share;
 
         /// <summary>How bright the headlamp burns, 0 (off) to 1, and where it points.</summary>
         public float HeadlampShare => _headlamp != null && _headlamp.enabled ? _applied.Night : 0f;
@@ -228,8 +234,25 @@ namespace Shredsquatch.Rendering
             _snapSky = false;
             FollowTheSlope(k);
             Apply(target, storm, k);
+            LightTheRider();
 
             AnnouncePhaseChanges();
+        }
+
+        // The light show's lamps on whoever is riding: the player, or in the film whoever its camera is looking at
+        private void LightTheRider()
+        {
+            if (_camera == null) return;
+            GameManager gm = GameManager.Instance;
+            bool riding = DayKm.HasValue || (gm != null && gm.CurrentState != GameState.MainMenu);
+            Transform view = _camera.transform;
+            Vector3 at = view.position + view.forward * FilmLook;
+            if (riding && !DayKm.HasValue)
+            {
+                if (_rider == null) _rider = FindFirstObjectByType<PlayerController>();
+                if (_rider != null) at = _rider.transform.position;
+            }
+            _showLamps.Step(transform, at, CourseOrigin.CourseZ(at.z), riding ? _applied.Night : 0f);
         }
 
         // The film has a day of its own and its rider is nobody's: no tunnel there

@@ -310,6 +310,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sleigh rides with passengers on the groomed runs, and Santa's moving sleigh on
   the light show's drive, behind reindeer (`SleighDirector`)
 - Old tracks on every groomed run, from everybody who came before (`OldTracks`)
+- The light show's colours fall on whoever rides through it, and on what is after
+  them: two soft lights go with the rider (`FestiveLamps`)
 - The sides of the light show are filled: fifteen new kinds of lit things from
   the drive's bulbs out to the next lane (`LightShowArt.Edges`)
 - A skin tone for the rider: eight of them, on MY GEAR's HAIR & SKIN page.
