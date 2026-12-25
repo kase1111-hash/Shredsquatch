@@ -28,18 +28,21 @@ namespace Shredsquatch.Art
         private static readonly float[] FingerLength = { 0.05f, 0.065f, 0.071f, 0.063f };
         private const float FingersFrom = 0.036f;
 
-        /// <summary>One hand. OutfitsOwn is none of them: an empty model.</summary>
-        public static ArtModel Build(GloveStyle style, bool left)
+        /// <summary>
+        /// One hand. OutfitsOwn is none of them: an empty model. Closed, its fingers and thumb are round something
+        /// that lies across the palm (HandGrip).
+        /// </summary>
+        public static ArtModel Build(GloveStyle style, bool left, bool closed = false)
         {
-            var b = new ModelBuilder("Glove" + style + (left ? "L" : "R"));
+            var b = new ModelBuilder("Glove" + style + (left ? "L" : "R") + (closed ? "Closed" : ""));
             b.Scale(left ? -1f : 1f, 1f, 1f);
             switch (style)
             {
-                case GloveStyle.Mittens: Mittens(b); break;
-                case GloveStyle.Gloves: Gloves(b); break;
-                case GloveStyle.Gauntlets: Gauntlets(b); break;
-                case GloveStyle.Fingerless: Fingerless(b); break;
-                case GloveStyle.PipeMitts: PipeMitts(b); break;
+                case GloveStyle.Mittens: Mittens(b, closed); break;
+                case GloveStyle.Gloves: Gloves(b, closed); break;
+                case GloveStyle.Gauntlets: Gauntlets(b, closed); break;
+                case GloveStyle.Fingerless: Fingerless(b, closed); break;
+                case GloveStyle.PipeMitts: PipeMitts(b, closed); break;
             }
             return b.Build();
         }
@@ -52,23 +55,27 @@ namespace Shredsquatch.Art
         private static void Skin(ModelBuilder b) => b.Paint(SkinPart, new ArtColor(0.94f, 0.75f, 0.6f), 0.25f).Soft(180f);
 
         // Fat with down: a paddle that curls in a little, a big thumb, and a ribbed wrist
-        private static void Mittens(ModelBuilder b)
+        private static void Mittens(ModelBuilder b, bool closed)
         {
             Glove(b);
-            SoftSweep.Draw(b, 14, new[]
+            if (closed) SoftSweep.Draw(b, 14, ClosedPaddle, null, Around(0f, PaddleRound, 118f));
+            else
             {
-                Slice(-0.022f, 0.043f, 0.037f), Slice(-0.004f, 0.051f, 0.041f), Slice(0.026f, 0.055f, 0.04f, 0f, -0.001f),
-                Slice(0.058f, 0.053f, 0.035f, 0f, -0.007f), Slice(0.084f, 0.043f, 0.027f, 0f, -0.016f), Slice(0.1f, 0.026f, 0.017f, 0f, -0.022f)
-            }, null, new Vec3(0f, 0.106f, -0.0255f));
-            Thumb(b, 0.0195f, 0.062f, 8);
+                SoftSweep.Draw(b, 14, new[]
+                {
+                    Slice(-0.022f, 0.043f, 0.037f), Slice(-0.004f, 0.051f, 0.041f), Slice(0.026f, 0.055f, 0.04f, 0f, -0.001f),
+                    Slice(0.058f, 0.053f, 0.035f, 0f, -0.007f), Slice(0.084f, 0.043f, 0.027f, 0f, -0.016f), Slice(0.1f, 0.026f, 0.017f, 0f, -0.022f)
+                }, null, new Vec3(0f, 0.106f, -0.0255f));
+            }
+            Thumb(b, 0.0195f, 0.062f, 8, closed);
             Trim(b);
             Wrist(b, 0.004f, 0.0025f, 18);
         }
 
         // Four fingers, half closed, and a strap round the wrist with its end done up on the back
-        private static void Gloves(ModelBuilder b)
+        private static void Gloves(ModelBuilder b, bool closed)
         {
-            Hand(b, 6);
+            Hand(b, 6, closed);
             Trim(b);
             SoftSweep.Draw(b, PalmSides, new[]
             {
@@ -78,9 +85,9 @@ namespace Shredsquatch.Art
         }
 
         // The same hand in a long stiff cuff that goes over any sleeve and stands out from it
-        private static void Gauntlets(ModelBuilder b)
+        private static void Gauntlets(ModelBuilder b, bool closed)
         {
-            Hand(b, 6);
+            Hand(b, 6, closed);
             Trim(b);
             SoftSweep.Draw(b, PalmSides, new[]
             {
@@ -89,38 +96,55 @@ namespace Shredsquatch.Art
             });
         }
 
+        private const float ClosedSleeveBend = 26f;     // degrees, of the knit on each finger round something
+
         // Knit to the first joint, and bare from there
-        private static void Fingerless(ModelBuilder b)
+        private static void Fingerless(ModelBuilder b, bool closed)
         {
             Glove(b);
             Palm(b, 0.014f);
             for (int i = 0; i < FingerX.Length; i++)
             {
-                SweepRing[] whole = Bent(FingerRoot(i), FingerWay(i), 0.026f, 0.0128f, 0.0122f, 9f, 2);
+                SweepRing[] whole = Bent(FingerRoot(i), FingerWay(i, closed), 0.026f, 0.0128f, 0.0122f, closed ? ClosedSleeveBend : 9f, 2);
                 SoftSweep.Draw(b, 6, whole, null, whole[1].Middle);
             }
-            SweepRing[] stub = Bent(ThumbRoot, ThumbWay, 0.028f, 0.0165f, 0.0142f, 6f, 2);
-            SoftSweep.Draw(b, 7, stub, null, stub[1].Middle);
+            SweepRing[] stub = closed ? ClosedThumb(0.028f, 0.0165f, 0.0142f, 3) : Bent(ThumbRoot, ThumbWay, 0.028f, 0.0165f, 0.0142f, 6f, 2);
+            SoftSweep.Draw(b, 7, stub, null, stub[stub.Length - 1].Middle);
 
             Skin(b);
-            for (int i = 0; i < FingerX.Length; i++) Finger(b, FingerRoot(i), FingerWay(i), FingerLength[i], 0.0101f, 0.0088f, 46f, 5, 3);
-            Finger(b, ThumbRoot, ThumbWay, 0.05f, 0.0122f, 0.0105f, 22f, 6, 3);
+            if (closed)
+            {
+                // From halfway up the knit, so that both joints of a bare finger are where it is seen to bend
+                const float Hidden = 0.013f;
+                float turn = ClosedSleeveBend * MathF.PI / 180f;
+                var way = new Vec3(0f, MathF.Cos(turn), -MathF.Sin(turn));
+                for (int i = 0; i < FingerX.Length; i++)
+                {
+                    Finger(b, FingerRoot(i) + way * Hidden, way, FingerLength[i] - Hidden, 0.0101f, 0.0088f, Wrapped(FingerLength[i]) - ClosedSleeveBend, 5, 3);
+                }
+                RoundOff(b, 6, ClosedThumb(0.05f, 0.0122f, 0.0105f, 3, 0.012f), 0.0105f);
+            }
+            else
+            {
+                for (int i = 0; i < FingerX.Length; i++) Finger(b, FingerRoot(i), FingerWay(i, false), FingerLength[i], 0.0101f, 0.0088f, 46f, 5, 3);
+                Finger(b, ThumbRoot, ThumbWay, 0.05f, 0.0122f, 0.0105f, 22f, 6, 3);
+            }
             Trim(b);
             Wrist(b, 0.001f, 0.002f, 16);
         }
 
         // Slim and flat, for a hand that is always on something: a finger of its own beside the thumb, the
         // other three in one
-        private static void PipeMitts(ModelBuilder b)
+        private static void PipeMitts(ModelBuilder b, bool closed)
         {
             Glove(b);
             Palm(b, 0f);
-            SweepRing[] three = Bent(new Vec3(-0.0135f, 0.03f, -0.001f), new Vec3(-0.04f, 1f, -0.06f), 0.066f, 0.0165f, 0.0125f, 36f, 4);
+            SweepRing[] three = Bent(new Vec3(-0.0135f, 0.03f, -0.001f), new Vec3(-0.04f, 1f, -0.06f), 0.066f, 0.0165f, 0.0125f, closed ? Wrapped(0.066f) : 36f, 4);
             for (int i = 0; i < three.Length; i++) three[i] = new SweepRing(three[i].Middle, three[i].Across, three[i].Out, 0.0345f - 0.0035f * i - 0.001f * i * i, three[i].B);
             SweepRing last = three[three.Length - 1];
             SoftSweep.Draw(b, 10, three, null, last.Middle + Vec3.Cross(last.Out, last.Across) * 0.01f);
-            Finger(b, FingerRoot(3), FingerWay(3), 0.063f, 0.0132f, 0.0112f, 30f, 7);
-            Thumb(b, 0.0158f, 0.053f, 7);
+            Finger(b, 3, 0.0132f, 0.0112f, 30f, 7, 4, closed);
+            Thumb(b, 0.0158f, 0.053f, 7, closed);
 
             Trim(b);
             SoftSweep.Draw(b, 16, new[]
@@ -137,12 +161,12 @@ namespace Shredsquatch.Art
         }
 
         // The palm, fingers and thumb of a plain glove
-        private static void Hand(ModelBuilder b, int sides)
+        private static void Hand(ModelBuilder b, int sides, bool closed)
         {
             Glove(b);
             Palm(b, 0f);
-            for (int i = 0; i < FingerX.Length; i++) Finger(b, FingerRoot(i), FingerWay(i), FingerLength[i], 0.0133f, 0.0112f, 48f, sides);
-            Thumb(b, 0.0165f, 0.055f, 7);
+            for (int i = 0; i < FingerX.Length; i++) Finger(b, i, 0.0133f, 0.0112f, 48f, sides, 4, closed);
+            Thumb(b, 0.0165f, 0.055f, 7, closed);
         }
 
         // From inside the cuff to between the fingers
@@ -157,23 +181,76 @@ namespace Shredsquatch.Art
 
         private static Vec3 FingerRoot(int i) => new Vec3(FingerX[i], FingersFrom, i == 0 ? -0.003f : 0f);
 
-        private static Vec3 FingerWay(int i) => new Vec3(FingerX[i] * 3.2f, 1f, -0.1f);
+        // Half closed they lean in and spread; round something they lie side by side and straight up into the bend
+        private static Vec3 FingerWay(int i, bool closed) => closed ? new Vec3(FingerX[i] * 1.2f, 1f, 0f) : new Vec3(FingerX[i] * 3.2f, 1f, -0.1f);
 
         private static readonly Vec3 ThumbRoot = new Vec3(0.0335f, -0.012f, -0.0165f);
         private static readonly Vec3 ThumbWay = new Vec3(0.74f, 0.72f, -0.52f);
 
-        private static void Thumb(ModelBuilder b, float radius, float length, int sides)
+        // How far from its middle the fingers of a closed hand go round what is in it (a mitten's are fatter)...
+        private const float FingersRound = 0.041f, ThumbRound = 0.044f, PaddleRound = 0.05f;
+
+        // ...so that one of a length is bent this much, in degrees
+        private static float Wrapped(float length) => length / FingersRound * 180f / MathF.PI;
+
+        // So many degrees round what is held, from the palm over the fingers' side: straight up, then out and down
+        private static Vec3 Around(float x, float radius, float degrees)
         {
-            Finger(b, ThumbRoot, ThumbWay, length, radius, radius * 0.82f, 24f, sides);
+            float turn = degrees * MathF.PI / 180f;
+            return new Vec3(x, HandGrip.HeldY + radius * MathF.Sin(turn), HandGrip.HeldZ + radius * MathF.Cos(turn));
+        }
+
+        private static SweepRing AroundRing(float x, float radius, float degrees, float a, float b)
+        {
+            Vec3 at = Around(x, radius, degrees), middle = new Vec3(x, HandGrip.HeldY, HandGrip.HeldZ);
+            return new SweepRing(at, new Vec3(1f, 0f, 0f), (at - middle).Normalized(), a, b);
+        }
+
+        // The paddle of a down mitten bent over what it holds, all its fingers in one
+        private static SweepRing[] ClosedPaddle => new[]
+        {
+            Slice(-0.022f, 0.043f, 0.037f), Slice(-0.004f, 0.051f, 0.038f), Slice(0.018f, 0.055f, 0.029f, 0f, 0.004f),
+            AroundRing(0f, PaddleRound, 30f, 0.055f, 0.021f), AroundRing(0f, PaddleRound, 68f, 0.05f, 0.019f), AroundRing(0f, PaddleRound, 100f, 0.036f, 0.015f)
+        };
+
+        // The thumb goes the other way about it, under it and up in front
+        private static SweepRing[] ClosedThumb(float length, float thick, float thin, int count, float start = 0f)
+        {
+            const float From = -58f;
+            var rings = new SweepRing[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = (float)i / (count - 1), r = thick + (thin - thick) * t;
+                rings[i] = AroundRing(ThumbRoot.X - 0.008f * t, ThumbRound, From - (start + t * (length - start)) / ThumbRound * 180f / MathF.PI, r, r);
+            }
+            return rings;
+        }
+
+        private static void Thumb(ModelBuilder b, float radius, float length, int sides, bool closed)
+        {
+            if (closed) RoundOff(b, sides, ClosedThumb(length, radius, radius * 0.82f, 4), radius * 0.82f);
+            else Finger(b, ThumbRoot, ThumbWay, length, radius, radius * 0.82f, 24f, sides);
+        }
+
+        // One of the four, from the little one to the first
+        private static void Finger(ModelBuilder b, int i, float thick, float thin, float bend, int sides, int count, bool closed)
+        {
+            Finger(b, FingerRoot(i), FingerWay(i, closed), FingerLength[i], thick, thin, closed ? Wrapped(FingerLength[i]) : bend, sides, count);
         }
 
         private static void Finger(ModelBuilder b, Vec3 root, Vec3 way, float length, float thick, float thin, float bend, int sides, int count = 4)
         {
-            SweepRing[] rings = Bent(root, way, length, thick, thin, bend, count);
+            RoundOff(b, sides, Bent(root, way, length, thick, thin, bend, count), thin);
+        }
+
+        private static void RoundOff(ModelBuilder b, int sides, SweepRing[] rings, float thin)
+        {
             SweepRing last = rings[rings.Length - 1];
             // Rounded off by one more ring's worth of point
             rings[rings.Length - 1] = new SweepRing(last.Middle, last.Across, last.Out, last.A * 0.86f, last.B * 0.86f);
-            SoftSweep.Draw(b, sides, rings, null, last.Middle + Vec3.Cross(last.Out, last.Across) * (thin * 0.75f));
+            Vec3 on = Vec3.Cross(last.Out, last.Across);
+            if (Vec3.Dot(on, last.Middle - rings[rings.Length - 2].Middle) < 0f) on = on * -1f;
+            SoftSweep.Draw(b, sides, rings, null, last.Middle + on * (thin * 0.75f));
         }
 
         // Something round from root on, bent by so many degrees on its way towards the palm

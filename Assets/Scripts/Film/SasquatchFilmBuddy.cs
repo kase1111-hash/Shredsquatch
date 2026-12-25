@@ -92,10 +92,10 @@ namespace Shredsquatch.Film
             _outfit.KickHat(-2f);
         }
 
-        /// <summary>Swing the arm: the ball leaves it RiderPoseSolver.ThrowDuration * ThrowReleaseShare later.</summary>
+        /// <summary>Swing the arm: the ball leaves it ThrowDelay later.</summary>
         public void Throw() => _solver.Throw();
 
-        public static float ThrowDelay => RiderPoseSolver.ThrowDuration * RiderPoseSolver.ThrowReleaseShare;
+        public static float ThrowDelay => ThrowSwing.Duration * ThrowSwing.ReleaseShare;
 
         public void Step(in SasquatchFilmBuddyFrame frame, float dt)
         {

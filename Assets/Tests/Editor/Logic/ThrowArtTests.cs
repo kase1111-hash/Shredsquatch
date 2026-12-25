@@ -177,6 +177,14 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(1f, most, 1e-4f);
             }
 
+            // The held one is across the palm, not up the hand or through it
+            Assert.IsTrue(ProjectileArt.HeldBanana().Bounds(out Vec3 low, out Vec3 high));
+            Assert.Greater(high.X - low.X, 2f * (high.Y - low.Y), "an end out at either side of the hand");
+            Assert.Greater(high.X - low.X, 2f * (high.Z - low.Z));
+            Assert.Less(low.X, -0.07f);
+            Assert.Greater(high.X, 0.07f);
+            Assert.Less(high.Z, 0.005f, "all of it on the palm's side");
+
             ArtModel flying = ProjectileArt.Banana();
             Assert.IsTrue(flying.Bounds(out Vec3 min, out Vec3 max));
             Assert.Greater(max.Z - min.Z, 2.2f * (max.X - min.X), "long along the way it leaves");

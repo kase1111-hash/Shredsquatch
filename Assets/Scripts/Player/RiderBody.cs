@@ -32,6 +32,9 @@ namespace Shredsquatch.Player
         // One mesh per piece, shared by both sides and by every body (the rider and the preview)
         private static readonly Mesh[] _meshes = new Mesh[(int)RiderBodyPiece.Foot + 1];
 
+        // The right mitten round what it holds, made the first time it holds anything
+        private static Mesh _closedMitten;
+
         // And one a garment, by its key: what is worn in place of a piece
         private static readonly Dictionary<string, Mesh> _garments = new Dictionary<string, Mesh>();
 
@@ -41,6 +44,7 @@ namespace Shredsquatch.Player
         {
             for (int i = 0; i < _meshes.Length; i++) _meshes[i] = null;
             _garments.Clear();
+            _closedMitten = null;
         }
 
         /// <param name="rig">Parent of the body: origin at the hips, +Z forward (pose rig space).</param>
@@ -94,13 +98,12 @@ namespace Shredsquatch.Player
         /// <summary>Put every socket where the pose says (all in rig space), and every piece on its socket.</summary>
         public void Place(in RiderPose pose)
         {
-            // Limb frames come from the bend hints, which stay put relative to the body, so gear
-            // keeps its facing however the limb swings
+            // Limb frames come from the hints the joints were bent by, so gear keeps its facing
+            // however the limb swings
             SetSocket(RiderSocket.Head, pose.Head, pose.HeadRotation);
             SetSocket(RiderSocket.Torso, pose.Pelvis, pose.UpperBody);
 
-            Vector3 elbowLeft = pose.UpperBody * RiderPoseSolver.ElbowHintLeft;
-            Vector3 elbowRight = pose.UpperBody * RiderPoseSolver.ElbowHintRight;
+            Vector3 elbowLeft = pose.ElbowHintLeft, elbowRight = pose.ElbowHintRight;
             Quaternion forearmLeftFrame = LimbFrame(pose.ElbowLeft, pose.HandLeft, elbowLeft);
             Quaternion forearmRightFrame = LimbFrame(pose.ElbowRight, pose.HandRight, elbowRight);
             SetSocket(RiderSocket.UpperArmLeft, pose.ShoulderLeft, LimbFrame(pose.ShoulderLeft, pose.ElbowLeft, elbowLeft));
@@ -236,6 +239,15 @@ namespace Shredsquatch.Player
         {
             SetVisible(_gloveLeft, visible);
             SetVisible(_gloveRight, visible);
+        }
+
+        /// <summary>Close the body's own right mitten round something it holds (HandGrip), or open it again.</summary>
+        public void CloseRightHand(bool closed)
+        {
+            if (closed && _closedMitten == null) _closedMitten = MeshOf("RiderBody_HandClosed", RiderBodyArt.ClosedMitten());
+            Mesh mesh = closed ? _closedMitten : PieceMesh(RiderBodyPiece.Hand);
+            var filter = _gloveRight.GetComponent<MeshFilter>();
+            if (filter != null && filter.sharedMesh != mesh) filter.sharedMesh = mesh;
         }
 
         /// <summary>Show or hide the board block (hidden when a modelled board or the toy soldier's base is there).</summary>

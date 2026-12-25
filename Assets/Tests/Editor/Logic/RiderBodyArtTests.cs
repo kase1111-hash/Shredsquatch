@@ -152,6 +152,28 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheClosedMitten_IsTheMittenRoundWhatItHolds()
+        {
+            BodyMesh open = RiderBodyArt.Build(RiderBodyPiece.Hand), closed = RiderBodyArt.ClosedMitten();
+            Assert.AreEqual(open.TriangleCount, closed.TriangleCount);
+            Assert.AreEqual(open.Uvs.Count, closed.Uvs.Count, "the knit lies on it as it did");
+            Bounds(open, out Vec3 min, out Vec3 max);
+            Bounds(closed, out Vec3 low, out Vec3 high);
+            Assert.AreEqual(min.Y, low.Y, 1e-4f, "the arm end has not moved");
+            Assert.AreEqual(max.X, high.X, 1e-3f);
+            Assert.Less(high.Y, max.Y, "shorter by what is bent");
+            Assert.Less(low.Z, HandGrip.HeldZ - 0.02f, "the fingers are over what is held");
+
+            for (int i = 0; i < closed.Vertices.Count; i++)
+            {
+                Vec3 v = closed.Vertices[i];
+                Assert.AreEqual(1f, Vec3.Dot(closed.Normals[i], closed.Normals[i]), 0.01f);
+                float y = v.Y - HandGrip.HeldY, z = v.Z - HandGrip.HeldZ;
+                Assert.Greater(MathF.Sqrt(y * y + z * z), 0.012f, "nothing goes through the middle");
+            }
+        }
+
+        [Test]
         public void TheBody_IsAboutSixThousandTriangles()
         {
             int triangles = 0;

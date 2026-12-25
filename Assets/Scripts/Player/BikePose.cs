@@ -58,6 +58,12 @@ namespace Shredsquatch.Player
         private const float OlliePitch = 14f;           // nose up as it leaves the snow
         private const float SpinLead = 15f;             // the bars and the shoulders go first
         private const float GrindLift = 0.42f;          // up on a rail, as the board
+
+        // A throw from the saddle, the left hand on the bars: the right shoulder back and the torso with it as
+        // the arm is drawn, then round and down after the ball. Little enough that the left arm still reaches
+        private const float DrawnTwist = 24f, SwingTwist = -16f;
+        private const float DrawnBend = -8f, SwingBend = 10f;
+        private const float InViewRate = 10f;
         private const float HopSeconds = 0.35f;         // round again after landing backwards
         private const float HopHeight = 0.14f;
         private const float SnapThreshold = 30f;        // smaller corrections of the heading are steering clamps
@@ -143,7 +149,8 @@ namespace Shredsquatch.Player
         private bool _lookFromView;
         private float _aimWeight, _throwTime = -1f, _shotTime = -1f, _sinceShot;
         private Vector3 _swingFrom;
-        private Vector3 _throwHand;     // upper-body space: where a throw has the hand
+        private float _throwLean;       // -1 drawn back to throw, 1 bent after the ball
+        private float _inView;          // 1 = through the rider's own eyes, where the drawn arm must keep to the view
         private bool _rifle;
         private HatHold _hatHold;       // the left hand off the bars, to a hat that would blow off
 
@@ -173,7 +180,7 @@ namespace Shredsquatch.Player
             _viewYaw = 0f;
             _lookYaw = _lookPitch = _headYaw = 0f;
             _lookFromView = false;
-            _aimWeight = 0f;
+            _aimWeight = _throwLean = _inView = 0f;
             _throwTime = _shotTime = -1f;
             _sinceShot = RiderPoseSolver.RifleHoldTime;
             _hatHold.Reset();
@@ -322,6 +329,8 @@ namespace Shredsquatch.Player
             c.FootRight = Quaternion.Slerp(a.FootRight, b.FootRight, k);
             c.KneeHintLeft = Vector3.Lerp(a.KneeHintLeft, b.KneeHintLeft, k);
             c.KneeHintRight = Vector3.Lerp(a.KneeHintRight, b.KneeHintRight, k);
+            c.ElbowHintLeft = Vector3.Lerp(a.ElbowHintLeft, b.ElbowHintLeft, k);
+            c.ElbowHintRight = Vector3.Lerp(a.ElbowHintRight, b.ElbowHintRight, k);
             c.ReleasePoint = Vector3.Lerp(a.ReleasePoint, b.ReleasePoint, k);
             c.IsGrabbing = false;
             return c;
@@ -343,7 +352,7 @@ namespace Shredsquatch.Player
 
             bool busy = _down || input.Falling;
             if (busy) _throwTime = _shotTime = -1f;
-            if (_throwTime >= 0f && (_throwTime += dt) >= RiderPoseSolver.ThrowDuration) _throwTime = -1f;
+            if (_throwTime >= 0f && (_throwTime += dt) >= ThrowSwing.Duration) _throwTime = -1f;
             if (_shotTime >= 0f && (_shotTime += dt) >= RiderPoseSolver.RecoilDuration) _shotTime = -1f;
             _sinceShot = Mathf.Min(_sinceShot + dt, RiderPoseSolver.RifleHoldTime + 1f);
 
@@ -356,6 +365,9 @@ namespace Shredsquatch.Player
             _rifle = input.Rifle;
             float aim = !busy && (input.Aiming || (_rifle && _sinceShot < RiderPoseSolver.RifleHoldTime)) ? 1f : 0f;
             _aimWeight = ProceduralAnimation.Damp(_aimWeight, aim, aim > _aimWeight ? 14f : 8f, dt);
+            _inView = ProceduralAnimation.Damp(_inView, input.LookFromView ? 1f : 0f, InViewRate, dt);
+            float lean = _rifle ? 0f : ThrowSwing.Lean(_throwTime, _aimWeight) * (1f - _inView);
+            _throwLean = ProceduralAnimation.Damp(_throwLean, lean, _throwTime >= 0f ? 20f : InViewRate, dt);
 
             // One hand stays on the bars: not while the other throws, nor in anything done with the bike
             bool leftFree = !busy && !input.LookFromView && !input.Flipping && !input.Grinding && !_rifle
@@ -587,7 +599,10 @@ namespace Shredsquatch.Player
             var rider = new Vector3(skis.x, 0f, 0f);
             Vector3 pelvis = rider + leaned * hips;
             float bend = Mathf.Max(at.Bend + 70f * drop - 0.5f * _slope, -8f);
-            Quaternion upper = Quaternion.Euler(0f, 0f, -at.BodyRoll - _sway) * Quaternion.Euler(0f, at.Twist, 0f) * Quaternion.Euler(bend, 0f, 0f);
+            Quaternion straight = Upper(at.BodyRoll, at.Twist, bend);
+            Quaternion upper = _throwLean < 0f
+                ? Upper(at.BodyRoll, at.Twist - DrawnTwist * _throwLean, bend - DrawnBend * _throwLean)
+                : Upper(at.BodyRoll, at.Twist + SwingTwist * _throwLean, bend + SwingBend * _throwLean);
 
             pose.Pelvis = pelvis;
             pose.Neck = pelvis + upper * new Vector3(0f, RiderPoseSolver.NeckHeight, 0f);
@@ -601,7 +616,7 @@ namespace Shredsquatch.Player
             Leg(-1f, roll, skis, origin, frame, pose.Pelvis, pose.HipLeft, out pose.KneeLeft, out pose.AnkleLeft, out pose.FootLeft, out pose.KneeHintLeft);
             Leg(1f, roll, skis, origin, frame, pose.Pelvis, pose.HipRight, out pose.KneeRight, out pose.AnkleRight, out pose.FootRight, out pose.KneeHintRight);
 
-            Arms(ref pose, dt, upper, pelvis, origin, frame, head, bars);
+            Arms(ref pose, dt, upper, straight, pelvis, origin, frame, head, bars);
             Eyes(ref pose, dt, upper, pelvis, at.Nod + compression * 18f);
 
             bike.Position = origin;
@@ -612,6 +627,11 @@ namespace Shredsquatch.Player
 
             Settle(ref pose, ref bike, dt);
             return pose;
+        }
+
+        private Quaternion Upper(float roll, float twist, float bend)
+        {
+            return Quaternion.Euler(0f, 0f, -roll - _sway) * Quaternion.Euler(0f, twist, 0f) * Quaternion.Euler(bend, 0f, 0f);
         }
 
         private void Leg(float side, float roll, Vector3 skis, Vector3 origin, Quaternion frame, Vector3 pelvis, Vector3 hip,
@@ -646,7 +666,8 @@ namespace Shredsquatch.Player
             knee = ProceduralAnimation.SolveTwoBone(hip, at, RiderPoseSolver.ThighLength, RiderPoseSolver.ShinLength, hint, out ankle);
         }
 
-        private void Arms(ref RiderPose pose, float dt, Quaternion upper, Vector3 pelvis, Vector3 origin, Quaternion frame,
+        // straight is the torso as it would be without a throw's lean, which the ball does not feel
+        private void Arms(ref RiderPose pose, float dt, Quaternion upper, Quaternion straight, Vector3 pelvis, Vector3 origin, Quaternion frame,
             Vector3 head, Quaternion bars)
         {
             Vector3 gripLeft = head + bars * (new Vector3(-SnowBikeArt.GripX, SnowBikeArt.GripY, SnowBikeArt.GripZ) - SteerPoint);
@@ -663,18 +684,16 @@ namespace Shredsquatch.Player
             pose.GrabPoint = _at.Ski > _at.Seat ? ski : seat;
 
             // Where the rider looks, seen from the torso, as on the board
-            Vector3 look = fromBody * (Quaternion.Euler(_lookPitch, LookYawInRig() - _hopYaw, 0f) * Vector3.forward);
-            float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
-            float pitch = -Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg;
-            Quaternion arm = Quaternion.Euler(Mathf.Clamp(pitch, -60f, 55f),
-                Mathf.Clamp(yaw, -RiderPoseSolver.MaxArmYaw, RiderPoseSolver.MaxArmYaw), 0f);
+            Vector3 look = Quaternion.Euler(_lookPitch, LookYawInRig() - _hopYaw, 0f) * Vector3.forward;
+            Quaternion arm = RiderPoseSolver.ArmAim(fromBody * look, 0f, out float yaw, out float pitch);
             float kick = _shotTime >= 0f ? ProceduralAnimation.Envelope(_shotTime, 0.02f, 0.04f, RiderPoseSolver.RecoilDuration) : 0f;
 
             // The right hand off the bars to throw (both to hold the toy rifle)
             if (_aimWeight > 0.001f)
             {
-                Vector3 hold = RiderPoseSolver.AimChest
-                    + arm * ((_rifle ? RiderPoseSolver.RifleGrip : RiderPoseSolver.ThrowHold) + RiderPoseSolver.RecoilKick * kick);
+                Vector3 hold = _rifle
+                    ? ThrowSwing.AimChest + arm * (RiderPoseSolver.RifleGrip + RiderPoseSolver.RecoilKick * kick)
+                    : ThrowSwing.Ready(arm, _inView);
                 float weight = Snug(_aimWeight);
                 right = Vector3.Lerp(right, pelvis + upper * hold, weight);
                 if (_rifle && _at.Ski < 0.5f) left = Vector3.Lerp(left, pelvis + upper * RiderPoseSolver.ForeHand(hold, arm), weight);
@@ -682,26 +701,14 @@ namespace Shredsquatch.Player
 
             if (_throwTime >= 0f)
             {
-                float t = _throwTime / RiderPoseSolver.ThrowDuration;
-                Vector3 release = RiderPoseSolver.AimChest + arm * RiderPoseSolver.ThrowRelease;
-                if (t < RiderPoseSolver.ThrowReleaseShare)
-                {
-                    _throwHand = Vector3.Lerp(_swingFrom, release, ProceduralAnimation.EaseOutCubic(t / RiderPoseSolver.ThrowReleaseShare));
-                }
-                else
-                {
-                    float through = (t - RiderPoseSolver.ThrowReleaseShare) / (1f - RiderPoseSolver.ThrowReleaseShare);
-                    _throwHand = Vector3.Lerp(release, RiderPoseSolver.AimChest + arm * RiderPoseSolver.ThrowFollow,
-                        ProceduralAnimation.EaseInOutCubic(through));
-                }
-                // Back to the bars over the last quarter of the swing
-                float back = Mathf.SmoothStep(0f, 1f, (t - 0.75f) / 0.25f);
-                right = Vector3.Lerp(pelvis + upper * _throwHand, right, back);
+                // Over, down and back to the bars (or to be drawn again)
+                right = pelvis + upper * ThrowSwing.Hand(_throwTime, _swingFrom, arm, fromBody * (right - pelvis));
             }
 
             pose.AimWeight = _aimWeight;
             pose.WeaponRotation = upper * arm * Quaternion.Euler(-RiderPoseSolver.RecoilPitch * kick, 0f, 0f);
-            pose.ReleasePoint = pelvis + upper * (RiderPoseSolver.AimChest + arm * RiderPoseSolver.ThrowRelease);
+            pose.ReleasePoint = pelvis + straight * (ThrowSwing.AimChest
+                + RiderPoseSolver.ArmAim(Quaternion.Inverse(straight) * look, 0f, out _, out _) * ThrowSwing.Release);
 
             // The head turns to the look within a neck's reach, level in a curve
             _headYaw = Mathf.MoveTowards(_headYaw, Mathf.Clamp(yaw, -RiderPoseSolver.HeadYawLimit, RiderPoseSolver.HeadYawLimit), 720f * dt);
@@ -717,10 +724,13 @@ namespace Shredsquatch.Player
 
             pose.ShoulderLeft = pelvis + upper * new Vector3(-RiderPoseSolver.ShoulderHalfWidth, RiderPoseSolver.ShoulderHeight, 0f);
             pose.ShoulderRight = pelvis + upper * new Vector3(RiderPoseSolver.ShoulderHalfWidth, RiderPoseSolver.ShoulderHeight, 0f);
+            // The elbows are out at the sides here, however low the bars
+            pose.ElbowHintLeft = upper * RiderPoseSolver.ElbowHintLeft;
+            pose.ElbowHintRight = upper * RiderPoseSolver.ElbowHintRight;
             pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, left,
-                RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, upper * RiderPoseSolver.ElbowHintLeft, out pose.HandLeft);
+                RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, pose.ElbowHintLeft, out pose.HandLeft);
             pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, right,
-                RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, upper * RiderPoseSolver.ElbowHintRight, out pose.HandRight);
+                RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, pose.ElbowHintRight, out pose.HandRight);
         }
 
         private void Eyes(ref RiderPose pose, float dt, Quaternion upper, Vector3 pelvis, float nod)
@@ -798,6 +808,8 @@ namespace Shredsquatch.Player
             pose.FootRight = turn * pose.FootRight;
             pose.KneeHintLeft = turn * pose.KneeHintLeft;
             pose.KneeHintRight = turn * pose.KneeHintRight;
+            pose.ElbowHintLeft = turn * pose.ElbowHintLeft;
+            pose.ElbowHintRight = turn * pose.ElbowHintRight;
         }
 
         // A hand that has all but got there is there
