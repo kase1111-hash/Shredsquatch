@@ -210,8 +210,14 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(0f, sky.TunnelDepth, 1e-3f);
             float day = sky.SnowLightNow.Lit.grayscale;
 
-            _rider.GetComponent<PlayerController>().RelocateTo(new Vector3(0f, FloorY(90f) + 0.1f, 90f), 0f);
-            for (int i = 0; i < 1200 && sky.TunnelDepth < 0.999f; i++) yield return null;
+            // The light eases in real time, whatever the frames are worth: they are kept in the tunnel until it has
+            var rider = _rider.GetComponent<PlayerController>();
+            rider.RelocateTo(new Vector3(0f, FloorY(90f) + 0.1f, 90f), 0f);
+            for (float until = Time.realtimeSinceStartup + 10f; Time.realtimeSinceStartup < until && sky.TunnelDepth < 0.999f;)
+            {
+                if (_rider.transform.position.z > 150f) rider.RelocateTo(new Vector3(0f, FloorY(90f) + 0.1f, 90f), 0f);
+                yield return null;
+            }
             Assert.AreEqual(1f, sky.TunnelDepth, 0.01f);
             Assert.Less(sky.SnowLightNow.Lit.grayscale, day, "the snow and its dust are dimmer too");
         }

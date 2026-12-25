@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
@@ -15,7 +16,7 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// The ice river on real chunks, ridden: the ice is a deck at the height of the banks with holes in it, whoever rides into one lands on the bed
-    /// on their feet, and a log leads back up without a hand on the controls. Every frame is 1/60 s of game time.
+    /// on their feet, and a log leads back up: on Easy without a hand on the controls. Every frame is 1/60 s of game time.
     /// </summary>
     [TestFixture]
     public class IceRiverRideTests : InputTestFixture
@@ -144,17 +145,37 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator RidingOnToALog_ComesUpOnTheIce_WithNoHandOnTheControls()
+        public IEnumerator RidingOnToALog_ComesUpOnTheIce_WithNoHandOnTheControls_OnEasy()
+        {
+            yield return UpTheFirstLog(Difficulty.Easy, false);
+        }
+
+        // From Normal up a log tilts like any other rail (GrindTilt), and it takes steering to stay on it
+        [UnityTest]
+        public IEnumerator RidingOnToALog_ComesUpOnTheIce_ForWhoeverSteers_OnNormal()
+        {
+            yield return UpTheFirstLog(Difficulty.Normal, true);
+        }
+
+        private IEnumerator UpTheFirstLog(Difficulty difficulty, bool steers)
         {
             RiverLog log = IceRiverLayout.Log(Seed, 0, 0, 0);
             float from = log.FootV - 14f;
             yield return River(from - 20f, log.TipV + 60f);
-            yield return SetOff(log.X, from, Top(from) - (float)IceRiverLayout.DepthAt(from));
+            yield return SetOff(log.X, from, Top(from) - (float)IceRiverLayout.DepthAt(from), difficulty);
+            var grind = _rider.GetComponent<RailGrindController>();
             Assert.AreEqual(RiverLevel.Under, Level());
             Go(75f);
             float until = Time.time + 8f;
             while (Time.time < until && !(Level() == RiverLevel.Top && _physics.IsGrounded && _rider.transform.position.z > Z(log.TipV + 2f)))
             {
+                if (steers)
+                {
+                    // Against the tilt: + is to the left
+                    float tilt = grind.IsGrinding ? grind.Balance : 0f;
+                    InputSystem.QueueStateEvent(Keyboard.current, tilt > 0.06f ? new KeyboardState(Key.D) : tilt < -0.06f ? new KeyboardState(Key.A) : new KeyboardState());
+                    InputSystem.Update();
+                }
                 yield return null;
                 Assert.IsFalse(_crash.IsDown, $"down at {_rider.transform.position.z - _start:F0}");
             }
@@ -219,7 +240,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         /// <summary>Built and woken as the scene wakes its rider, with the camera at the eyes; then a run is started and the board settles.</summary>
-        private IEnumerator SetOff(float x, float v, float y)
+        private IEnumerator SetOff(float x, float v, float y, Difficulty difficulty = Difficulty.Normal)
         {
             _rider = new GameObject("Player");
             _rider.SetActive(false);
@@ -251,7 +272,7 @@ namespace Shredsquatch.Tests.PlayMode
             _rider.SetActive(true);
             _manager.SetPlayerReference(_rider.transform);
             yield return null;
-            _manager.StartRun(GameMode.Standard);
+            _manager.StartRun(GameMode.Standard, difficulty);
             yield return Frames(3);
         }
 
