@@ -276,11 +276,12 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.Greater(laid, 8);
             Assert.AreEqual(0, laid % 2, "one groove under each runner");
 
-            Mesh mesh = TrackMesh();
-            mesh.GetVertices(_vertices);
+            // Only what is drawn: past it the buffer holds whatever was in that memory before
+            int drawn = ReadDrawn() * TrackRing.VerticesPerSegment;
             int left = 0, right = 0;
-            foreach (Vector3 v in _vertices)
+            for (int i = 0; i < drawn; i++)
             {
+                Vector3 v = _vertices[i];
                 float off = v.x - x;
                 if (Mathf.Abs(off) > 0.4f || v.z < StartZ || v.z > StartZ + 12f) continue;
                 Assert.Greater(Mathf.Abs(off), 0.15f, "the snow between them is left alone");
