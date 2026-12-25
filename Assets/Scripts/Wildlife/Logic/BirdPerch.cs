@@ -372,8 +372,8 @@ namespace Shredsquatch.Wildlife
             return false;
         }
 
-        // Whether no face of model comes within distance of at
-        private static bool Clear(ArtModel model, Vec3 at, float distance)
+        /// <summary>Whether no face of model comes within distance of at (the owls ask too).</summary>
+        internal static bool Clear(ArtModel model, Vec3 at, float distance)
         {
             float limit = distance * distance;
             for (int p = 0; p < model.Parts.Count; p++)

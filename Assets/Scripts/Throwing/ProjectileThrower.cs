@@ -951,6 +951,7 @@ namespace Shredsquatch.Throwing
             if (target is NpcRider rider) return rider.IsActive;
             if (target is PropBehaviour prop) return prop.IsShown;
             if (target is YukigassenWall) return false;    // only there for a throw to break on
+            if (target is OwlActor) return false;       // quiet company, not a target; a throw still sends it off
             if (target is RabbitActor) return false;    // right in front of whatever the rider means to hit; a throw still hits it
             return true;    // its hit volume is on, or the box would not have found it
         }

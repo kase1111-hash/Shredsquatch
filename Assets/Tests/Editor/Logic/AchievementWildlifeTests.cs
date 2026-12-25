@@ -19,7 +19,8 @@ namespace Shredsquatch.Tests.Editor
             private static readonly Dictionary<AchievementId, float> Targets = new Dictionary<AchievementId, float>
             {
                 { AchievementId.BearTracker, WildlifeAchievements.BearsForTracker },
-                { AchievementId.Birdwatcher, WildlifeAchievements.FlocksForBirdwatcher }
+                { AchievementId.Birdwatcher, WildlifeAchievements.FlocksForBirdwatcher },
+                { AchievementId.WildlifeSpotter, WildlifeAchievements.KindsForSpotter }
             };
 
             public readonly List<AchievementId> Unlocked = new List<AchievementId>();
@@ -96,6 +97,21 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(37, (int)AchievementId.Score1M);
             Assert.AreEqual(38, (int)AchievementId.WildlifeSpotter);
             Assert.AreEqual(39, Enum.GetValues(typeof(AchievementId)).Length);
+        }
+
+        [Test]
+        public void EveryKindSeen_UnlocksWildlifeSpotter_AndSevenDoNot()
+        {
+            WildlifeAchievements.CountKinds(0, _keeper);
+            Assert.IsEmpty(_keeper.Progress, "nothing seen, nothing said");
+
+            WildlifeAchievements.CountKinds(SpottingRules.All & ~(1 << (int)AnimalKind.Moose), _keeper);
+            Assert.AreEqual(7f, _keeper.Progress[AchievementId.WildlifeSpotter]);
+            Assert.IsEmpty(_keeper.Unlocked);
+
+            WildlifeAchievements.CountKinds(SpottingRules.All, _keeper);
+            WildlifeAchievements.CountKinds(SpottingRules.All, _keeper);
+            CollectionAssert.AreEqual(new[] { AchievementId.WildlifeSpotter }, _keeper.Unlocked);
         }
 
         [Test]

@@ -329,7 +329,8 @@ namespace Shredsquatch.Progression
                     AchievementId.WildlifeSpotter,
                     "Wildlife Spotter",
                     "See every kind of animal on the mountain",
-                    AchievementType.Single
+                    AchievementType.Cumulative,
+                    WildlifeAchievements.KindsForSpotter
                 )
             };
 
@@ -358,6 +359,7 @@ namespace Shredsquatch.Progression
 
             // The animals report what they do through one static event
             WildlifeEvents.Happened += OnWildlife;
+            WildlifeSpotting.Spotted += OnSpotted;
             ChaseEvents.Happened += OnChase;
             SlalomEvents.OnNews += OnSlalom;
             RescueEvents.OnNews += OnRescue;
@@ -443,6 +445,7 @@ namespace Shredsquatch.Progression
             }
 
             WildlifeEvents.Happened -= OnWildlife;
+            WildlifeSpotting.Spotted -= OnSpotted;
             ChaseEvents.Happened -= OnChase;
             SlalomEvents.OnNews -= OnSlalom;
             RescueEvents.OnNews -= OnRescue;
@@ -475,6 +478,9 @@ namespace Shredsquatch.Progression
             // A player whose best was there before the achievements were gets them now
             _scoreSeen = 0;
             HighScoreAchievements.OnScore(GameManager.Instance.Progress.BestTrickScore, this);
+
+            // Kinds of animal another device has seen, or that a run ended on before they were announced
+            WildlifeAchievements.CountKinds(WildlifeSpotting.Load(), this);
         }
 
         // The score as it was looked at last. Points come from everywhere on the slope, and in the games the run is
@@ -580,6 +586,12 @@ namespace Shredsquatch.Progression
             bool counted = WildlifeAchievements.Count(news.Moment, news.WasHidden,
                 ref _saveData.TotalBearsTagged, ref _saveData.TotalFlocksFlushed, this);
             if (counted && news.Moment == WildlifeMoment.BearTagged) SaveProgress();
+        }
+
+        /// <summary>A kind of animal seen for the first time: one more for Wildlife Spotter, whose count is what WildlifeSpotting keeps.</summary>
+        private void OnSpotted(AnimalKind kind, int count)
+        {
+            if (_saveData != null) WildlifeAchievements.CountKinds(WildlifeSpotting.Load(), this);
         }
 
         /// <summary>A target scored: mugging the business mogul unlocks Hostile Takeover (TryUnlock saves it at once).</summary>
@@ -974,6 +986,9 @@ namespace Shredsquatch.Progression
             {
                 _saveData = new AchievementSaveData();
             }
+
+            // The kinds of animal seen are kept beside the hints, not in here
+            _achievements[AchievementId.WildlifeSpotter].CurrentProgress = SpottingRules.Count(WildlifeSpotting.Load());
         }
 
         /// <summary>
@@ -985,6 +1000,7 @@ namespace Shredsquatch.Progression
             {
                 achievement.Reset();
             }
+            WildlifeSpotting.Forget();
             _saveData = new AchievementSaveData();
             SaveProgress();
             Debug.Log("[Achievement] All achievements reset");

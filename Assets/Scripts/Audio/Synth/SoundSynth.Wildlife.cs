@@ -3,7 +3,7 @@ using Shredsquatch.Wildlife;
 namespace Shredsquatch.Audio.Synth
 {
     // The animals: birds bursting out of a tree, the elk herd, the bear the rider chases, the
-    // snow fox, the rabbits and the moose. Toy-sized calls, every one under 1.2 s and nearly all
+    // snow fox, the rabbits, the moose and the owls. Toy-sized calls, every one under 1.2 s and nearly all
     // dry, so they can play often out in the world without crowding the toys. Each starts on a
     // transient (a wing clap, a snort, a hoof, a voice's first step) so it speaks at once.
     public static partial class SoundSynth
@@ -431,6 +431,54 @@ namespace Shredsquatch.Audio.Synth
             Granulate(snow, ref rng, 350f, 0.004f);
             Shape(snow, (0f, 0f), (0.003f, 1f), (0.05f, 0.5f), (0.15f, 0f));
             Mix(sound, snow, at, gain * 0.6f);
+        }
+
+        #endregion
+
+        #region Owl
+
+        // Round E4 and a little under it, soft at both ends: a hoot has no edge
+        private static readonly (float time, float value)[] HootPitch = { (0f, 318f), (0.07f, 334f), (0.26f, 330f), (0.34f, 312f) };
+        private static readonly (float time, float value)[] HootLevel = { (0f, 0f), (0.035f, 0.8f), (0.12f, 1f), (0.24f, 0.8f), (0.34f, 0f) };
+        private static readonly (float time, float value)[] HuPitch = { (0f, 322f), (0.08f, 338f) };
+        private static readonly (float time, float value)[] HuLevel = { (0f, 0f), (0.02f, 1f), (0.05f, 0.8f), (0.08f, 0f) };
+        private static readonly (float time, float value)[] LongHootPitch = { (0f, 324f), (0.06f, 340f), (0.3f, 332f), (0.46f, 300f) };
+        private static readonly (float time, float value)[] LongHootLevel = { (0f, 0f), (0.04f, 1f), (0.22f, 0.85f), (0.46f, 0f) };
+
+        /// <summary>A brown owl: "hoo", a breath, and "hu-hoooo" that trembles as it falls. The trees give a little of it back.</summary>
+        private static float[] OwlHoot(ref Rng rng)
+        {
+            var sound = new float[Samples(1.18f)];
+            Mix(sound, Hoo(0.34f, ref rng, HootPitch, HootLevel, 0f), 0f, 0.85f);
+            Mix(sound, Hoo(0.08f, ref rng, HuPitch, HuLevel, 0f), 0.5f, 0.55f);
+            Mix(sound, Hoo(0.46f, ref rng, LongHootPitch, LongHootLevel, 0.35f), 0.62f, 1f);
+            AddEcho(sound, 0.13f, 0.25f, 900f, 0.16f);
+            return Finish(sound, 0.5f, 0.05f);
+        }
+
+        // One hollow note: a whistle with an octave's shade over it and the breath that makes it
+        private static float[] Hoo(float seconds, ref Rng rng, (float time, float value)[] pitch, (float time, float value)[] level, float tremble)
+        {
+            float[] note = Whistle(seconds, ref rng, pitch, level);
+            if (tremble > 0f) Tremolo(note, 9f, tremble);
+
+            float[] breath = NoiseBand(seconds, ref rng, Pass.Band, 420f, 340f, 2.5f);
+            Shape(breath, (0f, 0f), (0.3f * seconds, 1f), (seconds, 0f));
+            Mix(note, breath, 0f, 0.07f);
+            return note;
+        }
+
+        /// <summary>An owl leaving its bough, which nobody is meant to hear: two slow strokes of soft air.</summary>
+        private static float[] OwlWings(ref Rng rng)
+        {
+            var sound = new float[Samples(0.75f)];
+            for (int i = 0; i < 2; i++)
+            {
+                float[] air = NoiseBand(0.34f, ref rng, Pass.Band, 520f, 260f, 0.8f);
+                Shape(air, (0f, 0f), (0.02f, 0.4f), (0.1f, 1f), (0.34f, 0f));
+                Mix(sound, air, 0.38f * i, 1f - 0.35f * i);
+            }
+            return Finish(sound, 0.22f, 0.04f);
         }
 
         #endregion

@@ -197,6 +197,10 @@ namespace Shredsquatch.Audio.Synth
         MooseHooves,        // it comes, or goes: few hooves, and heavy ones
         MooseHit,           // it has run somebody down: a thump, and the snow it threw up
 
+        // The owls
+        OwlHoot,            // a brown owl from its bough: one long low hoo, and a broken one after it
+        OwlWings,           // an owl leaving: two breaths of air, next to nothing
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

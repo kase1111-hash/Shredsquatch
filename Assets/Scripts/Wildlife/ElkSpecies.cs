@@ -108,6 +108,18 @@ namespace Shredsquatch.Wildlife
             StepHerds(dt, false);
         }
 
+        internal override void Show(WildlifeSpotting eyes)
+        {
+            for (int i = 0; i < _active.Count && eyes.Wants(AnimalKind.Elk); i++)
+            {
+                IReadOnlyList<CritterBody> members = _active[i].Members;
+                for (int k = 0; k < members.Count; k++)
+                {
+                    if (members[k] != null && members[k].isActiveAndEnabled) eyes.Look(AnimalKind.Elk, members[k].TopOfHead);
+                }
+            }
+        }
+
         internal override void DespawnAll()
         {
             for (int i = _active.Count - 1; i >= 0; i--)

@@ -71,6 +71,12 @@ namespace Shredsquatch.Wildlife
             if (_actor != null && _actor.InUse) _actor.Coast(dt);
         }
 
+        internal override void Show(WildlifeSpotting eyes)
+        {
+            BearActor bear = Current;
+            if (bear != null && bear.Body != null) eyes.Look(AnimalKind.Bear, bear.Body.TopOfHead);
+        }
+
         internal override void DespawnAll()
         {
             if (_actor != null && _actor.InUse) _actor.Deactivate();

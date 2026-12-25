@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.UI;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Progression
 {
@@ -19,10 +20,18 @@ namespace Shredsquatch.Progression
         private const string AchievementsKey = "Achievements";
         private const string BoardKey = "LocalLeaderboard";
 
-        private static readonly string[] HintKeys =
+        // The hints that have been shown, and the kinds of animal that have been seen: things that are true for good once they are true
+        private static readonly string[] HintKeys = AllHintKeys();
+
+        private static string[] AllHintKeys()
         {
-            ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey, ToyHints.SmoothSeenKey
-        };
+            var keys = new List<string>
+            {
+                ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey, ToyHints.SmoothSeenKey
+            };
+            keys.AddRange(SpottingRules.Keys);
+            return keys.ToArray();
+        }
 
         private readonly IAccountPipe _pipe;
 

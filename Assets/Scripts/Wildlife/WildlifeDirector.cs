@@ -15,8 +15,8 @@ namespace Shredsquatch.Wildlife
 {
     /// <summary>
     /// The animals on the mountain: birds in the trees, elk herds, snow foxes, the bear the rider
-    /// chases, the rabbits that dash out in front and the moose that will not be crowded. One
-    /// species object per kind of animal places them and runs them; this director calls the species
+    /// chases, the rabbits that dash out in front, the moose that will not be crowded and the owls that
+    /// watch it all. One species object per kind of animal places them and runs them; this director calls the species
     /// from its own Update and gives them what they all share: the rider (where, how fast, whether
     /// down), the Sasquatch, the ground, the camera's view and the fog, the run's seed, the materials, and the snow bits and prints they leave.
     ///
@@ -58,7 +58,9 @@ namespace Shredsquatch.Wildlife
         private BearSpecies _bears;
         private RabbitSpecies _rabbits;
         private MooseSpecies _moose;
+        private OwlSpecies _owls;
         private WildlifeSpecies[] _species;
+        private WildlifeSpotting _spotting;
         private bool[] _speciesOff;
         private int _warmIndex;
 
@@ -94,6 +96,7 @@ namespace Shredsquatch.Wildlife
         private bool _spawning = true;
         private bool _puffsOff;
         private bool _tracksOff;
+        private bool _spottingOff;
         private bool _failed;
 
         // With domain reload off in the editor, statics outlive the objects they point at
@@ -122,6 +125,12 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>The moose that charges whoever comes too near.</summary>
         public MooseSpecies Moose => _moose;
+
+        /// <summary>The owls on the boughs and the stumps.</summary>
+        public OwlSpecies Owls => _owls;
+
+        /// <summary>Which kinds of animal the rider has seen.</summary>
+        public WildlifeSpotting Spotting => _spotting;
 
         /// <summary>The bear chase as the HUD shows it (default: no chase).</summary>
         public BearStatus Bear => _bears != null ? _bears.Status : default;
@@ -233,16 +242,21 @@ namespace Shredsquatch.Wildlife
             _bears = new BearSpecies(this);
             _rabbits = new RabbitSpecies(this);
             _moose = new MooseSpecies(this);
+            _owls = new OwlSpecies(this);
             _species = new WildlifeSpecies[]
             {
                 _birds, _elk, _foxes, _bears, _rabbits,
-                _moose
+                _moose,
+                _owls
             };
             _speciesOff = new bool[_species.Length];
 
             // A rise in the snow hides a new animal from the camera (no Ground layer: never)
             _sightMask = LayerMask.GetMask("Ground");
             CourseOrigin.Shifted += HandleShifted;
+
+            _spotting = new WildlifeSpotting(this);
+            _spotting.Listen();
         }
 
         private void Start()
@@ -273,6 +287,7 @@ namespace Shredsquatch.Wildlife
         private void OnDestroy()
         {
             CourseOrigin.Shifted -= HandleShifted;
+            _spotting?.Close();
 
             if (_manager != null)
             {
@@ -286,6 +301,7 @@ namespace Shredsquatch.Wildlife
                 Instance = null;
                 CritterBody.ReleaseCache();
                 RabbitBody.ReleaseCache();
+                OwlBody.ReleaseCache();
             }
         }
 
@@ -362,6 +378,8 @@ namespace Shredsquatch.Wildlife
                     }
                 }
             }
+
+            _spotting?.ResetRun();
 
             _hasLastPosition = false;
             _riderVelocity = Vector3.zero;
@@ -464,6 +482,23 @@ namespace Shredsquatch.Wildlife
                 {
                     SwitchOff(i, e);
                 }
+            }
+
+            if (playing) Spot(dt);
+        }
+
+        // Seeing animals must never cost anybody the animals
+        private void Spot(float dt)
+        {
+            if (_spottingOff) return;
+            try
+            {
+                _spotting.Tick(dt, _species, _speciesOff);
+            }
+            catch (Exception e)
+            {
+                _spottingOff = true;
+                Report("Spotting switched off after an error: ", e);
             }
         }
 

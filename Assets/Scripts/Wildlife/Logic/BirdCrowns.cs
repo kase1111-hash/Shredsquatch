@@ -12,6 +12,7 @@ namespace Shredsquatch.Wildlife
         private static readonly ArtKind[] Kinds = { ArtKind.Pine, ArtKind.Birch, ArtKind.DeadTree };
 
         private readonly BirdPerchSpot[][] _crowns;
+        private readonly BirdPerchSpot[][] _owlSeats;
         private readonly BirdPerchSpot[] _scratch = new BirdPerchSpot[BirdPerch.MaxCandidates];
         private readonly float[] _scores = new float[BirdPerch.MaxCandidates];
         private readonly bool[] _taken = new bool[BirdPerch.MaxCandidates];
@@ -22,19 +23,21 @@ namespace Shredsquatch.Wildlife
             int count = 0;
             for (int k = 0; k < Kinds.Length; k++) count += ArtLibrary.VariantCount(Kinds[k]);
             _crowns = new BirdPerchSpot[count][];
+            _owlSeats = new BirdPerchSpot[count][];
         }
 
         /// <summary>Crowns there are to work out (one per kind and variant).</summary>
         public int CrownCount => _crowns.Length;
 
-        /// <summary>Work out one more crown ahead of time. True once every crown is ready.</summary>
-        public bool WarmOne()
+        /// <summary>Work out one more crown ahead of time, and with owls its seats for them. True once every crown is ready.</summary>
+        public bool WarmOne(bool owls = false)
         {
             while (_warmed < _crowns.Length && _crowns[_warmed] != null) _warmed++;
             if (_warmed >= _crowns.Length) return true;
 
             Locate(_warmed, out ArtKind kind, out int variant);
             Crown(kind, variant);
+            if (owls) PerchOwl(kind, variant, 0, 0f, 0f, out _);
             _warmed++;
             return _warmed >= _crowns.Length;
         }
@@ -43,6 +46,7 @@ namespace Shredsquatch.Wildlife
         public void Clear()
         {
             for (int i = 0; i < _crowns.Length; i++) _crowns[i] = null;
+            for (int i = 0; i < _owlSeats.Length; i++) _owlSeats[i] = null;
             _warmed = 0;
         }
 
@@ -84,6 +88,20 @@ namespace Shredsquatch.Wildlife
         {
             int candidates = BirdPerch.TallCandidates(height, light, _scratch);
             return BirdPerch.Choose(_scratch, candidates, count, seed, towardX, towardZ, output, _scores, _taken);
+        }
+
+        /// <summary>
+        /// The best seat for an owl on the Art kit's tree of kind and variant, on the side toward
+        /// (towardX, towardZ) in the tree's own space: where its feet are, in the tree model's own
+        /// space, and the way out from the tree. False when the tree has none.
+        /// </summary>
+        public bool PerchOwl(ArtKind kind, int variant, int seed, float towardX, float towardZ, out BirdPerchSpot seat)
+        {
+            seat = default;
+            int index = Index(kind, variant);
+            if (index < 0) return false;
+            if (_owlSeats[index] == null) _owlSeats[index] = OwlPerch.Seats(kind, variant, Crown(kind, variant));
+            return OwlPerch.Choose(_owlSeats[index], seed, towardX, towardZ, out seat);
         }
 
         // A kind's crown, worked out on first use (null: not a kind the Art kit builds as a tree)

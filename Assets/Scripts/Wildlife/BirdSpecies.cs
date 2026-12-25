@@ -129,6 +129,16 @@ namespace Shredsquatch.Wildlife
             }
         }
 
+        internal override void Show(WildlifeSpotting eyes)
+        {
+            for (int i = 0; i < _flocks.Length; i++)
+            {
+                BirdFlock flock = _flocks[i];
+                if (flock == null || flock.State == BirdState.Flown) continue;
+                eyes.Look(AnimalKind.Bird, flock.State == BirdState.Bursting ? flock.Centre : flock.Crown);
+            }
+        }
+
         internal override void DespawnAll()
         {
             for (int i = 0; i < _flocks.Length; i++)

@@ -29,8 +29,11 @@ namespace Shredsquatch.Wildlife
         /// <summary>FoxBolted: it broke cover from hiding (the rider found it), rather than running before it hid.</summary>
         public readonly bool WasHidden;
 
+        /// <summary>The owls' moments: which owl it was (AnimalKind.Bird where nobody said).</summary>
+        public readonly AnimalKind Animal;
+
         public WildlifeNews(WildlifeMoment moment, Vector3 position, Transform source, int count = 1, int points = 0,
-            BearEnd end = BearEnd.None, bool wasHidden = false)
+            BearEnd end = BearEnd.None, bool wasHidden = false, AnimalKind animal = AnimalKind.Bird)
         {
             Moment = moment;
             Position = position;
@@ -39,6 +42,7 @@ namespace Shredsquatch.Wildlife
             Points = points;
             End = end;
             WasHidden = wasHidden;
+            Animal = animal;
         }
     }
 

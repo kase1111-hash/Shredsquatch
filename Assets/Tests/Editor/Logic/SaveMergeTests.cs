@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Progression;
 using Shredsquatch.Terrain;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -33,6 +34,21 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(SaveProbe.Dump(SaveMerge.Normal(a)), Merged(a, a), "round " + i);
                 Assert.AreEqual(before, SaveProbe.Dump(a) + SaveProbe.Dump(b), "neither is changed, round " + i);
             }
+        }
+
+        [Test]
+        public void KindsOfAnimalSeen_AddUp_AndAllOfThemTogetherAreTheAchievement()
+        {
+            var here = new SaveFile();
+            var there = new SaveFile();
+            for (int i = 0; i < SpottingRules.KindCount; i++) (i < 5 ? here : there).Hints.Add(SpottingRules.Keys[i]);
+            there.Hints.Add(SpottingRules.Keys[0]);
+            Assert.IsEmpty(SaveMerge.Normal(here).Achievements);
+
+            SaveFile both = SaveMerge.Merge(here, there);
+            CollectionAssert.AreEquivalent(SpottingRules.Keys, both.Hints);
+            CollectionAssert.AreEqual(new[] { (int)AchievementId.WildlifeSpotter }, both.Achievements);
+            CollectionAssert.AreEqual(both.Achievements, SaveMerge.Merge(both, here).Achievements, "once");
         }
 
         [Test]

@@ -26,13 +26,15 @@ namespace Shredsquatch.Tests.Editor
 
         /// <summary>The rabbits came in a later batch: theirs stand apart from the block above.</summary>
         private static readonly SoundId[] RabbitSounds = { SoundId.RabbitThump, SoundId.RabbitDash };
+        private static readonly SoundId[] OwlSounds = { SoundId.OwlHoot, SoundId.OwlWings };
 
         /// <summary>...and the moose after them.</summary>
         private static readonly SoundId[] MooseSounds = { SoundId.MooseSnort, SoundId.MooseHooves, SoundId.MooseHit };
 
         private static bool IsAnimalSound(SoundId id)
         {
-            return Array.IndexOf(AnimalSounds, id) >= 0 || Array.IndexOf(RabbitSounds, id) >= 0 || Array.IndexOf(MooseSounds, id) >= 0;
+            return Array.IndexOf(AnimalSounds, id) >= 0 || Array.IndexOf(RabbitSounds, id) >= 0 || Array.IndexOf(MooseSounds, id) >= 0
+                || Array.IndexOf(OwlSounds, id) >= 0;
         }
 
         private static WildlifeMoment[] Moments()
@@ -75,7 +77,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void EveryAnimalSound_IsAShortOneShot()
         {
-            foreach (SoundId id in AnimalSounds.Concat(RabbitSounds).Concat(MooseSounds))
+            foreach (SoundId id in AnimalSounds.Concat(RabbitSounds).Concat(MooseSounds).Concat(OwlSounds))
             {
                 Assert.IsFalse(SoundSynth.IsLoop(id), id.ToString());
                 float seconds = (float)SoundSynth.Render(id).Length / SoundSynth.SampleRate;
@@ -125,11 +127,13 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.PuckSlide + 1, (int)SoundId.PuckKnock);
             Assert.AreEqual((int)SoundId.PuckKnock + 1, (int)SoundId.GauntletHorn);
             Assert.AreEqual((int)SoundId.GauntletHorn + 1, (int)SoundId.GapCleared);
-            // The moose, and only then the loops
+            // The moose and the owls, and only then the loops
             Assert.AreEqual((int)SoundId.GapCleared + 1, (int)SoundId.MooseSnort);
             Assert.AreEqual((int)SoundId.MooseSnort + 1, (int)SoundId.MooseHooves);
             Assert.AreEqual((int)SoundId.MooseHooves + 1, (int)SoundId.MooseHit);
-            Assert.Less((int)SoundId.MooseHit, (int)SoundId.WindLoop);
+            Assert.AreEqual((int)SoundId.MooseHit + 1, (int)SoundId.OwlHoot);
+            Assert.AreEqual((int)SoundId.OwlHoot + 1, (int)SoundId.OwlWings);
+            Assert.AreEqual((int)SoundId.OwlWings + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table
@@ -161,6 +165,8 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(WildlifeMoment.MooseCharged, SoundId.MooseHooves)]
         [TestCase(WildlifeMoment.MooseHit, SoundId.MooseHit)]
         [TestCase(WildlifeMoment.MooseLeft, SoundId.MooseHooves)]
+        [TestCase(WildlifeMoment.OwlFlew, SoundId.OwlWings)]
+        [TestCase(WildlifeMoment.OwlHooted, SoundId.OwlHoot)]
         public void EachMoment_PlaysItsAnimalsCall(WildlifeMoment moment, SoundId expected)
         {
             Assert.AreEqual(expected, Call(moment).Sound.Id);
@@ -268,6 +274,18 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void AnOwlLeaves_AllButUnheard_AndItsHootCarriesFromItsBough()
+        {
+            AnimalCall flew = Call(WildlifeMoment.OwlFlew), hoot = Call(WildlifeMoment.OwlHooted);
+            Assert.LessOrEqual(flew.Sound.Volume, 0.35f);
+            Assert.LessOrEqual(flew.Sound.Far, 30f, "right under it, or not at all");
+            Assert.IsTrue(flew.Follows);
+            Assert.IsFalse(hoot.Follows);
+            Assert.Greater(hoot.Sound.Far, 100f);
+            Assert.LessOrEqual(hoot.Sound.Volume, 0.6f, "a soft one");
+        }
+
+        [Test]
         public void TheMoments_KeepTheirNumbers()
         {
             Assert.AreEqual(10, (int)WildlifeMoment.RabbitAlerted);
@@ -277,6 +295,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(14, (int)WildlifeMoment.MooseCharged);
             Assert.AreEqual(15, (int)WildlifeMoment.MooseHit);
             Assert.AreEqual(16, (int)WildlifeMoment.MooseLeft);
+            Assert.AreEqual(17, (int)WildlifeMoment.OwlFlew);
+            Assert.AreEqual(18, (int)WildlifeMoment.OwlHooted);
         }
 
         [Test]
