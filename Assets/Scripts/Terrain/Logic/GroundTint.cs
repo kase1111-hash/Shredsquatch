@@ -376,6 +376,7 @@ namespace Shredsquatch.Terrain
                 bool show = section == CourseSection.LightShow;
                 bool resort = section == CourseSection.Resort;
                 bool river = section == CourseSection.IceRiver;
+                bool cliffs = section == CourseSection.Cliffs;
                 bool treeless = iced || CourseMap.HasFlag(section, SectionFlags.Treeless);
                 for (int t = 0; t < tracks.Length; t++)
                 {
@@ -463,6 +464,7 @@ namespace Shredsquatch.Terrain
                     if (park) groomed = Math.Max(groomed, TrickParkLayout.Packed(wx, wz));
                     if (show) groomed = Math.Max(groomed, LightShowLayout.Packed(seed, wx, wz));
                     if (resort) groomed = Math.Max(groomed, ResortLayout.Packed(seed, wx, wz));
+                    if (cliffs) groomed = Math.Max(groomed, SkiJumpLayout.Packed(seed, wx, wz));
 
                     // A town's and the resort's streets are packed by their traffic, and ice takes no comb
                     double combed = town || resort ? 0 : groomed * (1 - ice);

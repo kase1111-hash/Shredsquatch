@@ -14,7 +14,8 @@ namespace Shredsquatch.Terrain
     /// CourseMap.Drop, however the lip jogs. The landing falls gently, then the approach steepens to
     /// whatever grade reaches the next lip. The ways down (CliffWay) are cut into it: jump lanes,
     /// where the lip is straight, set back and clear of rock, and channels, where the snow sinks to a small
-    /// step and runs out between rock walls.
+    /// step and runs out between rock walls. Under the last lip the snow is cut down here and there to the landing
+    /// hill of a ski jump (SkiJumpLayout).
     ///
     /// Heights here are metres over the plane of Drop at the section's start; v is metres into the section.
     /// Pure functions of the seed, the cycle and the place. Engine-free.
@@ -378,6 +379,8 @@ namespace Shredsquatch.Terrain
             public readonly LipColumn[] Lips = new LipColumn[Rows];
             public readonly double[] LipY = new double[Rows];       // the terrace at the lip, nothing sunk
             public readonly double[] FootY = new double[Rows];      // the snow at the foot
+            public bool Bowl;                                       // in the bowl of a ski jump...
+            public double Across;                                   // ...this far from its middle
         }
 
         // The profiles asked for last, one to a slot: a chunk asks for each of its columns 65 times over
@@ -397,6 +400,7 @@ namespace Shredsquatch.Terrain
                 p.FootY[r] = -Fall(p.Lips[r].Edge + Cell) - FootBelow;
                 p.LipY[r] = p.FootY[r] + p.Lips[r].Height;
             }
+            p.Bowl = SkiJumpLayout.TryBowl(seed, cycle, column * Cell, out p.Across);
             Known[slot] = p;
             return p;
         }
@@ -443,7 +447,8 @@ namespace Shredsquatch.Terrain
                 if (v < from) return Landing(p, r - 1, v);
                 return Approach(p, r, from, v);
             }
-            return v < LandingEnd(Rows - 1) ? Landing(p, Rows - 1, v) : RunOut(v);
+            double under = v < LandingEnd(Rows - 1) ? Landing(p, Rows - 1, v) : RunOut(v);
+            return p.Bowl && v > SkiJumpLayout.CutFrom ? SkiJumpLayout.Snow(v, p.Across, under) : under;
         }
 
         // Below a lip: the terrace, reached over FootEase from wherever this column's own foot is

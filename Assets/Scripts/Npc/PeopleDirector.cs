@@ -383,6 +383,9 @@ namespace Shredsquatch.Npc
             if (LightShowLayout.Reaches(from, to)) LightShowLayout.PeopleInRect(_askedSeed, x - across, from, x + across, to, _light, _spots);
             if (ResortLayout.Reaches(from, to)) ResortLayout.PeopleInRect(_askedSeed, x - across, from, x + across, to, _light, _spots);
 
+            // Those who watch the ski jumps
+            SkiJumpLayout.PeopleInRect(_askedSeed, features, x - across, from, x + across, to, _light, _spots);
+
             AskTheLodge(x, z, from, to);
 
             // Last, and after a phone's half have gone: he takes the place of whoever stands where he hides

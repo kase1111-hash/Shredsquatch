@@ -64,6 +64,7 @@ namespace Shredsquatch.Core
         private Modes.FoldingSigns _foldingSigns;
         private Toys.PeelDirector _peels;
         private Modes.LightShowLamps _showLamps;
+        private Modes.SkiJumpDirector _skiJump;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
         private Lake.Curling.CurlingDirector _curling;
@@ -299,6 +300,7 @@ namespace Shredsquatch.Core
             _foldingSigns = modes.AddComponent<FoldingSigns>();            // the little signs on the resort's pavements
             _peels = modes.AddComponent<Toys.PeelDirector>();              // what is left lying on the snow to slip on
             _showLamps = modes.AddComponent<LightShowLamps>();             // the bulbs of the light show, and the glow round them
+            _skiJump = modes.AddComponent<SkiJumpDirector>();              // the board of the ski jumps in the cliffs
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _rescue = modes.AddComponent<RescueDirector>();                // hurt skiers, and the sled to bring them down on
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
@@ -742,6 +744,7 @@ namespace Shredsquatch.Core
                 if (_signalLamps != null) _signalLamps.SetPlayer(_playerInstance);
                 if (_foldingSigns != null) _foldingSigns.SetPlayer(_playerInstance);
                 if (_peels != null) _peels.SetPlayer(_playerInstance);
+                if (_skiJump != null) _skiJump.SetPlayer(_playerInstance);
                 if (_lifts != null) _lifts.SetPlayer(_playerInstance);
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
                 if (_curling != null) _curling.SetPlayer(_playerInstance);
@@ -763,6 +766,7 @@ namespace Shredsquatch.Core
             if (_foldingSigns != null) _foldingSigns.SetTerrain(_terrainGenerator);
             if (_peels != null) _peels.SetTerrain(_terrainGenerator);
             if (_showLamps != null) _showLamps.SetTerrain(_terrainGenerator);
+            if (_skiJump != null) _skiJump.SetTerrain(_terrainGenerator);
             if (_ghost != null)
             {
                 _ghost.SetTerrain(_terrainGenerator);

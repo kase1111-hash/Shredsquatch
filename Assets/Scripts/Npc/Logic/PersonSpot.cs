@@ -57,6 +57,9 @@ namespace Shredsquatch.Npc
         /// <summary>They are at the light show, to look or to work: whoever they are, they have words about that (PersonLines.ShowGuests, Elves and Santa).</summary>
         public bool Show;
 
+        /// <summary>They stand at a ski jump to watch: their words are about that (PersonLines.JumpGuests).</summary>
+        public bool SkiJump;
+
         public int Key;
 
         /// <summary>Clear ground beside them, toward -x and toward +x (m): how far they may hop out of the way.</summary>

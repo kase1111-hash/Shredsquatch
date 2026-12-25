@@ -16,7 +16,8 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// The cliff section (CourseSection.Cliffs): what marks its landing lanes, what is kept clear, and its
     /// long rails. The ground, the lips and the ways down them are CliffTerraces'; what stands between
-    /// the lanes is CliffField's.
+    /// the lanes is CliffField's; a jump lane of the last lip in every 512 m is a ski jump (SkiJumpLayout), which has
+    /// no fence and nothing of the fields on its hill.
     /// Pure functions of the seed, the settings and the course position (metres, doubles), so
     /// every chunk agrees and a rebuilt chunk gets the same ones. Every question is asked for the whole
     /// mountain, so each turns away what is outside the section by z first, and answers for nothing
@@ -106,6 +107,8 @@ namespace Shredsquatch.Terrain
 
         private static bool Reserved(int seed, int cycle, double x, double v, double room)
         {
+            if (SkiJumpLayout.Reserves(seed, cycle, x, v, room)) return true;
+
             int row = RowAt(v);
             if (row >= CliffTerraces.Rows) return false;
 
@@ -125,17 +128,18 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True where no pickup may go and no rider be put down: on or under a face, or inside a boulder,
-        /// a cabin or a tree.
+        /// a cabin or a tree, on a ski jump's table or in what is built beside it.
         /// </summary>
         public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z)
         {
             if (!Enabled(s) || !Inside(z, out int cycle, out double v)) return false;
-            if (OnFace(seed, cycle, x, v)) return true;
+            if (OnFace(seed, cycle, x, v) || SkiJumpLayout.Blocks(seed, cycle, x, z, 0.8)) return true;
 
             for (int r = 0; r < CliffTerraces.Rows; r++)
             {
                 double below = v - CliffTerraces.RowV(r);
                 if (below < 0 || below > CliffField.FarEnd + 20) continue;
+                if (SkiJumpLayout.Clears(seed, cycle, r, x, v, 6)) continue;
                 int index = CliffTerraces.WayBefore(seed, cycle, r, x);
                 if (CliffField.At(seed, cycle, r, index).Meets(x, z, 0.8)) return true;
             }
@@ -275,10 +279,13 @@ namespace Shredsquatch.Terrain
                     for (int index = CliffTerraces.WayBefore(seed, cycle, row, minX); index <= last; index++)
                     {
                         CliffField field = CliffField.At(seed, cycle, row, index);
-                        foreach (TreeLineTree t in field.Trees) if (In(t.X, t.Z, minX, minZ, maxX, maxZ)) trees.Add(t);
-                        foreach (CliffBoulder b in field.Boulders) if (In(b.X, b.Z, minX, minZ, maxX, maxZ)) boulders.Add(b);
-                        foreach (CliffCabin c in field.Cabins) if (In(c.X, c.Z, minX, minZ, maxX, maxZ)) cabins.Add(c);
+                        foreach (TreeLineTree t in field.Trees) if (In(t.X, t.Z, minX, minZ, maxX, maxZ) && Stands(t.X, t.Z)) trees.Add(t);
+                        foreach (CliffBoulder b in field.Boulders) if (In(b.X, b.Z, minX, minZ, maxX, maxZ) && Stands(b.X, b.Z)) boulders.Add(b);
+                        foreach (CliffCabin c in field.Cabins) if (In(c.X, c.Z, minX, minZ, maxX, maxZ) && Stands(c.X, c.Z)) cabins.Add(c);
                     }
+
+                    // Not on the hill of a ski jump, nor before its gate
+                    bool Stands(double x, double z) => !SkiJumpLayout.Clears(seed, cycle, row, x, z - start);
                 }
             }
         }
@@ -335,12 +342,12 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The fence that comes down to a jump lane, from outside its poles to the edge of its lip: ridden off
-        /// its end it drops the rider down the lane. False for the lanes that have none.
+        /// its end it drops the rider down the lane. False for the lanes that have none, as the ski jumps have.
         /// </summary>
         public static bool TryGetFence(int seed, in CliffWay way, out RailLineSpec spec)
         {
             spec = default;
-            if (way.Kind != CliffWayKind.Jump) return false;
+            if (way.Kind != CliffWayKind.Jump || SkiJumpLayout.Is(seed, in way)) return false;
 
             // Jump lanes are the odd ways: every other one of them, by turns down the rows
             int lane = (way.Index - 1) / 2;
