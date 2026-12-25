@@ -75,6 +75,9 @@ namespace Shredsquatch.Tracks
             public float SectionX, SectionZ, SectionHeading, SectionDistance;
             public Vector3 SectionNormal;
             public readonly TrackVertex[] Section = new TrackVertex[TrackProfile.Across];
+
+            /// <summary>The right runner's section, of a mark that is two grooves (Section is the left one's).</summary>
+            public readonly TrackVertex[] Second = new TrackVertex[TrackProfile.Across];
         }
 
         private readonly Stroke[] _strokes = new Stroke[MaxStrokes];
@@ -84,6 +87,7 @@ namespace Shredsquatch.Tracks
         private readonly float[] _rows = new float[TrackProfile.Across];
         private readonly float[] _tilts = new float[TrackProfile.Across];
         private readonly TrackVertex[] _next = new TrackVertex[TrackProfile.Across];
+        private readonly TrackVertex[] _nextSecond = new TrackVertex[TrackProfile.Across];
         private readonly TrackVertex[] _heel = new TrackVertex[TrackProfile.Across];
         private readonly TrackVertex[] _middle = new TrackVertex[TrackProfile.Across];
         private readonly TrackVertex[] _toe = new TrackVertex[TrackProfile.Across];
@@ -350,7 +354,11 @@ namespace Shredsquatch.Tracks
                 stroke.Pen.Shift(delta.x, delta.z);
                 stroke.SectionX += delta.x;
                 stroke.SectionZ += delta.z;
-                for (int v = 0; v < stroke.Section.Length; v++) stroke.Section[v].Position += delta;
+                for (int v = 0; v < stroke.Section.Length; v++)
+                {
+                    stroke.Section[v].Position += delta;
+                    stroke.Second[v].Position += delta;
+                }
             }
 
             if (!_built) return;
@@ -415,8 +423,7 @@ namespace Shredsquatch.Tracks
         {
             TrackLook look = TrackProfile.OnSurface(s.Look, IsGroomed(x, z));
             float u = TrackFade.Encode(Time.time + look.Life, _epoch);
-            TrackProfile.Section(look, 0f, _offsets, _rows, _tilts);
-            s.HasSection = FillSection(x, z, heading, u, s.Section, out Vector3 normal);
+            s.HasSection = FillLook(look, 0f, x, z, heading, u, s.Section, s.Second, out Vector3 normal);
             Remember(s, look, x, z, heading, 0f, normal);
         }
 
@@ -428,8 +435,8 @@ namespace Shredsquatch.Tracks
             TrackLook surfaced = TrackProfile.OnSurface(look, IsGroomed(x, z));
             float expiry = Time.time + surfaced.Life;
             float u = TrackFade.Encode(expiry, _epoch);
-            TrackProfile.Section(surfaced, surfaced.Strength * TrackProfile.RampIn(distance), _offsets, _rows, _tilts);
-            if (!FillSection(x, z, heading, u, _next, out Vector3 normal))
+            bool pair = IsPair(surfaced.Kind);
+            if (!FillLook(surfaced, surfaced.Strength * TrackProfile.RampIn(distance), x, z, heading, u, _next, _nextSecond, out Vector3 normal))
             {
                 // Off the loaded snow or over a hole: the line goes on from the next point that is on it
                 s.HasSection = false;
@@ -440,18 +447,19 @@ namespace Shredsquatch.Tracks
             {
                 // A change to another pair of palette rows (a skid, ice, a fall) starts at the
                 // last section in the new look, so no row in between shows along the segment
-                if (TrackPalette.ClearRow(s.SectionLook.Kind) != TrackPalette.ClearRow(surfaced.Kind))
+                if (TrackPalette.ClearRow(s.SectionLook.Kind) != TrackPalette.ClearRow(surfaced.Kind) || IsPair(s.SectionLook.Kind) != pair)
                 {
                     float started = s.Section[0].Uv.x;
                     float strength = surfaced.Strength * TrackProfile.RampIn(s.SectionDistance);
-                    TrackProfile.Section(surfaced, strength, _offsets, _rows, _tilts);
-                    FillSection(s.SectionX, s.SectionZ, s.SectionHeading, started, s.Section, out _);
+                    FillLook(surfaced, strength, s.SectionX, s.SectionZ, s.SectionHeading, started, s.Section, s.Second, out _);
                 }
 
                 WriteSegment(s.Section, _next, surfaced.Kind);
+                if (pair) WriteSegment(s.Second, _nextSecond, surfaced.Kind);
             }
 
             Array.Copy(_next, s.Section, TrackProfile.Across);
+            if (pair) Array.Copy(_nextSecond, s.Second, TrackProfile.Across);
             s.HasSection = true;
             Remember(s, surfaced, x, z, heading, distance, normal);
         }
@@ -498,6 +506,25 @@ namespace Shredsquatch.Tracks
         #endregion
 
         #region Building the mesh
+
+        // Runners are two grooves with the snow between them left alone, so two of the ring's segments a step
+        private static bool IsPair(TrackKind kind) => kind == TrackKind.Runners;
+
+        // The section of a line in this look, or both of a pair's
+        private bool FillLook(in TrackLook look, float strength, float x, float z, float heading, float u, TrackVertex[] section,
+            TrackVertex[] second, out Vector3 normal)
+        {
+            if (!IsPair(look.Kind))
+            {
+                TrackProfile.Section(look, strength, _offsets, _rows, _tilts);
+                return FillSection(x, z, heading, u, section, out normal);
+            }
+
+            TrackProfile.Runner(look, strength, -1, _offsets, _rows, _tilts);
+            if (!FillSection(x, z, heading, u, section, out normal)) return false;
+            TrackProfile.Runner(look, strength, 1, _offsets, _rows, _tilts);
+            return FillSection(x, z, heading, u, second, out normal);
+        }
 
         /// <summary>
         /// One cross-section from the profile in _offsets, _rows and _tilts: each point on the drawn

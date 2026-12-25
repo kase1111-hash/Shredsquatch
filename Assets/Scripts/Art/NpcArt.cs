@@ -45,7 +45,7 @@ namespace Shredsquatch.Art
             /// <summary>A briefcase hangs from the left glove by its handle.</summary>
             public bool Briefcase;
 
-            /// <summary>The helmet's own colour; null: the top's.</summary>
+            /// <summary>The helmet's own colour (null: the top's), or the bobble cap's (null: the accent's).</summary>
             public Finish HatColour;
 
             /// <summary>The bobble cap's band and bobble; null: the top's.</summary>
@@ -144,6 +144,9 @@ namespace Shredsquatch.Art
                 case NpcBone.Board:
                     if (gear && o.Style == NpcStyle.Boarder) Board(b, o);
                     else if (gear && sled) Snowmobile(b, o);
+                    else if (gear && o.Style == NpcStyle.Sled) WoodenSled(b, o);
+                    else if (gear && o.Style == NpcStyle.Tube) InflatableTube(b, o);
+                    else if (gear && o.Style == NpcStyle.Toboggan) Toboggan(b, o);
                     break;
             }
             return b.Build();
@@ -178,6 +181,9 @@ namespace Shredsquatch.Art
                 case NpcArchetype.Beginner: return Beginner();
                 case NpcArchetype.RetroRacer: return RetroRacer();
                 case NpcArchetype.Dinosaur: return Dinosaur();
+                case NpcArchetype.SledKid: return SledKid();
+                case NpcArchetype.TubeRider: return TubeRider();
+                case NpcArchetype.TobogganPair: return TobogganPair();
                 case NpcArchetype.BusinessMogul: return BusinessMogul();
                 case NpcArchetype.PatrolSkier: return Patroller(NpcStyle.Skier);
                 case NpcArchetype.PatrolSled: return Patroller(NpcStyle.Snowmobile);
@@ -813,7 +819,7 @@ namespace Shredsquatch.Art
                     break;
 
                 case Hat.BobbleCap:
-                    Paint(b, o.Accent);
+                    Paint(b, o.HatColour ?? o.Accent);
                     b.Push().Translate(0f, c + 0.05f, 0f).Cone(0.168f, 0.1f, 0.13f, 8).Pop();
                     Paint(b, o.HatBand ?? o.Top);
                     b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.085f, 0f), 0.174f, 0.172f, 8, false, false);

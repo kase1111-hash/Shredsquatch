@@ -55,6 +55,9 @@ namespace Shredsquatch.Npc
         /// <summary>Head turn from the travel direction, radians, positive toward +X.</summary>
         public float LookYaw;
 
+        /// <summary>In a tube: how far round it is turned from its travel, radians, positive toward +X. The head still looks at LookYaw, as far as a neck goes.</summary>
+        public float Spin;
+
         /// <summary>
         /// 0..1 down in the snow: a skier sat on the snow with the knees up and the boots flat,
         /// leaning back, hands on the knees (the business mogul once he has been mugged). 0 rides.
@@ -95,7 +98,7 @@ namespace Shredsquatch.Npc
     /// Procedural riding poses: legs reach the skis or the board through two-bone reaches,
     /// the body leans into turns with the upper body counter-leaning a little (angulation),
     /// skiers plant their poles, boarders ride sideways with their arms out for balance, a
-    /// snowmobile's rider sits astride it with the hands on the bars, someone on foot stands,
+    /// snowmobile's rider sits astride it with the hands on the bars, sledders sit low on theirs (Sleds), someone on foot stands,
     /// walks, sits or lies, and gestures blend over the arms. Output per bone in the rider's own space: the joint
     /// position, the bone's axis (its +Y) and its front (its +Z), square to each other.
     /// </summary>
@@ -177,6 +180,9 @@ namespace Shredsquatch.Npc
                 case NpcStyle.Boarder: SolveBoarder(input); break;
                 case NpcStyle.Snowmobile: SolveSnowmobile(input); break;
                 case NpcStyle.OnFoot: SolveOnFoot(input); break;
+                case NpcStyle.Sled:
+                case NpcStyle.Tube:
+                case NpcStyle.Toboggan: SolveSledder(input); break;
                 default: SolveSkier(input); break;
             }
         }

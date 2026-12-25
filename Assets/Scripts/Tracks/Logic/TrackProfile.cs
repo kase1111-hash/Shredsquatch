@@ -84,6 +84,12 @@ namespace Shredsquatch.Tracks
         /// <summary>How far a ski's groove reaches out past its centre line.</summary>
         public const float SkiGroove = 0.06f;
 
+        /// <summary>
+        /// Half the groove under one runner of a sled or a sleigh. A Runners look's Width is over all: twice
+        /// (half the runners' spread + this).
+        /// </summary>
+        public const float RunnerGroove = 0.055f;
+
         /// <summary>A snowmobile's belt against the width over its skis.</summary>
         private const float SledBelt = 0.38f;
 
@@ -274,11 +280,27 @@ namespace Shredsquatch.Tracks
         }
 
         /// <summary>
+        /// Someone sledding by, from how fast they turn (radians a second) at speed m/s: a sled's two runners, or
+        /// the broad, smooth trough of a tube or a toboggan, which has no edges to cut with. size is the archetype's.
+        /// </summary>
+        public static TrackLook NpcSledder(NpcStyle style, float size, float turnRate, float speed)
+        {
+            float grip = Clamp01(Math.Abs(turnRate * speed) / NpcSteering.LateralGrip);
+            if (style == NpcStyle.Sled)
+            {
+                return new TrackLook(TrackKind.Runners, 2f * (NpcRig.SledRunnerX * size + RunnerGroove), Lerp(0.6f, 0.85f, grip), 0f, NpcLife);
+            }
+            float width = 2f * size * (style == NpcStyle.Tube ? NpcRig.TubeRest : NpcRig.TobogganHalfWidth);
+            return new TrackLook(TrackKind.Slide, width, Lerp(0.5f, 0.7f, grip), 0f, NpcLife);
+        }
+
+        /// <summary>
         /// The snow underneath: a groomed run is firm, so boards and skis cut shallower and
         /// narrower there; off the runs it is powder, deeper and wider. Other marks are unchanged.
         /// </summary>
         public static TrackLook OnSurface(TrackLook look, bool groomed)
         {
+            float wide = look.Width;
             switch (look.Kind)
             {
                 case TrackKind.Groove:
@@ -286,6 +308,7 @@ namespace Shredsquatch.Tracks
                 case TrackKind.Skid:
                 case TrackKind.Skis:
                 case TrackKind.Snowmobile:
+                case TrackKind.Runners:
                     if (groomed)
                     {
                         look.Strength *= 0.85f;
@@ -300,6 +323,7 @@ namespace Shredsquatch.Tracks
             }
 
             // These are as wide as what made them, whatever the snow
+            if (look.Kind == TrackKind.Runners) look.Width = wide;
             if (look.Kind == TrackKind.Skis) look.Width = 2f * (NpcRig.SkiSpread + SkiGroove);
             if (look.Kind == TrackKind.Snowmobile) look.Width = 2f * NpcRig.SledHalfWidth;
             return look;
@@ -314,6 +338,7 @@ namespace Shredsquatch.Tracks
                 case TrackKind.Scratch: return 0.25f;
                 case TrackKind.Slide: return 0.6f;
                 case TrackKind.Skis: return 0.8f;
+                case TrackKind.Runners: return 0.9f;
                 case TrackKind.Snowmobile: return 0.7f;
                 default: return 1f;
             }
@@ -348,6 +373,17 @@ namespace Shredsquatch.Tracks
                     return;
                 }
 
+                case TrackKind.Runners:
+                {
+                    // Both at once, for whoever asks for one section of it: SnowTrackSystem lays each runner with Runner
+                    float spread = Math.Max(RunnerGroove, half - RunnerGroove);
+                    Set(offsets, -half, -spread, 0f, spread, half);
+                    Set(rows, TrackPalette.V(clear, 0f), TrackPalette.V(clear, s), TrackPalette.V(clear, 0f),
+                        TrackPalette.V(clear, s), TrackPalette.V(clear, 0f));
+                    Set(tilts, LipTilt * depth, 0f, 0f, 0f, -LipTilt * depth);
+                    return;
+                }
+
                 case TrackKind.Snowmobile:
                 {
                     // Clear outside its skis, darkest at the two edges of the belt, paler down the middle of it
@@ -363,6 +399,18 @@ namespace Shredsquatch.Tracks
                     Flat(half, s, 1f, clear, depth, offsets, rows, tilts);
                     return;
             }
+        }
+
+        /// <summary>
+        /// One runner's own groove (side -1 the left one, +1 the right) of a Runners look: five points across
+        /// cannot leave the snow between two grooves alone, so each has a section of its own.
+        /// </summary>
+        public static void Runner(in TrackLook look, float strength, int side, float[] offsets, float[] rows, float[] tilts)
+        {
+            float s = Clamp01(strength);
+            Flat(RunnerGroove, s, 1f, TrackPalette.ClearRow(look.Kind), Depth(look.Kind) * s, offsets, rows, tilts);
+            float at = (side < 0 ? -1f : 1f) * Math.Max(RunnerGroove, look.Width * 0.5f - RunnerGroove);
+            for (int i = 0; i < Across; i++) offsets[i] += at;
         }
 
         /// <summary>

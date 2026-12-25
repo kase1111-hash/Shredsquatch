@@ -122,6 +122,15 @@ namespace Shredsquatch.UI
             new CastMember(NpcArchetype.Dinosaur, NpcMood.Angry, 1,
                 "Never took the costume back. The late fee is up to 65 million dollars.")
                 { Gesture = NpcGesture.Flinch, View = 2.5f },
+            new CastMember(NpcArchetype.SledKid, NpcMood.Chatter, 1,
+                "Promoted the sled to Admiral. It has its own parking space now, and a hat.")
+                { Gesture = NpcGesture.Cheer, Lean = 0.1f, View = 1.75f },
+            new CastMember(NpcArchetype.TubeRider, NpcMood.Chatter, 1,
+                "Stopped spinning last Tuesday. Still says hello to everybody twice.")
+                { Gesture = NpcGesture.Wave, View = 2.1f },
+            new CastMember(NpcArchetype.TobogganPair, NpcMood.Chatter, 0,
+                "Still arguing about which left. Both of them were right.")
+                { Gesture = NpcGesture.Wave, Lean = 0.1f, View = 2.3f, Turn = 58f },
             new CastMember(NpcArchetype.BusinessMogul, NpcMood.Chatter, 1,
                 "Circled back. Then circled back again. Now owns Hollypine's only roundabout.")
                 { Gesture = NpcGesture.Talk, View = 2.5f },

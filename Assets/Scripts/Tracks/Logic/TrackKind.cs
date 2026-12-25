@@ -14,6 +14,7 @@ namespace Shredsquatch.Tracks
         Slide,      // a body-wide smear: a fall, a fox's bed, a bear on its belly
         Carve,      // a board on its edge: a narrower, deeper cut with the snow thrown up on the outside of the turn
         Skis,       // two parallel ski lines
-        Snowmobile  // the patrol's snowmobile: the flat belt of its track with a deeper edge each side, a ski's line outside each
+        Snowmobile, // the patrol's snowmobile: the flat belt of its track with a deeper edge each side, a ski's line outside each
+        Runners     // a sled's or a sleigh's two runners, as far apart as the look is wide: two grooves of their own, untouched snow between
     }
 }

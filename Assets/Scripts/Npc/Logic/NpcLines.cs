@@ -101,6 +101,30 @@ namespace Shredsquatch.Npc
                 new[] { "Not the good spikes!", "Careful! It's a rental!", "Mind the tail, mammal!" },
                 new[] { "Is that YOUR costume?!", "I only eat salad! SALAD!", "Mammals are scary! RUN!" }
             },
+            // Sled kid
+            new[]
+            {
+                new[] { "Is it lunch? One more run!", "Captain Whoosh is my sled!", "Mum says ten more minutes!" },
+                new[] { "Whoa! Do my sled next!", "I'm drawing that at school!", "That was higher than our house!" },
+                new[] { "You got my good mitten!", "Oi! Sleds go first!", "I'm telling Captain Whoosh!" },
+                new[] { "Faster, Captain! FASTER!", "Is it a big dog? NOT A DOG!", "I'm dragging my feet for nobody!" }
+            },
+            // Tube twirler
+            new[]
+            {
+                new[] { "Which way is down? All of them!", "Hello! Goodbye! Hello again!", "I steer with my feelings!" },
+                new[] { "I saw that! Twice! Going round!", "Dizzy AND impressed!", "Spin to win, friend!" },
+                new[] { "Hey! I can't even dodge!", "Who threw that? I'll be back round!", "If this springs a leak, I'll sulk!" },
+                new[] { "Fuzzy! Tree! Fuzzy! Tree! FUZZY!", "It keeps coming round again!", "Somebody spin me the other way!" }
+            },
+            // Toboggan team
+            new[]
+            {
+                new[] { "Lean left! Your OTHER left!", "Hands up for the fast bit!", "We brought sandwiches!" },
+                new[] { "Did you see that, sprout? WOW!", "The front seat gives you a ten!", "We'd wave, but who'd steer?" },
+                new[] { "Hey! There's a kid up front!", "Right in the sandwiches!", "Two against one! Fair warning!" },
+                new[] { "Don't look back, sprout! LEAN!", "It smelled the sandwiches!", "Paddle with your mittens!" }
+            },
             // Business mogul
             new[]
             {

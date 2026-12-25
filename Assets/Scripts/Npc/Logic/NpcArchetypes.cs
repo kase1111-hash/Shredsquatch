@@ -18,6 +18,9 @@ namespace Shredsquatch.Npc
         Beginner,       // puffy coat, an inflatable duck round the waist, arms out, wobbling
         RetroRacer,     // striped speed suit with a start number, helmet, always in a tuck
         Dinosaur,       // a green dinosaur costume with orange spines and a tail, on a board
+        SledKid,        // small: a bobble cap and a scarf, on a wooden sled with a rope to steer by
+        TubeRider,      // puffy jacket and shades, laid back in a striped inflatable tube that never stops turning
+        TobogganPair,   // a parent at the back of a long toboggan, a child in front with both arms up
         BusinessMogul,  // dark suit, white shirt, tie, slicked hair, shades, briefcase, gold skis (scheduled, never rolled)
         PatrolSkier,    // ski patrol: orange jacket with PATROL on the back, radio, black skis (scheduled, never rolled)
         PatrolSled      // ski patrol on a snowmobile with a turning beacon and a flag (scheduled, never rolled)
@@ -33,7 +36,16 @@ namespace Shredsquatch.Npc
         Snowmobile,
 
         /// <summary>In boots on the snow or a floor: standing, walking, or sat on a bench. No archetype rides like this: it is for bodies built on foot.</summary>
-        OnFoot
+        OnFoot,
+
+        /// <summary>Sat on a small wooden sled, boots on its front bar, a rope in the hands. Sleds, tubes and toboggans are on the Board bone.</summary>
+        Sled,
+
+        /// <summary>Laid back in an inflatable tube, boots over its rim, a hand on each handle; the lot goes round (NpcPoseInput.Spin).</summary>
+        Tube,
+
+        /// <summary>Sat at the back of a toboggan with its rope in the hands. Who sits in front is part of the toboggan.</summary>
+        Toboggan
     }
 
     /// <summary>The mood a line is said in. Same order as Toys.ShoutMood (that one needs the engine).</summary>
@@ -96,6 +108,12 @@ namespace Shredsquatch.Npc
 
         public bool IsSkier => Style == NpcStyle.Skier;
 
+        /// <summary>Out on a sled, a tube or a toboggan: sat low, with nothing to steer by between rocks and trees.</summary>
+        public bool IsSledder => Style == NpcStyle.Sled || Style == NpcStyle.Tube || Style == NpcStyle.Toboggan;
+
+        /// <summary>Sat on what it rides, so something slippery turns the lot round and nobody falls off (SlipRules).</summary>
+        public bool IsSeated => IsSledder || Style == NpcStyle.Snowmobile;
+
         /// <summary>One of the ski patrol, on skis or on the snowmobile (placed by PatrolRules).</summary>
         public bool IsPatrol => Kind == NpcArchetype.PatrolSkier || Kind == NpcArchetype.PatrolSled;
     }
@@ -103,14 +121,14 @@ namespace Shredsquatch.Npc
     public static class NpcArchetypes
     {
         /// <summary>Every archetype, the business mogul and the ski patrol included (sizes per-archetype tables).</summary>
-        public const int Count = 14;
+        public const int Count = 17;
 
         /// <summary>
         /// The archetypes the slope rolls for (the first RoamingCount): the business mogul comes
         /// only when a mogul section places him (MogulRules) and the ski patrol when it is due
         /// (PatrolRules), never from Pick.
         /// </summary>
-        public const int RoamingCount = 11;
+        public const int RoamingCount = 14;
 
         // Constant data, never changed at run time
         private static readonly NpcArchetypeInfo[] Table =
@@ -137,6 +155,12 @@ namespace Shredsquatch.Npc
                 0.55f, 0.35f, 0.95f, 1.07f, 3.5f, 0.60f),
             new NpcArchetypeInfo(NpcArchetype.Dinosaur, "Slope Dinosaur", NpcStyle.Boarder, 2,
                 0.35f, 0.85f, 0.45f, 0.98f, 7.0f, 0.35f),
+            new NpcArchetypeInfo(NpcArchetype.SledKid, "Sled Kid", NpcStyle.Sled, 3,
+                1.00f, 0.36f, 0.30f, 0.93f, 3.5f, 0.35f, 0.72f),
+            new NpcArchetypeInfo(NpcArchetype.TubeRider, "Tube Twirler", NpcStyle.Tube, 4,
+                0.15f, 0.85f, 0.95f, 0.90f, 4.0f, 0.20f),
+            new NpcArchetypeInfo(NpcArchetype.TobogganPair, "Toboggan Team", NpcStyle.Toboggan, 6,
+                0.98f, 0.66f, 0.28f, 0.92f, 3.0f, 0.30f),
             new NpcArchetypeInfo(NpcArchetype.BusinessMogul, "Business Mogul", NpcStyle.Skier, 7,
                 0.30f, 0.95f, 0.60f, 0.90f, 5.0f, 0.35f),
             new NpcArchetypeInfo(NpcArchetype.PatrolSkier, "Ski Patrol", NpcStyle.Skier, 0,
@@ -154,24 +178,28 @@ namespace Shredsquatch.Npc
 
         /// <summary>
         /// An archetype from a roll in [0, 1), skipping any in use (bit i of busyMask = archetype i)
-        /// while a free one remains, so the slope shows a mix of characters.
+        /// while a free one remains, so the slope shows a mix of characters. Without sledders, where they
+        /// have no business (the high country's gullies, trees, moguls, jumps and thin ice), never one of them.
         /// </summary>
-        public static NpcArchetype Pick(double roll, int busyMask)
+        public static NpcArchetype Pick(double roll, int busyMask, bool sledders = true)
         {
-            int free = 0;
+            int free = 0, any = 0;
             for (int i = 0; i < RoamingCount; i++)
             {
+                if (!sledders && Table[i].IsSledder) continue;
+                any++;
                 if ((busyMask & (1 << i)) == 0) free++;
             }
 
             bool skipBusy = free > 0;
-            int choices = skipBusy ? free : RoamingCount;
+            int choices = skipBusy ? free : any;
             if (roll < 0) roll = 0;
             int pick = (int)(roll * choices);
             if (pick >= choices) pick = choices - 1;
 
             for (int i = 0; i < RoamingCount; i++)
             {
+                if (!sledders && Table[i].IsSledder) continue;
                 if (skipBusy && (busyMask & (1 << i)) != 0) continue;
                 if (pick == 0) return (NpcArchetype)i;
                 pick--;

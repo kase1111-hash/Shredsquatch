@@ -834,7 +834,8 @@ namespace Shredsquatch.Npc
 
         private void Spawn(NpcRider rider, int seed, int serial, bool behind, float x, float z, float stopZ, float topSpeed, int busy)
         {
-            NpcArchetype archetype = NpcArchetypes.Pick(TerrainFeatures.U01(seed, serial, 0, SaltArchetype), busy);
+            NpcArchetype archetype = NpcArchetypes.Pick(TerrainFeatures.U01(seed, serial, 0, SaltArchetype), busy,
+                sledders: CourseOrigin.CourseZ(z) < CourseMap.HighCountryZ);
             NpcArchetypeInfo info = NpcArchetypes.Get(archetype);
             if (!_bodies.TryGet(archetype, Template(), out Mesh mesh, out Material[] materials)) return;
 

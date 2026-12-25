@@ -1,6 +1,7 @@
 // The snow on the ground: URP Lit's own lighting with a pattern laid over it by world position, since
 // the mesh's UVs carry the ground tint's palette (GroundTint). Grain and glinting crystals near the
-// rider, wind ripples and soft patches further off, and the comb's lines on groomed runs.
+// rider, wind ripples and soft patches further off, and on groomed runs the comb's lines and the tracks of
+// everybody who came down before (OldTracks).
 //
 // Everything but the albedo and the normal is Lit's: the vertex stage, the shadows, the ambient light,
 // the reflections, the headlamp and the fog, from the same includes and with the same keywords. The ski
@@ -22,6 +23,7 @@ Shader "Shredsquatch/Snow Ground"
         _Metallic("Metallic", Range(0.0, 1.0)) = 0.0
         [NoScaleOffset] _SnowGrain("Grain (SnowTile.Grain)", 2D) = "linearGrey" {}
         [NoScaleOffset] _SnowWind("Wind (SnowTile.Wind)", 2D) = "linearGrey" {}
+        [NoScaleOffset] _SnowTracks("Old tracks (OldTracks)", 2D) = "linearGrey" {}
 
         // The rest of Lit's block, at Lit's own values, so that a material copied from this one is whole
         [HideInInspector] _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
@@ -78,10 +80,14 @@ Shader "Shredsquatch/Snow Ground"
 
             TEXTURE2D(_SnowGrain);      SAMPLER(sampler_SnowGrain);
             TEXTURE2D(_SnowWind);       SAMPLER(sampler_SnowWind);
+            TEXTURE2D(_SnowTracks);     SAMPLER(sampler_SnowTracks);
 
             // x: how much lighter and darker the grain is, y: how far the surface leans,
             // z: the comb's lines, w: the glints. Set for every material at once.
             half4 _SnowPattern;
+
+            // The old tracks. x: how much darker the cut snow is, y: how far a groove's walls lean.
+            half4 _SnowTracksPattern;
 
             half4 SnowPassFragment(Varyings input) : SV_Target0
             {
@@ -95,8 +101,8 @@ Shader "Shredsquatch/Snow Ground"
                 InitializeInputData(input, surface.normalTS, data);
 
                 // Kept in full precision until the texture is read: z runs to thousands of metres, and
-                // half of that has no centimetres left. Both tiles come round exactly when the world is
-                // shifted under the rider (SnowTileTests).
+                // half of that has no centimetres left. All three tiles come round exactly when the world is
+                // shifted under the rider (SnowTileTests, OldTracksTests).
                 float2 at = input.positionWS.xz;
                 half4 grain = half4(SAMPLE_TEXTURE2D(_SnowGrain, sampler_SnowGrain, at * 0.5));
                 half4 wind = half4(SAMPLE_TEXTURE2D(_SnowWind, sampler_SnowWind, float2(2.0 * at.x + at.y, 2.0 * at.y - at.x) * 0.03125));
@@ -120,10 +126,16 @@ Shader "Shredsquatch/Snow Ground"
                 half comb = combed * saturate(1.5 - width * 3.6) * saturate(wind.r * 2.4 - 0.45);
                 half side = (frac(stripe) < 0.5 ? -1.0 : 1.0) * saturate(3.0 - 3.0 * abs(ridge));
 
+                // Old tracks, on groomed runs alone, snowed in here and there: the wind's patches again, so no two
+                // copies of the picture look alike. It lies as straight as the runs do (OldTracks has its size).
+                half2 tracks = half2(SAMPLE_TEXTURE2D(_SnowTracks, sampler_SnowTracks, at * float2(0.03125, 0.0078125)).rg) * 2.0 - 1.00392;
+                tracks *= lies * combed * clamp(wind.r * 3.2 - 1.0, 0.25, 1.0);
+
                 half level = fine.x + broad.x * 0.8;
                 half2 lean = fine.yz + broad.yz * (1.0 - 0.75 * combed);
 
-                surface.albedo *= 1.0 + lies * (_SnowPattern.x * level + _SnowPattern.z * 0.5 * comb * ridge);
+                surface.albedo *= 1.0 + lies * (_SnowPattern.x * level + _SnowPattern.z * 0.5 * comb * ridge)
+                    + _SnowTracksPattern.x * tracks.x * half3(1.25, 1.0, 0.65);     // bluer in the cuts, as the live tracks are
 
                 // The odd crystal, on and off as the eye moves past it. Only snow has them, not bare earth.
                 half blink = frac(grain.a * 9.0 + dot(data.viewDirectionWS.xz, half2(7.0, 11.0)));
@@ -136,7 +148,8 @@ Shader "Shredsquatch/Snow Ground"
                 surface.emission = _ClearCoatMask * _EmissionColor.rgb * (1.0 + 2.0 * crack + 4.0 * _SnowPattern.x * lies * level);
 
                 data.normalWS = normalize(data.normalWS + lies * half3(
-                    _SnowPattern.y * lean.x + _SnowPattern.z * comb * side, 0.0, _SnowPattern.y * lean.y));
+                    _SnowPattern.y * lean.x + _SnowPattern.z * comb * side, 0.0, _SnowPattern.y * lean.y)
+                    + half3(_SnowTracksPattern.y * tracks.y, 0.0, 0.0));
 
                 half4 color = UniversalFragmentPBR(data, surface);
                 color.rgb = MixFog(color.rgb, data.fogCoord);
