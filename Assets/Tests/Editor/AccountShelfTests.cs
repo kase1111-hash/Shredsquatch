@@ -22,7 +22,7 @@ namespace Shredsquatch.Tests.Editor
         };
         private static readonly string[] Numbers =
         {
-            "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen", "SasquatchSkin", "BoardTrail", "RiderSkin", "RiderColor"
+            "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen", "HintSmoothSeen", "SasquatchSkin", "BoardTrail", "RiderSkin", "RiderColor"
         };
 
         private sealed class NoPage : IAccountPipe

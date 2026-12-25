@@ -23,7 +23,7 @@ namespace Shredsquatch.Tests.PlayMode
             "PlayerProgress", "Achievements", "LocalLeaderboard", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey, GhostTapeStore.ExtremeKey,
             AccountShelf.LinkKey, AccountShelf.DeviceKey, KeptRunStore.Key, KeptRunStore.BankedKey
         };
-        private static readonly string[] Hints = { "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen" };
+        private static readonly string[] Hints = { "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen", "HintSmoothSeen" };
 
         /// <summary>A page with an account.</summary>
         private sealed class Page : IAccountPipe

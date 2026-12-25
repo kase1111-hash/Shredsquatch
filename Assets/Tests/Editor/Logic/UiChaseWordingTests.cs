@@ -63,6 +63,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("STOMPED!", LandingText.Word(LandingGrade.Stomp));
             Assert.AreEqual("SKETCHY", LandingText.Word(LandingGrade.Sketchy));
             Assert.AreEqual("BAIL", LandingText.Word(LandingGrade.Crash));
+
+            Assert.AreEqual("+3,094  STOMPED!  SMOOTH", LandingText.Points(3094, LandingGrade.Stomp, true));
+            Assert.AreEqual("+2,375  SMOOTH", LandingText.Points(2375, LandingGrade.Clean, true));
+            Assert.AreEqual("+2,625  STOMPED!", LandingText.Points(2625, LandingGrade.Stomp, false));
+            Assert.AreEqual("BAIL", LandingText.Points(0, LandingGrade.Crash, true));
         }
 
         [Test]
@@ -75,7 +80,7 @@ namespace Shredsquatch.Tests.Editor
                 ChaseText.SweatTitle, ChaseText.SweatSubtitle,
                 DisplayText.PageHint, DisplayText.DefaultLimitHint, DisplayText.BrowserHint, DisplayText.FastHint, DisplayText.CounterHint, DisplayText.EdgesOnHint, DisplayText.EdgesOffHint,
                 ChaseText.News(1, 0), ChaseText.News(0, 2), ChaseText.News(2, 2),
-                LandingText.Stomped, LandingText.Sketchy, LandingText.Bail, LandingText.PerfectPop, LandingText.CarHop,
+                LandingText.Stomped, LandingText.Sketchy, LandingText.Bail, LandingText.Smooth, LandingText.PerfectPop, LandingText.CarHop,
                 LandingText.PlowHop, LandingText.CloseCall, LandingText.ChairHop, LandingText.CabinHop,
                 HudLayout.ChaseLost, HudLayout.TakeoffCue,
                 SlalomMeter.FinishTitle(true), SlalomMeter.FinishTitle(false), SlalomMeter.FinishSubtitle(1950, 10, 10, 21.4f),

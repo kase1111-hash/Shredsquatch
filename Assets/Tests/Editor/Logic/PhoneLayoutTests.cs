@@ -1426,7 +1426,7 @@ namespace Shredsquatch.Tests.Editor
             { HudLayout.Announce, ("SLALOM CLEAN!", 8.660f) },
             { HudLayout.AnnounceSub, (HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins), 23.000f) },
             { HudLayout.TrickName, ("Double Frontside Rodeo 1080 Nose Grab", 21.0f) },   // 20.57 scaled from the old measure by the bold Arial metrics, plus a margin
-            { HudLayout.TrickPoints, ("+1,234,567  STOMPED!", 11.914f) },
+            { HudLayout.TrickPoints, ("+1,234,567  STOMPED!  SMOOTH", 17.5f) },   // 17.32 scaled from the old measure (11.914 without the last word) by the Arial metrics, plus a margin
             { HudLayout.Combo, ("x99 COMBO", 6.172f) },
             { HudLayout.HazardLeftLabel, ("GUST COMING", 7.723f) },
             { HudLayout.HazardRightLabel, ("GUST COMING", 7.723f) },
@@ -1459,6 +1459,7 @@ namespace Shredsquatch.Tests.Editor
             // The tables measured what the game shows: the touch tutorial's line, the coin bonus
             // line, and the longest achievement's name as the menus know it (the toast's rows)
             CollectionAssert.Contains(TouchText.Prompts, WidestTouchPrompt + "\nPull the stick down to brake");
+            Assert.AreEqual(PhoneWidest[HudLayout.TrickPoints].Text, LandingText.Points(1234567, Shredsquatch.Tricks.LandingGrade.Stomp, true));
             Assert.AreEqual("10 coins: double trick points for the rest of the run", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins));
             (string Text, float Em)[] achievement = PhoneLines[HudLayout.ToastText];
             Assert.AreEqual(LongestAchievementName, achievement[0].Text + " " + achievement[1].Text);

@@ -160,6 +160,7 @@ namespace Shredsquatch.UI
         private int _popupPoints;
         private bool _hasPendingGrade;
         private LandingGrade _pendingGrade;
+        private bool _pendingSmooth;
         private int _pendingGradeFrame = -1;
         private int _pendingGradePoints;
 
@@ -806,7 +807,7 @@ namespace Shredsquatch.UI
             if (_hasPendingGrade && _pendingGradeFrame == _popupFrame)
             {
                 _hasPendingGrade = false;
-                ShowGrade(_pendingGrade);
+                ShowGrade(_pendingGrade, _pendingSmooth);
             }
 
             AnimateTrickPopup();
@@ -844,7 +845,7 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// How the landing went (TrickController.OnLanded): a stomp or a sketchy landing is written
+        /// How the landing went (TrickController.OnLanded): a stomp, a smooth trick or a sketchy landing is written
         /// on the popup of the trick it paid, which comes in the same frame, before or after this.
         /// A sketchy landing or a bail with no popup gets its own callout.
         /// </summary>
@@ -852,22 +853,23 @@ namespace Shredsquatch.UI
         {
             if (_view == null) return;
             LandingGrade grade = result.Grade;
-            if (grade != LandingGrade.Stomp && grade != LandingGrade.Sketchy && grade != LandingGrade.Crash) return;
+            if (grade == LandingGrade.Clean && !result.Smooth) return;
 
             if (_popupFrame == Time.frameCount)
             {
-                ShowGrade(grade);
+                ShowGrade(grade, result.Smooth);
                 return;
             }
 
             _hasPendingGrade = true;
             _pendingGrade = grade;
+            _pendingSmooth = result.Smooth;
             _pendingGradeFrame = Time.frameCount;
             _pendingGradePoints = result.Points;
         }
 
-        /// <summary>Write the grade on the trick popup that is up: "+1,234  STOMPED!" in gold, "SKETCHY" in amber.</summary>
-        private void ShowGrade(LandingGrade grade)
+        /// <summary>Write the grade on the trick popup that is up: "+1,234  STOMPED!" in gold, "SKETCHY" in amber, a clean "SMOOTH" in ice blue.</summary>
+        private void ShowGrade(LandingGrade grade, bool smooth)
         {
             if (grade == LandingGrade.Crash)
             {
@@ -875,8 +877,9 @@ namespace Shredsquatch.UI
                 return;
             }
 
-            _view.SetText(HudLayout.TrickPoints, LandingText.Points(_popupPoints, grade));
-            _view.SetTextColor(HudLayout.TrickPoints, grade == LandingGrade.Stomp ? RewardColor : WarningColor);
+            _view.SetText(HudLayout.TrickPoints, LandingText.Points(_popupPoints, grade, smooth));
+            _view.SetTextColor(HudLayout.TrickPoints, grade == LandingGrade.Stomp ? RewardColor
+                : grade == LandingGrade.Sketchy ? WarningColor : IceColor);
             _view.SetActive(HudLayout.TrickPoints, true);
         }
 

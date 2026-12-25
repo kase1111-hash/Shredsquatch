@@ -14,7 +14,8 @@ namespace Shredsquatch.UI
     /// has already done what it teaches. The throwing toys get two hints of their own that every
     /// rider sees once, new or not: the keys, on the first run that gets going, and dazing the
     /// Sasquatch, a few seconds after it first shows up. The bear chase gets one too: how to
-    /// catch a bear, a moment after one breaks into a run, and only while that chase is on.
+    /// catch a bear, a moment after one breaks into a run, and only while that chase is on. So does the
+    /// bonus for a smooth trick, after the first landing that could have had it and did not.
     /// A rider on the on-screen touch controls is told about those instead of keys (TouchText),
     /// and a prompt still up when the rider switches between them is reworded for the new ones.
     /// </summary>
@@ -76,6 +77,10 @@ namespace Shredsquatch.UI
         private bool _beltHintSeen;
         private float _nextBeltLook;
         private SnowboardPhysics _physics;
+
+        // Smooth tricks: whether their hint has been seen (ever), and when a landing missed the bonus (below 0: none has)
+        private bool _smoothHintSeen;
+        private float _smoothMissedAt = -1f;
         private TerrainGenerator _terrain;
 
         // The prompt last put up, as the keys and gamepad say it and as touch does; both null
@@ -97,6 +102,7 @@ namespace Shredsquatch.UI
             _stunHintSeen = PlayerPrefs.GetInt(ToyHints.StunSeenKey, 0) != 0;
             _bearHintSeen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0) != 0;
             _beltHintSeen = PlayerPrefs.GetInt(ToyHints.BeltSeenKey, 0) != 0;
+            _smoothHintSeen = PlayerPrefs.GetInt(ToyHints.SmoothSeenKey, 0) != 0;
         }
 
         private void OnDestroy()
@@ -132,6 +138,7 @@ namespace Shredsquatch.UI
         {
             if (_jump != null) _jump.OnJump -= HandleJump;
             if (_rails != null) _rails.OnGrindStart -= HandleGrindStart;
+            if (_tricks != null) _tricks.OnTrickScored -= HandleTrick;
 
             _input = player != null ? player.GetComponent<PlayerInput>() : null;
             _jump = player != null ? player.GetComponent<JumpController>() : null;
@@ -142,6 +149,7 @@ namespace Shredsquatch.UI
 
             if (_jump != null) _jump.OnJump += HandleJump;
             if (_rails != null) _rails.OnGrindStart += HandleGrindStart;
+            if (_tricks != null) _tricks.OnTrickScored += HandleTrick;
         }
 
         private void HandleRunStarted()
@@ -177,6 +185,7 @@ namespace Shredsquatch.UI
             _bearSeenAt = -1f;
             _bearHintUp = false;
             _nextBeltLook = 0f;
+            _smoothMissedAt = -1f;
             _promptKeys = _promptTouch = null;
         }
 
@@ -262,6 +271,7 @@ namespace Shredsquatch.UI
             if (_active && _step != Step.Done && TutorialStep(distance)) return;
             if (BearHint()) return;
             if (BeltHint()) return;
+            if (SmoothHint()) return;
             ToyHint(distance);
         }
 
@@ -300,6 +310,23 @@ namespace Shredsquatch.UI
 
             MarkSeen(ref _beltHintSeen, ToyHints.BeltSeenKey);
             Show(ToyHints.Belt);
+            return true;
+        }
+
+        /// <summary>A landing: one that missed the smooth bonus starts its hint's clock, and who has had it needs no hint.</summary>
+        private void HandleTrick(LastTrick trick)
+        {
+            if (trick.Smooth) MarkSeen(ref _smoothHintSeen, ToyHints.SmoothSeenKey);
+            else _smoothMissedAt = ToyHints.SmoothMissedAt(in trick, _smoothMissedAt, _runTime);
+        }
+
+        /// <summary>The smooth tricks' hint, once ever, as the popup of a trick that missed it has cleared: true when it took this moment.</summary>
+        private bool SmoothHint()
+        {
+            if (!ToyHints.SmoothHintDue(_smoothHintSeen, _smoothMissedAt, _runTime)) return false;
+
+            MarkSeen(ref _smoothHintSeen, ToyHints.SmoothSeenKey);
+            Show(ToyHints.Smooth);
             return true;
         }
 

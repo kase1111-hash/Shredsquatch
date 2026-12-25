@@ -42,6 +42,7 @@ namespace Shredsquatch.Tests.PlayMode
         private int _grindsPaid;
         private int _grindPoints;
         private int _grindFails;
+        private readonly List<LastTrick> _noted = new List<LastTrick>();   // the grinds TrickController told of
         private int _linesDropped;
         private GrindSurface _droppedLine;
         private int _lands;
@@ -62,6 +63,7 @@ namespace Shredsquatch.Tests.PlayMode
             _grindsPaid = 0;
             _grindPoints = 0;
             _grindFails = 0;
+            _noted.Clear();
             _linesDropped = 0;
             _droppedLine = null;
             _lands = 0;
@@ -120,6 +122,10 @@ namespace Shredsquatch.Tests.PlayMode
                 Mathf.FloorToInt(0.9f * GrindLineRules.PointsPerMetre(RailType.FenceRail) * metres) + Constants.Box.ClearBonus,
                 "by the metre, and cleared");
             Assert.Greater(_grind.SinceLeftLine, 0f);
+            Assert.AreEqual(1, _noted.Count, "and is the last trick");
+            Assert.AreEqual("Fence Rail", _noted[0].Name);
+            Assert.AreEqual(_grindPoints, _noted[0].Points);
+            Assert.IsTrue(_noted[0].IsTrick);
 
             yield return Frames(60);
             foreach (BoxCollider deck in _line.DeckColliders) Assert.IsFalse(deck.enabled, deck.name + " closes behind the rider");
@@ -181,6 +187,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(1, _linesDropped);
             Assert.AreSame(_line, _droppedLine);
             Assert.AreEqual(0, _grindsPaid, "no points");
+            Assert.IsEmpty(_noted, "and nothing to call a trick");
             GrindLineGate gate = _rider.GetComponent<GrindLineGate>();
             Assert.IsNotNull(gate, "RailGrindController adds the gate");
 
@@ -274,6 +281,10 @@ namespace Shredsquatch.Tests.PlayMode
                 _grindPoints = points;
             };
             _grind.OnGrindFail += () => _grindFails++;
+            _rider.GetComponent<TrickController>().OnTrickScored += trick =>
+            {
+                if (trick.Kind == LastTrickKind.Grind) _noted.Add(trick);
+            };
             _grind.OnLineDropped += line =>
             {
                 _linesDropped++;

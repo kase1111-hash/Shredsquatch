@@ -21,7 +21,7 @@ namespace Shredsquatch.Progression
 
         private static readonly string[] HintKeys =
         {
-            ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey
+            ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey, ToyHints.SmoothSeenKey
         };
 
         private readonly IAccountPipe _pipe;

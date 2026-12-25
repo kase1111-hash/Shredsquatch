@@ -185,6 +185,19 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual("+600  SKETCHY", TextOf(HudLayout.TrickPoints));
             yield return null;
 
+            // A smooth one says so beside its grade, and a clean one by itself
+            landed.Invoke(_hud, new object[] { new LandingResult { Grade = LandingGrade.Stomp, IsTrick = true, Smooth = true, Points = 3094 } });
+            showTrick.Invoke(_hud, new object[] { "360", 3094 });
+            Assert.AreEqual("+3,094  STOMPED!  SMOOTH", TextOf(HudLayout.TrickPoints));
+            yield return null;
+            landed.Invoke(_hud, new object[] { new LandingResult { Grade = LandingGrade.Clean, IsTrick = true, Smooth = true, Points = 2375 } });
+            showTrick.Invoke(_hud, new object[] { "360", 2375 });
+            Assert.AreEqual("+2,375  SMOOTH", TextOf(HudLayout.TrickPoints));
+            yield return null;
+            showTrick.Invoke(_hud, new object[] { "Air", 100 });
+            Assert.AreEqual("+100", TextOf(HudLayout.TrickPoints), "and the next one does not");
+            yield return null;
+
             // A sketchy landing with no popup gets its word alone, a frame later
             landed.Invoke(_hud, new object[] { new LandingResult { Grade = LandingGrade.Sketchy } });
             yield return null;

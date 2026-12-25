@@ -25,14 +25,18 @@ namespace Shredsquatch.Tricks
         public string Name;
         /// <summary>Paid, every multiplier in.</summary>
         public int Points;
-        /// <summary>The part of Points that was for turning smoothly; 0 when it was not.</summary>
+        /// <summary>The part of Points that was for turning smoothly (StyleMeter); 0 when it was not.</summary>
         public int SmoothPoints;
         public LandingGrade Grade;
         /// <summary>Combo, Golden Board and coins together, as paid.</summary>
         public float Multiplier;
+        /// <summary>The combo as it stands with this one; 0 for a grind, which is no link.</summary>
         public int ComboCount;
         /// <summary>Seconds; 0 for a grind.</summary>
         public float AirTime;
+
+        /// <summary>There was a spin, a flip or a rodeo in it.</summary>
+        public bool Turned;
 
         public bool Smooth => SmoothPoints > 0;
         /// <summary>It takes the place of the trick before it: a hop between two tricks does not.</summary>

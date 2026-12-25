@@ -324,26 +324,6 @@ namespace Shredsquatch.Progression
                     AchievementType.Single
                 ),
 
-                // High scores
-                [AchievementId.Score100K] = new Achievement(
-                    AchievementId.Score100K,
-                    "Six Figures",
-                    "Score 100,000 points in one run",
-                    AchievementType.Single
-                ),
-                [AchievementId.Score500K] = new Achievement(
-                    AchievementId.Score500K,
-                    "Half a Million",
-                    "Score 500,000 points in one run",
-                    AchievementType.Single
-                ),
-                [AchievementId.Score1M] = new Achievement(
-                    AchievementId.Score1M,
-                    "Snow Millionaire",
-                    "Score 1,000,000 points in one run",
-                    AchievementType.Single
-                ),
-
                 // Everybody who lives on the mountain
                 [AchievementId.WildlifeSpotter] = new Achievement(
                     AchievementId.WildlifeSpotter,
@@ -352,6 +332,11 @@ namespace Shredsquatch.Progression
                     AchievementType.Single
                 )
             };
+
+            foreach (HighScoreAchievements.Step step in HighScoreAchievements.Steps)
+            {
+                _achievements[step.Id] = new Achievement(step.Id, step.Name, step.Description, AchievementType.Cumulative, step.Points);
+            }
         }
 
         private void SubscribeToEvents()
@@ -486,6 +471,28 @@ namespace Shredsquatch.Progression
         {
             // A close call has to happen within one run
             _wasInPulsingRed = false;
+
+            // A player whose best was there before the achievements were gets them now
+            _scoreSeen = 0;
+            HighScoreAchievements.OnScore(GameManager.Instance.Progress.BestTrickScore, this);
+        }
+
+        // The score as it was looked at last. Points come from everywhere on the slope, and in the games the run is
+        // paused for: whoever pays them, they are seen in the next frame
+        private int _scoreSeen;
+
+        private void Update()
+        {
+            GameManager game = GameManager.Instance;
+            if (game == null || (game.CurrentState != GameState.Playing && game.CurrentState != GameState.Paused)) return;
+            if (game.CurrentRun.TrickScore != _scoreSeen) CheckScore(game);
+        }
+
+        private void CheckScore(GameManager game)
+        {
+            _scoreSeen = game.CurrentRun.TrickScore;
+            if (_saveData == null || !HighScoreAchievements.Counts(game.CurrentMode, game.LastSale)) return;
+            HighScoreAchievements.OnScore(Math.Max(_scoreSeen, game.Progress.BestTrickScore), this);
         }
 
         private void OnRunRecorded()
@@ -496,6 +503,9 @@ namespace Shredsquatch.Progression
             // Check distance achievements
             float distance = GameManager.Instance.CurrentRun.Distance;
             CheckDistanceAchievements(distance);
+
+            // Points of the last moment, and those of a run that was cut off and is only written down now
+            CheckScore(GameManager.Instance);
 
             // Check game mode achievements
             CheckGameModeAchievements(distance);

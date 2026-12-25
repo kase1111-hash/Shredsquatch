@@ -78,6 +78,8 @@ namespace Shredsquatch.Tricks
         private int _caught;                 // ...how many there have been...
         private float _sinceCaught;          // ...and the seconds ridden since the last
 
+        private string _grindName;           // what is ridden, for TrickController.Last
+
         // Properties
         public bool IsGrinding => _isGrinding;
         public bool IsBoxGrinding => _isGrinding && _isBoxGrind;
@@ -282,7 +284,8 @@ namespace Shredsquatch.Tricks
                 _grindScore += Constants.Score.RailSpinEntry;
             }
 
-            OnGrindStart?.Invoke(line != null && !string.IsNullOrEmpty(line.DisplayName) ? line.DisplayName : GetRailName(type));
+            _grindName = line != null && !string.IsNullOrEmpty(line.DisplayName) ? line.DisplayName : GetRailName(type);
+            OnGrindStart?.Invoke(_grindName);
         }
 
         // Easy balances as it always has (GrindBalance); the others tilt (GrindTilt)
@@ -726,6 +729,7 @@ namespace Shredsquatch.Tricks
             GameManager.Instance?.AddBonusScore(TwinRailRules.Points, ScoreSource.SecondRail);
             RideFeats.Raise(RideFeat.SecondRail);
             OnSecondRail?.Invoke(TwinRailRules.Points);
+            NoteTrick("Second Rail", TwinRailRules.Points, 1f);
         }
 
         private void UpdateGrindSpeed()
@@ -878,6 +882,7 @@ namespace Shredsquatch.Tricks
                 && GrindLineRules.WholeRail(_lineAhead, _boxSurface.GroupLength, _railProgress))
             {
                 _grindScore += GrindLineRules.WholeRailBonus(_boxSurface.GroupLength);
+                _grindName = "Whole Rail";
                 OnWholeRail?.Invoke(_boxSurface.GroupLength);
             }
 
@@ -928,6 +933,7 @@ namespace Shredsquatch.Tricks
 
                 // Add to game score
                 GameManager.Instance?.AddTrickScore(_grindScore, 1, ScoreSource.Grind);
+                NoteTrick(_grindName, _grindScore, multiplier);
             }
             else
             {
@@ -946,6 +952,7 @@ namespace Shredsquatch.Tricks
                     OnGrindDistanceComplete?.Invoke(_grindDistance);
                     GameManager.Instance?.LiveRun?.RecordGrindMetres(_grindDistance);
                     GameManager.Instance?.AddBonusScore(LastFailPoints, ScoreSource.Grind);
+                    NoteTrick(_grindName, LastFailPoints, 1f);
                 }
                 OnGrindFail?.Invoke();
             }
@@ -957,6 +964,12 @@ namespace Shredsquatch.Tricks
             _scoreRemainder = 0f;
             _lineCap = 0;
             _lineEarned = 0;
+        }
+
+        // Paid and in the run's score: the last trick now (TrickController.Last)
+        private void NoteTrick(string what, int points, float multiplier)
+        {
+            if (_trickController != null) _trickController.NoteGrind(what, points, multiplier);
         }
 
         /// <summary>

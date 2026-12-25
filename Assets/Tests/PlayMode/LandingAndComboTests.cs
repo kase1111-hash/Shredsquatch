@@ -17,7 +17,8 @@ namespace Shredsquatch.Tests.PlayMode
     /// code on a simulated keyboard on a long level deck. W and S flip in the air on a fresh push, E
     /// rodeos; a landing is stomped, clean, sketchy or a crash by how far off it was; a stomp pays more
     /// and speeds the board up briefly, a sketchy landing slows it and sways the body, a crash pays
-    /// nothing; plain hops never combo and the same trick twice adds no link. Every frame is 1/60 s of
+    /// nothing; plain hops never combo and the same trick twice adds no link; a spin held for most of the
+    /// air is smooth and pays a quarter more; the last trick tells of all of it. Every frame is 1/60 s of
     /// game time.
     /// </summary>
     [TestFixture]
@@ -45,6 +46,8 @@ namespace Shredsquatch.Tests.PlayMode
         private int _comboUpdates;
         private int _comboValue;
         private int _comboEnded;
+        private int _scored;
+        private int _scoreAtLast;              // the run's score as the last trick was told
         private float _airSpeed;               // the board's speed on the last frame of a Flip's air (km/h)
 
         [SetUp]
@@ -68,6 +71,8 @@ namespace Shredsquatch.Tests.PlayMode
             _comboUpdates = 0;
             _comboValue = 0;
             _comboEnded = 0;
+            _scored = 0;
+            _scoreAtLast = 0;
 
             _managerObject = new GameObject("GameManager");
             _manager = _managerObject.AddComponent<GameManager>();
@@ -332,6 +337,62 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(0, _comboEnded, "the chain never broke");
         }
 
+        [UnityTest]
+        public IEnumerator A360HeldThroughTheJump_IsSmooth_AndPaysAQuarterMore()
+        {
+            yield return Ready();
+            int before = _manager.CurrentRun.TrickScore, serial = _tricks.Last.Serial;
+
+            yield return Spin(80);          // 360 degrees in 1.33 s, of about 1.5 s of air
+
+            Assert.AreEqual("360", _trickName);
+            Assert.AreEqual(LandingGrade.Stomp, _landing.Grade, $"off by {_landing.YawError}");
+            Assert.IsTrue(_landing.Smooth, "turning nearly all the way");
+            Assert.AreEqual(3094, _trickPoints, "1500 x 1.25 x 1.25 + 750");
+
+            LastTrick last = _tricks.Last;
+            Assert.AreEqual(1, _scored);
+            Assert.AreEqual(serial + 1, last.Serial);
+            Assert.AreEqual(LastTrickKind.Air, last.Kind);
+            Assert.AreEqual("360", last.Name);
+            Assert.AreEqual(3094, last.Points);
+            Assert.AreEqual(3094 - 2625, last.SmoothPoints);
+            Assert.IsTrue(last.IsTrick && last.Smooth && last.Turned);
+            Assert.AreEqual(before + 3094, _scoreAtLast, "told once the points are in the score");
+
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            Assert.AreEqual(0, _tricks.Last.Points, "a new run has none yet");
+            Assert.AreEqual(serial + 1, _tricks.Last.Serial, "and counts on");
+        }
+
+        [UnityTest]
+        public IEnumerator A180DoneEarly_IsNotSmooth()
+        {
+            yield return Ready();
+
+            yield return Spin(40);
+
+            Assert.AreEqual("180", _trickName);
+            Assert.IsFalse(_landing.Smooth, "half the air just waiting for the snow");
+            Assert.AreEqual(1375, _trickPoints, "500 x 1.25 + 750");
+            Assert.AreEqual(0, _tricks.Last.SmoothPoints);
+        }
+
+        [UnityTest]
+        public IEnumerator ABail_IsTheLastTrick_WithNoPoints()
+        {
+            yield return Ready();
+
+            yield return Spin(20);          // sideways
+
+            Assert.AreEqual(LandingGrade.Crash, _landing.Grade);
+            Assert.AreEqual(LastTrickKind.Bail, _tricks.Last.Kind);
+            Assert.AreEqual(0, _tricks.Last.Points);
+            Assert.IsFalse(_tricks.Last.IsTrick);
+            Assert.AreEqual(1, _scored);
+        }
+
         #region The arena and the rider
 
         /// <summary>A long level deck, wide and running far downhill, its top at y 0; the rider on it at the origin, off at 54 km/h.</summary>
@@ -367,6 +428,21 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(_physics.IsGrounded, "the board comes down on the deck");
             yield return null;
             Assert.AreEqual(landingsBefore + 1, _landings, "one landing");
+        }
+
+        /// <summary>About 1.5 s of air with D held for so many of its frames (4.5 degrees each), then the landing and one frame more.</summary>
+        private IEnumerator Spin(int frames)
+        {
+            _physics.ApplyJumpForce(15f);
+            yield return Until(() => _tricks.IsAirborne, 0.2f);
+            Assert.IsTrue(_tricks.IsAirborne, "a launch is trick air at once");
+            Press(_keyboard.dKey, queueEventOnly: true);
+            yield return Frames(frames);
+            Release(_keyboard.dKey, queueEventOnly: true);
+            yield return Until(() => _physics.IsGrounded, 2f);
+            Assert.IsTrue(_physics.IsGrounded, "the board comes down on the deck");
+            yield return null;
+            Assert.AreEqual(1, _landings, "one landing");
         }
 
         /// <summary>A level slab that is not the mountain's snow (no crest pops there), its top at topY.</summary>
@@ -434,6 +510,11 @@ namespace Shredsquatch.Tests.PlayMode
                 _comboValue = count;
             };
             _tricks.OnComboEnded += count => _comboEnded++;
+            _tricks.OnTrickScored += trick =>
+            {
+                _scored++;
+                _scoreAtLast = GameManager.Instance.CurrentRun.TrickScore;
+            };
         }
 
         private static IEnumerator Frames(int count)
