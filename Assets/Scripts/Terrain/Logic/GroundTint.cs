@@ -375,6 +375,7 @@ namespace Shredsquatch.Terrain
                 bool park = section == CourseSection.TrickPark;
                 bool show = section == CourseSection.LightShow;
                 bool resort = section == CourseSection.Resort;
+                bool river = section == CourseSection.IceRiver;
                 bool treeless = iced || CourseMap.HasFlag(section, SectionFlags.Treeless);
                 for (int t = 0; t < tracks.Length; t++)
                 {
@@ -418,6 +419,13 @@ namespace Shredsquatch.Terrain
                         laplacian = 0;
                     }
 
+                    // The river's banks and bed are snow all through, and the bed under the ice lies in its shade
+                    if (river)
+                    {
+                        slope = 0;
+                        laplacian = 0;
+                    }
+
                     // Wherever trees may stand (TerrainGenerator.IsTreeCleared: not on or beside a run,
                     // nor where there is any ice, nor in the course's treeless sections)
                     // the groves' share of the forest floor and the thickets' floor and litter
@@ -443,6 +451,7 @@ namespace Shredsquatch.Terrain
                         }
                     }
                     forest = Math.Max(forest, bandCover * run.BandAt(wx));
+                    if (river) forest = Math.Max(forest, IceRiverLayout.BedShade(seed, s, wx, wz));
 
                     // Broken rock shows through the snow round the foot of the couloir's faces, as the litter does
                     if (couloir) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));

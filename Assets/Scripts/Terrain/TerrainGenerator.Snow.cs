@@ -91,6 +91,7 @@ namespace Shredsquatch.Terrain
             TintDestroy(_ownIce);
             TintDestroy(_ownLakeIce);
             TintDestroy(_ownThinIce);
+            IceRiver_Release();
             SnowDestroyTextures();
             _snowTemplate = null;
             _snowCover = null;

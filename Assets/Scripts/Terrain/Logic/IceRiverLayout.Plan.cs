@@ -9,8 +9,8 @@ namespace Shredsquatch.Terrain
         /// <summary>Its middle, across and down (m), and half its size.</summary>
         public float U, V, HalfWide, HalfLong;
 
-        /// <summary>The index of the log that comes up through it, or -1.</summary>
-        public int Log;
+        /// <summary>The index of the log that comes up through it, or -1; and of the one that leads down through it (RiverSlide), or -1.</summary>
+        public int Log, Slide;
 
         public bool Contains(float u, float v) => Math.Abs(u - U) < HalfWide && v >= V - HalfLong && v < V + HalfLong;
     }
@@ -33,6 +33,25 @@ namespace Shredsquatch.Terrain
 
         /// <summary>The height of its top at v (the same measure), v between its ends.</summary>
         public float HeightAt(float v) => FootHeight + (TipHeight - FootHeight) * (v - FootV) / (TipV - FootV);
+    }
+
+    /// <summary>
+    /// One tree trunk that has slid the other way, head first: from the ice just above a hole down through it to the bed, to ride from the top into
+    /// the tunnel. Heights as RiverLog's.
+    /// </summary>
+    public struct RiverSlide
+    {
+        /// <summary>The course x it lies on from end to end.</summary>
+        public float X;
+
+        /// <summary>Its ends in lane coordinates, and the height of its top there.</summary>
+        public float TopU, TopV, TopHeight, FootU, FootV, FootHeight;
+
+        /// <summary>The hole it goes down through.</summary>
+        public int Hole;
+
+        /// <summary>The height of its top at v (the same measure), v between its ends.</summary>
+        public float HeightAt(float v) => TopHeight + (FootHeight - TopHeight) * (v - TopV) / (FootV - TopV);
     }
 
     public static partial class IceRiverLayout
@@ -64,6 +83,7 @@ namespace Shredsquatch.Terrain
             public int Seed, Cycle, Lane;
             public RiverHole[] Holes;
             public RiverLog[] Logs;
+            public RiverSlide[] Slides;
         }
 
         #region Holes and logs
@@ -79,6 +99,12 @@ namespace Shredsquatch.Terrain
 
         /// <summary>A river's i-th log, from the head down.</summary>
         public static RiverLog Log(int seed, int cycle, int lane, int i) => RiverOf(seed, cycle, lane).Logs[i];
+
+        /// <summary>How many logs lead down from the ice into the tunnel, through holes that no log comes up through.</summary>
+        public static int Slides(int seed, int cycle, int lane) => RiverOf(seed, cycle, lane).Slides.Length;
+
+        /// <summary>A river's i-th log down, from the head down.</summary>
+        public static RiverSlide Slide(int seed, int cycle, int lane, int i) => RiverOf(seed, cycle, lane).Slides[i];
 
         /// <summary>The hole at (u, v), or -1.</summary>
         public static int HoleAt(int seed, int cycle, int lane, float u, float v)
@@ -108,6 +134,7 @@ namespace Shredsquatch.Terrain
 
             var holes = new RiverHole[HoleCount];
             var logs = new List<RiverLog>();
+            var slides = new List<RiverSlide>();
             for (int i = 0; i < HoleCount; i++, side = -side)
             {
                 bool log = (i & 1) == logged;
@@ -122,13 +149,28 @@ namespace Shredsquatch.Terrain
                 // Its lips on rows of the snow's vertices
                 double top = middle + (2 * at - 1) * HoleShift - h.HalfLong;
                 h.V = (float)(Math.Floor(top / Cell + 0.5) * Cell) + h.HalfLong;
-                h.Log = -1;
-                if (!log) continue;
+                h.Log = h.Slide = -1;
+                if (!log)
+                {
+                    // Every second one of them, and the next one where it would come down on the curve of the wall
+                    RiverSlide slide = SlideThrough(seed, cycle, lane, i, in h);
+                    if (slides.Count > 0 && slides[slides.Count - 1].Hole == i - 2 || Math.Abs(OffLine(seed, cycle, lane, slide.X, slide.FootV)) > MostFootU) continue;
+                    h.Slide = slides.Count;
+                    slides.Add(slide);
+                    continue;
+                }
 
+                // The river sways round the log: where its foot would come to stand on the curve of the wall, it and its hole lie a cell further in
+                RiverLog trunk = LogThrough(seed, cycle, lane, key, i, in h);
+                while (Math.Abs(h.U) > Cell && Math.Abs(OffLine(seed, cycle, lane, trunk.X, trunk.FootV)) > MostFootU)
+                {
+                    h.U -= side * Cell;
+                    trunk = LogThrough(seed, cycle, lane, key, i, in h);
+                }
                 h.Log = logs.Count;
-                logs.Add(LogThrough(seed, cycle, lane, key, i, in h));
+                logs.Add(trunk);
             }
-            return new River { Seed = seed, Cycle = cycle, Lane = lane, Holes = holes, Logs = logs.ToArray() };
+            return new River { Seed = seed, Cycle = cycle, Lane = lane, Holes = holes, Logs = logs.ToArray(), Slides = slides.ToArray() };
         }
 
         // Through the middle of the hole's lower half, where its rider needs the room
@@ -142,6 +184,26 @@ namespace Shredsquatch.Terrain
             return log;
         }
 
+        /// <summary>A log down lies on the ice from so far above its hole's upper lip (m), and is so long.</summary>
+        public const float SlideBefore = 3f, SlideLong = 48f;
+
+        // No log's foot stands further from the river's own line than this (m): there the floor begins to turn up into the wall
+        private const float MostFootU = 18f;
+
+        // Straight down the slope through the middle of the hole at its upper lip
+        private static RiverSlide SlideThrough(int seed, int cycle, int lane, int i, in RiverHole h)
+        {
+            var slide = new RiverSlide { Hole = i, TopV = h.V - h.HalfLong - SlideBefore, TopHeight = SlideOver, FootHeight = (float)-Depth + SlideOver };
+            slide.FootV = slide.TopV + SlideLong;
+            slide.X = CentreX(seed, cycle, lane, h.V - h.HalfLong * 0.5f) + h.U;
+            slide.TopU = slide.X - CentreX(seed, cycle, lane, slide.TopV);
+            slide.FootU = slide.X - CentreX(seed, cycle, lane, slide.FootV);
+            return slide;
+        }
+
+        // The top of a log down over the ice at its head, and over the bed at its foot (m)
+        private const float SlideOver = 0.2f;
+
         #endregion
 
         #region Coins
@@ -149,12 +211,12 @@ namespace Shredsquatch.Terrain
         private const double CoinSpacing = 10;
         private const int RampCoins = 8, HoleCoins = 8;
 
-        // The first coin on the ramp, and how far below a hole's lower lip its trail begins: where a rider who came down through it lands (m)
-        private const double RampCoinsFrom = 100, HoleCoinsAfter = 24;
+        // The first coin on the ramp, and how far below a hole's lower lip its trail begins: where a rider who came down through it lands; and how far past the foot of a log down (m)
+        private const double RampCoinsFrom = 100, HoleCoinsAfter = 24, SlideCoinsAfter = 6;
 
         /// <summary>
         /// Adds the coins on the bed that lie in the course rectangle to output: one line down the ramp into the tunnel, which shows
-        /// the way under the ice, and one below every hole that has no log, on the side the next log does not lie on. Part of
+        /// the way under the ice, and one below every hole that no log comes up through, on the side the next log does not lie on. Those over the ice are CoinsAbove's. Part of
         /// TerrainFeatures.CoinTrailsInRect.
         /// </summary>
         public static void CoinsInRect(int seed, double minX, double minZ, double maxX, double maxZ, List<TerrainFeatures.TrailCoin> output)
@@ -169,7 +231,15 @@ namespace Shredsquatch.Terrain
                     RiverHole[] holes = RiverOf(seed, cycle, lane).Holes;
                     for (int i = 0; i < holes.Length; i++)
                     {
-                        if (holes[i].Log < 0) Trail(seed, cycle, lane, holes[i].U, holes[i].V + holes[i].HalfLong + HoleCoinsAfter, HoleCoins, start, minX, minZ, maxX, maxZ, output);
+                        if (holes[i].Log >= 0) continue;
+                        double u = holes[i].U, v = holes[i].V + holes[i].HalfLong + HoleCoinsAfter;
+                        if (holes[i].Slide >= 0)
+                        {
+                            RiverSlide slide = RiverOf(seed, cycle, lane).Slides[holes[i].Slide];
+                            u = slide.FootU;
+                            v = slide.FootV + SlideCoinsAfter;
+                        }
+                        Trail(seed, cycle, lane, u, v, HoleCoins, start, minX, minZ, maxX, maxZ, output);
                     }
                 }
             }
@@ -254,6 +324,15 @@ namespace Shredsquatch.Terrain
                 logX = logs[i].X;
                 if (v < logs[i].FootV - RiderRoom || v > logs[i].TipV || Math.Abs(x - logX) >= LogRadius + RiderRoom) continue;
                 if (logs[i].HeightAt((float)v) - 2 * LogRadius + DepthAt(v) < Headroom) return true;
+            }
+
+            // The logs down lie the other way round: low toward their lower ends
+            RiverSlide[] slides = RiverOf(seed, cycle, lane).Slides;
+            for (int i = 0; i < slides.Length; i++)
+            {
+                logX = slides[i].X;
+                if (v < slides[i].TopV || v > slides[i].FootV + RiderRoom || Math.Abs(x - logX) >= LogRadius + RiderRoom) continue;
+                if (slides[i].HeightAt((float)v) - 2 * LogRadius + DepthAt(v) < Headroom) return true;
             }
             logX = 0f;
             return false;
