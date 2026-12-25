@@ -11,6 +11,7 @@ using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
 using Shredsquatch.Wildlife;
+using Shredsquatch.Yukigassen;
 
 namespace Shredsquatch.Throwing
 {
@@ -142,6 +143,9 @@ namespace Shredsquatch.Throwing
 
         /// <summary>The rider's thrower, for the HUD's crosshair.</summary>
         public static ProjectileThrower Local { get; private set; }
+
+        /// <summary>How many times as wide as it is the cone that helps a quick throw onto a target is: 1, but in a snow gauntlet (its director sets it).</summary>
+        public float ConeWide { get; set; } = 1f;
 
         /// <summary>True while aim is held.</summary>
         public bool IsAiming { get; private set; }
@@ -871,7 +875,7 @@ namespace Shredsquatch.Throwing
             float pitch = slope.magnitude;                                    // sqrt(1 + lineRise^2)
             Vector3 centre = origin + slope * (QuickAim.ConeRange * 0.5f);
             var half = new Vector3(
-                QuickAim.ConeMaxWidth + ConeBoxSlack,
+                QuickAim.ConeMaxWidth * ConeWide + ConeBoxSlack,
                 QuickAim.ConeMaxHeight + ConeBoxSlack,
                 QuickAim.ConeRange * 0.5f * pitch + QuickAim.ConeMaxHeight * Mathf.Abs(lineRise) / pitch + ConeBoxSlack);
             int count = Physics.OverlapBoxNonAlloc(centre, half, _nearHits, Quaternion.LookRotation(slope),
@@ -881,7 +885,7 @@ namespace Shredsquatch.Throwing
                 Collider c = _nearHits[i];
                 if (c == null || !c.isTrigger || IsMine(c)) continue;
                 Bounds b = c.bounds;
-                if (!QuickAim.InCone(from, line3, lineRise, ToFloat3(b.center), QuickAim.ConeRange, out float angle, out float along)) continue;
+                if (!QuickAim.InCone(from, line3, lineRise, ToFloat3(b.center), QuickAim.ConeRange, out float angle, out float along, ConeWide)) continue;
                 IShotTarget target = c.GetComponentInParent<IShotTarget>();
                 if (!(target is Component who) || !InPlay(target)) continue;   // coins, power-ups, the Sasquatch's own volume
                 Keep(ref kept, new Candidate
@@ -946,6 +950,7 @@ namespace Shredsquatch.Throwing
         {
             if (target is NpcRider rider) return rider.IsActive;
             if (target is PropBehaviour prop) return prop.IsShown;
+            if (target is YukigassenWall) return false;    // only there for a throw to break on
             if (target is RabbitActor) return false;    // right in front of whatever the rider means to hit; a throw still hits it
             return true;    // its hit volume is on, or the box would not have found it
         }

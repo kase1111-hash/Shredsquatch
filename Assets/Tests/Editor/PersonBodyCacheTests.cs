@@ -102,14 +102,14 @@ namespace Shredsquatch.Tests.Editor
             for (int s = 0; s < PersonLooks.ShapeCount; s++)
             {
                 ArtModel[] body = NpcArt.BuildPerson((PersonShape)s);
-                foreach (NpcGesture gesture in new[] { NpcGesture.None, NpcGesture.Wave, NpcGesture.Cheer, NpcGesture.Flail, NpcGesture.Warm, NpcGesture.Talk })
+                foreach (NpcGesture gesture in new[] { NpcGesture.None, NpcGesture.Wave, NpcGesture.Cheer, NpcGesture.Flail, NpcGesture.Warm, NpcGesture.Talk, NpcGesture.Throw })
                 foreach (float sit in new[] { 0f, 1f })
                 foreach (float down in new[] { 0f, 1f })
                 foreach (float crouch in new[] { 0f, 1f })
                 {
                     pose.Solve(new NpcPoseInput
                     {
-                        Style = NpcStyle.OnFoot, Sit = sit, SeatHeight = 0.5f, Down = down, Walk = 1f - sit, Stride = 1.2f, Gesture = gesture, GestureWeight = 1f, GestureSide = 1f, Crouch = crouch, Time = 0.7f
+                        Style = NpcStyle.OnFoot, Sit = sit, SeatHeight = 0.5f, Down = down, Walk = 1f - sit, Stride = 1.2f, Gesture = gesture, GestureWeight = 1f, GestureSide = 1f, Crouch = crouch, Time = 0.7f, Throw = NpcPose.ThrowOver
                     });
                     for (int b = 0; b < body.Length; b++)
                     {

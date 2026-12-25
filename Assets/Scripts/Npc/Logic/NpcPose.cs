@@ -13,7 +13,8 @@ namespace Shredsquatch.Npc
         Flinch,     // hands up to the face: just got hit
         Wave,       // one arm waving: hello down there
         Warm,       // both hands held out low ahead: at a fire
-        Talk        // one hand up in front, going with the words
+        Talk,       // one hand up in front, going with the words
+        Throw       // a snowball: arm back, over and through (NpcPoseInput.Throw says how far)
     }
 
     /// <summary>What the rider is doing this frame, for the pose solver.</summary>
@@ -48,6 +49,9 @@ namespace Shredsquatch.Npc
 
         /// <summary>The arm a one-armed gesture uses: -1 left, +1 right.</summary>
         public float GestureSide;
+
+        /// <summary>The Throw gesture: 0 the ball held at the chest, ThrowBack the arm right back, ThrowOver it lets go, 1 the arm has come through (NpcPose.Throw.cs).</summary>
+        public float Throw;
 
         /// <summary>A skier's poles hang from their wrists while they gesture, and do not go up with the hands (a snapshot has no room for them there).</summary>
         public bool PolesHang;
@@ -502,7 +506,7 @@ namespace Shredsquatch.Npc
             NpcMath.TwoBone(hipR, ankleR, NpcRig.ThighLength, NpcRig.ShinLength, kneeHint, out Vec3 kneeR, out Vec3 footR);
 
             // The shoulders turn against the hips as the legs swing
-            float twist = -0.35f * (zR - zL) / (2f * StepHalf) * 0.4f;
+            float twist = -0.35f * (zR - zL) / (2f * StepHalf) * 0.4f + ThrowTwist(input);
             SetTorso(NpcMath.PitchX(Up, pitch), NpcMath.YawY(NpcMath.PitchX(Fwd, pitch), twist * (1f - lie)));
             _raise = NpcMath.Normalize(NpcMath.Lerp(_torsoAxis, _torsoFront + _torsoAxis * 0.25f, lie), Up);
 
@@ -629,6 +633,7 @@ namespace Shredsquatch.Npc
                 case NpcGesture.Flinch: return -0.35f * weight;
                 case NpcGesture.Cheer: return -0.15f * weight;
                 case NpcGesture.Flail: return -0.1f * weight;
+                case NpcGesture.Throw: return ThrowPitch(input) * weight;
                 default: return 0f;
             }
         }
@@ -675,6 +680,10 @@ namespace Shredsquatch.Npc
                     targetHand = shoulder - _raise * (0.15f + 0.05f * MathF.Sin(t * 6.3f)) + _torsoFront * 0.29f
                         + _torsoRight * (side * (0.09f + 0.06f * MathF.Sin(t * 4.1f)));
                     targetTip = targetHand + _torsoFront * 0.9f + Up * 0.3f;
+                    break;
+                case NpcGesture.Throw:
+                    targetHand = ThrowHand(input, side, shoulder);
+                    targetTip = targetHand + Up * 0.9f;
                     break;
                 default:
                     targetHand = shoulder + _raise * 0.46f

@@ -347,6 +347,7 @@ namespace Shredsquatch.Art
                 case 'R': return new byte[] { 30, 17, 17, 30, 20, 18, 17 };
                 case 'S': return new byte[] { 15, 16, 16, 14, 1, 1, 30 };
                 case 'T': return new byte[] { 31, 4, 4, 4, 4, 4, 4 };
+                case 'U': return new byte[] { 17, 17, 17, 17, 17, 17, 14 };
                 case 'W': return new byte[] { 17, 17, 17, 21, 21, 27, 17 };
                 case 'Y': return new byte[] { 17, 17, 10, 4, 4, 4, 4 };
                 case '!': return new byte[] { 4, 4, 4, 4, 4, 0, 4 };

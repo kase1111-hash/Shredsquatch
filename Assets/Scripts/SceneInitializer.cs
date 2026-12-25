@@ -67,6 +67,7 @@ namespace Shredsquatch.Core
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
         private Lake.Curling.CurlingDirector _curling;
+        private Yukigassen.YukigassenDirector _gauntlet;
         private SweatBonus _sweat;
         private ViewSurface _viewSurface;
 
@@ -392,6 +393,13 @@ namespace Shredsquatch.Core
                 _curling = new GameObject("CurlingDirector").AddComponent<Lake.Curling.CurlingDirector>();
             }
 
+            // The snow gauntlet on top of the ice river: the forts, the two teams and the snowballs
+            _gauntlet = Yukigassen.YukigassenDirector.Instance;
+            if (_gauntlet == null)
+            {
+                _gauntlet = new GameObject("SnowGauntlet").AddComponent<Yukigassen.YukigassenDirector>();
+            }
+
             // The settings page's picture of the chosen rider skin
             if (Player.RiderPreview.Instance == null)
             {
@@ -628,6 +636,12 @@ namespace Shredsquatch.Core
                 _lakeLife.SetSasquatch(sasquatchAI);
             }
 
+            // The two teams in the snow gauntlet duck behind their walls from it
+            if (_gauntlet != null && sasquatchAI != null)
+            {
+                _gauntlet.SetSasquatch(sasquatchAI);
+            }
+
             // It slips as well as anybody
             if (_peels != null && sasquatchAI != null)
             {
@@ -723,6 +737,7 @@ namespace Shredsquatch.Core
                 if (_lifts != null) _lifts.SetPlayer(_playerInstance);
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
                 if (_curling != null) _curling.SetPlayer(_playerInstance);
+                if (_gauntlet != null) _gauntlet.SetPlayer(_playerInstance);
             }
 
             if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
@@ -751,6 +766,7 @@ namespace Shredsquatch.Core
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
             if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
             if (_curling != null) _curling.SetTerrain(_terrainGenerator);
+            if (_gauntlet != null) _gauntlet.SetTerrain(_terrainGenerator);
 
             Debug.Log("[SceneInitializer] Managers wired");
         }

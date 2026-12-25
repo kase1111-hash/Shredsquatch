@@ -15,6 +15,7 @@ using Shredsquatch.Town;
 using Shredsquatch.Toys;
 using Shredsquatch.UI.Layout;
 using Shredsquatch.Wildlife;
+using Shredsquatch.Yukigassen;
 
 namespace Shredsquatch.UI
 {
@@ -168,6 +169,12 @@ namespace Shredsquatch.UI
         private int _shownPush;              // the balance meter's arrow: -1 left, +1 right
         private int _shownTeeter;            // ...and its warning's
         private float _teeterTime;           // seconds the warning has been showing
+
+        // The snow gauntlet's row, there too: YOU and THEM
+        private readonly YukigassenMeter _gauntlet = new YukigassenMeter();
+        private bool _showingGauntlet;
+        private string _shownYou, _shownThem;
+        private int _shownGauntletLook = -1;
 
         // The slalom row, drawn into the bear meter's place while the rider is on a course
         private readonly SlalomMeter _slalom = new SlalomMeter();
@@ -682,6 +689,9 @@ namespace Shredsquatch.UI
 
             // ...and any slalom row with it
             _slalom.Reset();
+            _gauntlet.Reset();
+            _showingGauntlet = false;
+            _view.SetTextColor(HudLayout.BearDistance, WhiteColor);
             _showingSlalom = false;
             _shownSlalomCaption = null;
             _shownSlalomTenths = -1;
@@ -1517,7 +1527,53 @@ namespace Shredsquatch.UI
                 _shownBearVisible = !_bearMeter.Visible;
                 _view.SetFillColor(HudLayout.BearBar, BearBarColor);
             }
-            if (!ShowTow()) ShowBearMeter();
+            if (!ShowTow() && !ShowGauntlet(dt)) ShowBearMeter();
+        }
+
+        /// <summary>
+        /// In a snow gauntlet the row is its score, hits landed on the left and taken on the right, over how far down it the
+        /// rider is. False when there is none: the row is the bear meter's, which keeps count underneath.
+        /// </summary>
+        private bool ShowGauntlet(float dt)
+        {
+            YukigassenDirector director = YukigassenDirector.Instance;
+            YukigassenSim sim = director != null ? director.Sim : null;
+            _gauntlet.Update(sim != null ? sim.Phase : YukigassenPhase.Off, sim != null ? sim.Score : default, sim != null ? sim.Progress : 0f, dt);
+            if (_gauntlet.Visible)
+            {
+                if (!_showingGauntlet)
+                {
+                    _showingGauntlet = true;
+                    _shownYou = _shownThem = null;
+                    _shownGauntletLook = -1;
+                    _shownBearVisible = true;
+                    _view.SetActive(HudLayout.BearPanel, true);
+                }
+                if (!ReferenceEquals(_shownYou, _gauntlet.You)) _view.SetText(HudLayout.BearLabel, _shownYou = _gauntlet.You);
+                if (!ReferenceEquals(_shownThem, _gauntlet.Them)) _view.SetText(HudLayout.BearDistance, _shownThem = _gauntlet.Them);
+                int look = (int)_gauntlet.Standing + (_gauntlet.YouFlash ? 4 : 0) + (_gauntlet.ThemFlash ? 8 : 0);
+                if (look != _shownGauntletLook)
+                {
+                    _shownGauntletLook = look;
+                    _view.SetTextColor(HudLayout.BearLabel, _gauntlet.YouFlash ? RewardColor : WhiteColor);
+                    _view.SetTextColor(HudLayout.BearDistance, _gauntlet.ThemFlash ? DangerColor : WhiteColor);
+                    _view.SetFillColor(HudLayout.BearBar, _gauntlet.Standing == YukigassenResult.Won ? RewardColor
+                        : _gauntlet.Standing == YukigassenResult.Lost ? DangerColor : IceColor);
+                }
+                _view.SetFill(HudLayout.BearBar, _gauntlet.Fill);
+                return true;
+            }
+
+            if (_showingGauntlet)
+            {
+                _showingGauntlet = false;
+                _shownBearCaption = (BearCaption)(-1);
+                _shownBearMetres = -1;
+                _shownBearVisible = !_bearMeter.Visible;
+                _view.SetTextColor(HudLayout.BearDistance, WhiteColor);
+                _view.SetFillColor(HudLayout.BearBar, BearBarColor);
+            }
+            return false;
         }
 
         /// <summary>
@@ -1718,14 +1774,14 @@ namespace Shredsquatch.UI
 
                 case WildlifeMoment.BearTagged:
                     _bearMeter.Tagged();
-                    if (!_showingSlalom) ShowBearMeter();
+                    if (!_showingSlalom && !_showingGauntlet) ShowBearMeter();
                     AnnounceAs(AnnounceSource.Wildlife, WildlifeText.TaggedTitle, WildlifeText.TaggedSubtitle(news.Points),
                         WildlifeText.TaggedSeconds, RewardColor);
                     break;
 
                 case WildlifeMoment.BearGotAway:
                     _bearMeter.GotAway();
-                    if (!_showingSlalom) ShowBearMeter();
+                    if (!_showingSlalom && !_showingGauntlet) ShowBearMeter();
                     break;
             }
         }

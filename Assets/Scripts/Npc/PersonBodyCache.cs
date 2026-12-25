@@ -30,22 +30,24 @@ namespace Shredsquatch.Npc
         /// <summary>The people of the town and the lodge.</summary>
         public PersonBodyCache()
             : this("Person", PersonLooks.ShapeCount, PersonLooks.Count, look => (int)PersonLooks.Get(look).Shape,
-                (look, tone) => PersonLooks.Get(look).Tone(tone), shape => NpcArt.BuildPerson((PersonShape)shape))
+                (look, tone) => PersonLooks.Get(look).Tone(tone), shape => NpcArt.BuildPerson((PersonShape)shape),
+                look => PersonLooks.IsLampLit(look) ? PersonLooks.LampLit : 0f)
         {
-            _litOf = look => PersonLooks.IsLampLit(look) ? PersonLooks.LampLit : 0f;
         }
 
         /// <summary>
         /// Anybody else drawn the same way: how many shapes and looks (PaletteHeight at most), the shape of a look, its
-        /// colours, and a shape's models, one a bone, their parts named after the tones.
+        /// colours, and a shape's models, one a bone, their parts named after the tones. litOf: the share of a look's colours that
+        /// shines at night (null: none).
         /// </summary>
         public PersonBodyCache(string name, int shapes, int looks, System.Func<int, int> shapeOf, System.Func<int, PersonTone, ArtColor> toneOf,
-            System.Func<int, ArtModel[]> build)
+            System.Func<int, ArtModel[]> build, System.Func<int, float> litOf = null)
         {
             _name = name;
             _shapeOf = shapeOf;
             _toneOf = toneOf;
             _build = build;
+            _litOf = litOf;
             _meshes = new Mesh[shapes];
             _materials = new Material[looks];
         }

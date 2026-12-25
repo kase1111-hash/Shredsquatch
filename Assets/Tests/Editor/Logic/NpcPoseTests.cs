@@ -17,7 +17,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private static readonly NpcGesture[] Gestures =
         {
-            NpcGesture.None, NpcGesture.FistShake, NpcGesture.Flail, NpcGesture.Cheer, NpcGesture.Flinch, NpcGesture.Wave
+            NpcGesture.None, NpcGesture.FistShake, NpcGesture.Flail, NpcGesture.Cheer, NpcGesture.Flinch, NpcGesture.Wave, NpcGesture.Throw
         };
 
         private static NpcPoseInput Riding(NpcStyle style, float lean = 0f, float crouch = 0.3f)
@@ -615,6 +615,37 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Greater(Hand(talking, false).Z, 0.2f, "one hand up in front");
                 Assert.Less(Hand(talking, true).Y, shoulder - 0.4f, "the other hangs");
             }
+        }
+
+        [Test]
+        public void OnFoot_AThrow_GoesFarBack_ThenOverTheHead_AndThrough()
+        {
+            NpcPose At(float through)
+            {
+                return Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Gesture = NpcGesture.Throw, GestureWeight = 1f, GestureSide = 1f, Throw = through });
+            }
+
+            NpcPose held = At(0f), back = At(NpcPose.ThrowBack), over = At(NpcPose.ThrowOver), end = At(1f);
+            float head = P(held, NpcBone.Head).Y;
+            Assert.Greater(Hand(held, false).Z, 0.15f, "the ball at the chest");
+            Assert.Less(Hand(back, false).Z, -0.15f, "the arm right back");
+            Assert.Greater(Hand(back, true).Z, 0.2f, "the other points at who is to have it");
+            Assert.Greater(Hand(over, false).Y, head, "let go over the head");
+            Assert.Greater(Hand(over, false).Z, Hand(back, false).Z + 0.25f);
+            Assert.Less(Hand(end, false).Y, head - 0.55f, "and through");
+
+            // It goes on without a jump, back slowly and over fast
+            Vec3 last = Hand(held, false);
+            float slowest = 0f, fastest = 0f;
+            for (int i = 1; i <= 100; i++)
+            {
+                Vec3 hand = Hand(At(i / 100f), false);
+                float step = (hand - last).Length;
+                Assert.Less(step, 0.14f, "at " + i);
+                if (i <= 60) slowest = Math.Max(slowest, step); else fastest = Math.Max(fastest, step);
+                last = hand;
+            }
+            Assert.Greater(fastest, slowest * 1.5f);
         }
 
         [Test]

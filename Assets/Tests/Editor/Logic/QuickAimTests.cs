@@ -485,6 +485,20 @@ namespace Shredsquatch.Tests.Editor
         // ---- The cone
 
         [Test]
+        public void InASnowGauntlet_TheConeTakesInBothSidesOfTheLane()
+        {
+            Float3 o = Float3.Zero;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var thrower = new Float3(side * 9.5f, 0f, 22f);
+                Assert.IsFalse(QuickAim.InCone(o, Ahead, 0f, thrower, QuickAim.ConeRange, out _, out _), "anywhere else that is no target");
+                Assert.IsTrue(QuickAim.InCone(o, Ahead, 0f, thrower, QuickAim.ConeRange, out float angle, out _, QuickAim.GauntletWide));
+                Assert.AreEqual(MathF.Atan2(9.5f, 22f) * Deg, angle, 1e-3f, "and the nearer the line still goes first");
+            }
+            Assert.IsFalse(QuickAim.InCone(o, Ahead, 0f, new Float3(21f, 0f, 60f), QuickAim.ConeRange, out _, out _, QuickAim.GauntletWide));
+        }
+
+        [Test]
         public void TheConeIsTenDegrees_NoNarrowerThanOneAndAHalf_NoWiderThanEight()
         {
             Float3 o = Float3.Zero;
