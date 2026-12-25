@@ -113,7 +113,7 @@ namespace Shredsquatch.Modes
 
             // Indoors, and in a tunnel, the wind dies away at once and waits; back outside it starts with a calm spell,
             // so no gust arrives unannounced
-            float share = _shelter.Step(IndoorZone.Current != null || IndoorZone.Tunnel != UnderKind.None, dt) * _shelter.StepSection(_section, dt);
+            float share = _shelter.Step(IndoorZone.Current != null || IndoorZone.Tunnel != UnderKind.None || RideLevels.RiderUnderIce, dt) * _shelter.StepSection(_section, dt);
             float calm = _lull.Step(NearLip(), _physics.IsGrounded, dt);
             if (share <= 0f) _wind.Lull();
             else if (_lull.Held && _wind.Phase != GustPhase.Blowing) _wind.Hold(dt, rider);

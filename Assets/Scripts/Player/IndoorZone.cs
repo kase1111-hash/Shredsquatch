@@ -177,6 +177,49 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// True within margin metres (across the ground, whatever the height) of a tunnel with something heaped over it: of snow, or a mine. Not
+        /// the ice river's, whose ice is RideLevels' to know.
+        /// </summary>
+        public static bool NearTunnel(Vector3 world, float margin)
+        {
+            if (s_unmeasured) MeasureNew();
+            for (int i = 0; i < s_zones.Count; i++)
+            {
+                ref Outline o = ref s_outlines[i];
+                if (world.x < o.X0 - margin || world.x > o.X1 + margin || world.z < o.Z0 - margin || world.z > o.Z1 + margin) continue;
+                if (s_zones[i].Under == UnderKind.SnowTunnel || s_zones[i].Under == UnderKind.Mine) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The x of the middle of the snow tunnel at world z whose piece lies nearest to x, within reach metres of it: the line down a tunnel that bends.
+        /// False where there is none.
+        /// </summary>
+        public static bool TryTunnelLine(float x, float z, float reach, out float middleX)
+        {
+            if (s_unmeasured) MeasureNew();
+            middleX = x;
+            float nearest = reach;
+            for (int i = 0; i < s_zones.Count; i++)
+            {
+                ref Outline o = ref s_outlines[i];
+                if (z < o.Z0 || z > o.Z1 || x < o.X0 - reach || x > o.X1 + reach) continue;
+                IndoorZone zone = s_zones[i];
+                if (zone.Under != UnderKind.SnowTunnel) continue;
+
+                // Along the piece's own way from its middle, to where that crosses z
+                Vector3 at = zone.transform.TransformPoint(zone.Center), way = zone.transform.forward;
+                float line = Mathf.Abs(way.z) > 0.2f ? at.x + way.x / way.z * (z - at.z) : at.x;
+                float off = Mathf.Abs(line - x);
+                if (off >= nearest) continue;
+                nearest = off;
+                middleX = line;
+            }
+            return nearest < reach;
+        }
+
+        /// <summary>
         /// The height the ground is looked for at (x, z) by someone at from (world, at the feet): the same height as from, but
         /// down a tunnel as far under its roof as they are, however steeply it falls.
         /// </summary>

@@ -43,6 +43,7 @@ namespace Shredsquatch.Modes
         public float LateralSpeed;      // m/s across the slope (+X)
         public float Altitude;          // m above the snow
         public bool Vulnerable;         // false while already down or still invincible
+        public bool Under;              // the river's ice is between them and the boulders: those pass over
     }
 
     /// <summary>
@@ -264,7 +265,11 @@ namespace Shredsquatch.Modes
                         if (offset * offset + along * along < reach * reach)
                         {
                             b.Resolved = true;
-                            if (rider.Altitude >= 2f * b.Radius * HopClearance)
+                            if (rider.Under)
+                            {
+                                // Over their heads: nothing was hopped, and nothing was close
+                            }
+                            else if (rider.Altitude >= 2f * b.Radius * HopClearance)
                             {
                                 Emit(b.Id, BoulderOutcome.Hopped, offset);
                             }
@@ -277,7 +282,7 @@ namespace Shredsquatch.Modes
                         {
                             // Level without touching: decide once whether it was close
                             b.Resolved = true;
-                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable)
+                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable && !rider.Under)
                             {
                                 Emit(b.Id, BoulderOutcome.NearMiss, offset);
                             }

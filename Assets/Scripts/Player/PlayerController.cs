@@ -350,6 +350,7 @@ namespace Shredsquatch.Player
             transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, yaw, 0f));
             if (was) _controller.enabled = true;
             if (_physics != null) _physics.NotifyRelocated();
+            RideLevels.Follow(feet);
             _lastSafePosition = feet;
             _lastSafeRotation = transform.rotation;
         }
@@ -372,6 +373,11 @@ namespace Shredsquatch.Player
             if (IndoorZone.Current != null) return StandIndoors();
             if (InTunnel && StandInTunnel(out bool moved)) return moved;
             if (OnSignedFloor) return StandIndoors();
+            if (TryFindOnTheIce(transform.position, out Vector3 onIce))
+            {
+                RelocateTo(onIce, 0f);
+                return true;
+            }
 
             Vector3 at = transform.position;
             TerrainGenerator terrain = _physics.Terrain;
@@ -486,6 +492,7 @@ namespace Shredsquatch.Player
             if (cut) from = end;
             if (OnSignedFloor && IndoorFloor.TryFind(_physics, from, transform, _overlap, radius, skin, MostCarried, false, out feet))
                 return true;
+            if (!cut && TryFindOnTheIce(from, out feet)) return true;
             if (cut)
             {
                 feet = end + Vector3.up * RiderRelocation.Lift;
@@ -498,6 +505,19 @@ namespace Shredsquatch.Player
                 return true;
             }
             return OpenSnow.TryFind(_physics, from, transform, _overlap, _trees, radius, skin, out feet);
+        }
+
+        // For a rider over the ice river's ice who does not stand on it (in the air, held up by something): the ice under from or beside
+        // it, which is a deck and no snow of the mountain's. False off the ice, where the banks do as anywhere
+        private bool TryFindOnTheIce(Vector3 from, out Vector3 feet)
+        {
+            feet = from;
+            if (RideLevels.RiderLevel != RiverLevel.Top || !RideLevels.TryIce(_physics.Terrain, from.x, from.z, out _)
+                || !RideLevels.TryOpen(_physics.Terrain, from.x, from.z, out float ice)) return false;
+
+            float radius = _controller != null ? _controller.radius : RiderRelocation.BodyRadius;
+            float skin = _controller != null ? _controller.skinWidth : 0.08f;
+            return IndoorFloor.TryFind(_physics, new Vector3(from.x, ice, from.z), transform, _overlap, radius, skin, AnyDistance, false, out feet);
         }
 
         // The part of TryFindOpenSnow for a rider in a tunnel, or one who slides into it: from on the ground there. False when no
@@ -522,7 +542,7 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// Where a run that is kept should be ridden on from (world): the last open snow ridden over. Where there
-        /// is none for a long way (down the middle of the town's street, on the river's ice), where the rider is now: open snow
+        /// is none for a long way (down the middle of the town's street, on the river's ice), where the rider is now (beside the ice, from on top of it): open snow
         /// is looked for near it when it comes to that. False when there is neither.
         /// </summary>
         public bool TryPlaceToRideOnFrom(out Vector3 at)
@@ -533,6 +553,10 @@ namespace Shredsquatch.Player
             if (_physics == null || !_physics.IsGrounded || !(_physics.GroundIsTerrain || OnSignedFloor) || _physics.InCrevasse) return _hasOpenSnow;
             if (IndoorZone.Current != null || (_crashHandler != null && _crashHandler.IsDown)) return _hasOpenSnow;
             at = here;
+
+            // From on top of the ice river on the bank beside the ice: a place is kept without its height, and on the ice's own it
+            // would be the bed under it
+            if (RideLevels.RiderLevel == RiverLevel.Top) at.x = RideLevels.BankX(_physics.Terrain, here.x, here.z);
             return true;
         }
 

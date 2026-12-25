@@ -537,7 +537,8 @@ namespace Shredsquatch.Npc
                 height = 0f;
                 return true;
             }
-            if (!_terrain.TryGetSurfaceHeight(x, z, out height)) return false;
+            // On the ice river they are on top of the ice, whatever is under it
+            if (!RideLevels.TryOpen(_terrain, x, z, out height)) return false;
 
             // A snow belt lies on the snow, and they ride over it
             height += (float)SnowBeltLayout.RiseAt(Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
@@ -796,7 +797,7 @@ namespace Shredsquatch.Npc
                 if (!NpcSpawnRules.TryPlace(CourseOrigin.CourseZ(z), behind, out float stopZ, out float topSpeed)) continue;
 
                 float x = SpawnX(seed, serial, attempt, behind, z);
-                if (!_terrain.TryGetGroundHeight(x, z, out float ground)) continue;
+                if (!RideLevels.TryOpen(_terrain, x, z, out float ground)) continue;
 
                 var position = new Vector3(x, ground, z);
                 if (TooCloseToOthers(position)) continue;

@@ -41,7 +41,7 @@ namespace Shredsquatch.Film
             float speed = (float)rider.Speed, lean = (float)rider.Lean, kmh = speed * 3.6f;
             bool down = rider.Fall == SasquatchFilmFall.Tumble || rider.Fall == SasquatchFilmFall.Sit;
             Vector3 mark = feet + travel * (NoseReach * _wide);
-            bool ice = system.IsIceAt(mark.x, mark.z);
+            bool ice = system.IsIceAt(mark);
             bool contact = grounded && speed >= MarkFrom;
 
             TrackLook look = down ? TrackProfile.BodySlide() : TrackProfile.Board(lean, rider.Braking, ice);

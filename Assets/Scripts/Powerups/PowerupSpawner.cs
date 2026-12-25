@@ -359,6 +359,15 @@ namespace Shredsquatch.Powerups
         {
             at = new Vector3(x, 0f, z);
 
+            // What the ice river's layout lays lies on its bed: from above the ray would meet the ice
+            TerrainGenerator terrain = FindTerrain();
+            if (RideLevels.TryIce(terrain, x, z, out _))
+            {
+                if (!terrain.TryGetSurfaceHeight(x, z, out float bed)) return false;
+                at.y = bed + lift;
+                return true;
+            }
+
             // The generated mountain spans hundreds of metres vertically, so cast from far above
             float fromY = _player != null ? _player.position.y : 0f;
             Vector3 origin = new Vector3(x, fromY + 300f, z);

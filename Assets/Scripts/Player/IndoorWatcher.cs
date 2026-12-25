@@ -1,9 +1,11 @@
 using UnityEngine;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Player
 {
     /// <summary>
-    /// Looks up, once a frame, which building the rider is in: the one caller of IndoorZone.Refresh.
+    /// Looks up, once a frame, which building the rider is in, and which floor of the ice river they are on: the one caller of
+    /// IndoorZone.Refresh and RideLevels.Follow.
     /// PlayerController puts it on every rider. It looks in every state, so a rider put back at the
     /// start line or under the title is never still "indoors".
     /// </summary>
@@ -19,12 +21,15 @@ namespace Shredsquatch.Player
 
         private void Update()
         {
-            IndoorZone.Refresh(transform.position + Vector3.up * BodyMiddle);
+            Vector3 feet = transform.position;
+            IndoorZone.Refresh(feet + Vector3.up * BodyMiddle);
+            RideLevels.Follow(feet);
         }
 
         private void OnDisable()
         {
             IndoorZone.Forget();
+            RideLevels.Forget();
         }
     }
 }

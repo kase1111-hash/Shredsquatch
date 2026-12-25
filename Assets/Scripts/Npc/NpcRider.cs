@@ -504,7 +504,7 @@ namespace Shredsquatch.Npc
                 case NpcStyle.Toboggan: look = TrackProfile.NpcSledder(_info.Style, _size, _carver.TurnRate, _carver.Speed); break;
                 default: look = TrackProfile.NpcBoard(_carver.TurnRate, _carver.Speed); break;
             }
-            _tracks.Mark(_stroke, new Vector3(_carver.X, 0f, _carver.Z), _carver.Heading, look, true);
+            _tracks.Mark(_stroke, new Vector3(_carver.X, transform.position.y, _carver.Z), _carver.Heading, look, true);
         }
 
         #endregion

@@ -260,7 +260,7 @@ namespace Shredsquatch.Film
         {
             if (!IsRolling) return;
             Vector3 feet = _feet[SasquatchFilmRiders.Sasquatch];
-            bool ice = SnowTrackSystem.Instance != null && SnowTrackSystem.Instance.IsIceAt(feet.x, feet.z);
+            bool ice = SnowTrackSystem.Instance != null && SnowTrackSystem.Instance.IsIceAt(feet);
             SasquatchFilmSounds.Loops(audio, _riders.Rider(SasquatchFilmRiders.Sasquatch), _flights[SasquatchFilmRiders.Sasquatch].Grounded, ice,
                 Vector3.Distance(_view.Position, feet));
         }

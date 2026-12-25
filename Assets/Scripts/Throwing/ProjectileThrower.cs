@@ -618,6 +618,7 @@ namespace Shredsquatch.Throwing
         private Vector3 MarkAlong(Vector3 origin, Vector3 heading, float distance, float speed)
         {
             bool pellets = UsesPellets;
+            _aimLevel = RideLevels.RiderWay;    // on to the ice from on top of it, along the bed from under it
             Vector3 mark = ToVector3(QuickAim.Mark(ToFloat3(origin), ToFloat3(_root.position), ToFloat3(heading),
                 distance, pellets ? QuickAim.PelletAboveSnow : QuickAim.MarkAboveSnow,
                 pellets ? ThrowTuning.PelletRadius : ThrowTuning.SnowballRadius, _snowHeight,
@@ -1022,6 +1023,7 @@ namespace Shredsquatch.Throwing
             if (mode != LaunchMode.Along && lead.sqrMagnitude > 0.01f)
             {
                 Vector3 middle = IsFinite(quarry.Middle) ? quarry.Middle : target;
+                _aimLevel = RideLevels.WayAt(Terrain, middle.x, middle.y, middle.z);
                 Vector3 followed = ToVector3(Ballistics.LeadOverSnow(ToFloat3(origin), ToFloat3(target), ToFloat3(middle),
                     ToFloat3(lead), speed, gravity, ToFloat3(carry), _snowHeight, quarry.LikeABoard, radius));
                 if (IsFinite(followed)) lead = followed;
@@ -1079,13 +1081,21 @@ namespace Shredsquatch.Throwing
         }
 
         // The snow at (x, z) as the terrain has it, the heights the animals run on: for a led throw
-        // to follow a running target over (none before the rider's terrain is found)
+        // to follow a running target over (none before the rider's terrain is found). On the ice river that is the floor
+        // of the way the target is on, or the rider for a mark: settled before it is asked, for a height is good for its own place alone
         private bool SnowHeightAt(float x, float z, out float height)
         {
             height = 0f;
-            TerrainGenerator terrain = _crevasse != null ? _crevasse.Terrain : null;
-            return terrain != null && terrain.TryGetGroundHeight(x, z, out height);
+            TerrainGenerator terrain = Terrain;
+            if (terrain == null) return false;
+            return _aimLevel == RiverLevel.Top && RideLevels.TryIce(terrain, x, z, out _)
+                ? RideLevels.TryOpen(terrain, x, z, out height)
+                : terrain.TryGetGroundHeight(x, z, out height);
         }
+
+        private RiverLevel _aimLevel;
+
+        private TerrainGenerator Terrain => _crevasse != null ? _crevasse.Terrain : null;
 
         /// <summary>Turn a throw a little off its line, up to degrees in any direction.</summary>
         private static Vector3 Wobble(Vector3 velocity, float degrees)
@@ -1252,7 +1262,7 @@ namespace Shredsquatch.Throwing
                     // Its fur gets the burst either way. Its anger is no hit to be proud of, but it is a hit
                     reacted = banana ? Anger(sasquatch) : Daze(sasquatch);
                 }
-                else if (banana && IsSnow(collider) && normal.y > PeelMinUp)
+                else if (banana && (IsSnow(collider) || RideLevels.OnIce(Terrain, point.x, point.y, point.z, OnTheIce)) && normal.y > PeelMinUp)
                 {
                     splat = false;
                     loud = PeelVolume;
@@ -1324,6 +1334,9 @@ namespace Shredsquatch.Throwing
         }
 
         // The mountain's own snow: not a roof's, a belt's or a tree's, where no peel could stay
+        // (The ice river's ice takes one as the snow does: PeelDirector lays it there)
+        private const float OnTheIce = 0.6f;
+
         private static bool IsSnow(Collider c) => c != null && c.TryGetComponent(out TerrainChunk _);
 
         private static Vector3 OntoFur(SasquatchAI sasquatch, Vector3 point)

@@ -69,6 +69,9 @@ namespace Shredsquatch.Player
                 }
             }
 
+            // On the ice river nobody is put down on the other side of the ice: in the bottom of a hole, or up on the banks from under it
+            if (onFloorOnly && RideLevels.IceBetween(terrain, snow.x, snow.y, snow.z)) return false;
+
             // Snow with a tunnel's roof over it is seen from above only through a hole: nobody out in the open is put down there
             if (onFloorOnly && IndoorZone.Tunnel == UnderKind.None && IndoorZone.InTunnel(snow)) return false;
 

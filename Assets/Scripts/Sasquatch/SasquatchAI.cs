@@ -275,7 +275,7 @@ namespace Shredsquatch.Sasquatch
             if (_isActive) UpdateCycle(dt);
             if (!_isActive) return;     // nothing may start its breath again: no later frame would stop it
 
-            UpdateStuck(dt, transform.position.z - startZ);
+            UpdateStuck(dt, Headway(transform.position.z - startZ));
             UpdateVisuals();
             UpdateRepellent();
             _stun.Tick(Time.deltaTime);
@@ -343,9 +343,7 @@ namespace Shredsquatch.Sasquatch
             // the rider's facing, so it never appears beside or ahead of a rider mid-carve
             Vector3 rider = _player.position;
             float z = rider.z - gap;
-            float x = RoundTheLodge(rider.x, z);
-            if (FollowsGullies) x = (float)GullyChase.SpawnX(_terrain.Seed, x, CourseOrigin.CourseZ(rider.z), CourseOrigin.CourseZ(z));
-            if (_terrain != null) x = (float)GullyChase.SpawnXInCanyon(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(rider.z), CourseOrigin.CourseZ(z));
+            float x = AppearAt(rider.x, z);
             PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             LookAtPlayerHorizontally();
 
@@ -405,6 +403,7 @@ namespace Shredsquatch.Sasquatch
         private void UpdatePace()
         {
             _targetPace = Hurried(ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning)) * FootingHere();
+            _targetPace = HeldBack(_targetPace);
         }
 
         private void UpdateCycle(float dt)
@@ -443,9 +442,7 @@ namespace Shredsquatch.Sasquatch
             float gap = StuckWatch.PutBackGap(_gap, _tuning);
             Vector3 rider = _player.position;
             float z = rider.z - gap;
-            float x = RoundTheLodge(rider.x, z);
-            if (FollowsGullies) x = (float)GullyChase.SpawnX(_terrain.Seed, x, CourseOrigin.CourseZ(rider.z), CourseOrigin.CourseZ(z));
-            if (_terrain != null) x = (float)GullyChase.SpawnXInCanyon(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(rider.z), CourseOrigin.CourseZ(z));
+            float x = AppearAt(rider.x, z);
             PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             LookAtPlayerHorizontally();
             _gap = gap;
@@ -514,10 +511,10 @@ namespace Shredsquatch.Sasquatch
             if (_terrain == null) _terrain = FindAnyObjectByType<TerrainGenerator>();
         }
 
-        /// <summary>The snow's height at (x, z): the terrain's own (loaded or modelled), else a raycast for scenes without one.</summary>
+        /// <summary>The height of its floor at (x, z), for its feet at fallback: the terrain's own (loaded or modelled) or what lies over it (SasquatchAI.Levels), else a raycast for scenes without one.</summary>
         private float GroundY(float x, float z, float fallback)
         {
-            if (_terrain != null) return _terrain.GroundHeightAt(x, z);
+            if (_terrain != null) return FloorOnTheTerrain(x, z, fallback);
             return SampleGroundHeight(new Vector3(x, fallback, z), fallback);
         }
 
@@ -551,6 +548,7 @@ namespace Shredsquatch.Sasquatch
             else
             {
                 // Fallback: direct movement along the ground toward the player
+                LookAtTheLevels();
                 Vector3 from = transform.position;
                 Vector3 toPlayer = RunTo(from) - from;
                 toPlayer.y = 0f;
@@ -559,6 +557,7 @@ namespace Shredsquatch.Sasquatch
                 double courseZ = CourseZHere() + (double)direction.z * _currentSpeed * dt;
                 Vector3 next = from + direction * _currentSpeed * dt;
                 next.z = CourseOrigin.WorldZ(courseZ);
+                HoldTheStep(from, ref next, ref courseZ);
                 Vector3 look = from + direction * SasquatchLeap.Look;
                 next.y = _leap.Tick(dt, from.y, GroundY(from.x, from.z, from.y), GroundY(next.x, next.z, from.y),
                     GroundY(look.x, look.z, from.y), _currentSpeed * dt);
@@ -739,6 +738,8 @@ namespace Shredsquatch.Sasquatch
             _velocity = Vector3.zero;
             _stuck.Restart();
             _leap.Reset();
+            _own = _want = RiverLevel.None;
+            _mound = float.NaN;
             _gap = 0f;
             _targetPace = 0f;
             _repelTimer = 0f;

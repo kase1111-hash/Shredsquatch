@@ -159,6 +159,7 @@ namespace Shredsquatch.Core
             Physics.SyncTransforms();
             at.y = _terrain.GroundHeightAt(at.x, at.z) + DropIn;
             Vector3 feet = at;
+            RideLevels.Follow(at);      // where they were a moment ago says nothing of the river's levels here
             bool open = _controller != null && _controller.TryFindOpenSnow(at, out feet);
             PutRider(open ? feet : at);
             return open;

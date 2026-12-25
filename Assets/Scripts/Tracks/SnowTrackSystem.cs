@@ -74,6 +74,7 @@ namespace Shredsquatch.Tracks
             public TrackLook SectionLook;       // what the section below was built as
             public float SectionX, SectionZ, SectionHeading, SectionDistance;
             public Vector3 SectionNormal;
+            public RiverLevel Level;            // the floor of the ice river the line is drawn on
             public readonly TrackVertex[] Section = new TrackVertex[TrackProfile.Across];
 
             /// <summary>The right runner's section, of a mark that is two grooves (Section is the left one's).</summary>
@@ -106,6 +107,9 @@ namespace Shredsquatch.Tracks
 
         private TerrainGenerator _terrain;
         private GameManager _manager;
+
+        // Which floor of the ice river the mark being made is on: the top of the ice is as good as snow to draw on
+        private RiverLevel _level;
 
         /// <summary>Marks alive on the slope now (laid and not yet faded away).</summary>
         public int SegmentCount => _ring != null ? _ring.CountLive(Time.time - _epoch) : 0;
@@ -226,7 +230,11 @@ namespace Shredsquatch.Tracks
 
             try
             {
-                MarkStroke(_strokes[stroke], position.x, position.z, headingRad, look, contact);
+                Stroke s = _strokes[stroke];
+                RiverLevel level = RideLevels.At(_terrain, position.x, position.y, position.z);
+                if (level != s.Level && level != RiverLevel.None && s.Level != RiverLevel.None) Lift(stroke);     // no line goes through a hole
+                _level = s.Level = level;
+                MarkStroke(s, position.x, position.z, headingRad, look, contact);
             }
             catch (Exception e)
             {
@@ -255,6 +263,7 @@ namespace Shredsquatch.Tracks
 
             try
             {
+                _level = s.Level;
                 PenStep step = s.Pen.Lift();
                 if (step == PenStep.Broke && s.Pen.Count > 0) LaySection(s, 0, s.Look);
                 s.HasSection = false;
@@ -276,6 +285,7 @@ namespace Shredsquatch.Tracks
 
             try
             {
+                _level = RideLevels.At(_terrain, position.x, position.y, position.z);
                 StampAt(position.x, position.z, yawRad, length, width, kind, strength, lifeSeconds);
             }
             catch (Exception e)
@@ -284,11 +294,15 @@ namespace Shredsquatch.Tracks
             }
         }
 
-        /// <summary>The snow's surface as it is drawn at (x, z): exact height and its normal. False where no snow is loaded.</summary>
-        public bool TryGetSurface(float x, float z, out float height, out Vector3 normal)
+        /// <summary>
+        /// The snow's surface as it is drawn at (x, z): exact height and its normal. On the ice river the top of the ice for level
+        /// Top, the bed for any other. False where no snow is loaded.
+        /// </summary>
+        public bool TryGetSurface(RiverLevel level, float x, float z, out float height, out Vector3 normal)
         {
             normal = Vector3.up;
-            if (_terrain == null || !_terrain.TryGetSurfaceHeight(x, z, out height))
+            _level = level;
+            if (!TryDrawnAt(x, z, out height))
             {
                 height = 0f;
                 return false;
@@ -303,13 +317,47 @@ namespace Shredsquatch.Tracks
         /// under it, not how icy the slope is there on the whole, so the board's scratch and the
         /// prints beside it start and stop with the ragged edge of the ice as it is drawn.
         /// </summary>
-        public bool IsIceAt(float x, float z)
+        private bool IsIceAt(float x, float z)
         {
+            if (OnTheRiversIce(x, z)) return !RideLevels.IsPackedSnow(z);
             return _terrain != null && CourseOrigin.CourseZ(z) >= GlacierLayout.StartZ && _terrain.IsDrawnAsIce(x, z);
         }
 
-        /// <summary>Whether the snow at world (x, z) is a groomed run's. False before the terrain is there.</summary>
-        public bool IsGroomedAt(float x, float z) => IsGroomed(x, z);
+        /// <summary>The same for feet at a place in the world: on top of the ice river's ice, bare but for the packed snow of the gauntlet, or under it.</summary>
+        public bool IsIceAt(Vector3 feet)
+        {
+            _level = RideLevels.At(_terrain, feet.x, feet.y, feet.z);
+            return IsIceAt(feet.x, feet.z);
+        }
+
+        /// <summary>Whether the snow at a place in the world is a groomed run's, or packed on the river's ice. False before the terrain is there.</summary>
+        public bool IsGroomedAt(Vector3 feet)
+        {
+            _level = RideLevels.At(_terrain, feet.x, feet.y, feet.z);
+            return IsGroomed(feet.x, feet.z);
+        }
+
+        // The mark being made is on top of the ice river's ice at (x, z), and not over a hole
+        private bool OnTheRiversIce(float x, float z)
+        {
+            return _level == RiverLevel.Top && RideLevels.TryIce(_terrain, x, z, out _)
+                && !RiverFloors.OverHole(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
+        }
+
+        // The surface the mark being made is drawn on. False where none is loaded, and over a hole in the ice
+        private bool TryDrawnAt(float x, float z, out float height)
+        {
+            height = 0f;
+            if (_terrain == null) return false;
+            if (_level != RiverLevel.Top) return _terrain.TryGetSurfaceHeight(x, z, out height);
+            return !RiverFloors.OverHole(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z)) && RideLevels.TryOpen(_terrain, x, z, out height);
+        }
+
+        // The smooth height the normal is taken from, on the same level
+        private bool TryShadedAt(float x, float z, out float height)
+        {
+            return _level == RiverLevel.Top ? RideLevels.TryOpen(_terrain, x, z, out height) : _terrain.TryGetGroundHeight(x, z, out height);
+        }
 
         /// <summary>Every mark gone now (a run starts, back to the title).</summary>
         public void ClearAll()
@@ -534,7 +582,7 @@ namespace Shredsquatch.Tracks
         private bool FillSection(float x, float z, float heading, float u, TrackVertex[] section, out Vector3 normal)
         {
             normal = Vector3.up;
-            if (_terrain == null || !_terrain.TryGetSurfaceHeight(x, z, out float centre)) return false;
+            if (_terrain == null || !TryDrawnAt(x, z, out float centre)) return false;
             TryGetNormal(x, z, out normal);
 
             float sin = Mathf.Sin(heading);
@@ -551,7 +599,7 @@ namespace Shredsquatch.Tracks
             {
                 float px = x + rightX * _offsets[i];
                 float pz = z + rightZ * _offsets[i];
-                if (!_terrain.TryGetSurfaceHeight(px, pz, out float height)) height = centre;
+                if (!TryDrawnAt(px, pz, out float height)) height = centre;
 
                 float tilt = _tilts[i] * Mathf.Deg2Rad;
                 section[i].Position = new Vector3(px, height + SurfaceLift, pz);
@@ -738,12 +786,13 @@ namespace Shredsquatch.Tracks
                 TerrainFeatureSettings features = _terrain.Features;
                 if (features != null && GlacierLayout.IsCrevasse(_terrain.Seed, features, x, courseZ)) return false;
             }
-            return _terrain.TryGetSurfaceHeight(x, z, out _);
+            return TryDrawnAt(x, z, out _);
         }
 
         private bool IsGroomed(float x, float z)
         {
             if (_terrain == null) return false;
+            if (OnTheRiversIce(x, z)) return RideLevels.IsPackedSnow(z);
             TerrainFeatureSettings features = _terrain.Features;
             return features != null && RunLayout.IsOnGroomedRun(_terrain.Seed, features, x, CourseOrigin.CourseZ(z));
         }
@@ -755,10 +804,10 @@ namespace Shredsquatch.Tracks
             if (_terrain == null) return false;
 
             float step = Mathf.Max(0.5f, _terrain.SurfaceSpacing);
-            if (!_terrain.TryGetGroundHeight(x + step, z, out float east)
-                || !_terrain.TryGetGroundHeight(x - step, z, out float west)
-                || !_terrain.TryGetGroundHeight(x, z + step, out float south)
-                || !_terrain.TryGetGroundHeight(x, z - step, out float north))
+            if (!TryShadedAt(x + step, z, out float east)
+                || !TryShadedAt(x - step, z, out float west)
+                || !TryShadedAt(x, z + step, out float south)
+                || !TryShadedAt(x, z - step, out float north))
             {
                 return false;
             }

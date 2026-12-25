@@ -471,8 +471,9 @@ namespace Shredsquatch.Modes
         private float Drop(Vector3 rider)
         {
             const float back = 6f;
-            if (_terrain == null || !_terrain.TryGetSurfaceHeight(rider.x, rider.z, out float here)
-                || !_terrain.TryGetSurfaceHeight(rider.x, rider.z - back, out float above)) return 0.35f;
+            RiverLevel level = RideLevels.At(_terrain, rider.x, rider.y, rider.z);
+            if (!RideLevels.TryDrawnOn(_terrain, level, rider.x, rider.z, out float here)
+                || !RideLevels.TryDrawnOn(_terrain, level, rider.x, rider.z - back, out float above)) return 0.35f;
             return Mathf.Clamp((above - here) / back, 0f, 1.2f);
         }
 

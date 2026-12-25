@@ -73,7 +73,7 @@ namespace Shredsquatch.Sasquatch
 
             Vector3 rider = _player.position;
             float z = rider.z - gap;
-            float x = RoundTheLodge(rider.x, z);
+            float x = AppearAt(rider.x, z);
             PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             _leap.Reset();
             LookAtPlayerHorizontally();
@@ -100,6 +100,7 @@ namespace Shredsquatch.Sasquatch
             if (!_lodge.Beside(CourseOrigin.CourseZ(from.z)))
             {
                 Vector3 rider = _player.position;
+                if (TryFollowTheLevels(from, rider, out Vector3 way)) return way;
                 double toX = 0, toZ = 0;
                 bool steered = FollowsGullies && GullyChase.TrySteer(_terrain.Seed, from.x, CourseOrigin.CourseZ(from.z), rider.x,
                     CourseOrigin.CourseZ(rider.z), out toX, out toZ);

@@ -172,7 +172,7 @@ namespace Shredsquatch.Toys
             if (body == null || body.Root == null) body = _bodies[i] = Make();
 
             // On the snow as it is drawn, tipped with the slope
-            if (_terrain != null && _terrain.TryGetSurfaceHeight(point.x, point.z, out float snow)) point.y = snow;
+            if (RideLevels.TryDrawn(_terrain, point.x, point.y, point.z, out float snow)) point.y = snow;
             body.At = point;
             body.Floor = point.y;
             body.Yaw = 137f * _dropped++;
@@ -205,9 +205,9 @@ namespace Shredsquatch.Toys
 
         private Quaternion Lie(Vector3 at)
         {
-            if (_terrain == null
-                || !_terrain.TryGetSurfaceHeight(at.x + SlopeStep, at.z, out float right) || !_terrain.TryGetSurfaceHeight(at.x - SlopeStep, at.z, out float left)
-                || !_terrain.TryGetSurfaceHeight(at.x, at.z + SlopeStep, out float ahead) || !_terrain.TryGetSurfaceHeight(at.x, at.z - SlopeStep, out float behind))
+            RiverLevel level = RideLevels.At(_terrain, at.x, at.y, at.z);
+            if (!RideLevels.TryDrawnOn(_terrain, level, at.x + SlopeStep, at.z, out float right) || !RideLevels.TryDrawnOn(_terrain, level, at.x - SlopeStep, at.z, out float left)
+                || !RideLevels.TryDrawnOn(_terrain, level, at.x, at.z + SlopeStep, out float ahead) || !RideLevels.TryDrawnOn(_terrain, level, at.x, at.z - SlopeStep, out float behind))
             {
                 return Quaternion.identity;
             }
@@ -297,7 +297,7 @@ namespace Shredsquatch.Toys
             if (body.UntilSettle <= 0f)
             {
                 body.UntilSettle = SettleEvery;
-                if (_terrain != null && _terrain.TryGetSurfaceHeight(body.At.x, body.At.z, out float snow)) body.Floor = snow;
+                if (RideLevels.TryDrawn(_terrain, body.At.x, body.At.y, body.At.z, out float snow)) body.Floor = snow;
             }
             body.At.y = Mathf.MoveTowards(body.At.y, body.Floor, SettleRate * dt);
         }

@@ -92,7 +92,7 @@ namespace Shredsquatch.Modes
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
         }
 
-        /// <summary>The terrain whose crags, mine shafts, A-frame cabins, snow belts' cabins, trick park stumps and resort houses the boulders break on.</summary>
+        /// <summary>The terrain whose crags, mine shafts, A-frame cabins, snow belts' cabins, trick park stumps, resort houses and river's front edge of ice the boulders break on.</summary>
         public void SetTerrain(TerrainGenerator terrain)
         {
             _terrain = terrain;
@@ -107,7 +107,8 @@ namespace Shredsquatch.Modes
                 || AFrameLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || SnowBeltLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || TrickParkLayout.BlocksStump(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || ResortLayout.BlocksStone(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare);
+                || ResortLayout.BlocksStone(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
+                || RiverFloors.MeetsTheFront(_terrain.Seed, _terrain.Features, x, courseZ, radius);
         }
 
         /// <summary>The boulders on their way are gone: the rider rides on after standing still among them (the curling).</summary>
@@ -174,12 +175,13 @@ namespace Shredsquatch.Modes
                 Speed = Mathf.Max(0f, velocity.z),
                 LateralSpeed = velocity.x,
                 Altitude = _physics.IsGrounded ? 0f : HeightAboveGround(riderPosition),
-                Vulnerable = !down
+                Vulnerable = !down,
+                Under = RideLevels.RiderUnderIce
             };
 
             _sim.Step(Time.deltaTime, rider, gm.CurrentRun.Distance);
 
-            if (_sim.Spawned.Count > 0) Play(SoundId.BoulderWarning, WarningVolume);
+            if (_sim.Spawned.Count > 0 && !rider.Under) Play(SoundId.BoulderWarning, WarningVolume);
             HandleEvents(riderPosition);
             BreakOnCrags(riderPosition);
             SyncBodies(riderPosition, Time.deltaTime);
@@ -258,7 +260,7 @@ namespace Shredsquatch.Modes
                 float scale = Mathf.Min(Mathf.InverseLerp(AvalancheSim.DespawnAhead, AvalancheSim.DespawnAhead - FadeDistance, ahead),
                     Mathf.InverseLerp(AvalancheSim.MaxAge, AvalancheSim.MaxAge - FadeTime, b.Age));
 
-                Vector3 position = _bodies.Put(BodyOf(b.Id, 0), b.Id * 3, b.Radius, scale, b.X, b.Z, 0f, b.Speed, 0f,
+                Vector3 position = _bodies.Put(BodyOf(b.Id, 0), b.Id * 3, b.Radius, scale, b.X, b.Z, 0f, b.Speed, HopOver(b.X, b.Z, b.Radius),
                     known, ground, normal, riderPosition.y, dt);
                 SmashTrees(position, b.Radius, riderPosition);
 
@@ -266,12 +268,13 @@ namespace Shredsquatch.Modes
                 for (int k = 1; k <= followers; k++)
                 {
                     AvalancheFollower f = AvalancheFollowers.Of(b, k);
-                    float grounded = 0f;
-                    bool there = _terrain != null && _terrain.TryGetSurfaceHeight(b.X + f.X, b.Z + f.Z, out grounded);
+                    float x = b.X + f.X, z = b.Z + f.Z;
+                    if (_terrain != null) x = RiverFloors.BesideTheRamp(_terrain.Seed, _terrain.Features, b.X, x, CourseOrigin.CourseZ(z));
+                    bool there = RideLevels.TryOpen(_terrain, x, z, out float grounded);
 
                     // No drawn snow known there: on the slope the boulder is on
                     if (!there && known) grounded = ground - f.Z * normal.z / Mathf.Max(0.2f, normal.y);
-                    _bodies.Put(BodyOf(b.Id, k), f.Variant, f.Radius, scale, b.X + f.X, b.Z + f.Z, 0f, b.Speed, 0f,
+                    _bodies.Put(BodyOf(b.Id, k), f.Variant, f.Radius, scale, x, z, 0f, b.Speed, HopOver(x, z, f.Radius),
                         there || known, grounded, normal, riderPosition.y, dt);
                 }
             }
@@ -290,7 +293,7 @@ namespace Shredsquatch.Modes
         private void Warn(AvalancheRider rider)
         {
             HUDController hud = HUDController.Instance;
-            if (hud == null) return;
+            if (hud == null || rider.Under) return;
 
             bool left = false;
             bool right = false;
@@ -354,8 +357,22 @@ namespace Shredsquatch.Modes
             }
         }
 
+        // Over a hole in the river's ice they fly: as high as a rock its size is thrown by the lip
+        private float HopOver(float x, float z, float radius)
+        {
+            return _terrain != null ? RiverFloors.HopOver(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), 0.6f + 0.4f * radius) : 0f;
+        }
+
+        // The snow, and on the river the top of the ice: a ray would go down its holes
         private bool SnowAt(float x, float z, float nearY, out float height, out Vector3 normal)
         {
+            if (RideLevels.TryIce(_terrain, x, z, out _) && RideLevels.TryOpen(_terrain, x, z, out height))
+            {
+                float up = RideLevels.TryOpen(_terrain, x, z - 2f, out float above) ? above : height;
+                normal = new Vector3(0f, 2f, Mathf.Clamp(up - height, 0f, 2f)).normalized;
+                return true;
+            }
+
             var origin = new Vector3(x, nearY + GroundProbeHeight, z);
             if (RoofDeck.TryGround(origin, GroundProbeDepth, _groundMask, out RaycastHit hit))
             {
@@ -370,6 +387,10 @@ namespace Shredsquatch.Modes
 
         private float HeightAboveGround(Vector3 position)
         {
+            // On the river over the ice, for the boulders roll on that and never go down a hole
+            if (RideLevels.At(_terrain, position.x, position.y, position.z) == RiverLevel.Top && RideLevels.TryOpen(_terrain, position.x, position.z, out float ice))
+                return Mathf.Max(0f, position.y - ice);
+
             // Over the snow, so that a rider up on a roof is over whatever rolls by under it
             Vector3 origin = position + Vector3.up * 0.2f;
             if (RoofDeck.TryGround(origin, 40f, _groundMask, out RaycastHit hit))

@@ -88,6 +88,7 @@ namespace Shredsquatch.Terrain
         private void Start()
         {
             EnsureInitialized();
+            RideLevels.Meet(this);
 
             // Register with error recovery system
             if (ErrorRecoveryManager.Instance != null)
