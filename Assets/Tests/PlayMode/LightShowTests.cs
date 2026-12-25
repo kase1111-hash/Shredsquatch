@@ -285,6 +285,29 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsFalse(((IShotTarget)hedge).OnShot(shot), "only once");
         }
 
+        // What fills the sides is of the same kind: soft things burst one by one, and what is only light is in the chunk's one mesh
+        [UnityTest]
+        public IEnumerator AGingerbreadHouse_BurstsLikeAHedge_AndTheBigWheelStandsFast()
+        {
+            LightShowItem house = ItemsOf(LightShowKind.GingerHouse)[0], wheel = ItemsOf(LightShowKind.BigWheel)[0];
+            yield return Build(Mathf.Min(RowOf(house.Z), RowOf(wheel.Z)), Mathf.Max(RowOf(house.Z), RowOf(wheel.Z)));
+            LightShowHedge soft = null;
+            foreach (LightShowHedge h in Object.FindObjectsByType<LightShowHedge>(FindObjectsSortMode.None))
+            {
+                if (Mathf.Abs(h.transform.position.x - (float)house.X) < 0.1f && Mathf.Abs(h.transform.position.z - (float)house.Z) < 0.1f) soft = h;
+            }
+            Assert.IsNotNull(soft, "the house stands where the layout has it");
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            var shot = new ShotInfo(AmmoKind.Snowball, soft.transform.position, Vector3.back, Vector3.forward, 30f, Color.white, soft.transform.position + Vector3.back * 10f);
+            Assert.IsTrue(((IShotTarget)soft).OnShot(shot));
+            Assert.IsTrue(soft.IsGone);
+
+            var from = new Vector3((float)wheel.X, SnowAt(wheel.X, wheel.Z) + 30f, (float)wheel.Z);
+            Assert.IsTrue(Physics.Raycast(from, Vector3.down, out RaycastHit hit, 60f, ~0, QueryTriggerInteraction.Ignore));
+            Assert.IsTrue(hit.collider.CompareTag("Rock"), "the wheel's stand is solid");
+        }
+
         [UnityTest]
         public IEnumerator TheLamps_GlowNearBy_TheTreeFromAfar_AndNothingOutsideTheShow()
         {

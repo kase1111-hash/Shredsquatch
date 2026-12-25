@@ -60,16 +60,79 @@ namespace Shredsquatch.Tests.Editor
                     bool filler = kind == LightShowKind.Icicles || kind == LightShowKind.Snowflake || kind == LightShowKind.CaneFence || kind <= LightShowKind.Mug && kind >= LightShowKind.Reindeer;
                     if (!filler) Assert.IsTrue(few.Any(i => i.Kind == kind), who + " when light");
                 }
-                foreach (LightShowKind one in new[] { LightShowKind.Gate, LightShowKind.SnowflakeArch, LightShowKind.PoleArch, LightShowKind.LastArch, LightShowKind.Workshop, LightShowKind.GiantTree, LightShowKind.StripedPole, LightShowKind.Sleigh, LightShowKind.Stable, LightShowKind.Mailbox })
+                foreach (LightShowKind one in new[] { LightShowKind.Gate, LightShowKind.SnowflakeArch, LightShowKind.PoleArch, LightShowKind.LastArch, LightShowKind.Workshop, LightShowKind.GiantTree, LightShowKind.StripedPole, LightShowKind.Sleigh, LightShowKind.Stable, LightShowKind.Mailbox, LightShowKind.BigWheel, LightShowKind.SnowGlobe })
                 {
                     Assert.AreEqual(1, items.Count(i => i.Kind == one), one.ToString());
                 }
                 Assert.GreaterOrEqual(few.Count(i => i.Kind >= LightShowKind.Reindeer && i.Kind <= LightShowKind.Mug), 7);
                 Assert.Less(few.Count, items.Count * 3 / 4);
                 Assert.IsFalse(few.Any(i => i.Extra));
+                Assert.IsTrue(items.All(i => i.Reach < LightShowLayout.MostReach), "what is further away than that is not looked at");
 
                 // The same every time it is asked for
                 CollectionAssert.AreEqual(items, Items(seed, cycle, lane));
+            }
+        }
+
+        // The first of what fills the sides: everything from here on in the list of kinds
+        private const LightShowKind FirstEdge = LightShowKind.LitFigure;
+
+        [Test]
+        public void TheSides_AreNeverBare()
+        {
+            foreach (var (seed, cycle, lane) in Shows())
+            {
+                foreach (bool light in new[] { false, true })
+                {
+                    double top = Top(cycle), middle = LightShowLayout.LaneX(lane), longest = 0, at = 0;
+                    List<LightShowItem> items = Items(seed, cycle, lane, light).Where(i => i.Kind > LightShowKind.LastArch && i.Kind != LightShowKind.EdgeBulb).ToList();
+                    string who = $"seed {seed} cycle {cycle} lane {lane} light {light}";
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        // How far one rides down the drive with nothing within 40 m of it on that side
+                        double bare = 0;
+                        for (double v = 50; v < LightShowLayout.LastV - 10; v += 1)
+                        {
+                            double x = LightShowLayout.DriveX(seed, middle, top + v);
+                            bool some = items.Any(i => Math.Abs(i.Z - top - v) < i.Reach + 1 && (i.X - x) * side > 0 && (i.X - x) * side < 40);
+                            bare = some ? 0 : bare + 1;
+                            if (bare <= longest) continue;
+                            longest = bare;
+                            at = side * v;
+                        }
+                    }
+                    Assert.Less(longest, light ? 60 : 25, $"{who}: m of bare side in one piece, up to {at:0}");
+                }
+            }
+        }
+
+        [Test]
+        public void WhatFillsTheSides_KeepsOffTheDrive_ThePeople_AndTheViewOfTheWorkshop()
+        {
+            var people = new List<PersonSpot>();
+            foreach (var (seed, cycle, lane) in Shows())
+            {
+                double top = Top(cycle), middle = LightShowLayout.LaneX(lane);
+                people.Clear();
+                LightShowLayout.PeopleInRect(seed, middle - 128, top, middle + 128, top + CourseMap.LightShowLength, false, people);
+                List<LightShowItem> items = Items(seed, cycle, lane);
+                LightShowItem workshop = items.Single(i => i.Kind == LightShowKind.Workshop);
+                foreach (LightShowItem item in items.Where(i => i.Kind >= FirstEdge))
+                {
+                    string who = $"seed {seed} cycle {cycle} lane {lane}: {item.Kind} at {item.Z - top:0}";
+                    LightShowItem.Footprint(item.Kind, out float wide, out float deep, out float high);
+                    var ground = new LightShowSolid { X = item.X, Z = item.Z, Yaw = item.Yaw, HalfWide = wide * item.Size, HalfLong = deep * item.Size };
+                    for (double z = Math.Max(top, item.Z - 24); z <= Math.Min(item.Z + 24, top + CourseMap.LightShowLength - 1); z += 0.5)
+                    {
+                        Assert.Greater(ground.Distance(LightShowLayout.DriveX(seed, middle, z), z), LightShowLayout.EdgeClear - 0.2, who + ": the drive's bulbs stand free");
+                    }
+                    foreach (PersonSpot p in people) Assert.Greater(ground.Distance(p.X, p.Z), 1.1, who + ": somebody stands in it");
+
+                    // Rows of high things break off before the workshop's front
+                    bool row = item.Kind == LightShowKind.LightString || item.Kind == LightShowKind.StarPoles || item.Kind == LightShowKind.GlowTree || item.Kind == LightShowKind.LitFigure;
+                    double before = workshop.Z - item.Z, off = (item.X - LightShowLayout.DriveX(seed, middle, item.Z)) * Math.Sign(workshop.X - LightShowLayout.DriveX(seed, middle, workshop.Z));
+                    if (row && off > 0 && off < 38) Assert.IsFalse(before > 0 && before < 60, who + ": it hides the workshop");
+                }
             }
         }
 
@@ -171,9 +234,9 @@ namespace Shredsquatch.Tests.Editor
             {
                 List<LightShowItem> items = Items(seed, cycle, lane);
                 List<LightShowSolid> solids = Solids(seed, cycle, lane), few = Solids(seed, cycle, lane, true);
-                int trees = items.Count(i => i.Kind == LightShowKind.WoundTree);
-                Assert.AreEqual(9 + trees, solids.Count, "two booths, the stable, the workshop and its machine, the pole, the sleigh and its team, the giant tree, and the trunks");
-                Assert.AreEqual(9 + Items(seed, cycle, lane, true).Count(i => i.Kind == LightShowKind.WoundTree), few.Count);
+                int Trunks(List<LightShowItem> of) => of.Count(i => i.Kind == LightShowKind.WoundTree || i.Kind == LightShowKind.GlowTree);
+                Assert.AreEqual(10 + Trunks(items), solids.Count, "two booths, the stable, the workshop and its machine, the pole, the sleigh and its team, the giant tree, the big wheel's stand, and the trunks");
+                Assert.AreEqual(10 + Trunks(Items(seed, cycle, lane, true)), few.Count, "a trunk goes with its tree");
                 foreach (LightShowItem hedge in items.Where(i => i.Bursts))
                 {
                     foreach (LightShowSolid solid in solids) Assert.Greater(solid.Distance(hedge.X, hedge.Z), 1.5, $"something hard in the {hedge.Kind}");

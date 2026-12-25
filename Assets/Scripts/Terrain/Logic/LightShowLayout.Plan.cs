@@ -45,7 +45,7 @@ namespace Shredsquatch.Terrain
         // ---- Salts (600-639 are the light show's) -------------------------------------------------
 
         public const int SaltWind = 600, SaltDeck = 601, SaltSide = 602, SaltHedge = 603, SaltTree = 604, SaltTreeSize = 605, SaltTreeLook = 606,
-            SaltPeople = 607, SaltLook = 608, SaltKey = 609, SaltGift = 610, SaltCoin = 611, SaltTunnel = 612, SaltVisitor = 613;
+            SaltPeople = 607, SaltLook = 608, SaltKey = 609, SaltGift = 610, SaltCoin = 611, SaltTunnel = 612, SaltVisitor = 613, SaltAttraction = 614, SaltFiller = 615, SaltFillerLook = 616, SaltFar = 617;
 
         /// <summary>How far the drive's middle is from its lane's middle v metres into the show (m), and how it turns: metres across for a metre down.</summary>
         public static double DriveU(int seed, int cycle, int lane, double v) => DriveU(seed, cycle, lane, v, out _);
@@ -102,7 +102,7 @@ namespace Shredsquatch.Terrain
         private static bool In(double x, double z, double minX, double minZ, double maxX, double maxZ) => x >= minX && x < maxX && z >= minZ && z < maxZ;
 
         /// <summary>One lane's show. Never changed once it is made.</summary>
-        private sealed class Plan
+        private sealed partial class Plan
         {
             public readonly int Seed, Cycle, Lane;
             public readonly List<LightShowItem> Items = new List<LightShowItem>();
@@ -126,7 +126,9 @@ namespace Shredsquatch.Terrain
                 Drive();
                 Hedges();
                 NorthPole();
+                Attractions();
                 Trees();
+                Fillers();
                 TrailOfCoins();
             }
 

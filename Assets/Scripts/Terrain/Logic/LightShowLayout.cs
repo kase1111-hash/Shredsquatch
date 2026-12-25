@@ -188,6 +188,8 @@ namespace Shredsquatch.Terrain
             }
             foreach (LightShowItem o in plan.Items)
             {
+                // Most of a lane is far away, and a reach is dearer to ask for than a z
+                if (Math.Abs(o.Z - z) > MostReach + room) continue;
                 if (!all && !o.Bursts || o.Kind <= LightShowKind.LastArch || o.Kind == LightShowKind.Workshop) continue;
                 double reach = o.Reach + room;
                 if (Math.Abs(o.Z - z) > reach || Math.Abs(o.X - x) > reach) continue;

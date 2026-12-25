@@ -12,7 +12,7 @@ namespace Shredsquatch.Art
     public static partial class LightShowArt
     {
         /// <summary>The most triangles a chunk is given, its tree and its workshop counted in; and on a phone.</summary>
-        public const int MostTriangles = 22000, LightMostTriangles = 14000;
+        public const int MostTriangles = 35000, LightMostTriangles = 19500;
 
         /// <summary>The name of the one part of a chunk.</summary>
         public const string Part = "LightShow";
@@ -33,6 +33,18 @@ namespace Shredsquatch.Art
                 case LightShowKind.WoundTree: return 6;
                 case LightShowKind.Nutcracker: return 3;
                 case LightShowKind.GiftPile: return 4;
+                case LightShowKind.LitFigure: return 8;
+                case LightShowKind.LitLeap: return 3;
+                case LightShowKind.LightTree: return 5;
+                case LightShowKind.GlowTree: return 4;
+                case LightShowKind.SideArch: return 4;
+                case LightShowKind.LightString: return 2;
+                case LightShowKind.StarPoles: return 3;
+                case LightShowKind.NetBushes: return 4;
+                case LightShowKind.CandyPatch: return 3;
+                case LightShowKind.GingerHouse: return 3;
+                case LightShowKind.SnowFamily: return 4;
+                case LightShowKind.Baubles: return 4;
                 default: return 1;
             }
         }
@@ -92,6 +104,21 @@ namespace Shredsquatch.Art
                 case LightShowKind.Nutcracker: PoleSoldier(k, variant); break;
                 case LightShowKind.GiftPile: PoleGifts(k, variant); break;
                 case LightShowKind.CaneFence: PoleFence(k); break;
+                case LightShowKind.LitFigure: EdgeFigure(k, variant); break;
+                case LightShowKind.LitLeap: EdgeLeap(k, variant); break;
+                case LightShowKind.LitTrain: EdgeTrain(k); break;
+                case LightShowKind.BigWheel: EdgeWheel(k); break;
+                case LightShowKind.LightTree: EdgeLightTree(k, variant); break;
+                case LightShowKind.GlowTree: EdgeGlowTree(k, variant); break;
+                case LightShowKind.SideArch: EdgeArcade(k, variant); break;
+                case LightShowKind.LightString: EdgeString(k, variant); break;
+                case LightShowKind.StarPoles: EdgeStars(k, variant); break;
+                case LightShowKind.NetBushes: EdgeBushes(k, variant); break;
+                case LightShowKind.CandyPatch: EdgeCandy(k, variant); break;
+                case LightShowKind.GingerHouse: EdgeGingerHouse(k, variant); break;
+                case LightShowKind.SnowFamily: EdgeSnowFamily(k, variant); break;
+                case LightShowKind.SnowGlobe: EdgeSnowGlobe(k); break;
+                case LightShowKind.Baubles: EdgeBaubles(k, variant); break;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }

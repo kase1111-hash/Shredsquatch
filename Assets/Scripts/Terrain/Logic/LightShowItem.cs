@@ -15,7 +15,10 @@ namespace Shredsquatch.Terrain
         EdgeBulb, CandyCane, Icicles, Arrow, WoundTree,
 
         // ---- The North Pole ----
-        Workshop, StripedPole, GiantTree, Sleigh, Stable, Mailbox, Nutcracker, GiftPile, CaneFence
+        Workshop, StripedPole, GiantTree, Sleigh, Stable, Mailbox, Nutcracker, GiftPile, CaneFence,
+
+        // ---- Out to the sides, to fill them (LightShowArt.Edges) ----
+        LitFigure, LitLeap, LitTrain, BigWheel, LightTree, GlowTree, SideArch, LightString, StarPoles, NetBushes, CandyPatch, GingerHouse, SnowFamily, SnowGlobe, Baubles
     }
 
     /// <summary>One thing of the light show, in course metres. Pure data, made by LightShowLayout.ItemsInRect and built by LightShowArt.</summary>
@@ -39,10 +42,10 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True for what bursts into snow and sparkles when a rider or a snowball hits it: the hedges, and the toys of the
-        /// North Pole. It is there no more after that, and nobody was hurt.
+        /// North Pole, a gingerbread house, snow people. It is there no more after that, and nobody was hurt.
         /// </summary>
         public bool Bursts => Kind >= LightShowKind.Reindeer && Kind <= LightShowKind.Snowflake
-            || Kind == LightShowKind.Mailbox || Kind == LightShowKind.Nutcracker || Kind == LightShowKind.GiftPile;
+            || Kind == LightShowKind.Mailbox || Kind == LightShowKind.Nutcracker || Kind == LightShowKind.GiftPile || Kind >= LightShowKind.GingerHouse && Kind <= LightShowKind.Baubles;
 
         /// <summary>How far its art and what is solid of it reach from its middle at the most, on the flat (m).</summary>
         public double Reach => Size * ReachOf(Kind);
@@ -81,6 +84,21 @@ namespace Shredsquatch.Terrain
                 case LightShowKind.Nutcracker: halfWide = 3.2f; halfLong = 1.5f; high = 8.8f; break;
                 case LightShowKind.GiftPile: halfWide = 2.6f; halfLong = 2.6f; high = 2.5f; break;
                 case LightShowKind.CaneFence: halfWide = 0.3f; halfLong = 4.2f; high = 2f; break;
+                case LightShowKind.LitFigure: halfWide = 3.7f; halfLong = 0.6f; high = 7f; break;
+                case LightShowKind.LitLeap: halfWide = 8.2f; halfLong = 0.6f; high = 8.6f; break;
+                case LightShowKind.LitTrain: halfWide = 8.2f; halfLong = 0.6f; high = 7.3f; break;
+                case LightShowKind.BigWheel: halfWide = 8.4f; halfLong = 2.6f; high = 17.4f; break;
+                case LightShowKind.LightTree: halfWide = 3.1f; halfLong = 3.1f; high = 10.7f; break;
+                case LightShowKind.GlowTree: halfWide = 3f; halfLong = 3f; high = 7.6f; break;
+                case LightShowKind.SideArch: halfWide = 3.8f; halfLong = 4.7f; high = 6.8f; break;
+                case LightShowKind.LightString: halfWide = 0.4f; halfLong = 6.3f; high = 5.9f; break;
+                case LightShowKind.StarPoles: halfWide = 4f; halfLong = 0.8f; high = 10.1f; break;
+                case LightShowKind.NetBushes: halfWide = 2.6f; halfLong = 1.5f; high = 1.7f; break;
+                case LightShowKind.CandyPatch: halfWide = 2.4f; halfLong = 1.3f; high = 4.7f; break;
+                case LightShowKind.GingerHouse: halfWide = 3.4f; halfLong = 2.9f; high = 5.9f; break;
+                case LightShowKind.SnowFamily: halfWide = 4.2f; halfLong = 1.7f; high = 4.4f; break;
+                case LightShowKind.SnowGlobe: halfWide = 3f; halfLong = 3f; high = 7.5f; break;
+                case LightShowKind.Baubles: halfWide = 3.3f; halfLong = 1.9f; high = 3.5f; break;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }
