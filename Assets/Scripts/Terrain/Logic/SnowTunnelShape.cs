@@ -31,8 +31,8 @@ namespace Shredsquatch.Terrain
         /// <summary>On the glacier, where the holes leave room for no more.</summary>
         public static readonly SnowTunnelShape Ice = new SnowTunnelShape(2.7, 0.78, new[] { 8.0, 19, 30, 38 }, 6.4, 3.0, 6.6, 11.6, 7.2, 41);
 
-        /// <summary>In the couloir: as wide, with flatter banks, for the gully is steep and swings, and that tips them further.</summary>
-        public static readonly SnowTunnelShape Gully = new SnowTunnelShape(2.7, 0.80, new[] { 7.0, 16, 26, 34 }, 6.4, 2.9, 6.6, 11.9, 7.2, 40);
+        /// <summary>Through the couloir's rock: as wide, with flatter banks, for the way slants across a steep mountain, and that tips them further.</summary>
+        public static readonly SnowTunnelShape Rock = new SnowTunnelShape(2.7, 0.80, new[] { 7.0, 16, 26, 34 }, 6.4, 2.9, 6.6, 11.9, 7.2, 40);
 
         /// <summary>In the tree line: a hall.</summary>
         public static readonly SnowTunnelShape Wood = new SnowTunnelShape(3.4, 1.08, new[] { 8.0, 19, 30, 38 }, 8.4, 3.8, 7.8, 14.6, 8.5, 40);
@@ -41,7 +41,7 @@ namespace Shredsquatch.Terrain
         {
             switch (place)
             {
-                case SnowTunnelPlace.Couloir: return Gully;
+                case SnowTunnelPlace.Ridge: return Rock;
                 case SnowTunnelPlace.TreeLine: return Wood;
                 default: return Ice;
             }

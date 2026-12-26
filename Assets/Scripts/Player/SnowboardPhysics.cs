@@ -56,6 +56,7 @@ namespace Shredsquatch.Player
         private bool _groundIsTerrain;         // the collider under the ground ray is a terrain chunk
         private bool _groundIsSigned;          // ...or a built deck that pulls like snow (SignedDeck)
         private bool _groundIsIceDeck;         // ...or a built deck of ice (IceDeck)
+        private float _trackUntil;             // the board is in a track until then (HoldTrack)
         private SnowBeltDeck _belt;            // ...or a moving walkway's (SnowBeltRules), and how long the board has been on it
         private SnowTunnelBank _bank;          // ...or the bank of a snow tunnel, which turns the nose back down
         private float _beltTime;
@@ -1115,6 +1116,7 @@ namespace Shredsquatch.Player
                 }
 
                 _velocity = Vector3.ProjectOnPlane(desired, _groundNormal);
+                if (Time.time < _trackUntil && !_boxLocked) _velocity = AlongTrack(_velocity.magnitude);
                 _velocity.y -= _groundStickSpeed;
             }
             else
@@ -1140,6 +1142,20 @@ namespace Shredsquatch.Player
             }
 
             TrackTravel();
+        }
+
+        /// <summary>
+        /// The board is in a track cut in the snow (a ski jump's): for a moment it goes just where it points, and does not slip down a
+        /// slope that tips to one side. Called every frame that it is in one.
+        /// </summary>
+        public void HoldTrack() => _trackUntil = Time.time + 0.1f;
+
+        private Vector3 AlongTrack(float speed)
+        {
+            Vector3 way = transform.forward;
+            if (!TryFlat(way, out way)) return _velocity;
+            way.y = -(way.x * _groundNormal.x + way.z * _groundNormal.z) / Mathf.Max(_groundNormal.y, 0.1f);
+            return speed * way.normalized;
         }
 
         /// <summary>
@@ -1625,6 +1641,7 @@ namespace Shredsquatch.Player
             MovementLocked = false;
             ExternalVelocity = Vector3.zero;
             ExternalTurn = 0f;
+            _trackUntil = 0f;
             ClearGroundSurface();
             _carve = default;            // no carve and no pull, and no events: everything starts afresh
             _slideActive = false;

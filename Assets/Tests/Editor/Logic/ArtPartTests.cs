@@ -23,6 +23,8 @@ namespace Shredsquatch.Tests.Editor
                 else if (field.FieldType == typeof(float)) field.SetValue(part, 0.37f);
                 else if (field.FieldType == typeof(ArtColor)) field.SetValue(part, new ArtColor(0.1f, 0.2f, 0.3f));
                 else if (field.FieldType == typeof(ArtTexture)) field.SetValue(part, ArtTexture.Rock);
+                else if (field.FieldType == typeof(SprayKind)) field.SetValue(part, SprayKind.Park);
+                else if (field.FieldType == typeof(bool)) field.SetValue(part, true);
                 else Assert.Fail("a new kind of field: " + field.Name);
             }
             part.Vertices.Add(Vec3.Zero);
@@ -112,6 +114,25 @@ namespace Shredsquatch.Tests.Editor
             var b = new ModelBuilder("Plain");
             b.Box(1f, 1f, 1f);
             Assert.AreEqual(0, b.Build().Parts[0].Uvs.Count);
+        }
+
+        // A plain place in a picture is for what gives none itself, until the next paint
+        [Test]
+        public void ASpot_IsWhereUnmappedTrianglesLie()
+        {
+            var b = new ModelBuilder("Spots");
+            var spot = new Vec2(0.25f, 0.75f);
+            b.Paint("Sheet", Grey).Spray(SprayKind.Park).Spot(spot);
+            b.Box(1f, 1f, 1f);
+            b.Paint("Plain", Grey);
+            b.Box(1f, 1f, 1f);
+
+            ArtModel model = b.Build();
+            Assert.AreEqual(SprayKind.Park, model.Parts[0].Spray);
+            Assert.AreEqual(model.Parts[0].Vertices.Count, model.Parts[0].Uvs.Count);
+            foreach (Vec2 uv in model.Parts[0].Uvs) Assert.AreEqual(spot, uv);
+            Assert.AreEqual(SprayKind.None, model.Parts[1].Spray);
+            Assert.AreEqual(0, model.Parts[1].Uvs.Count);
         }
 
         [Test]

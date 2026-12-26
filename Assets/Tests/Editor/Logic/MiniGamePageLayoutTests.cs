@@ -50,7 +50,8 @@ namespace Shredsquatch.Tests.Editor
         {
             string[] parts =
             {
-                "miniTop", MenuLayout.MiniHintPanel, MenuLayout.MiniYou, MenuLayout.MiniOther, MenuLayout.MiniLeave, MenuLayout.MiniBar, MenuLayout.MiniHold, "miniFoot"
+                "miniTop", MenuLayout.MiniHintPanel, MenuLayout.MiniYou, MenuLayout.MiniOther, MenuLayout.MiniLeave, MenuLayout.MiniBar, MenuLayout.MiniScale,
+                MenuLayout.MiniArrowLow, MenuLayout.MiniArrowHigh, MenuLayout.MiniHold, "miniFoot"
             };
             Everywhere((page, r, at) =>
             {
@@ -62,7 +63,67 @@ namespace Shredsquatch.Tests.Editor
                 // The needle's ends are clear of the button, and no thumb on the button is on the page's foot
                 Assert.Greater(r[MenuLayout.MiniNeedle].Y, r[MenuLayout.MiniHold].Top, at);
                 Assert.Greater(r[MenuLayout.MiniHold].Y, r["miniFoot"].Top, at);
+                Assert.Less(r[MenuLayout.MiniNeedle].Top, r[MenuLayout.MiniScale].Y, at);
             });
+        }
+
+        [Test]
+        public void OverTheBar_ItsEndsAndTheMarks_HaveRoom_AndTheArrowsAreBesideIt()
+        {
+            Everywhere((page, r, at) =>
+            {
+                UiRect row = r[MenuLayout.MiniScale], bar = r[MenuLayout.MiniBar];
+                Assert.AreEqual(bar.X, row.X, 0.01f, at);
+                Assert.AreEqual(bar.W, row.W, 0.01f, at);
+                Fits(page, r, MenuLayout.MiniLow, ToastText.Cold, at);
+                Fits(page, r, MenuLayout.MiniHigh, ToastText.Hot, at);
+
+                float left = r[MenuLayout.MiniLow].X + Bold(ToastText.Cold, page.Find(MenuLayout.MiniLow).FontSize), right = r[MenuLayout.MiniHigh].Right - Bold(ToastText.Hot, page.Find(MenuLayout.MiniHigh).FontSize);
+                for (int i = 0; i < MenuLayout.MiniPips; i++)
+                {
+                    // One of them is drawn bigger, any of them
+                    UiRect pip = r[MenuLayout.MiniPip + i];
+                    float more = 0.5f * (MenuLayout.MiniPipSwell - 1f) * pip.W;
+                    Assert.Greater(pip.X - more, left + 8f, at);
+                    Assert.Less(pip.Right + more, right - 8f, at);
+                    Assert.LessOrEqual(pip.H + 2f * more, row.H, at);
+                    if (i > 0) Assert.GreaterOrEqual(pip.X - more, r[MenuLayout.MiniPip + (i - 1)].Right, at);
+                }
+
+                UiRect low = r[MenuLayout.MiniArrowLow], high = r[MenuLayout.MiniArrowHigh];
+                Assert.Less(low.Right, bar.X, at);
+                Assert.Greater(high.X, bar.Right, at);
+                Assert.AreEqual(bar.Y + 0.5f * bar.H, low.Y + 0.5f * low.H, 0.01f, at);
+                Assert.AreEqual(low.Y, high.Y, 0.01f, at);
+                foreach (string id in new[] { MenuLayout.MiniScale, MenuLayout.MiniArrowLow, MenuLayout.MiniArrowHigh }) Assert.IsTrue(page.Find(id).Hidden, "for the game that asks for it");
+            });
+            Assert.AreEqual(MenuLayout.MiniPips, ToastGame.Sides);
+            Assert.AreEqual(System.Enum.GetValues(typeof(MiniGamePip)).Length, MenuLayout.MiniPipColours.Length);
+        }
+
+        [Test]
+        public void TheOtherGames_HaveNoArrows_AndNoMarks()
+        {
+            IMiniGame darts = new DartsGame(), fish = new FishingGame(), shuffle = new ShuffleGame();
+            foreach (IMiniGame game in new[] { darts, fish, shuffle })
+            {
+                game.Begin(Difficulty.Normal, 3);
+                bool bar = false;
+                for (int i = 0; i < 60 * 90 && !game.Over; i++)
+                {
+                    game.Step(1f / 60f, new MiniGameInput { Button = i % 100 < 60, X = i % 300 < 20 ? 1f : 0f });
+                    var view = new MiniGameView();
+                    game.Tell(ref view);
+                    bar |= view.HasBar;
+                    Assert.IsNull(view.LowLabel);
+                    Assert.IsNull(view.HighLabel);
+                    Assert.IsNull(view.HeadlineKeys);
+                    Assert.AreEqual(0u, view.Pips);
+                    Assert.AreEqual(0, view.Lean);
+                    Assert.AreEqual(MiniGameButton.AsTheBar, view.ButtonLit);
+                }
+                Assert.IsTrue(bar, game.Kind.ToString());
+            }
         }
 
         [Test]
@@ -169,6 +230,7 @@ namespace Shredsquatch.Tests.Editor
                     var view = new MiniGameView();
                     game.Tell(ref view);
                     Say(MenuLayout.MiniHeadline, view.Headline);
+                    Say(MenuLayout.MiniHeadline, view.HeadlineKeys);
                     Say(MenuLayout.MiniHint, view.Hint);
                     Say(MenuLayout.MiniHold, view.Button);
                     Say(MenuLayout.MiniYou + MenuLayout.MiniSideName, view.Player.Name);
@@ -191,6 +253,7 @@ namespace Shredsquatch.Tests.Editor
                 Listen(shuffle, () => c.Shuffling(shuffle), difficulty, seed);
             }
             Assert.Greater(said[MenuLayout.MiniHeadline].Count, 20);
+            foreach (string line in new[] { ToastText.HoldTheButton, ToastText.HoldTheKey, ToastText.Nearer, ToastText.Back, ToastText.JustRight, ToastText.PullOut, ToastText.Finished, ToastText.Burns }) Say(MenuLayout.MiniHeadline, line);
             Everywhere((page, r, at) =>
             {
                 foreach (KeyValuePair<string, HashSet<string>> lines in said)

@@ -24,6 +24,15 @@ namespace Shredsquatch.UI
         internal readonly Dictionary<string, UiClickable> Clickables = new Dictionary<string, UiClickable>();
         internal readonly Dictionary<string, UiDress> Dresses = new Dictionary<string, UiDress>();
 
+        // The line round a HUD panel, and how much of it shows when the panel's own colour is all there
+        internal readonly Dictionary<string, PlateLine> Lines = new Dictionary<string, PlateLine>();
+
+        internal struct PlateLine
+        {
+            public Image Image;
+            public float Alpha, PanelAlpha;
+        }
+
         public RectTransform Rect(string id)
         {
             return Rects.TryGetValue(id, out RectTransform rect) ? rect : null;
@@ -102,11 +111,22 @@ namespace Shredsquatch.UI
             if (Images.TryGetValue(id, out Image image) && image != null && image.color != color)
             {
                 image.color = color;
+                if (Lines.TryGetValue(id, out PlateLine line)) FadeLine(line, color.a);
                 if (Clickables.ContainsKey(id) && Dresses.TryGetValue(id, out UiDress dress) && dress != null)
                 {
                     dress.SetLit(color == UiFactory.ToColor(UiColors.ButtonSelected));
                 }
             }
+        }
+
+        /// <summary>A panel that fades takes the line round it along.</summary>
+        private static void FadeLine(PlateLine line, float panelAlpha)
+        {
+            if (line.Image == null || line.PanelAlpha <= 0f) return;
+
+            Color color = line.Image.color;
+            color.a = line.Alpha * Mathf.Clamp01(panelAlpha / line.PanelAlpha);
+            if (line.Image.color != color) line.Image.color = color;
         }
 
         public void SetTextColor(string id, Color color)
@@ -244,6 +264,7 @@ namespace Shredsquatch.UI
                 {
                     case UiKind.Panel:
                         view.Images[node.Id] = AddImage(rect, ToColor(node.Color), null);
+                        if (node.Sprite != null) DressPlain(view, node, rect);
                         if (!screen.Plain && RowDress.WearsIt(node)) view.Dresses[node.Id] = Dress(rect, view.Images[node.Id], true);
                         break;
 
@@ -294,6 +315,7 @@ namespace Shredsquatch.UI
                 if (!view.Rects.TryGetValue(node.Id, out RectTransform rect) || rect == null) continue;
                 Place(rect, node);
                 if (view.Dresses.TryGetValue(node.Id, out UiDress dress) && dress != null) dress.Fit();
+                RoundBar(view, node, rect);
 
                 if (node.Kind != UiKind.Text && node.Kind != UiKind.Button) continue;
                 if (!view.Texts.TryGetValue(node.Id, out Text text) || text == null) continue;
@@ -326,6 +348,50 @@ namespace Shredsquatch.UI
             fill.offsetMax = Vector2.zero;
             view.Fills[node.Id] = fill;
             view.FillImages[node.Id] = AddImage(fill, ToColor(node.FillColor), null);
+
+            if (node.Sprite == null) return;
+            Slice(view.Images[node.Id], GetSprite(node.Sprite));
+            Slice(view.FillImages[node.Id], GetSprite(node.Sprite));
+            RoundBar(view, node, rect);
+        }
+
+        /// <summary>
+        /// A panel laid out with a sprite of its own, as the HUD's are: that shape, and round a plate a line in the
+        /// node's fill colour, under everything that is put on the panel after.
+        /// </summary>
+        private static void DressPlain(UiView view, UiNode node, RectTransform rect)
+        {
+            Image plate = view.Images[node.Id];
+            Slice(plate, GetSprite(node.Sprite));
+            RoundBar(view, node, rect);
+            if (node.Sprite != ToySprites.HudPlate) return;
+
+            RectTransform line = CreateRect("Rim", rect);
+            Stretch(line);
+            Image rim = AddImage(line, ToColor(node.FillColor), null);
+            Slice(rim, GetSprite(ToySprites.HudRim));
+            view.Lines[node.Id] = new UiView.PlateLine { Image = rim, Alpha = rim.color.a, PanelAlpha = plate.color.a };
+        }
+
+        private static void Slice(Image image, Sprite sprite)
+        {
+            image.sprite = sprite;
+            image.type = Image.Type.Sliced;
+        }
+
+        /// <summary>
+        /// Scale a round-ended bar's corners to half its height as it is now, so that they are half circles: the
+        /// versions of a screen have bars of different heights.
+        /// </summary>
+        private static void RoundBar(UiView view, UiNode node, RectTransform rect)
+        {
+            if (node.Sprite != ToySprites.Pill && node.Sprite != ToySprites.PillLeft && node.Sprite != ToySprites.PillRight) return;
+
+            float half = Mathf.Min(rect.rect.width, rect.rect.height) * 0.5f;
+            if (half <= 0f) return;
+            float scale = ToySprites.PillBorder / half;
+            if (view.Images.TryGetValue(node.Id, out Image track) && track != null) track.pixelsPerUnitMultiplier = scale;
+            if (view.FillImages.TryGetValue(node.Id, out Image fill) && fill != null) fill.pixelsPerUnitMultiplier = scale;
         }
 
         private static void BuildButton(UiView view, UiNode node, RectTransform rect, Font font)

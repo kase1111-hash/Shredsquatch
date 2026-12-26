@@ -50,6 +50,15 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
+        /// True where the coin of a trail is left out: on reserved ground, but where a section laid it itself. A jump gap's ramp only takes those
+        /// that would stand in it: a trail may lead over the ramp's run-in and down its landing.
+        /// </summary>
+        public static bool KeepsTrailOff(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return !LaysOwnCoins(CourseMap.SectionAt(z)) && IsReservedApartFromGaps(seed, s, x, z) || JumpGapLips.TryNear(seed, s, x, z, -0.7, 0.5, 0.5, out _);
+        }
+
+        /// <summary>
         /// Adds the coins of the course's trails that stand in the world rectangle [minX, maxX) x
         /// [minZ, maxZ) to output (not cleared first) and returns how many it added: down the middle
         /// of the couloir's gully floors (CourseMap.GullyCentreX) and along the tree line's tunnels

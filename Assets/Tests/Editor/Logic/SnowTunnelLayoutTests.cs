@@ -15,7 +15,7 @@ namespace Shredsquatch.Tests
 
         private static readonly (SnowTunnelPlace Place, CourseSection Section)[] Places =
         {
-            (SnowTunnelPlace.Glacier, CourseSection.Glacier), (SnowTunnelPlace.Couloir, CourseSection.Couloir), (SnowTunnelPlace.TreeLine, CourseSection.TreeLine)
+            (SnowTunnelPlace.Glacier, CourseSection.Glacier), (SnowTunnelPlace.Ridge, CourseSection.Couloir), (SnowTunnelPlace.TreeLine, CourseSection.TreeLine)
         };
 
         private static List<SnowTunnel> Of(int seed, CourseSection section, int cycle = 0, double half = 900)
@@ -26,6 +26,9 @@ namespace Shredsquatch.Tests
         }
 
         private static IEnumerable<SnowTunnel> All(double half = 900) => Seeds.SelectMany(seed => Places.SelectMany(p => Of(seed, p.Section, 0, half)));
+
+        // Those that lie on the snow. What is different about the ones through the couloir's ridges is in SnowTunnelThroughTests
+        private static IEnumerable<SnowTunnel> OnTheSnow() => All(500).Where(t => t.Place != SnowTunnelPlace.Ridge);
 
         [Test]
         public void EveryPlaceHasThem_AndThereIsAlwaysOneNotFarOff()
@@ -40,18 +43,19 @@ namespace Shredsquatch.Tests
                         Assert.That(tunnels, Is.Not.Empty, $"{seed} {place} {cycle}");
                         Assert.That(tunnels.All(t => t.Place == place && t.Cycle == cycle));
                         double nearest = tunnels.Min(t => Math.Abs(t.CentreX(t.StartZ)));
-                        Assert.That(nearest, Is.LessThan(place == SnowTunnelPlace.Glacier ? 300 : place == SnowTunnelPlace.Couloir ? 500 : 700), $"{seed} {place} {cycle}");
+                        Assert.That(nearest, Is.LessThan(place == SnowTunnelPlace.Glacier ? 300 : place == SnowTunnelPlace.Ridge ? 500 : 700), $"{seed} {place} {cycle}");
                     }
                 }
             }
         }
 
         [Test]
-        public void TheyAreAboutFiveHundredMetres_OnTheSnowsGrid_WhollyInTheirSection()
+        public void TheyAreAboutFiveHundredMetres_OrAsLongAsTheMountainIsThick_OnTheSnowsGrid_WhollyInTheirSection()
         {
             foreach (SnowTunnel t in All())
             {
-                Assert.That(t.EndZ - t.StartZ, Is.InRange(478, 530));
+                if (t.Place == SnowTunnelPlace.Ridge) Assert.That(t.EndZ - t.StartZ, Is.InRange(90, 190));
+                else Assert.That(t.EndZ - t.StartZ, Is.InRange(478, 530));
                 Assert.That(t.StartZ / 4 % 1, Is.EqualTo(0));
                 Assert.That(t.EndZ / 4 % 1, Is.EqualTo(0));
                 CourseSection section = Places.First(p => p.Place == t.Place).Section;
@@ -137,26 +141,13 @@ namespace Shredsquatch.Tests
         }
 
         [Test]
-        public void ItIsRoomy_AndThereIsAWayPast()
+        public void ItIsRoomy()
         {
             foreach (SnowTunnelPlace place in Enum.GetValues(typeof(SnowTunnelPlace)))
             {
                 SnowTunnelShape shape = SnowTunnelShape.Of(place);
                 Assert.That(2 * shape.Half, Is.GreaterThanOrEqualTo(12));
                 Assert.That(shape.High, Is.GreaterThanOrEqualTo(6.5));
-            }
-            foreach (int seed in Seeds)
-            {
-                foreach (SnowTunnel t in Of(seed, CourseSection.Couloir))
-                {
-                    for (double z = t.TopZ; z <= t.FootZ; z += 8)
-                    {
-                        double middle = t.CentreX(z), foot = t.Shape.Outer * SnowTunnel.Widen(t.Drift(z));
-                        Assert.That(CourseMap.TryGetGully(seed, middle, z, out CouloirGully gully));
-                        Assert.That(middle - foot - gully.FloorLeftX, Is.GreaterThan(3), $"{seed} {z}");
-                        Assert.That(gully.FloorRightX - middle - foot, Is.GreaterThan(3), $"{seed} {z}");
-                    }
-                }
             }
         }
 
@@ -242,7 +233,7 @@ namespace Shredsquatch.Tests
         [Test]
         public void TheHump_IsHighEnoughOverTheHollow_ToHideABoulder()
         {
-            foreach (SnowTunnel t in All(500))
+            foreach (SnowTunnel t in OnTheSnow())
             {
                 double z = 0.5 * (t.StartZ + t.EndZ), wide = SnowTunnel.Widen(t.Drift(z)), last = double.MaxValue;
                 for (double u = 0; u < t.Shape.Outer + 1; u += 0.25)
@@ -266,7 +257,7 @@ namespace Shredsquatch.Tests
         [Test]
         public void ARiderIsPutBack_OnTheFloorOrBesideIt()
         {
-            foreach (SnowTunnel t in All(500))
+            foreach (SnowTunnel t in OnTheSnow())
             {
                 for (double z = t.TopZ + 3; z < t.FootZ; z += 29)
                 {
@@ -285,7 +276,7 @@ namespace Shredsquatch.Tests
         [Test]
         public void WhoChases_RunsInAtTheMouth_OrPastIt()
         {
-            foreach (SnowTunnel t in All(500))
+            foreach (SnowTunnel t in OnTheSnow())
             {
                 double z = t.StartZ + 200, x = t.CentreX(z), above = t.TopZ - 30;
 
@@ -311,7 +302,7 @@ namespace Shredsquatch.Tests
             {
                 coins.Clear();
                 SnowTunnelLayout.Coins(in t, -5000, 0, 5000, 1e6, coins);
-                Assert.That(coins.Count, Is.InRange(40, 90));
+                Assert.That(coins.Count, t.Place == SnowTunnelPlace.Ridge ? Is.InRange(18, 35) : Is.InRange(40, 90));
                 Assert.That(coins.Count(c => c.Z < t.TopZ), Is.GreaterThanOrEqualTo(3));
                 Assert.That(coins.Max(c => t.Across(c.X, c.Z)), Is.GreaterThan(t.Shape.BankU - 1.2));
                 Assert.That(coins.Min(c => t.Across(c.X, c.Z)), Is.LessThan(1.2 - t.Shape.BankU));

@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Shredsquatch.Core;
+using Shredsquatch.Progression;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
 
@@ -150,6 +151,32 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(allowed.Count, found, "each of them once");
         }
 
+        // The highest score that has an achievement, as the papers list it with the other two: whole lines, once each.
+        // Anywhere else in them the number says too much
+        private static string[] TheScoresOwnLines()
+        {
+            HighScoreAchievements.Step top = HighScoreAchievements.Steps[HighScoreAchievements.Steps.Length - 1];
+            return new[] { "| " + top.Name + " | " + top.Description + " |", "  100,000 points, 500,000 points and 1,000,000 points" };
+        }
+
+        private static string WithoutTheScoresLines(string text)
+        {
+            var lines = new List<string>(text.Replace("\r", "").Split('\n'));
+            foreach (string line in TheScoresOwnLines()) lines.Remove(line);
+            return string.Join("\n", lines);
+        }
+
+        [Test]
+        public void TheScoresLines_PassWhole_AndNothingLikeThem()
+        {
+            string row = TheScoresOwnLines()[0];
+            Assert.AreEqual("| Snow Millionaire | Score 1,000,000 points in one run |", row);
+            Assert.AreEqual("a\nb", WithoutTheScoresLines("a\r\n" + row + "\r\nb"));
+            StringAssert.Contains(row, WithoutTheScoresLines(row + "\n" + row), "once");
+            StringAssert.Contains("1,000,000", WithoutTheScoresLines(row + " on Hard"));
+            StringAssert.Contains("1,000,000", WithoutTheScoresLines("Score 1,000,000 points in one run"));
+        }
+
         [Test]
         public void Papers_DoNotMentionIt()
         {
@@ -158,7 +185,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (string name in new[] { "README.md", "CHANGELOG.md" })
             {
                 // The slope's wild zone past 5 km has had that word all along
-                string text = File.ReadAllText(Path.Combine(root, name));
+                string text = WithoutTheScoresLines(File.ReadAllText(Path.Combine(root, name)));
                 foreach (string secret in new[]
                 {
                     @"\bextreme (mode|difficulty)\b", @"\bon extreme\b", @"difficulty\.extreme", @"\bhard(,| and| or) extreme\b",

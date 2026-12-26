@@ -675,8 +675,8 @@ namespace Shredsquatch.Art
         {
             var b = new ModelBuilder("RiderSnowball");
             b.Paint("Snow", SnowColor, 0.25f);
-            // Held at the fingers, just past the middle of the glove
-            b.Push().Translate(0f, 0.05f, -0.015f).Ball(0.068f, 1, 0.1f, 5).Pop();
+            // On the palm, pressed into it a little, so that the back of the hand is seen behind it
+            b.Push().Translate(0f, 0.048f, -0.066f).Ball(0.068f, 1, 0.1f, 5).Pop();
             return b.Build();
         }
 

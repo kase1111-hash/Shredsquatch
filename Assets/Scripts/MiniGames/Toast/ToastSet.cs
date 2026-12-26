@@ -21,6 +21,9 @@ namespace Shredsquatch.MiniGames
 
         private const float SmokeSeconds = 1.6f, FireLight = 0.3f;
 
+        /// <summary>The flames rise and sink as the fire breathes, this much more than its heat does, for the eye to see it.</summary>
+        private const float Swell = 1.6f;
+
         private GameObject _root;
         private Transform _stick, _hand, _burn, _smoke;
         private readonly Transform[] _flames = new Transform[ToastLook.Flames], _sparks = new Transform[2], _mallows = new Transform[ToastGame.Each];
@@ -121,7 +124,7 @@ namespace Shredsquatch.MiniGames
 
         private void ShowFire(ToastGame game)
         {
-            float crackle = game != null ? game.Crackle : 0f, flare = game != null ? game.Flare : 0f;
+            float crackle = game != null ? game.Crackle : 0f, flare = game != null ? game.Flare + Swell * game.Breath : 0f;
             for (int i = 0; i < _flames.Length; i++)
             {
                 ToastLook.Flame(_clock, i, crackle, flare, out float high, out float wide, out float lean);

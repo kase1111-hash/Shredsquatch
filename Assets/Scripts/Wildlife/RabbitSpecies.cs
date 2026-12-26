@@ -105,6 +105,15 @@ namespace Shredsquatch.Wildlife
             TickRabbits(dt, true);
         }
 
+        internal override void Show(WildlifeSpotting eyes)
+        {
+            for (int i = 0; i < _rabbits.Length; i++)
+            {
+                RabbitActor rabbit = _rabbits[i];
+                if (rabbit != null && rabbit.IsActive) eyes.Look(AnimalKind.Rabbit, rabbit.transform.position + Vector3.up * (0.7f * RabbitRig.Height));
+            }
+        }
+
         internal override void DespawnAll()
         {
             for (int i = 0; i < _rabbits.Length; i++)

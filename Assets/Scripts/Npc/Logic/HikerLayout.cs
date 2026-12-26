@@ -388,7 +388,7 @@ namespace Shredsquatch.Npc
                 for (int i = 0; i < _trees.Count; i++)
                 {
                     ForestLayout.Tree tree = _trees[i];
-                    if (tree.Species == ForestLayout.Species.Sapling || tree.Species == ForestLayout.Species.Broadleaf || !ask.Has(tree.X, tree.Z)) continue;
+                    if (!Hides(tree.Species) || !ask.Has(tree.X, tree.Z)) continue;
                     if (i < bands && tree.Keep < ForestLayout.BandRows - 1) continue;
                     double roll = TreeRoll(ask.Seed, tree.X, tree.Z);
                     if (roll >= under || roll <= most) continue;
@@ -410,6 +410,12 @@ namespace Shredsquatch.Npc
                 break;
             }
             _trees.Clear();
+        }
+
+        // A tree with boughs down to where a person stands: not a sapling, a bare tree or a ponderosa's bare trunk
+        private static bool Hides(ForestLayout.Species species)
+        {
+            return species != ForestLayout.Species.Sapling && species != ForestLayout.Species.Broadleaf && species != ForestLayout.Species.Ponderosa;
         }
 
         // The run beside a band's tree, or the thicket a tree is in: its middle's x

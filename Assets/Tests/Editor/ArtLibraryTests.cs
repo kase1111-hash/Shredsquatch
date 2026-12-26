@@ -173,6 +173,36 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void OnePineInEight_IsABlueSpruce_AndOneAPonderosa_LowOnTheMountain()
+        {
+            Assert.AreEqual(ArtLibrary.VariantCount(ArtKind.Pine), ArtLibrary.PonderosaPine + 1);
+            foreach (float from in new[] { 0f, ArtLibrary.PonderosaEnd })
+            {
+                var count = new int[ArtLibrary.VariantCount(ArtKind.Pine)];
+                int all = 0;
+                for (float x = -400f; x < 400f; x += 7.3f)
+                {
+                    for (float z = from; z < from + 4990f; z += 31.7f, all++) count[ArtLibrary.VariantAt(ArtKind.Pine, x, z)]++;
+                }
+
+                Assert.AreEqual(0.125, count[ArtLibrary.BlueSprucePine] / (double)all, 0.015, "blue spruces from " + from);
+                Assert.AreEqual(from > 0f ? 0.0 : 0.125, count[ArtLibrary.PonderosaPine] / (double)all, from > 0f ? 0.0 : 0.015, "ponderosas from " + from);
+                for (int v = 0; v < ArtLibrary.TieredPines; v++) Assert.AreEqual(from > 0f ? 7 / 48.0 : 0.125, count[v] / (double)all, 0.015, "pine " + v + " from " + from);
+            }
+
+            // Fewer draws than the pines they stand among: wood, needles and snow, the needles out of the forest's picture
+            foreach (int variant in new[] { ArtLibrary.BlueSprucePine, ArtLibrary.PonderosaPine })
+            {
+                ArtModel tree = ArtLibrary.Build(ArtKind.Pine, variant);
+                Assert.AreEqual(3, tree.Parts.Count);
+                ArtPart needles = tree.Parts.Find(p => p.Name == "needles");
+                Assert.IsTrue(needles.Needles);
+                Assert.AreEqual(needles.Vertices.Count, needles.Uvs.Count);
+                Assert.Less(tree.TriangleCount, ArtLibrary.Build(ArtKind.Pine, 0).TriangleCount);
+            }
+        }
+
+        [Test]
         public void Trees_StandOnTheGroundAtTheSizeOfTheirPrefabs()
         {
             for (int variant = 0; variant < ArtLibrary.VariantCount(ArtKind.Pine); variant++)

@@ -306,10 +306,9 @@ namespace Shredsquatch.Tests.PlayMode
                 {
                     Vector3 p = c.position;
                     Assert.IsTrue(CourseMap.TryGetGully(seed, p.x, p.z, out CouloirGully floor), "a trail coin outside the couloir at " + p);
-                    // A snow tunnel in the gully has the trail wind up both its walls
-                    if (SnowTunnelLayout.TryLine(seed, p.x, p.z, out SnowTunnel tunnel) && p.z > tunnel.TopZ && p.z < tunnel.FootZ)
+                    // A snow tunnel has a trail of its own, from above its mouth on
+                    if (SnowTunnelLayout.TryLine(seed, p.x, p.z, out SnowTunnel tunnel) && p.z > tunnel.StartZ - 50 && p.z < tunnel.FootZ && System.Math.Abs(tunnel.Across(p.x, p.z)) < tunnel.Shape.Half)
                     {
-                        Assert.AreEqual(tunnel.CentreX(p.z), p.x, tunnel.Shape.Half, "a coin outside its snow tunnel at " + p);
                         continue;
                     }
                     Assert.AreEqual(floor.CentreX, p.x, 0.5, "a trail coin off its gully's middle at " + p);

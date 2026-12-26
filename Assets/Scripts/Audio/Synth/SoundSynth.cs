@@ -145,6 +145,7 @@ namespace Shredsquatch.Audio.Synth
 
                 case SoundId.TillPrint: return TillPrint(ref rng);
                 case SoundId.TillRing: return TillRing(ref rng);
+                case SoundId.GapCleared: return GapCleared();
                 case SoundId.BikeBell: return BikeBell(ref rng);
                 case SoundId.BikeClatter: return BikeClatter(ref rng);
                 case SoundId.BeltOn: return BeltOn(ref rng);
@@ -173,6 +174,11 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.PuckSlide: return PuckSlide(ref rng);
                 case SoundId.PuckKnock: return PuckKnock(ref rng);
                 case SoundId.GauntletHorn: return GauntletHorn(ref rng);
+                case SoundId.MooseSnort: return MooseSnort(ref rng);
+                case SoundId.MooseHooves: return MooseHooves(ref rng);
+                case SoundId.MooseHit: return MooseHit(ref rng);
+                case SoundId.OwlHoot: return OwlHoot(ref rng);
+                case SoundId.OwlWings: return OwlWings(ref rng);
 
                 case SoundId.WindLoop: return WindLoop(ref rng);
                 case SoundId.SnowLoop: return SnowLoop(ref rng);

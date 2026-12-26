@@ -37,6 +37,9 @@ namespace Shredsquatch.Player
         private readonly List<GameObject> _snowball = new List<GameObject>();
         private readonly List<GameObject> _inHand = new List<GameObject>();
         private readonly List<GameObject> _slung = new List<GameObject>();
+        // The right hand's glove, and what the outfit has on that hand: open, and closed round what is held
+        private readonly List<GameObject> _openHand = new List<GameObject>();
+        private readonly List<GameObject> _closedHand = new List<GameObject>();
         private readonly List<Renderer> _scratch = new List<Renderer>();
         private readonly List<Renderer> _goldSkiRenderers = new List<Renderer>();
 
@@ -61,6 +64,8 @@ namespace Shredsquatch.Player
         private bool _capeFailed;
         private bool _showBanana;               // it is a banana that is held (SecretCode)
         private GameObject _banana;             // made the first time one is
+        private bool _handClosed, _closedHandMade;
+        private bool _handStaysOpen;            // a closed one could not be made
         private GameObject _goldSkis;
         private bool _wantGoldSkis;
         private bool _goldSkisFailed;
@@ -160,6 +165,7 @@ namespace Shredsquatch.Player
                     root.localScale = new Vector3(BootArt.CuffWiden, 1f, BootArt.CuffWiden);
                 }
 
+                if (ClosesWithTheHand(gear)) _openHand.Add(root.gameObject);
                 switch (gear.Show)
                 {
                     case RiderGearShow.Stowed: _stowed.Add(root.gameObject); break;
@@ -421,6 +427,7 @@ namespace Shredsquatch.Player
             {
                 AttachExtra("Gear/GloveLeft/" + style, GloveArt.Build(style, true), _body.Socket(RiderSocket.HandLeft), RiderSocket.HandLeft);
                 AttachExtra("Gear/GloveRight/" + style, GloveArt.Build(style, false), _body.Socket(RiderSocket.HandRight), RiderSocket.HandRight);
+                _openHand.Add(_gear[_gear.Count - 1]);
                 return style;
             }
             catch (System.Exception ex)
@@ -611,6 +618,10 @@ namespace Shredsquatch.Player
             _slung.Clear();
             _cape = null;
             _banana = null;
+            _openHand.Clear();
+            _closedHand.Clear();
+            _handClosed = _closedHandMade = false;
+            _body.CloseRightHand(false);
             DetachGoldSkis();
             _worn = false;
         }
@@ -710,6 +721,64 @@ namespace Shredsquatch.Player
             bool inHand = _handFree && _freeFor >= TakeInHand;
             SetActive(_inHand, inHand);
             SetActive(_slung, !inHand);
+
+            CloseHand(_worn && ((_showDrawn && _drawn.Count > 0) || (_showSnowball && (_showBanana || _snowball.Count > 0)) || (inHand && _inHand.Count > 0)));
+        }
+
+        // The right hand is closed round whatever is in it, and open with nothing there. The closed one is made
+        // the first time this outfit holds something
+        private void CloseHand(bool closed)
+        {
+            if (closed == _handClosed || (closed && _handStaysOpen)) return;
+            if (closed && !_closedHandMade)
+            {
+                int from = _gear.Count;
+                try
+                {
+                    MakeClosedHand();
+                    _closedHandMade = true;
+                }
+                catch (System.Exception ex)
+                {
+                    _handStaysOpen = true;
+                    _closedHand.Clear();
+                    TakeOff(from);
+                    _body.CloseRightHand(false);
+                    Debug.LogWarning("[RiderOutfit] Could not close the hand; holding things in an open one: " + ex.Message);
+                    return;
+                }
+            }
+
+            _handClosed = closed;
+            _body.CloseRightHand(closed && _extras.Gloves == GloveStyle.OutfitsOwn);
+            SetActive(_openHand, !closed);
+            SetActive(_closedHand, closed);
+        }
+
+        private void MakeClosedHand()
+        {
+            GloveStyle style = _extras.Gloves;
+            if (style != GloveStyle.OutfitsOwn)
+            {
+                Transform hand = _body.Socket(RiderSocket.HandRight);
+                _closedHand.Add(AttachExtra("Gear/GloveClosed/" + style, GloveArt.Build(style, false, true), hand, RiderSocket.HandRight).gameObject);
+            }
+            else _body.CloseRightHand(true);    // here, so that a mitten that cannot be made is known in time
+
+            for (int i = 0; _art != null && i < _art.Gear.Count; i++)
+            {
+                RiderGear gear = _art.Gear[i];
+                if (!ClosesWithTheHand(gear) || _extras.Replaces(gear.Layer)) continue;
+                Transform root = ArtMeshFactory.AttachModel(gear.Key + "/Closed", () => HandGrip.Close(gear.Build()), _body.Socket(gear.Socket), _template);
+                AddGear(root, gear.Socket);
+                _closedHand.Add(root.gameObject);
+            }
+        }
+
+        // What an outfit has on its right hand for good: fur, or bare fingers
+        private static bool ClosesWithTheHand(RiderGear gear)
+        {
+            return gear.Socket == RiderSocket.HandRight && gear.Show == RiderGearShow.Always;
         }
 
         // The slot's own finish, in the cloth its outfit is made of where the piece can show it

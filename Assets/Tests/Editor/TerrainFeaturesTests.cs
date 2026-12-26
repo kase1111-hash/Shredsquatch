@@ -140,7 +140,7 @@ namespace Shredsquatch.Tests.Editor
         public void Sections_AddTheCourseShapes()
         {
             // The couloir's walls and the moguls are CourseMap.SectionHeight added to the other
-            // features as they are; where the rollers have their full room nothing else changes
+            // features as they are, less what the tunnels through the ridges cut out of them; where the rollers have their full room nothing else changes
             var on = DefaultSettings();
             var off = DefaultSettings();
             off.Sections = false;
@@ -157,7 +157,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     for (double z = 9000; z <= CourseMap.CycleStart(1); z += 37)
                     {
-                        double section = CourseMap.SectionHeight(seed, x, z);
+                        double section = CourseMap.SectionHeight(seed, x, z) - SnowTunnelThrough.CutAt(seed, on, x, z);
                         double alone = TerrainFeatures.HeightOffset(seed, flatOn, x, z) - TerrainFeatures.HeightOffset(seed, flatOff, x, z);
                         Assert.AreEqual(section, alone, 1e-9, $"seed {seed} at ({x}, {z})");
 
@@ -201,7 +201,7 @@ namespace Shredsquatch.Tests.Editor
                         {
                             for (double x = -1500; x <= 1500; x += 29)
                             {
-                                double rest = TerrainFeatures.HeightOffset(seed, s, x, z) - CourseMap.SectionHeight(seed, x, z);
+                                double rest = TerrainFeatures.HeightOffset(seed, s, x, z) + SnowTunnelThrough.CutAt(seed, s, x, z) - CourseMap.SectionHeight(seed, x, z);
                                 if (rest != 0) Assert.Fail($"seed {seed}: {rest} m of roller at ({x}, {z}) in the {section}");
                                 if (TerrainFeatures.RollerWeight(seed, x, z) > 0.5) fields++;
                             }

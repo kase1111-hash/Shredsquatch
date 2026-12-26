@@ -10,7 +10,7 @@ namespace Shredsquatch.Art
         public const float BananaLength = 0.32f;
 
         /// <summary>From end to end in the hand.</summary>
-        public const float HeldBananaLength = 0.25f;
+        public const float HeldBananaLength = 0.22f;
 
         public const string SkinPart = "Skin";
 
@@ -40,12 +40,14 @@ namespace Shredsquatch.Art
             return b.Build();
         }
 
-        /// <summary>The same in the throwing hand (RiderSocket.HandRight), held round its middle with both ends out of the glove.</summary>
+        /// <summary>The same in the throwing hand (RiderSocket.HandRight), lying across the palm with the hand closed round
+        /// its middle (HandGrip), an end out at either side, bent the way the fingers go.</summary>
         public static ArtModel HeldBanana()
         {
             var b = new ModelBuilder("HeldCrescent");
             b.Paint(SkinPart, BananaYellow, BananaGlow, 0.35f);
-            b.Push().Translate(0f, 0.052f, 0.015f).RotateZ(90f).RotateX(-14f);
+            // Its middle is the far side of the bend from its ends, so up a little to have that in the hand
+            b.Push().Translate(0f, HandGrip.HeldY + 0.01f, HandGrip.HeldZ).RotateY(90f).RotateZ(90f);
             Bend(b, HeldBananaLength);
             b.Pop();
             return b.Build();

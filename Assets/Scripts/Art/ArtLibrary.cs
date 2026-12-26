@@ -60,6 +60,19 @@ namespace Shredsquatch.Art
         /// </summary>
         public const float PineSnowLine = 0.5f;
 
+        /// <summary>
+        /// The pines' variants: this many green ones built of tiers (BirdPerch knows their numbers), then one
+        /// blue spruce and one ponderosa, so each is one scattered evergreen in eight.
+        /// </summary>
+        public const int TieredPines = 6;
+        public const int BlueSprucePine = TieredPines, PonderosaPine = TieredPines + 1;
+
+        /// <summary>How tall those two are (m), inside what the tiered ones are.</summary>
+        public const float BlueSpruceHeight = 8.9f, PonderosaHeight = 10.4f;
+
+        /// <summary>No ponderosa stands further down the course than this (m), where the high country begins: the forest's own (ForestLayout) stop there too.</summary>
+        public const float PonderosaEnd = 5000f;
+
         private static readonly ArtColor[] RockGreys =
         {
             new ArtColor(0.56f, 0.57f, 0.61f),
@@ -72,7 +85,7 @@ namespace Shredsquatch.Art
         {
             switch (kind)
             {
-                case ArtKind.Pine: return 6;
+                case ArtKind.Pine: return TieredPines + 2;
                 case ArtKind.Birch: return 3;
                 case ArtKind.DeadTree: return 3;
                 case ArtKind.FallenLog: return 2;
@@ -97,7 +110,9 @@ namespace Shredsquatch.Art
                 hash ^= hash >> 13;
                 hash *= 1274126177;
                 hash ^= hash >> 16;
-                return (int)((uint)hash % (uint)count);
+                int variant = (int)((uint)hash % (uint)count);
+                if (kind == ArtKind.Pine && variant == PonderosaPine && !(z < PonderosaEnd)) variant = (int)((uint)hash / (uint)count % TieredPines);
+                return variant;
             }
         }
 
@@ -134,6 +149,8 @@ namespace Shredsquatch.Art
         // the snow it would be carrying, a dark underside and a bare length of trunk below.
         private static ArtModel Pine(int variant)
         {
+            if (variant >= TieredPines) return Evergreen(variant);
+
             var random = new ArtRandom(101 + variant * 17);
             var b = new ModelBuilder("Pine" + variant);
 
@@ -189,6 +206,22 @@ namespace Shredsquatch.Art
             // The leader
             b.Paint("needles", green).Tube(new Vec3(0f, height * 0.86f, 0f), new Vec3(0f, height, 0f), 0.07f, 0f, 5, false, false);
 
+            return b.Build();
+        }
+
+        // How many boughs the tiers of the scattered blue spruce have, from the ground up, and on how many of them snow lies
+        private static readonly int[] BlueBoughs = { 8, 8, 7, 7, 6, 6, 5, 4 };
+        private static readonly int[] BlueLoads = { 5, 5, 5, 5, 4, 4, 3, 0 };
+
+        // The blue spruce and the ponderosa: the forest's (EvergreenArt), with more boughs and rounder tufts, to the
+        // size of the pines they stand among
+        private static ArtModel Evergreen(int variant)
+        {
+            var random = new ArtRandom(1301 + variant * 19);
+            var b = new ModelBuilder("Pine" + variant);
+            var parts = new EvergreenArt.Parts { Bark = "bark", Needles = "needles", Snow = "snow", SnowSmoothness = 0.1f, Foot = 0.3f };
+            if (variant == BlueSprucePine) EvergreenArt.BlueSpruce(b, ref random, parts, NeedleTone.BlueSilver, BlueSpruceHeight, 2.15f, BlueBoughs, BlueLoads);
+            else EvergreenArt.Ponderosa(b, ref random, parts, PonderosaHeight, 2.45f, 7, 0.28f, 6, 7, 2);
             return b.Build();
         }
 

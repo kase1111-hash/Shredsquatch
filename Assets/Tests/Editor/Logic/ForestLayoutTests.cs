@@ -179,16 +179,18 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Bands_AreTheBriefsMix_WithSaplingsInFront()
         {
-            // Pine, spruce, fir and bare broadleaf trees in the Tutorial, Forest and Extreme zones
+            // Pine, spruce, fir and bare broadleaf trees, blue spruces and ponderosas in the Tutorial, Forest and
+            // Extreme zones. The last two are taken out of the first three's shares, which were 40, 22 and 30 %;
+            // 42, 32 and 18 %; and 34, 50 and 10 %
             double[,] mix =
             {
-                { 0.40, 0.22, 0.30, 0.08 },
-                { 0.42, 0.32, 0.18, 0.08 },
-                { 0.34, 0.50, 0.10, 0.06 }
+                { 0.240, 0.220, 0.195, 0.08, 0.105, 0.160 },
+                { 0.315, 0.288, 0.108, 0.08, 0.104, 0.105 },
+                { 0.340, 0.420, 0.100, 0.06, 0.080, 0 }
             };
 
             var s = DefaultSettings();
-            var back = new double[3, 5];
+            var back = new double[3, 7];
             var backCount = new double[3];
             double frontSaplings = 0, front = 0;
             var trees = new List<ForestLayout.Tree>();
@@ -223,7 +225,8 @@ namespace Shredsquatch.Tests.Editor
             }
 
             Assert.AreEqual(ForestLayout.FrontSaplings, frontSaplings / front, 0.02, "the front row's saplings");
-            ForestLayout.Species[] kinds = { ForestLayout.Species.Pine, ForestLayout.Species.Spruce, ForestLayout.Species.Fir, ForestLayout.Species.Broadleaf };
+            ForestLayout.Species[] kinds = { ForestLayout.Species.Pine, ForestLayout.Species.Spruce, ForestLayout.Species.Fir, ForestLayout.Species.Broadleaf,
+                ForestLayout.Species.BlueSpruce, ForestLayout.Species.Ponderosa };
             for (int zone = 0; zone < 3; zone++)
             {
                 for (int k = 0; k < kinds.Length; k++)
@@ -322,7 +325,7 @@ namespace Shredsquatch.Tests.Editor
         public void ThicketTrees_StandWellOffTheGroomedRuns()
         {
             var s = DefaultSettings();
-            int trees = 0;
+            int trees = 0, blue = 0, ponderosas = 0;
             var output = new List<ForestLayout.Tree>();
             foreach (int seed in Seeds)
             {
@@ -334,9 +337,18 @@ namespace Shredsquatch.Tests.Editor
                     Assert.GreaterOrEqual(GroomedDistance(seed, s, tree.X, tree.Z), ForestLayout.ThicketClear, Where(tree));
                     Assert.IsFalse(RunLayout.ClearsTrees(seed, s, tree.X, tree.Z), Where(tree));
                     Assert.AreNotEqual(ForestLayout.Species.Broadleaf, tree.Species, Where(tree) + ": thickets are evergreen");
+                    if (tree.Species == ForestLayout.Species.BlueSpruce) blue++;
+                    if (tree.Species != ForestLayout.Species.Ponderosa) continue;
+
+                    // In the middle of a thicket, and low on the mountain
+                    ponderosas++;
+                    Assert.GreaterOrEqual(tree.Keep, 1f, Where(tree) + ": a ponderosa on a thicket's rim");
+                    Assert.Less(ForestLayout.ZoneOf(tree.Z), 2, Where(tree) + ": a ponderosa in the high country");
                 }
             }
             Assert.Greater(trees, 3000);
+            Assert.That(blue / (double)trees, Is.InRange(0.05, 0.11), "blue spruces");
+            Assert.That(ponderosas / (double)trees, Is.InRange(0.01, 0.06), "ponderosas");
         }
 
         [Test]

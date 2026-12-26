@@ -53,6 +53,7 @@ namespace Shredsquatch.Progression
         {
             DeviceCounts sum = DeviceCounts.Sum(file.Devices);
             LifetimeAchievements.Reached(sum.Tricks, sum.RailMm / 1000.0, sum.Bears, sum.Flocks, file.Achievements);
+            WildlifeAchievements.ReachedSpotter(file.Hints, file.Achievements);
             file.Achievements.Sort();
             file.Progress.SnowBikeUnlocked |= sum.Bike;
             return file;

@@ -82,6 +82,33 @@ namespace Shredsquatch.MiniGames
         public float DragX, DragY;
 
         public bool Button;
+
+        /// <summary>The button is down, but has been since before the game began or a question came up: no press, and Button does not say so (MiniGameSession).</summary>
+        public bool HeldOver;
+    }
+
+    /// <summary>How the big button is lit.</summary>
+    public enum MiniGameButton
+    {
+        /// <summary>By the bar: green with the needle in the green, lit without.</summary>
+        AsTheBar = 0,
+        /// <summary>It is what is to be done now: lit, wherever the needle is.</summary>
+        Wanted = 1,
+        /// <summary>It is down, as it should be: green with the needle in the green, dark without, for then something else is to be done.</summary>
+        Held = 2,
+        /// <summary>It is not needed any more: dark.</summary>
+        Idle = 3
+    }
+
+    /// <summary>What one of the small marks over the bar says.</summary>
+    public enum MiniGamePip
+    {
+        None = 0,
+        Pale = 1,
+        /// <summary>On its way.</summary>
+        Warm = 2,
+        Golden = 3,
+        Dark = 4
     }
 
     /// <summary>How a game went, or how it stands: a game in progress says so too.</summary>
@@ -131,14 +158,33 @@ namespace Shredsquatch.MiniGames
         /// <summary>The line across the top, and a smaller one under it (or null).</summary>
         public string Headline, Hint;
 
+        /// <summary>The same line for somebody at the keys or a gamepad, where it names a button; null where it is the same.</summary>
+        public string HeadlineKeys;
+
         public MiniGameTally Player, Other;
 
         /// <summary>What the big button would do now; null while it does nothing.</summary>
         public string Button;
 
+        /// <summary>How it is lit.</summary>
+        public MiniGameButton ButtonLit;
+
         /// <summary>The bar, 0 to 1, with its green part. Not drawn without HasBar.</summary>
         public bool HasBar;
         public float Bar, GreenFrom, GreenTo;
+
+        /// <summary>What the bar's two ends are, over them. With these it has an arrow at each end, too; null for a bar without.</summary>
+        public string LowLabel, HighLabel;
+
+        /// <summary>Which of the arrows is to be followed: -1 the left one, 1 the right one, 0 neither.</summary>
+        public int Lean;
+
+        /// <summary>A row of small marks between the labels, four bits each (Pip), and which of them it is about just now. 0 without any.</summary>
+        public uint Pips;
+        public int PipNow;
+
+        public MiniGamePip Pip(int i) => (MiniGamePip)((Pips >> (4 * i)) & 15u);
+        public void SetPip(int i, MiniGamePip pip) => Pips = Pips & ~(15u << (4 * i)) | (uint)pip << (4 * i);
 
         /// <summary>How hard the last Thud, Splash, Slide or Knock was, 0 to 1: its loudness.</summary>
         public float Force;

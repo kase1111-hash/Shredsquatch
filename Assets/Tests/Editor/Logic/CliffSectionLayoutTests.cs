@@ -55,13 +55,17 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (int seed in Seeds)
             {
-                foreach (CliffWay way in Ways(seed))
+                foreach (CliffWay at in Ways(seed))
                 {
+                    CliffWay way = at;
+                    bool jump = SkiJumpLayout.Is(seed, in way);
                     double first = way.LipZ - (way.Kind == CliffWayKind.Jump ? 100 : 48);
                     for (double z = first; z < way.EdgeZ + 118; z += 2)
                     {
                         bool face = z > way.LipZ - 4 && z < way.LipZ + 10;
                         if (face) continue;
+                        // A ski jump's own table and rails: SkiJumpLayoutTests has the way between them
+                        if (jump && z > way.LipZ - SkiJumpSite.RailLength - 5 && z < way.LipZ) continue;
                         double half = z < way.EdgeZ ? (way.Kind == CliffWayKind.Jump ? 7 : 3) : CliffTerraces.LaneWidth(z - way.EdgeZ) * 0.5 - 1;
                         for (double x = -half; x <= half; x += half * 0.5)
                         {
@@ -158,6 +162,7 @@ namespace Shredsquatch.Tests.Editor
                     CliffWay way = at;
                     if (!CliffSectionLayout.TryGetFence(seed, in way, out RailLineSpec spec)) continue;
                     fences++;
+                    Assert.IsFalse(SkiJumpLayout.Is(seed, in way), "no fence across a ski jump's tracks");
                     Assert.AreEqual(CliffWayKind.Jump, way.Kind);
                     Assert.AreEqual(RailLineLook.SplitRailFence, spec.Look);
                     Assert.IsTrue(spec.High);
@@ -188,7 +193,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void ARiderHoldingAStraightLine_HasAFenceNear()
+        public void ARiderHoldingAStraightLine_HasAFenceNear_OrTheSkiJump()
         {
             foreach (int seed in Seeds)
             {
@@ -203,6 +208,12 @@ namespace Shredsquatch.Tests.Editor
                         foreach (RailLineSpec r in all)
                         {
                             if (r.Z[0] >= from && r.Z[0] < from + 500) nearest = Math.Min(nearest, Math.Abs(r.X[0] - x));
+                        }
+                        // The lane of a ski jump has its table in a fence's place
+                        for (int lane = -2; lane <= 2; lane++)
+                        {
+                            SkiJumpPlace jump = SkiJumpLayout.At(seed, 0, lane);
+                            if (jump.GateZ >= from && jump.GateZ < from + 500) nearest = Math.Min(nearest, Math.Abs(jump.X - x));
                         }
                         Assert.LessOrEqual(nearest, 110, "seed " + seed + " x " + x + " from " + (from - Start));
                     }

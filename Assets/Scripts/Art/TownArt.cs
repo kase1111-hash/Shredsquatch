@@ -41,7 +41,7 @@ namespace Shredsquatch.Art
         public const float LightShowDistance = 176f;
 
         public const string SolidsName = "TownSolids";
-        /// <summary>The lime takeoff band's part (TerrainGenerator draws it in ParkMaterials.Takeoff when there is one).</summary>
+        /// <summary>The lime takeoff band's part, sprayed on (SprayPaint).</summary>
         public const string BandPart = "Band";
 
         /// <summary>The terrain's chunk size the drape is cut to unless BuildChunk is told otherwise (m).</summary>
@@ -101,8 +101,6 @@ namespace Shredsquatch.Art
         public static readonly ArtColor Evergreen = new ArtColor(0.085f, 0.305f, 0.165f);
         public static readonly ArtColor Ruts = new ArtColor(0.805f, 0.835f, 0.885f);
         public static readonly ArtColor Stripe = new ArtColor(1f, 0.355f, 0.055f);
-        /// <summary>The lime takeoff band, the colour of ParkMaterials.Takeoff.</summary>
-        public static readonly ArtColor Band = new ArtColor(0.62f, 1f, 0.18f);
         public static readonly ArtColor BulbRed = new ArtColor(1f, 0.15f, 0.12f);
         public static readonly ArtColor BulbGreen = new ArtColor(0.2f, 1f, 0.35f);
         public static readonly ArtColor BulbGold = new ArtColor(1f, 0.82f, 0.3f);
@@ -509,7 +507,7 @@ namespace Shredsquatch.Art
                     case "Evergreen": b.Paint(name, Evergreen, 0.05f); break;
                     case "Ruts": b.Paint(name, Ruts, 0.25f).Texture(ArtTexture.Asphalt); break;
                     case "Stripe": b.Paint(name, Stripe, 0.2f); break;
-                    case "Band": b.Paint(name, Band, 0.2f); break;
+                    case "Band": SprayPaint.Paint(b, name); break;
                     case "Wood":
                         if (_light) b.Paint("Timber", Timber, 0.1f).Texture(ArtTexture.Wood);
                         else b.Paint(name, Wood, 0.1f).Texture(ArtTexture.Wood);
@@ -857,16 +855,25 @@ namespace Shredsquatch.Art
                 P(Flat, "Stripe");
                 DeckQuad(s, 1f - stripe, 1f);
                 P(Flat, "Band");
-                DeckQuad(s, Math.Max(0f, 1f - stripe - band), 1f - stripe);
+                float back = Math.Min(1f + SprayPaint.Over, (1f - stripe) / band);
+                DeckCorners(s, 1f - stripe - band * back, 1f - stripe, out Vec3 la, out Vec3 ra, out Vec3 lb, out Vec3 rb);
+                SprayBoards.Face(Flat, la, lb, rb, ra, Vec3.Up, SprayPaint.At(0f, back), SprayPaint.At(0f, 0f), SprayPaint.At(1f, 0f), SprayPaint.At(1f, back));
             }
 
             // A quad on the drift's deck from share a to share b of the way up, lifted off it
             private void DeckQuad(in DriftShape s, float a, float b)
             {
-                Vec3 lift = new Vec3(0f, 0.025f, 0f);
-                Vec3 la = Vec3.Lerp(s.EntryLeft, s.LipLeft, a) + lift, ra = Vec3.Lerp(s.EntryRight, s.LipRight, a) + lift;
-                Vec3 lb = Vec3.Lerp(s.EntryLeft, s.LipLeft, b) + lift, rb = Vec3.Lerp(s.EntryRight, s.LipRight, b) + lift;
+                DeckCorners(s, a, b, out Vec3 la, out Vec3 ra, out Vec3 lb, out Vec3 rb);
                 Quad(Flat, la, lb, rb, ra, Vec3.Up);
+            }
+
+            private static void DeckCorners(in DriftShape s, float a, float b, out Vec3 la, out Vec3 ra, out Vec3 lb, out Vec3 rb)
+            {
+                Vec3 lift = new Vec3(0f, 0.025f, 0f);
+                la = Vec3.Lerp(s.EntryLeft, s.LipLeft, a) + lift;
+                ra = Vec3.Lerp(s.EntryRight, s.LipRight, a) + lift;
+                lb = Vec3.Lerp(s.EntryLeft, s.LipLeft, b) + lift;
+                rb = Vec3.Lerp(s.EntryRight, s.LipRight, b) + lift;
             }
 
             private void BenchRow(in TownItem row)

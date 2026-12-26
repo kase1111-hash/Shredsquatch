@@ -699,7 +699,8 @@ namespace Shredsquatch.Terrain
             for (int i = 0; i < model.Parts.Count; i++)
             {
                 ArtPart part = model.Parts[i];
-                if (part.Emission.IsBlack || part.Vertices.Count == 0 || part.Name == GroundScatter.SnowPart) continue;
+                // (the takeoffs' lime is the whole mountain's, and glows as much by day)
+                if (part.Emission.IsBlack || part.Spray != SprayKind.None || part.Vertices.Count == 0 || part.Name == GroundScatter.SnowPart) continue;
 
                 Material material = ArtMeshFactory.GetMaterial(part, template);
                 if (material == null || _glow.ContainsKey(material)) continue;

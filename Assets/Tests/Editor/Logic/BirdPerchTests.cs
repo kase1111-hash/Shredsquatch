@@ -32,8 +32,9 @@ namespace Shredsquatch.Tests.Editor
         public void APinesTiers_AreWhereTheArtKitPutsThem()
         {
             // Every corner of every tier's rim, worked out here from the tiers' numbers, is a
-            // corner of that tier's skirt of boughs in the model
-            for (int variant = 0; variant < ArtLibrary.VariantCount(ArtKind.Pine); variant++)
+            // corner of that tier's skirt of boughs in the model (the blue spruce and the ponderosa,
+            // the two variants after them, are not built of such tiers)
+            for (int variant = 0; variant < ArtLibrary.TieredPines; variant++)
             {
                 ArtModel pine = ArtLibrary.Build(ArtKind.Pine, variant);
                 List<Vec3> needles = Part(pine, "needles").Vertices;

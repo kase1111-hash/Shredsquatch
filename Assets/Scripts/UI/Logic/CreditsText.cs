@@ -214,6 +214,8 @@ namespace Shredsquatch.UI
                 case ScoreSource.Shuffleboard: return "Shuffleboard games";
                 case ScoreSource.SecondRail: return "Second rails caught";
                 case ScoreSource.SleighPass: return "Sleighs passed";
+                case ScoreSource.JumpGap: return "Gaps cleared";
+                case ScoreSource.MooseDodge: return "Moose dodged";
                 default: return source.ToString();
             }
         }

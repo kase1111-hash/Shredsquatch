@@ -67,6 +67,8 @@ namespace Shredsquatch.Tricks
         // A hop off a grouped or high line keeps the grind for a re-snap: the score, timer and cap wait
         // here (with _isGrinding false) until the rider lands back on the line or the hold runs out
         private bool _hopHeld;
+        private int _hopNoted;          // the last trick's serial as it began
+        private bool _payingHop;
         private float _heldSince;
         private float _heldOffFor;           // Seconds grounded off the line while held
         private bool _heldAirborne;          // The hop has left the deck (a re-snap needs that first)
@@ -77,6 +79,8 @@ namespace Shredsquatch.Tricks
         private int _caughtGroup;            // the pair of rails (LineGroup) the catches are counted for...
         private int _caught;                 // ...how many there have been...
         private float _sinceCaught;          // ...and the seconds ridden since the last
+
+        private string _grindName;           // what is ridden, for TrickController.Last
 
         // Properties
         public bool IsGrinding => _isGrinding;
@@ -282,7 +286,8 @@ namespace Shredsquatch.Tricks
                 _grindScore += Constants.Score.RailSpinEntry;
             }
 
-            OnGrindStart?.Invoke(line != null && !string.IsNullOrEmpty(line.DisplayName) ? line.DisplayName : GetRailName(type));
+            _grindName = line != null && !string.IsNullOrEmpty(line.DisplayName) ? line.DisplayName : GetRailName(type);
+            OnGrindStart?.Invoke(_grindName);
         }
 
         // Easy balances as it always has (GrindBalance); the others tilt (GrindTilt)
@@ -449,7 +454,9 @@ namespace Shredsquatch.Tricks
                 EndGrind(false);
                 return;
             }
+            _payingHop = true;
             EndBoxGrind(true);
+            _payingHop = false;
         }
 
         private void UpdateGrind()
@@ -726,6 +733,7 @@ namespace Shredsquatch.Tricks
             GameManager.Instance?.AddBonusScore(TwinRailRules.Points, ScoreSource.SecondRail);
             RideFeats.Raise(RideFeat.SecondRail);
             OnSecondRail?.Invoke(TwinRailRules.Points);
+            NoteTrick("Second Rail", TwinRailRules.Points, 1f);
         }
 
         private void UpdateGrindSpeed()
@@ -835,6 +843,7 @@ namespace Shredsquatch.Tricks
         {
             _isGrinding = false;
             _hopHeld = true;
+            _hopNoted = _trickController != null ? _trickController.Last.Serial : 0;
             _heldSince = Time.time;
             _heldOffFor = 0f;
             _heldAirborne = false;
@@ -878,6 +887,7 @@ namespace Shredsquatch.Tricks
                 && GrindLineRules.WholeRail(_lineAhead, _boxSurface.GroupLength, _railProgress))
             {
                 _grindScore += GrindLineRules.WholeRailBonus(_boxSurface.GroupLength);
+                _grindName = "Whole Rail";
                 OnWholeRail?.Invoke(_boxSurface.GroupLength);
             }
 
@@ -928,6 +938,7 @@ namespace Shredsquatch.Tricks
 
                 // Add to game score
                 GameManager.Instance?.AddTrickScore(_grindScore, 1, ScoreSource.Grind);
+                NoteTrick(_grindName, _grindScore, multiplier);
             }
             else
             {
@@ -946,6 +957,7 @@ namespace Shredsquatch.Tricks
                     OnGrindDistanceComplete?.Invoke(_grindDistance);
                     GameManager.Instance?.LiveRun?.RecordGrindMetres(_grindDistance);
                     GameManager.Instance?.AddBonusScore(LastFailPoints, ScoreSource.Grind);
+                    NoteTrick(_grindName, LastFailPoints, 1f);
                 }
                 OnGrindFail?.Invoke();
             }
@@ -957,6 +969,16 @@ namespace Shredsquatch.Tricks
             _scoreRemainder = 0f;
             _lineCap = 0;
             _lineEarned = 0;
+        }
+
+        // Paid and in the run's score: the last trick now (TrickController.Last), unless this is a hop off a line paid
+        // late and what was done off it has been landed since
+        private void NoteTrick(string what, int points, float multiplier)
+        {
+            if (_trickController == null) return;
+            LastTrick last = _trickController.Last;
+            if (_payingHop && last.Serial > _hopNoted && (last.Kind == LastTrickKind.Air || last.Kind == LastTrickKind.Bail)) return;
+            _trickController.NoteGrind(what, points, multiplier);
         }
 
         /// <summary>

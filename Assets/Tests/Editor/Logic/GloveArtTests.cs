@@ -39,6 +39,40 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        // The closed hand: the same glove as far as the wrist, its fingers over what lies across the palm
+        [TestCaseSource(nameof(Worn))]
+        public void AClosedGlove_IsRoundWhatItHolds(GloveStyle style)
+        {
+            ArtModel open = GloveArt.Build(style, false), closed = GloveArt.Build(style, false, true);
+            Assert.AreNotEqual(open.Name, closed.Name);
+            CollectionAssert.AreEquivalent(open.Parts.ConvertAll(p => p.Name), closed.Parts.ConvertAll(p => p.Name));
+            Assert.LessOrEqual(closed.TriangleCount, GloveArt.TriangleBudget);
+            WornArt.AssertSound(closed);
+            Assert.Greater(WornArt.Litres(closed), 0.1f, "not inside out");
+
+            open.Bounds(out Vec3 min, out Vec3 max);
+            closed.Bounds(out Vec3 low, out Vec3 high);
+            Assert.Less(high.Y, max.Y + 0.002f, "no longer than it was");
+            Assert.AreEqual(min.Y, low.Y, 1e-4f, "the cuff has not moved");
+            Assert.Less(low.Z, HandGrip.HeldZ - 0.03f, "the fingers are over what is held");
+
+            // Fingers above it and the thumb below it, and room for it between them
+            bool above = false, below = false;
+            foreach (ArtPart part in closed.Parts)
+            {
+                if (part.Name == GloveArt.CuffPart) continue;
+                foreach (Vec3 v in part.Vertices)
+                {
+                    float y = v.Y - HandGrip.HeldY, z = v.Z - HandGrip.HeldZ;
+                    above |= z < 0f && y > 0.02f;
+                    below |= z < 0f && y < -0.02f;
+                    Assert.Greater(MathF.Sqrt(y * y + z * z), 0.012f, "nothing goes through the middle");
+                }
+            }
+            Assert.IsTrue(above, "fingers");
+            Assert.IsTrue(below, "thumb");
+        }
+
         [TestCaseSource(nameof(Worn))]
         public void TheLeftHand_IsTheRightOneInAMirror(GloveStyle style)
         {

@@ -16,7 +16,7 @@ namespace Shredsquatch.Npc
     }
 
     /// <summary>
-    /// The words of the people in the town, the lodge, the resort, by their holes in the lake and at the light show: short (NpcLines.MaxLength at most), kind and a
+    /// The words of the people in the town, the lodge, the resort, by their holes in the lake, at the light show and at the ski jumps: short (NpcLines.MaxLength at most), kind and a
     /// little silly, never cross, whatever has just happened to them. Every cast has its own.
     /// </summary>
     public static class PersonLines
@@ -26,10 +26,10 @@ namespace Shredsquatch.Npc
 
         /// <summary>
         /// Everybody whose words are their own: the casts, by their number, then the lake's fishers, the hiker, the resort's guests and those in its
-        /// hot springs, and at the light show who came to look, the elves and Santa, whatever cast they are of.
+        /// hot springs, at the light show who came to look, the elves and Santa, and who watches a ski jump, whatever cast they are of.
         /// </summary>
         public const int Fishers = CastCount, Hiker = CastCount + 1, ResortGuests = CastCount + 2, Bathers = CastCount + 3,
-            ShowGuests = CastCount + 4, Elves = CastCount + 5, Santa = CastCount + 6, SpeakerCount = CastCount + 7;
+            ShowGuests = CastCount + 4, Elves = CastCount + 5, Santa = CastCount + 6, JumpGuests = CastCount + 7, SpeakerCount = CastCount + 8;
 
         // [cast][moment][line], in the order of PersonCast and PersonMoment. Constant data, never changed at run time.
         private static readonly string[][][] Table =
@@ -333,6 +333,33 @@ namespace Shredsquatch.Npc
             }
         };
 
+        // Who watches a ski jump: [moment][line]
+        private static readonly string[][] JumpTable =
+        {
+            new[]
+            {
+                "Tuck in! Go on! TUCK!", "Is that the red line? Fly past it!", "We've been here since breakfast!", "The big board never lies!",
+                "I'd do it, but I just ate.", "Left ski! Oh. No skis. Go, board!", "Wait for the edge, then JUMP!", "My flask is empty. My heart's full!",
+                "I came for the soup. I stayed for this!", "Look up! Somebody's always up there!"
+            },
+            new[]
+            {
+                "That's going on the big board!", "Did you see that?! I saw that!", "Twenty! Twenty! Twenty!", "I'd have given it a twenty-one!", "Fly like that again! AGAIN!"
+            },
+            new[]
+            {
+                "Whoa! Front row seats!", "Coming through! That's you!", "Hop! See? I can jump as well!", "The landing's THAT way!", "Eep! Mind the flask!"
+            },
+            new[]
+            {
+                "I give myself a nine!", "Short jump. Lovely landing!", "Telemark! Nearly!", "Did the board show that?", "Ha! No points for that one!"
+            },
+            new[]
+            {
+                "Good distance on that!", "Right on the K-point!", "Judges! Did you see that?", "Style: twenty! Aim: twenty!", "Ha! That was no headwind!"
+            }
+        };
+
         /// <summary>
         /// Whose words somebody at this spot has: their cast's number, or one of the speakers' after them. In the resort
         /// the shopkeepers and the children keep to their own cast's.
@@ -346,6 +373,7 @@ namespace Shredsquatch.Npc
                 PersonShape shape = PersonLooks.Get(spot.Look).Shape;
                 return shape == PersonShape.Santa ? Santa : shape == PersonShape.Elf ? Elves : ShowGuests;
             }
+            if (spot.SkiJump) return JumpGuests;
             if (!spot.Resort) return (int)spot.Cast;
             if (spot.Activity == PersonActivity.Soak) return Bathers;
             return spot.Cast == PersonCast.Town || spot.Cast == PersonCast.Lodge ? ResortGuests : (int)spot.Cast;
@@ -362,6 +390,7 @@ namespace Shredsquatch.Npc
                 case ShowGuests: return ShowTable[(int)moment];
                 case Elves: return ElfTable[(int)moment];
                 case Santa: return SantaTable[(int)moment];
+                case JumpGuests: return JumpTable[(int)moment];
                 default: return Table[speaker][(int)moment];
             }
         }

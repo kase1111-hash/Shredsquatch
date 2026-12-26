@@ -7,20 +7,26 @@ namespace Shredsquatch.Art
     /// <summary>
     /// The forest bands and thickets of a chunk (ForestLayout) as two models in the chunk's own
     /// space, plus the trunks that can be hit. Each species is built once per variant and copied
-    /// into the chunk's parts, turned and scaled, so a chunk of a hundred trees is six meshes.
+    /// into the chunk's parts, turned and scaled, so a chunk of a hundred trees is five meshes.
     ///
     /// The trees are lighter cousins of the art kit's pine: a short trunk and tiers of boughs,
     /// each tier a cone closed underneath in its own green, with snow only where it shows past the
     /// tier above. Forest pine and fir wear the art kit's yellow greens, spruce a darker one, and
-    /// a few bare broadleaf trees stand among them in brown. Saplings are young firs under 4 m.
+    /// a few bare broadleaf trees stand among them in brown. Saplings are young firs under 4 m. Now
+    /// and then there is a blue spruce or a tall ponderosa (EvergreenArt). The needles of all of them
+    /// are one part, coloured out of one small picture (NeedleColours).
     ///
-    /// The canopy (the needles of every tree of 4 m or more) casts shadows; the understorey
-    /// (trunks and branches, saplings and the snow) does not, as each part is drawn whole into
-    /// the shadow maps and these are thin or small.
+    /// The canopy (the needles of every tree of 4 m or more, and the ponderosas' long bare trunks)
+    /// casts shadows; the understorey (the other trunks and branches, saplings and the snow) does
+    /// not, as each part is drawn whole into the shadow maps and these are thin or small.
     /// </summary>
     public static class ForestArt
     {
-        /// <summary>Part names of the canopy, which casts shadows.</summary>
+        /// <summary>Part names of the canopy, which casts shadows: all the needles, and the ponderosas' trunks.</summary>
+        public const string NeedlesPart = "Needles";
+        public const string OrangeBarkPart = "OrangeBark";
+
+        /// <summary>What the tree line, whose trees are one green each, calls its needles (TreeLineArt).</summary>
         public const string PinePart = "PineNeedles";
         public const string SprucePart = "SpruceNeedles";
         public const string FirPart = "FirNeedles";
@@ -57,10 +63,10 @@ namespace Shredsquatch.Art
         /// <summary>A chunk's forest, built.</summary>
         public sealed class ChunkForest
         {
-            /// <summary>The needles of the tall trees: casts shadows.</summary>
+            /// <summary>The needles of the tall trees and the ponderosas' trunks: casts shadows.</summary>
             public ArtModel Canopy;
 
-            /// <summary>Trunks and branches, saplings and the snow: casts none.</summary>
+            /// <summary>The other trunks and branches, saplings and the snow: casts none.</summary>
             public ArtModel Understorey;
 
             public readonly List<Trunk> Trunks = new List<Trunk>();
@@ -75,11 +81,9 @@ namespace Shredsquatch.Art
             public int TriangleCount => Canopy.TriangleCount + Understorey.TriangleCount;
         }
 
-        // Colours. Pine and fir share the art kit's needle greens and its bark, so their materials
-        // are the same ones
-        private static readonly ArtColor PineGreen = new ArtColor(0.20f, 0.42f, 0.18f);
+        // Colours. The tall trees' needles take theirs from NeedleColours; the saplings share a green
+        // with the art kit's pines, and the bark is its bark, so their materials are the same ones
         private static readonly ArtColor FirGreen = new ArtColor(0.26f, 0.46f, 0.17f);
-        private static readonly ArtColor SpruceGreen = new ArtColor(0.13f, 0.33f, 0.18f);
         private static readonly ArtColor Bark = new ArtColor(0.34f, 0.24f, 0.16f);
         private static readonly ArtColor Snow = new ArtColor(0.95f, 0.97f, 1.00f);
 
@@ -95,7 +99,7 @@ namespace Shredsquatch.Art
         private const float SnowLift = 0.03f;
         private const float SnowShows = 0.02f;
 
-        private const int SpeciesCount = 5;
+        private const int SpeciesCount = 7;
         private static readonly ArtModel[] Models = new ArtModel[SpeciesCount * ForestLayout.Variants];
         private static readonly float[] Heights = new float[SpeciesCount * ForestLayout.Variants];
 
@@ -132,9 +136,10 @@ namespace Shredsquatch.Art
                 Canopy = new ArtModel { Name = "ForestCanopy" },
                 Understorey = new ArtModel { Name = "ForestUnderstorey" }
             };
-            ArtPart pine = AddPart(forest.Canopy, PinePart, PineGreen);
-            ArtPart spruce = AddPart(forest.Canopy, SprucePart, SpruceGreen);
-            ArtPart fir = AddPart(forest.Canopy, FirPart, FirGreen);
+            ArtPart needles = AddPart(forest.Canopy, NeedlesPart, NeedleColours.Of(NeedleTone.Pine), NeedleColours.Smoothness);
+            needles.Needles = true;
+            ArtPart orange = AddPart(forest.Canopy, OrangeBarkPart, EvergreenArt.OrangeBark);
+            orange.Texture = ArtTexture.Bark;
             ArtPart bark = AddPart(forest.Understorey, BarkPart, Bark);
             bark.Texture = ArtTexture.Bark;
             ArtPart sapling = AddPart(forest.Understorey, SaplingPart, FirGreen);
@@ -178,9 +183,8 @@ namespace Shredsquatch.Art
                     if (from.Name == BarkPart) to = bark;
                     else if (from.Name == GroundScatter.SnowPart) to = snow;
                     else if (from.Name == SaplingPart) to = sapling;
-                    else if (from.Name == SprucePart) to = spruce;
-                    else if (from.Name == FirPart) to = fir;
-                    else to = pine;
+                    else if (from.Name == OrangeBarkPart) to = orange;
+                    else to = needles;
 
                     to.CarryUvs(from, 0, from.Vertices.Count);
                     for (int v = 0; v < from.Vertices.Count; v++)
@@ -236,6 +240,16 @@ namespace Shredsquatch.Art
             return min + (max - min) * 0.5f * (variant % 3);
         }
 
+        // How many boughs the tiers of a blue spruce have, from the ground up, and on how many of them snow lies
+        private static readonly int[] BlueBoughs = { 6, 6, 5, 5, 4, 3 };
+        private static readonly int[] BlueLoads = { 3, 3, 2, 2, 1, 0 };
+
+        // The forest's names for the parts of a tree EvergreenArt draws
+        private static EvergreenArt.Parts Named(string bark)
+        {
+            return new EvergreenArt.Parts { Bark = bark, Needles = NeedlesPart, Snow = GroundScatter.SnowPart, SnowSmoothness = 0.3f, Foot = TrunkFoot };
+        }
+
         private static ArtModel Build(ForestLayout.Species species, int variant, out float height)
         {
             var b = new ModelBuilder(species.ToString() + variant);
@@ -248,27 +262,38 @@ namespace Shredsquatch.Art
                     // A narrow dark spire
                     height = Step(10.0f, 11.5f, variant);
                     Conifer(b, ref random, height, Step(1.45f, 1.55f, turned), 6, 6, 0.22f, 0.86f, 0.62f, 0.20f, 5,
-                        SprucePart, SpruceGreen);
+                        NeedleTone.Spruce);
                     break;
                 case ForestLayout.Species.Fir:
                     // Full, blunt tiers
                     height = Step(6.7f, 7.8f, variant);
                     Conifer(b, ref random, height, Step(2.25f, 2.40f, turned), 5, 7, 0.42f, 0.70f, 0.58f, 0.24f, 5,
-                        FirPart, FirGreen);
+                        NeedleTone.Fir);
                     break;
                 case ForestLayout.Species.Sapling:
                     height = Step(1.65f, 2.7f, variant);
                     Conifer(b, ref random, height, Step(0.75f, 0.91f, variant), 3, 5, 0.30f, 0.60f, 0.72f, 0.05f, 3,
-                        SaplingPart, FirGreen);
+                        NeedleTone.Fir, true);
                     break;
                 case ForestLayout.Species.Broadleaf:
                     height = Step(5.4f, 7.0f, variant);
                     Broadleaf(b, ref random, height, variant);
                     break;
+                case ForestLayout.Species.BlueSpruce:
+                    // Silver blue, whole to the snow
+                    height = Step(8.6f, 10.2f, variant);
+                    EvergreenArt.BlueSpruce(b, ref random, Named(BarkPart), NeedleTone.BlueSilver + variant, height, Step(2.10f, 2.24f, turned),
+                        BlueBoughs, BlueLoads);
+                    break;
+                case ForestLayout.Species.Ponderosa:
+                    // Head and shoulders above the rest
+                    height = Step(13.2f, 15.2f, variant);
+                    EvergreenArt.Ponderosa(b, ref random, Named(OrangeBarkPart), height, Step(2.55f, 2.75f, turned), 5, 0.34f, 4, 5, 1);
+                    break;
                 default:
                     height = Step(7.8f, 9.0f, variant);
                     Conifer(b, ref random, height, Step(1.80f, 1.92f, turned), 5, 6, 0.30f, 0.74f, 0.55f, 0.22f, 5,
-                        PinePart, PineGreen);
+                        NeedleTone.Pine);
                     break;
             }
 
@@ -279,11 +304,11 @@ namespace Shredsquatch.Art
         /// A conifer after the art kit's pine: a trunk and tiers of boughs, the tiers overlapping
         /// and narrowing by taper toward the top. Each tier is a cone to a point, at the slope of
         /// a tier whose top is tierTop of its base (the next tier up hides the point), closed
-        /// underneath in its own green. Snow covers a tier from snowFrom of its height up, and is
-        /// only built where it shows past the tier above.
+        /// underneath in its own green (young: a sapling's, in a part of their own). Snow covers a
+        /// tier from snowFrom of its height up, and is only built where it shows past the tier above.
         /// </summary>
         private static void Conifer(ModelBuilder b, ref ArtRandom random, float height, float spread, int tiers, int sides,
-            float tierTop, float taper, float snowFrom, float trunkRadius, int trunkSides, string part, ArtColor green)
+            float tierTop, float taper, float snowFrom, float trunkRadius, int trunkSides, NeedleTone tone, bool young = false)
         {
             b.Paint(BarkPart, Bark).Texture(ArtTexture.Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, height * TrunkTop, 0f), trunkRadius,
                 trunkRadius * 0.65f, trunkSides, false, false);
@@ -317,7 +342,9 @@ namespace Shredsquatch.Art
                 b.Translate(0f, crownBase + i * spacing, 0f);
                 b.RotateY(turn[i]);
 
-                b.Paint(part, green).Tube(Vec3.Zero, new Vec3(0f, apex[i], 0f), radius[i], 0f, sides, false, false);
+                if (young) b.Paint(SaplingPart, FirGreen);
+                else b.Paint(NeedlesPart, NeedleColours.Of(NeedleTone.Pine), NeedleColours.Smoothness).Needles().Spot(NeedleColours.At(tone));
+                b.Tube(Vec3.Zero, new Vec3(0f, apex[i], 0f), radius[i], 0f, sides, false, false);
                 Underside(b, radius[i], sides);
 
                 // The snow, from the snow line to a little over the point. Past the top tier it

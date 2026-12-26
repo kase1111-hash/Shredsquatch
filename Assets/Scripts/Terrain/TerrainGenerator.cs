@@ -153,11 +153,7 @@ namespace Shredsquatch.Terrain
             if (_parkMaterials != null)
             {
                 DestroyMaterial(_parkMaterials.Kicker);
-                DestroyMaterial(_parkMaterials.FunBox);
-                DestroyMaterial(_parkMaterials.FlatBox);
-                DestroyMaterial(_parkMaterials.DownBox);
                 DestroyMaterial(_parkMaterials.Marker);
-                DestroyMaterial(_parkMaterials.Takeoff);
                 _parkMaterials = null;
             }
 
@@ -198,6 +194,7 @@ namespace Shredsquatch.Terrain
                     Crags_Continue();
                     AFrames_Continue();
                     Belts_Continue();
+                    JumpGaps_Continue();
                 }
             }
         }
@@ -352,6 +349,7 @@ namespace Shredsquatch.Terrain
                 // coordinates into the ground material's palette; null leaves the plain snow
                 Vector2[] tint = BuildGroundTint(coord, apronMap);
                 GenerateChunkMesh(chunk, coord, heightMap, apronMap, tint);
+                SnowTunnels_AddLid(chunk, coord, apronMap);
 
                 // Spawn obstacles based on distance/zone
                 SpawnObstacles(chunk, coord, heightMap);
@@ -383,6 +381,7 @@ namespace Shredsquatch.Terrain
                 Crags_AddChunk(chunk, coord);
                 AFrames_AddChunk(chunk, coord);
                 Belts_AddChunk(chunk, coord);
+                JumpGaps_AddChunk(chunk, coord);
             }
             catch (System.Exception ex)
             {
@@ -616,7 +615,7 @@ namespace Shredsquatch.Terrain
         /// The coins of the course's trails that stand in this chunk (TerrainFeatures.CoinTrailsInRect):
         /// down the middle of the couloir's gully floors, along the tree line's tunnels and across the frozen
         /// lake, the light show and the resort, CoinLift over the snow as drawn, each kept off reserved ground (all but those
-        /// a section's own layout laid, TerrainFeatures.LaysOwnCoins) and noted as a coin spot. Hash placed,
+        /// a section's own layout laid) and out of the jump gaps' ramps (TerrainFeatures.KeepsTrailOff), and noted as a coin spot. Hash placed,
         /// after every draw from the seeded stream, so nothing else moves.
         /// </summary>
         private void SpawnCoinTrails(TerrainChunk chunk, Vector2Int coord)
@@ -636,7 +635,8 @@ namespace Shredsquatch.Terrain
                 {
                     float x = (float)(_trailCoins[i].X - originX);
                     float z = (float)(_trailCoins[i].Z - originZ);
-                    if (TerrainFeatures.LaysOwnCoins(CourseMap.SectionAt(_trailCoins[i].Z)) ? !LakeLayout.On(_features) : IsReserved(chunk, x, z)) continue;
+                    if (TerrainFeatures.LaysOwnCoins(CourseMap.SectionAt(_trailCoins[i].Z)) ? !LakeLayout.On(_features) : OnParkFeature(x, z)) continue;
+                    if (TerrainFeatures.KeepsTrailOff(_seed, _features, _trailCoins[i].X, _trailCoins[i].Z)) continue;
 
                     var localPos = new Vector3(x, chunk.SampleSurfaceHeight(x, z) + Constants.Powerup.CoinLift, z);
                     chunk.SpawnObject(_coinPrefab, localPos, Quaternion.identity, Vector3.one);
@@ -704,16 +704,21 @@ namespace Shredsquatch.Terrain
         /// </summary>
         private bool IsReserved(TerrainChunk chunk, float localX, float localZ)
         {
-            for (int i = 0; i < _reservations.Count; i++)
-            {
-                if (_reservations[i].Contains(localX, localZ)) return true;
-            }
-
-            return _features != null && TerrainFeatures.IsReserved(
+            return OnParkFeature(localX, localZ) || _features != null && TerrainFeatures.IsReserved(
                 _seed,
                 _features,
                 chunk.ChunkCoord.x * (double)_chunkSize + localX,
                 chunk.ChunkCoord.y * (double)_chunkSize + localZ);
+        }
+
+        // One of this chunk's park features, or its landing (chunk-local)
+        private bool OnParkFeature(float localX, float localZ)
+        {
+            for (int i = 0; i < _reservations.Count; i++)
+            {
+                if (_reservations[i].Contains(localX, localZ)) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -772,9 +777,6 @@ namespace Shredsquatch.Terrain
                 _parkMaterials = new ParkMaterials
                 {
                     Kicker = MakeParkMaterial(0.80f, 0.88f, 0.97f),
-                    FunBox = MakeParkMaterial(0.18f, 0.66f, 1f),
-                    FlatBox = MakeParkMaterial(1f, 0.54f, 0.12f),
-                    DownBox = MakeParkMaterial(1f, 0.82f, 0.12f),
                     Marker = MakeParkMaterial(1f, 0.35f, 0.05f)
                 };
             }
@@ -1063,6 +1065,7 @@ namespace Shredsquatch.Terrain
                 Crags_ForgetChunk(chunk);
                 AFrames_ForgetChunk(chunk);
                 Belts_ForgetChunk(chunk);
+                JumpGaps_ForgetChunk(chunk);
                 Fog_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);

@@ -226,7 +226,7 @@ namespace Shredsquatch.Terrain
             return joined;
         }
 
-        private Vector3[] ComputeApronNormals(float[,] apron, int width, int height, float heightMultiplier, AnimationCurve heightCurve)
+        internal Vector3[] ComputeApronNormals(float[,] apron, int width, int height, float heightMultiplier, AnimationCurve heightCurve)
         {
             bool useCurve = heightCurve != null && heightCurve.length > 0;
             Vector3[] normals = new Vector3[width * height];

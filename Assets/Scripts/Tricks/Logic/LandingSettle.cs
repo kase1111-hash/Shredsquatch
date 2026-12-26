@@ -24,6 +24,8 @@ namespace Shredsquatch.Tricks
         public float PitchTarget, YawTarget;
         /// <summary>The flip and the yaw the rider would have landed with alone, for the grade.</summary>
         public float PitchAlone, YawAlone;
+        /// <summary>The part of YawAlone that was the rider's own spin: without a rodeo's, and without the help.</summary>
+        public float OwnYaw;
 
         /// <summary>
         /// The help begins, timeLeft seconds from the snow: where the flip and the spin are heading decides
@@ -35,6 +37,7 @@ namespace Shredsquatch.Tricks
             float t = timeLeft > 0f ? timeLeft : 0f;
             float pitch = flip.Pitch, yaw = rotation;
             float turn = FlipRules.RateOf(in flip, flipRate, t) * t;
+            bool turnsItself = flip.IsRodeo && (flip.Phase == FlipPhase.Driving || flip.Phase == FlipPhase.Finishing);
             if (flip.Phase == FlipPhase.Driving)
             {
                 pitch += flip.Direction * turn;
@@ -53,6 +56,7 @@ namespace Shredsquatch.Tricks
             On = true;
             PitchAlone = pitch;
             YawAlone = yaw;
+            OwnYaw = (turnsItself ? rotation : yaw) - flip.RodeoYaw;
             PitchTarget = SettledPitch(pitch);
             YawTarget = judgeYaw ? SettledYaw(yaw) : rotation;
         }

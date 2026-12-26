@@ -19,6 +19,10 @@ namespace Shredsquatch.Art
         private ArtGrain _solid, _asked;
         private bool _inSolid, _asks, _plain;
 
+        // The one place in its picture that everything without places of its own shows, while the paint is one with spots
+        private Vec2 _spot;
+        private bool _spotted;
+
         // Current transform, row-major 3x4: [0..2 | 3], [4..6 | 7], [8..10 | 11]
         private float[] _m = { 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f };
 
@@ -60,6 +64,7 @@ namespace Shredsquatch.Art
                 _parts[name] = _part;
                 _model.Parts.Add(_part);
             }
+            _spotted = false;
             return this;
         }
 
@@ -77,6 +82,31 @@ namespace Shredsquatch.Art
         public ModelBuilder Texture(ArtTexture texture)
         {
             Current().Texture = texture;
+            return this;
+        }
+
+        /// <summary>Give the current paint one of the sprayed pictures.</summary>
+        public ModelBuilder Spray(SprayKind kind)
+        {
+            Current().Spray = kind;
+            return this;
+        }
+
+        /// <summary>Colour the current paint out of the needles' picture (NeedleColours).</summary>
+        public ModelBuilder Needles()
+        {
+            Current().Needles = true;
+            return this;
+        }
+
+        /// <summary>
+        /// Until the next Paint, whatever is drawn without places of its own shows this one place of its paint's
+        /// picture: a plain colour out of a sheet that holds several.
+        /// </summary>
+        public ModelBuilder Spot(Vec2 at)
+        {
+            _spot = at;
+            _spotted = true;
             return this;
         }
 
@@ -243,7 +273,8 @@ namespace Shredsquatch.Art
             AddTriangle(a, b, c, false, true, ua, ub, uc);
         }
 
-        private void Triangle(Vec3 a, Vec3 b, Vec3 c, Vec3 outward, Vec2 ua, Vec2 ub, Vec2 uc)
+        /// <summary>The same facing the way outward points, whatever the order.</summary>
+        public void Triangle(Vec3 a, Vec3 b, Vec3 c, Vec3 outward, Vec2 ua, Vec2 ub, Vec2 uc)
         {
             AddTriangle(a, b, c, Vec3.Dot(Vec3.Cross(b - a, c - a), outward) < 0f, true, ua, ub, uc);
         }
@@ -276,6 +307,12 @@ namespace Shredsquatch.Art
             else if (mapped && _plain && ArtTextureArt.IsWorld(part.Texture))
             {
                 ua = ub = uc = ArtTextureArt.PlainSpot(part.Texture);
+            }
+
+            if (!mapped && _spotted)
+            {
+                ua = ub = uc = _spot;
+                mapped = true;
             }
 
             if (mapped || part.Uvs.Count > 0)

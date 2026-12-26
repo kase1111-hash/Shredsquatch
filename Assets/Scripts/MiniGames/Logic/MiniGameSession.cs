@@ -203,6 +203,7 @@ namespace Shredsquatch.MiniGames
             MiniGameInput held = over ? default : input;
             // The press that started the game, or answered the question, is no throw
             if (!input.Button) _armed = true;
+            held.HeldOver = held.Button && !_armed;
             held.Button = held.Button && _armed;
             Game.Step(seconds, in held);
             _news |= Game.TakeNews() & ~(MiniGameNews.Finished | MiniGameNews.Count);

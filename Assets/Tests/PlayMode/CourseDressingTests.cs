@@ -277,6 +277,8 @@ namespace Shredsquatch.Tests.PlayMode
                     {
                         float foot = (float)(side < 0f ? at.RockLeftX : at.RockRightX) - side * 1.5f;
                         if (Mathf.Abs(foot - origin.x) > half - 1f) continue;
+                        // Where a snow tunnel goes in there is its mouth, and the rock stands on that
+                        if (SnowTunnelThrough.InSlot(_terrain.Seed, foot, z) || SnowTunnelThrough.InSlot(_terrain.Seed, foot + side * 4f, z)) continue;
                         float floor = chunk.SampleSurfaceHeight(x - origin.x, localZ), high = chunk.SampleSurfaceHeight(foot - origin.x, localZ) + 6f;
                         if (high < floor + 1f) continue;
                         var from = new Vector3(x, origin.y + high, (float)z);

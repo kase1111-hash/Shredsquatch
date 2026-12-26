@@ -13,6 +13,7 @@ using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.UI;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -53,7 +54,13 @@ namespace Shredsquatch.Tests.Editor
                 ("a Keeper who aims better", d => -CurlingLevel.For(d).KeeperAim),
                 ("a hand at the darts that sways wider", d => DartsLevel.For(d).Wander),
                 ("...and quicker", d => DartsLevel.For(d).Pace),
-                ("a regular who throws closer", d => -DartsLevel.For(d).Spread)
+                ("a regular who throws closer", d => -DartsLevel.For(d).Spread),
+                ("a gap whose far edge forgives less", d => (float)-JumpGapRules.MetresForgiven(d)),
+                ("a moose that warns shorter", d => -MooseLevel.For(d).WarnSeconds),
+                ("...minds more", d => MooseLevel.For(d).TooClose),
+                ("...charges faster", d => MooseLevel.For(d).ChargeSpeed),
+                ("...further", d => MooseLevel.For(d).ChargeLength),
+                ("...and turns quicker", d => MooseLevel.For(d).TurnRate)
             };
             Assert.AreEqual(Enum.GetValues(typeof(Difficulty)).Length, Difficulties.Order.Length);
             for (int i = 1; i < Difficulties.Order.Length; i++)

@@ -28,6 +28,9 @@ namespace Shredsquatch.Npc
         public const double GullyOffset = 1.5;
         public const float GullySwing = 4f;
 
+        /// <summary>Beside the hood of a snow tunnel there is half the floor, and they swing no wider than this (m).</summary>
+        public const float HoodSwing = 1.5f;
+
         /// <summary>Between two rows of trees, or in a creek's bed, a rider swings no further than this from the middle.</summary>
         public const float TreeSwing = 1.2f;
         public const float CreekSwing = 1.6f;
@@ -96,6 +99,9 @@ namespace Shredsquatch.Npc
             }
         }
 
+        // On a snow tunnel's hood, or close to it
+        private static bool Hooded(int seed, double x, double z) => SnowTunnelThrough.PastHoods(seed, x, z) != x;
+
         /// <summary>
         /// The line to ride at aheadZ for a rider now at course (x, z): its middle, and how far either
         /// side of it the rider may swing. False where the snow is open and a rider picks its own
@@ -124,6 +130,14 @@ namespace Shredsquatch.Npc
                     double offset = Math.Max(-GullyOffset, Math.Min(GullyOffset, x - gully.CentreX));
                     centreX = CourseMap.GullyCentreX(seed, gully.Cycle, gully.Index, aheadZ) + offset;
                     swing = GullySwing;
+
+                    // Past a snow tunnel's hood on its open side, close by
+                    double past = SnowTunnelThrough.PastHoods(seed, centreX, aheadZ);
+                    if (past != centreX || Hooded(seed, centreX - GullySwing, aheadZ) || Hooded(seed, centreX + GullySwing, aheadZ))
+                    {
+                        centreX = CourseMap.NearestFloorX(seed, past, aheadZ, HoodSwing + 1);
+                        swing = HoodSwing;
+                    }
                     return true;
 
                 case CourseSection.Boulders:

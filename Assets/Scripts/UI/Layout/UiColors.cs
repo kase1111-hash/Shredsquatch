@@ -12,6 +12,10 @@ namespace Shredsquatch.UI.Layout
         public const uint PanelStrong = 0x0B1420E6;   // navy, 90%
         public const uint ScreenDim = 0x0B142099;     // menu backdrop, 60%
         public const uint ScreenDark = 0x0B1420C7;    // game-over backdrop, 78%
+        public const uint PanelLine = 0x8FDCFF4D;     // the thin line round a HUD panel: ice, 30%
+        public const uint GoldLine = 0xFFD23C8C;      // ...round the unlock pop-up
+        public const uint DangerLine = 0xFFD9D459;    // ...and round a hazard warning
+        public const uint Tick = 0xFFFFFF80;          // a mark across a bar
         public const uint Track = 0xFFFFFF38;         // empty part of a bar
         public const uint Accent = 0xFF7A1AFF;        // park-marker orange
         public const uint Gold = 0xFFD23CFF;

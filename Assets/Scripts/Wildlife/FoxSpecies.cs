@@ -104,6 +104,15 @@ namespace Shredsquatch.Wildlife
             TickFoxes(dt, true);
         }
 
+        internal override void Show(WildlifeSpotting eyes)
+        {
+            for (int i = 0; i < _foxes.Length; i++)
+            {
+                SnowFox fox = FoxAt(i);
+                if (fox != null && fox.Camouflage < SpottingRules.HiddenFrom) eyes.Look(AnimalKind.Fox, fox.Body.TopOfHead);
+            }
+        }
+
         internal override void DespawnAll()
         {
             for (int i = 0; i < _foxes.Length; i++)

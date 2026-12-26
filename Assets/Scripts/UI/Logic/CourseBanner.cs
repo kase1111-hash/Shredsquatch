@@ -62,7 +62,7 @@ namespace Shredsquatch.UI
                 case CourseSection.Boulders: return "Follow the icy creeks.";
                 case CourseSection.IceRiver: return "Over the ice or under it.";
                 case CourseSection.Lake: return "Keep moving on thin ice.";
-                case CourseSection.Couloir: return "Pick a gully and hold it.";
+                case CourseSection.Couloir: return "Pick a gully. Tunnels lead to the next.";
                 case CourseSection.TreeLine: return "Stay in the lanes.";
                 case CourseSection.Cliffs: return "Line up your landing.";
                 case CourseSection.TrickPark: return "Show off a little.";

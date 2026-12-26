@@ -22,7 +22,9 @@ namespace Shredsquatch.Tests.Editor
         };
         private static readonly string[] Numbers =
         {
-            "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen", "SasquatchSkin", "BoardTrail", "RiderSkin", "RiderColor"
+            "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen", "HintSmoothSeen",
+            "SeenBird", "SeenElk", "SeenFox", "SeenBear", "SeenRabbit", "SeenMoose", "SeenBrownOwl", "SeenSnowOwl",
+            "SasquatchSkin", "BoardTrail", "RiderSkin", "RiderColor"
         };
 
         private sealed class NoPage : IAccountPipe
@@ -117,6 +119,7 @@ namespace Shredsquatch.Tests.Editor
             save.Tapes[(int)Difficulty.Hard] = SaveProbe.Tape(500, 20);
             save.Tapes[(int)Difficulty.Extreme] = SaveProbe.Tape(300, 20);
             save.Hints.Add("HintBearSeen");
+            save.Hints.Add("SeenSnowOwl");
             save.Looks["GearHatColor"] = 0;
             save.Looks["RiderSkin"] = 2;
             save.Link.Advance(save.Counts, SaveLooks.Write(save.Looks), 5);
@@ -127,6 +130,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(SaveProbe.Dump(save.ToFile()), SaveProbe.Dump(back.ToFile()));
             Assert.AreEqual(SaveProbe.Dump(save.Link), SaveProbe.Dump(back.Link));
             CollectionAssert.AreEquivalent(save.Looks, back.Looks);
+            CollectionAssert.AreEquivalent(new[] { "HintBearSeen", "SeenSnowOwl" }, back.Hints);
             Assert.IsFalse(PlayerPrefs.HasKey("GearHat"), "not picked there, so not picked here");
             Assert.AreEqual("here", back.DeviceId);
 

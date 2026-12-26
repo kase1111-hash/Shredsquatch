@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Progression
@@ -14,8 +15,9 @@ namespace Shredsquatch.Progression
 
     /// <summary>
     /// The animals' achievements: tag a bear, tag five, flush 25 flocks, find a fox hidden in the
-    /// snow. They hear of the animals only through the wildlife news; the two lifetime counts
-    /// live in the achievements' save.
+    /// snow, and see every kind there is. They hear of the animals only through the wildlife news
+    /// and WildlifeSpotting; the two lifetime counts live in the achievements' save, the kinds
+    /// seen beside the hints (SpottingRules.Keys).
     /// </summary>
     public static class WildlifeAchievements
     {
@@ -24,6 +26,27 @@ namespace Shredsquatch.Progression
 
         /// <summary>Flocks to flush for Birdwatcher, over any number of runs.</summary>
         public const int FlocksForBirdwatcher = 25;
+
+        /// <summary>Kinds of animal to see for WildlifeSpotter, over any number of runs: all of them.</summary>
+        public const int KindsForSpotter = SpottingRules.KindCount;
+
+        /// <summary>The kinds seen so far (a bit each) move WildlifeSpotter on.</summary>
+        public static void CountKinds(int seen, IAchievementKeeper keeper)
+        {
+            int count = SpottingRules.Count(seen);
+            if (keeper != null && count > 0) keeper.UpdateProgress(AchievementId.WildlifeSpotter, count);
+        }
+
+        /// <summary>Two devices have seen every kind between them: add WildlifeSpotter to the unlocked ones, once.</summary>
+        public static void ReachedSpotter(ICollection<string> seenKeys, ICollection<int> unlocked)
+        {
+            if (seenKeys == null || unlocked == null || unlocked.Contains((int)AchievementId.WildlifeSpotter)) return;
+            foreach (string key in SpottingRules.Keys)
+            {
+                if (!seenKeys.Contains(key)) return;
+            }
+            unlocked.Add((int)AchievementId.WildlifeSpotter);
+        }
 
         /// <summary>
         /// Count one piece of wildlife news toward the achievements: a tag unlocks BearTag and

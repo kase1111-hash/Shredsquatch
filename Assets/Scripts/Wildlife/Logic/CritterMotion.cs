@@ -45,6 +45,18 @@ namespace Shredsquatch.Wildlife
         /// <summary>0..1: tobogganing on the belly, forelegs out in front and hind legs trailing (the bear at full speed).</summary>
         public float Slide;
 
+        /// <summary>0..1: ears laid flat back along the neck (the moose, once it has had enough). Only a kind with ears on bones of their own shows it.</summary>
+        public float EarsBack;
+
+        /// <summary>0..1: head down and forward behind the antlers, as it comes at somebody (the moose's charge).</summary>
+        public float Threat;
+
+        /// <summary>
+        /// 0..1: standing, one forefoot goes up and strikes the snow, over and over (the moose's warning). Each
+        /// strike is a footfall like any other: it leaves its print.
+        /// </summary>
+        public float Stamp;
+
         /// <summary>Off the ground over a drop: the legs reach and tuck instead of stepping, and no feet come down.</summary>
         public bool Airborne;
     }

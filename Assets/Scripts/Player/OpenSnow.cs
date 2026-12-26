@@ -59,6 +59,8 @@ namespace Shredsquatch.Player
                 switch (CourseMap.SectionAt(z))
                 {
                     case CourseSection.Couloir:
+                        // In a snow tunnel its own floor, all the way through the ridge
+                        if (IndoorZone.Tunnel == UnderKind.SnowTunnel && SnowTunnelLayout.On(terrain.Features) && SnowTunnelThrough.OnFloor(seed, snow.x, z)) break;
                         if (!CourseMap.TryGetGully(seed, snow.x, z, out CouloirGully g) || !g.OnFloor) return false;
                         if (onFloorOnly && (snow.x < g.FloorLeftX + RiderRelocation.GullyMargin
                             || snow.x > g.FloorRightX - RiderRelocation.GullyMargin)) return false;
@@ -131,13 +133,14 @@ namespace Shredsquatch.Player
             }
 
             int groundMask = physics.GroundMask;
-            bool beyond = false;
+            bool beyond = false, through = terrain != null && IndoorZone.Tunnel == UnderKind.SnowTunnel && SnowTunnelLayout.On(terrain.Features);
             for (int i = 0; i < RiderRelocation.Count; i++)
             {
                 RiderRelocation.Spot(i, out float dx, out float dz);
                 // Down the couloir and down a canyon the spots follow the floor round its bends (a straight line meets the wall)
                 double lineX = terrain != null && dz > 0f ? CourseMap.AlongGully(terrain.Seed, centreX, courseZ, courseZ + dz) : centreX;
                 if (terrain != null && dz > 0f) lineX = CanyonLayout.Along(terrain.Seed, terrain.Features, lineX, courseZ, courseZ + dz);
+                if (through && dz > 0f && SnowTunnelThrough.TryAlong(terrain.Seed, centreX, courseZ, courseZ + dz, out double inside)) lineX = inside;
                 float x = (float)lineX + dx;
                 float z = from.z + dz;
                 if (!TrySnowAt(x, z, from.y, groundMask, out RaycastHit hit)) continue;

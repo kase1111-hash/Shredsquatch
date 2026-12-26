@@ -99,7 +99,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     int last = line.X.Length - 1;
                     if (IsLong(line)) Assert.That(line.PlanLength, Is.InRange(LongRailSupers.MinRun - 3, LongRailSupers.MaxRun * 1.06));
-                    else Assert.That(line.PlanLength, Is.InRange(RailLineLayout.MinRun - 1e-6, RailLineLayout.MaxRun * 1.06));
+                    else Assert.That(line.PlanLength, Is.InRange((CourseMap.SectionAt(line.Z[0]) == CourseSection.Couloir ? CouloirRails.ShortRun : RailLineLayout.MinRun) - 1e-6, RailLineLayout.MaxRun * 1.06));
                     Assert.Less(Math.Abs(line.X[last] - line.X[0]) / (line.Z[last] - line.Z[0]), Math.Tan(30 * Math.PI / 180));
                     for (int i = 1; i <= last; i++) Assert.Greater(line.Z[i], line.Z[i - 1], "downhill all the way");
                 }

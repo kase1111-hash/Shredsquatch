@@ -552,6 +552,38 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(_outfit.HoldsHat);
         }
 
+        [TestCase(RiderLook.Classic, GloveStyle.OutfitsOwn)]
+        [TestCase(RiderLook.Classic, GloveStyle.Fingerless)]
+        [TestCase(RiderLook.YuleGrump, GloveStyle.OutfitsOwn)]
+        public void TheRightHand_ClosesRoundWhatItHolds_AndOpensAgain(RiderLook look, GloveStyle gloves)
+        {
+            GearSettings.Gloves = gloves;
+            Wear(look);
+            var mitten = _rig.Find("Glove_R").GetComponent<MeshFilter>();
+            var other = _rig.Find("Glove_L").GetComponent<MeshFilter>();
+            Mesh open = mitten.sharedMesh;
+            int shown = Shown("Socket_HandRight"), left = Shown("Socket_HandLeft");
+
+            for (int throws = 0; throws < 2; throws++)
+            {
+                _outfit.SetGearState(false, true, false);
+                Assert.AreEqual(shown + 1, Shown("Socket_HandRight"), "the one hand, and the ball in it");
+                Assert.AreEqual(gloves == GloveStyle.OutfitsOwn, mitten.sharedMesh != open);
+                Assert.AreSame(open, other.sharedMesh, "the other holds nothing");
+                Assert.AreEqual(left, Shown("Socket_HandLeft"));
+
+                _outfit.SetGearState(false, false);
+                Assert.AreEqual(shown, Shown("Socket_HandRight"));
+                Assert.AreSame(open, mitten.sharedMesh);
+            }
+
+            // Changed with a ball in the hand: the next outfit's is closed as well
+            _outfit.SetGearState(false, true, false);
+            Wear(RiderLook.LostHiker);
+            _outfit.SetGearState(false, false);
+            Assert.AreSame(open, mitten.sharedMesh);
+        }
+
         [Test]
         public void TheCape_HangsFromTheTorso_AndIsFoldedAwayUnderTheGoldSkis()
         {

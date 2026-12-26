@@ -313,10 +313,11 @@ namespace Shredsquatch.Terrain
         /// stand at a world position (TerrainGenerator.GroveCover). Run lookups are made once per
         /// row and track, and thicket lookups once per row and cell; the grove is read once per
         /// vertex, and not at all where trees are cleared.
+        /// whole: the snow over a tunnel through a ridge, not its floor (SnowTunnelLid).
         /// Throws on a null or misfit apron or uv; the caller then draws the plain snow (FillPlain).
         /// </summary>
         public static void Build(int seed, TerrainFeatureSettings s, int coordX, int coordZ, double chunkSize,
-            float[,] apron, double heightMultiplier, Func<double, double, double> grove, float[] uv)
+            float[,] apron, double heightMultiplier, Func<double, double, double> grove, float[] uv, bool whole = false)
         {
             if (apron == null) throw new ArgumentNullException(nameof(apron));
             if (grove == null) throw new ArgumentNullException(nameof(grove));
@@ -376,6 +377,7 @@ namespace Shredsquatch.Terrain
                 bool show = section == CourseSection.LightShow;
                 bool resort = section == CourseSection.Resort;
                 bool river = section == CourseSection.IceRiver;
+                bool cliffs = section == CourseSection.Cliffs;
                 bool treeless = iced || CourseMap.HasFlag(section, SectionFlags.Treeless);
                 for (int t = 0; t < tracks.Length; t++)
                 {
@@ -454,7 +456,7 @@ namespace Shredsquatch.Terrain
                     if (river) forest = Math.Max(forest, IceRiverLayout.BedShade(seed, s, wx, wz));
 
                     // Broken rock shows through the snow round the foot of the couloir's faces, as the litter does
-                    if (couloir) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));
+                    if (couloir && (whole || !(s.SnowTunnels && SnowTunnelThrough.InSlot(seed, wx, wz)))) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));
 
                     if (iceVaries) ice = Clamp01(GlacierLayout.IceAmount(seed, s, wx, wz));
 
@@ -463,6 +465,7 @@ namespace Shredsquatch.Terrain
                     if (park) groomed = Math.Max(groomed, TrickParkLayout.Packed(wx, wz));
                     if (show) groomed = Math.Max(groomed, LightShowLayout.Packed(seed, wx, wz));
                     if (resort) groomed = Math.Max(groomed, ResortLayout.Packed(seed, wx, wz));
+                    if (cliffs) groomed = Math.Max(groomed, SkiJumpLayout.Packed(seed, wx, wz));
 
                     // A town's and the resort's streets are packed by their traffic, and ice takes no comb
                     double combed = town || resort ? 0 : groomed * (1 - ice);

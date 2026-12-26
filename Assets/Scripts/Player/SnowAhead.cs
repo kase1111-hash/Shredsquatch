@@ -66,6 +66,14 @@ namespace Shredsquatch.Player
             only = false;
             if (terrain == null) return false;
             int seed = terrain.Seed;
+
+            // Through one of the couloir's ridges down the tunnel, and on down the gully that it comes out in
+            if (IndoorZone.Tunnel == UnderKind.SnowTunnel && SnowTunnelLayout.On(terrain.Features) && SnowTunnelThrough.TryAlong(seed, x, fromZ, z, out double through))
+            {
+                line = (float)through;
+                only = true;
+                return true;
+            }
             double beside = SnowTunnelLayout.NearestOpenX(seed, terrain.Features, x, z, IndoorZone.Tunnel == UnderKind.SnowTunnel);
             if (beside != x)
             {

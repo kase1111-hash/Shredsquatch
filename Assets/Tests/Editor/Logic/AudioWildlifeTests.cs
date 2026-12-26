@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
+using Shredsquatch.Core;
 using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Tests.Editor
@@ -25,10 +26,15 @@ namespace Shredsquatch.Tests.Editor
 
         /// <summary>The rabbits came in a later batch: theirs stand apart from the block above.</summary>
         private static readonly SoundId[] RabbitSounds = { SoundId.RabbitThump, SoundId.RabbitDash };
+        private static readonly SoundId[] OwlSounds = { SoundId.OwlHoot, SoundId.OwlWings };
+
+        /// <summary>...and the moose after them.</summary>
+        private static readonly SoundId[] MooseSounds = { SoundId.MooseSnort, SoundId.MooseHooves, SoundId.MooseHit };
 
         private static bool IsAnimalSound(SoundId id)
         {
-            return Array.IndexOf(AnimalSounds, id) >= 0 || Array.IndexOf(RabbitSounds, id) >= 0;
+            return Array.IndexOf(AnimalSounds, id) >= 0 || Array.IndexOf(RabbitSounds, id) >= 0 || Array.IndexOf(MooseSounds, id) >= 0
+                || Array.IndexOf(OwlSounds, id) >= 0;
         }
 
         private static WildlifeMoment[] Moments()
@@ -71,7 +77,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void EveryAnimalSound_IsAShortOneShot()
         {
-            foreach (SoundId id in AnimalSounds.Concat(RabbitSounds))
+            foreach (SoundId id in AnimalSounds.Concat(RabbitSounds).Concat(MooseSounds).Concat(OwlSounds))
             {
                 Assert.IsFalse(SoundSynth.IsLoop(id), id.ToString());
                 float seconds = (float)SoundSynth.Render(id).Length / SoundSynth.SampleRate;
@@ -106,7 +112,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.SasquatchMunch + 1, (int)SoundId.SecretJingle);
             Assert.AreEqual((int)SoundId.SecretJingle + 1, (int)SoundId.BananaSplat);
             Assert.AreEqual((int)SoundId.BananaSplat + 1, (int)SoundId.PeelSlip);
-            // The sleighs, the icicles, the mini games and the horn are the last one-shots before the loops
+            // The sleighs, the icicles, the mini games, the horn and a cleared gap
             Assert.AreEqual((int)SoundId.PeelSlip + 1, (int)SoundId.SleighBells);
             Assert.AreEqual((int)SoundId.SleighBells + 1, (int)SoundId.IcicleCrack);
             Assert.AreEqual((int)SoundId.IcicleCrack + 1, (int)SoundId.IcicleShatter);
@@ -120,7 +126,14 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.ToastFlare + 1, (int)SoundId.PuckSlide);
             Assert.AreEqual((int)SoundId.PuckSlide + 1, (int)SoundId.PuckKnock);
             Assert.AreEqual((int)SoundId.PuckKnock + 1, (int)SoundId.GauntletHorn);
-            Assert.AreEqual((int)SoundId.GauntletHorn + 1, (int)SoundId.WindLoop);
+            Assert.AreEqual((int)SoundId.GauntletHorn + 1, (int)SoundId.GapCleared);
+            // The moose and the owls, and only then the loops
+            Assert.AreEqual((int)SoundId.GapCleared + 1, (int)SoundId.MooseSnort);
+            Assert.AreEqual((int)SoundId.MooseSnort + 1, (int)SoundId.MooseHooves);
+            Assert.AreEqual((int)SoundId.MooseHooves + 1, (int)SoundId.MooseHit);
+            Assert.AreEqual((int)SoundId.MooseHit + 1, (int)SoundId.OwlHoot);
+            Assert.AreEqual((int)SoundId.OwlHoot + 1, (int)SoundId.OwlWings);
+            Assert.AreEqual((int)SoundId.OwlWings + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table
@@ -148,6 +161,12 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(WildlifeMoment.RabbitAlerted, SoundId.RabbitThump)]
         [TestCase(WildlifeMoment.RabbitBolted, SoundId.RabbitDash)]
         [TestCase(WildlifeMoment.RabbitVanished, SoundId.RabbitDash)]
+        [TestCase(WildlifeMoment.MooseWarned, SoundId.MooseSnort)]
+        [TestCase(WildlifeMoment.MooseCharged, SoundId.MooseHooves)]
+        [TestCase(WildlifeMoment.MooseHit, SoundId.MooseHit)]
+        [TestCase(WildlifeMoment.MooseLeft, SoundId.MooseHooves)]
+        [TestCase(WildlifeMoment.OwlFlew, SoundId.OwlWings)]
+        [TestCase(WildlifeMoment.OwlHooted, SoundId.OwlHoot)]
         public void EachMoment_PlaysItsAnimalsCall(WildlifeMoment moment, SoundId expected)
         {
             Assert.AreEqual(expected, Call(moment).Sound.Id);
@@ -205,6 +224,41 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(Call(WildlifeMoment.FoxHidden).Follows, "a hidden fox lies still");
             Assert.IsTrue(Call(WildlifeMoment.RabbitBolted).Follows, "the scurry goes with the rabbit");
             Assert.IsFalse(Call(WildlifeMoment.RabbitVanished).Follows, "a rabbit in the snow is gone");
+            Assert.IsTrue(Call(WildlifeMoment.MooseCharged).Follows, "the hooves come with the moose");
+            Assert.IsTrue(Call(WildlifeMoment.MooseLeft).Follows, "... and go with it");
+            Assert.IsFalse(Call(WildlifeMoment.MooseWarned).Follows, "it stands where it stamps");
+        }
+
+        [Test]
+        public void TheMoosesWarning_CarriesAsFarAsItIsGiven()
+        {
+            // At the speeds that are ridden: whoever is warned hears it, on every difficulty
+            CueSound warned = Call(WildlifeMoment.MooseWarned).Sound;
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                Assert.Greater(warned.Far, 1.8f * MooseRules.WarnRange(MooseLevel.For(difficulty), 35f), difficulty.ToString());
+            }
+            Assert.Greater(Call(WildlifeMoment.MooseCharged).Sound.Volume, Call(WildlifeMoment.MooseLeft).Sound.Volume, "coming is louder than going");
+        }
+
+        [Test]
+        public void TheMoosesStamps_AreHeardWhenItsFootComesDown()
+        {
+            float[] snort = SoundSynth.Render(SoundId.MooseSnort);
+            float first = CritterPose.StampSeconds * CritterPose.StampDown;
+            for (int i = 0; i < 2; i++)
+            {
+                int at = (int)((first + i * CritterPose.StampSeconds) * SoundSynth.SampleRate);
+                int span = SoundSynth.SampleRate / 25;
+                Assert.Greater(Loudest(snort, at, span), 2f * Loudest(snort, at - span - 100, span), "stamp " + i);
+            }
+        }
+
+        private static float Loudest(float[] sound, int from, int count)
+        {
+            float most = 0f;
+            for (int i = from; i < from + count; i++) most = Math.Max(most, Math.Abs(sound[i]));
+            return most;
         }
 
         [Test]
@@ -220,11 +274,29 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void AnOwlLeaves_AllButUnheard_AndItsHootCarriesFromItsBough()
+        {
+            AnimalCall flew = Call(WildlifeMoment.OwlFlew), hoot = Call(WildlifeMoment.OwlHooted);
+            Assert.LessOrEqual(flew.Sound.Volume, 0.35f);
+            Assert.LessOrEqual(flew.Sound.Far, 30f, "right under it, or not at all");
+            Assert.IsTrue(flew.Follows);
+            Assert.IsFalse(hoot.Follows);
+            Assert.Greater(hoot.Sound.Far, 100f);
+            Assert.LessOrEqual(hoot.Sound.Volume, 0.6f, "a soft one");
+        }
+
+        [Test]
         public void TheMoments_KeepTheirNumbers()
         {
             Assert.AreEqual(10, (int)WildlifeMoment.RabbitAlerted);
             Assert.AreEqual(11, (int)WildlifeMoment.RabbitBolted);
             Assert.AreEqual(12, (int)WildlifeMoment.RabbitVanished);
+            Assert.AreEqual(13, (int)WildlifeMoment.MooseWarned);
+            Assert.AreEqual(14, (int)WildlifeMoment.MooseCharged);
+            Assert.AreEqual(15, (int)WildlifeMoment.MooseHit);
+            Assert.AreEqual(16, (int)WildlifeMoment.MooseLeft);
+            Assert.AreEqual(17, (int)WildlifeMoment.OwlFlew);
+            Assert.AreEqual(18, (int)WildlifeMoment.OwlHooted);
         }
 
         [Test]

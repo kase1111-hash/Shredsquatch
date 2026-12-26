@@ -88,13 +88,15 @@ namespace Shredsquatch.Film
             // An arm nothing moves stays exactly where the ride has it
             if (_leftShare > 0.001f || (!rightLeads && _reach > 0.001f) || pose.HatWeight > 0f)
             {
+                pose.ElbowHintLeft = chest * RiderPoseSolver.ElbowHint(Quaternion.Inverse(chest) * (left - pose.Pelvis), -1f);
                 pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, left, RiderPoseSolver.UpperArmLength,
-                    RiderPoseSolver.ForearmLength, chest * RiderPoseSolver.ElbowHintLeft, out pose.HandLeft);
+                    RiderPoseSolver.ForearmLength, pose.ElbowHintLeft, out pose.HandLeft);
             }
             if (_rightShare > 0.001f || (rightLeads && _reach > 0.001f))
             {
+                pose.ElbowHintRight = chest * RiderPoseSolver.ElbowHint(Quaternion.Inverse(chest) * (right - pose.Pelvis), 1f);
                 pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, right, RiderPoseSolver.UpperArmLength,
-                    RiderPoseSolver.ForearmLength, chest * RiderPoseSolver.ElbowHintRight, out pose.HandRight);
+                    RiderPoseSolver.ForearmLength, pose.ElbowHintRight, out pose.HandRight);
             }
         }
 
@@ -265,6 +267,8 @@ namespace Shredsquatch.Film
             pose.FootRight = Quaternion.Slerp(pose.FootRight, to.FootRight, share);
             pose.KneeHintLeft = Vector3.Lerp(pose.KneeHintLeft, to.KneeHintLeft, share);
             pose.KneeHintRight = Vector3.Lerp(pose.KneeHintRight, to.KneeHintRight, share);
+            pose.ElbowHintLeft = Vector3.Lerp(pose.ElbowHintLeft, to.ElbowHintLeft, share);
+            pose.ElbowHintRight = Vector3.Lerp(pose.ElbowHintRight, to.ElbowHintRight, share);
         }
     }
 }

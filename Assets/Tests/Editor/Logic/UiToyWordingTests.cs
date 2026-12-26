@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using Shredsquatch.Core;
+using Shredsquatch.Tricks;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Tests.Editor
@@ -32,7 +33,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Hints_FitThePromptPanel()
         {
-            foreach (string line in new[] { ToyHints.ThrowAndAim, ToyHints.CrosshairAndView, ToyHints.Stun })
+            foreach (string line in new[] { ToyHints.ThrowAndAim, ToyHints.CrosshairAndView, ToyHints.Stun, ToyHints.Smooth })
             {
                 Assert.LessOrEqual(line.Length, PromptLineLength, line);
                 Assert.IsFalse(line.Contains("\n"), line);
@@ -130,6 +131,35 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("THROWS SNOWBALLS", SettingsText.Throws(classic, Cosmetics.Toy(ToyColor.Red)));
             Assert.AreEqual("FIRES PELLETS", SettingsText.Throws(soldier, null));
             Assert.AreEqual("THROWS SNOWBALLS", SettingsText.Throws(null, null));
+        }
+
+        [Test]
+        public void TheSmoothHint_ComesOnce_AfterATurnThatMissedTheBonus()
+        {
+            StringAssert.Contains(LandingText.Smooth, ToyHints.Smooth, "the word the popup will say");
+            Assert.LessOrEqual(ToyHints.Smooth.Length, 58, "on a phone too");
+
+            var early = new LastTrick { Kind = LastTrickKind.Air, Turned = true, Points = 2000, AirTime = 1.6f };
+            float at = ToyHints.SmoothMissedAt(early, -1f, 40f);
+            Assert.AreEqual(40f, at);
+            Assert.IsFalse(ToyHints.SmoothHintDue(false, at, 41f), "its popup is still up");
+            Assert.IsTrue(ToyHints.SmoothHintDue(false, at, 40f + ToyHints.SmoothHintDelay));
+            Assert.IsFalse(ToyHints.SmoothHintDue(true, at, 60f), "seen, or done");
+            Assert.IsFalse(ToyHints.SmoothHintDue(false, -1f, 60f));
+
+            var smooth = early;
+            smooth.SmoothPoints = 300;
+            var hop = early;
+            hop.AirTime = 0.6f;
+            var bail = early;
+            bail.Kind = LastTrickKind.Bail;
+            var grab = early;
+            grab.Turned = false;
+            foreach (LastTrick other in new[] { smooth, hop, bail, grab })
+            {
+                Assert.AreEqual(-1f, ToyHints.SmoothMissedAt(other, -1f, 50f));
+                Assert.AreEqual(40f, ToyHints.SmoothMissedAt(other, 40f, 50f));
+            }
         }
     }
 }

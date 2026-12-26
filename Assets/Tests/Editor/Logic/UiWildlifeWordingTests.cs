@@ -95,7 +95,7 @@ namespace Shredsquatch.Tests.Editor
             StringAssert.StartsWith(Shredsquatch.Art.SnowBeltArt.Words, ToyHints.Belt);
             Assert.LessOrEqual(ToyHints.Belt.Length, PromptLineLength);
             Assert.IsFalse(ToyHints.Belt.Contains("\n"));
-            CollectionAssert.AllItemsAreUnique(new[] { ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey });
+            CollectionAssert.AllItemsAreUnique(new[] { ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey, ToyHints.SmoothSeenKey });
             Assert.Greater(ToyHints.BeltHintFromZ, Shredsquatch.Terrain.SnowBelt.Length, "never for the one under the start");
         }
 

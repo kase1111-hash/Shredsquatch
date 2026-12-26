@@ -304,7 +304,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Parts_AreTheForests_SoTheyShareItsMaterials()
+        public void Parts_WearTheForestsColours_AndShareItsBarkAndSnow()
         {
             var forestTrees = new List<ForestLayout.Tree>();
             int k = 0;
@@ -316,6 +316,11 @@ namespace Shredsquatch.Tests.Editor
             var forestParts = new Dictionary<string, ArtPart>();
             foreach (ArtPart part in forest.Canopy.Parts) forestParts[part.Name] = part;
             foreach (ArtPart part in forest.Understorey.Parts) forestParts[part.Name] = part;
+            // The forest's needles are one part with a picture; the tree line's are one green a part, the same greens
+            foreach ((string name, NeedleTone tone) in new[] { (ForestArt.PinePart, NeedleTone.Pine), (ForestArt.SprucePart, NeedleTone.Spruce), (ForestArt.FirPart, NeedleTone.Fir) })
+            {
+                forestParts[name] = new ArtPart { Name = name, Color = NeedleColours.Of(tone), Smoothness = NeedleColours.Smoothness };
+            }
 
             TreeLineArt.ChunkTrees built = TreeLineArt.Build(ChunkTrees(Seed, 0, Middle), 0, Middle * ChunkSize, Ground);
             var names = new HashSet<string>();

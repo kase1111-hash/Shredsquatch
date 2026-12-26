@@ -11,16 +11,15 @@ namespace Shredsquatch.Terrain
 
     /// <summary>
     /// Where the snow tunnels are, as a pure function of the seed and the place on the course: on the glacier down the lines
-    /// between the columns of crevasses (every column leaves 12 m of whole ice at both its sides), in the couloir down the
-    /// middle of some of the wider gullies, and in the tree line down some of its lanes, whose trees make way for it. One stands
-    /// there or it does not, each decided by itself.
+    /// between the columns of crevasses (every column leaves 12 m of whole ice at both its sides), in the couloir through the ridges, from
+    /// one gully to the next (SnowTunnelThrough), and in the tree line down some of its lanes, whose trees make way for it. On the glacier and
+    /// in the tree line one stands there or it does not, each decided by itself.
     /// It asks nobody but the course's own map: everything else that is built or strewn there asks it, most of it through
     /// SectionLayouts, and keeps off. So it must never ask TerrainFeatures.IsReserved or BlocksPark.
     /// </summary>
     public static class SnowTunnelLayout
     {
         public const int SaltSnowTunnelGlacier = 730;
-        public const int SaltSnowTunnelCouloir = 731;
         public const int SaltSnowTunnelTrees = 732;
         public const int SaltSnowTunnelHole = 733;
         public const int SaltSnowTunnelCoins = 734;
@@ -33,13 +32,7 @@ namespace Shredsquatch.Terrain
         /// <summary>One of every so many lines of the glacier side by side has one, and one of every so many lanes of the tree line: there is always one not far off.</summary>
         public const int GlacierOneIn = 3, TreeOneIn = 6;
 
-        /// <summary>The share of the couloir's wider gullies (GullyRoom) that have one.</summary>
-        public const double CouloirShare = 0.85;
-
-        /// <summary>Half of a gully's floor must be this wide, so that there is a way past beside it (m).</summary>
-        public const double GullyRoom = 17;
-
-        /// <summary>A tunnel is between these long, mouth to mouth (m).</summary>
+        /// <summary>A tunnel of the glacier or the tree line is between these long, mouth to mouth (m).</summary>
         public const double MinLong = 480, MaxLong = 528;
 
         /// <summary>Scattered things keep this far off its foot (m), and this far above and below it. Park lines ParkOff.</summary>
@@ -55,7 +48,7 @@ namespace Shredsquatch.Terrain
 
         #region One line
 
-        /// <summary>The tunnel of a line (the glacier's between two columns, a gully, a lane of the tree line), if it has one.</summary>
+        /// <summary>The tunnel of a line (the glacier's between two columns, a lane of the tree line, or a ridge and a bend of the couloir), if it has one.</summary>
         public static bool TryGet(int seed, SnowTunnelPlace place, int cycle, int line, out SnowTunnel tunnel)
         {
             tunnel = default;
@@ -64,13 +57,14 @@ namespace Shredsquatch.Terrain
             CourseSection section;
             switch (place)
             {
-                case SnowTunnelPlace.Couloir:
-                    if (TerrainFeatures.U01(seed, line, cycle, SaltSnowTunnelCouloir) >= CouloirShare || CourseMap.GullyFloorHalf(seed, cycle, line) < GullyRoom) return false;
-                    section = CourseSection.Couloir;
-                    // One cable of the gully hangs above it and one below (CouloirRails)
-                    first = 392;
-                    last = 424;
-                    break;
+                case SnowTunnelPlace.Ridge:
+                    foreach (SnowTunnel through in SnowTunnelThrough.Of(seed, cycle, line >> 4))
+                    {
+                        if (through.Line != line) continue;
+                        tunnel = through;
+                        return true;
+                    }
+                    return false;
                 case SnowTunnelPlace.TreeLine:
                     if (!Chosen(seed, cycle, line, TreeOneIn, SaltSnowTunnelTrees)) return false;
                     section = CourseSection.TreeLine;
@@ -102,7 +96,10 @@ namespace Shredsquatch.Terrain
 
         private static double Grid(double z) => Math.Round(z / GlacierLayout.Quad) * GlacierLayout.Quad;
 
-        /// <summary>The tunnel whose line passes nearest to (x, z), if it has one, however far above or below z it stands. False where the course has none.</summary>
+        // In the couloir a tunnel is told of from this far above its ridges to as far below them (m)
+        private const double RidgeReach = 60;
+
+        /// <summary>The tunnel whose line passes nearest to (x, z), if it has one, however far above or below z it stands (in the couloir within RidgeReach). False where the course has none.</summary>
         public static bool TryLine(int seed, double x, double z, out SnowTunnel tunnel)
         {
             tunnel = default;
@@ -115,8 +112,7 @@ namespace Shredsquatch.Terrain
                 case CourseSection.Glacier:
                     return TryGet(seed, SnowTunnelPlace.Glacier, CourseMap.CycleOf(z), (int)Math.Round(x / GlacierPitch), out tunnel);
                 case CourseSection.Couloir:
-                    return CourseMap.TryGetGully(seed, x, z, out CouloirGully gully)
-                        && TryGet(seed, SnowTunnelPlace.Couloir, gully.Cycle, gully.Index, out tunnel);
+                    return SnowTunnelThrough.TryNearest(seed, x, z, RidgeReach, out tunnel);
                 case CourseSection.TreeLine:
                     int cycle = CourseMap.CycleOf(z);
                     return TryGet(seed, SnowTunnelPlace.TreeLine, cycle, CourseMap.LaneAt(seed, cycle, x, z), out tunnel);
@@ -130,7 +126,14 @@ namespace Shredsquatch.Terrain
         {
             t = default;
             if (!On(s) || !TryLine(seed, x, z, out t)) return false;
-            return z >= t.TopZ - above && z <= t.FootZ + below && Math.Abs(t.Across(x, z)) <= t.Shape.Outer + off;
+            if (z < t.TopZ - above || z > t.FootZ + below) return false;
+            double u = t.Across(x, z);
+            if (Math.Abs(u) <= t.Shape.Outer + off) return true;
+            if (t.Place != SnowTunnelPlace.Ridge || Math.Abs(u) > 40) return false;
+
+            // Between a hood and the rock beside it there is nothing but its bank
+            SnowTunnelHood hood = SnowTunnelHood.At(in t, z);
+            return u * hood.Wall > 0 && u * hood.Wall <= hood.WallTo;
         }
 
         #endregion
@@ -203,10 +206,13 @@ namespace Shredsquatch.Terrain
             if (inside) return Math.Abs(u) < t.Shape.Flat - 1 ? x : centre;
 
             double out_ = (t.Shape.Outer + 2) * wide;
-            if (t.Place == SnowTunnelPlace.Couloir && CourseMap.TryGetGully(seed, x, z, out CouloirGully gully))
+            if (t.Place == SnowTunnelPlace.Ridge)
             {
-                // No nearer to the rock than anybody is put (RiderRelocation.GullyMargin)
-                out_ = Math.Min(out_, (u < 0 ? centre - gully.FloorLeftX : gully.FloorRightX - centre) - 3.1);
+                // Only on the gully's side of a hood; deep in the mountain there is no place at all
+                SnowTunnelHood hood = SnowTunnelHood.At(in t, z);
+                if (hood.Buried || hood.Wall * u > hood.Rock) return x;
+                double open = centre - hood.Wall * out_;
+                return CourseMap.NearestFloorX(seed, open, z, 3.1);
             }
             return centre + (u < 0 ? -out_ : out_);
         }
@@ -221,6 +227,7 @@ namespace Shredsquatch.Terrain
             z = toZ;
             const double Beside = 3, Further = 12, Climb = 20, OnTheRidge = 1.4, OnTheHump = 0.5, Level = 1.5, Slant = 2.1;
             if (!On(s) || !TryLine(seed, toX, toZ, out SnowTunnel t) && !TryLine(seed, fromX, fromZ, out t)) return false;
+            if (t.Place == SnowTunnelPlace.Ridge) return SnowTunnelThrough.TryWayRound(seed, fromX, fromZ, fromUnder, toX, toZ, toUnder, out x, out z);
             if (toZ <= t.TopZ || Math.Min(fromZ, toZ) >= t.FootZ) return false;
 
             double half = t.Shape.Half, wall = t.Shape.Outer + Beside, brow = t.Shape.OuterU[3] - 1, u;
@@ -228,15 +235,11 @@ namespace Shredsquatch.Terrain
             bool toOver = !toUnder && toZ >= t.StartZ && toZ <= t.EndZ && t.Shape.HumpAt(to) > UpOnIt;
             bool fromOver = !fromUnder && fromZ >= t.StartZ && fromZ <= t.EndZ && t.Shape.HumpAt(from) > UpOnIt;
             bool toIn = !toOver && toZ < t.FootZ && Math.Abs(to) < half;
-
-            // Down a gully the way that is not asked for here is its middle (GullyChase), and that is the tunnel's: a good way behind the rider it has to be told
-            // of the tunnel even when both are on the same side of it
-            bool told = t.Place == SnowTunnelPlace.Couloir && toZ - fromZ > 2 * Further;
             if (fromZ < t.TopZ)
             {
                 // From above: in at the mouth after a rider who is in there, else past it on the rider's side
                 double cross = from + (to - from) * (t.TopZ - fromZ) / (toZ - fromZ);
-                if (!toIn && !told && Math.Abs(to) >= wall && Math.Abs(cross) >= wall && to * cross > 0) return false;
+                if (!toIn && Math.Abs(to) >= wall && Math.Abs(cross) >= wall && to * cross > 0) return false;
                 if (toZ >= t.FootZ && Math.Abs(cross) < half) toIn = true;       // straight through
                 u = toIn ? 0 : (Math.Abs(to) > half ? to : cross) < 0 ? -wall : wall;
                 z = t.TopZ + 2;
@@ -269,7 +272,7 @@ namespace Shredsquatch.Terrain
                     u = from;
                     z = fromZ + (on ? Further : -Further);
                 }
-                else if (!toIn && !told && toZ < t.FootZ && from * to > 0)
+                else if (!toIn && toZ < t.FootZ && from * to > 0)
                 {
                     // Off its foot first, which the straight way would cut, or a bend of it. But not once it is near a rider who is on the foot
                     if (Math.Abs(from) >= t.Shape.Outer + 0.5 || Math.Abs(to) < t.Shape.Outer && Math.Abs(down) <= Climb) return false;
@@ -333,9 +336,13 @@ namespace Shredsquatch.Terrain
                 }
                 if (Reaches(CourseSection.Couloir, cycle, minZ, maxZ))
                 {
-                    double spread = CourseMap.CouloirSway + CourseMap.GullyJitter + CourseMap.GullyPitch + Wide;
+                    // A tunnel goes from a gully's middle to the next one's
+                    double spread = CourseMap.CouloirSway + CourseMap.GullyJitter + CourseMap.GullyPitch + 2 * Wide;
                     int to = (int)Math.Ceiling((maxX + spread) / CourseMap.GullyPitch);
-                    for (int k = (int)Math.Floor((minX - spread) / CourseMap.GullyPitch); k <= to; k++) Add(seed, SnowTunnelPlace.Couloir, cycle, k, minX, minZ, maxX, maxZ, Wide, output);
+                    for (int ridge = (int)Math.Floor((minX - spread) / CourseMap.GullyPitch) - 1; ridge <= to; ridge++)
+                    {
+                        foreach (SnowTunnel t in SnowTunnelThrough.Of(seed, cycle, ridge)) AddIfThere(in t, minX, minZ, maxX, maxZ, Wide, output);
+                    }
                 }
                 if (Reaches(CourseSection.TreeLine, cycle, minZ, maxZ))
                 {
@@ -379,7 +386,12 @@ namespace Shredsquatch.Terrain
 
         private static void Add(int seed, SnowTunnelPlace place, int cycle, int line, double minX, double minZ, double maxX, double maxZ, double wide, List<SnowTunnel> output)
         {
-            if (!TryGet(seed, place, cycle, line, out SnowTunnel t) || t.TopZ >= maxZ || t.FootZ <= minZ) return;
+            if (TryGet(seed, place, cycle, line, out SnowTunnel t)) AddIfThere(in t, minX, minZ, maxX, maxZ, wide, output);
+        }
+
+        private static void AddIfThere(in SnowTunnel t, double minX, double minZ, double maxX, double maxZ, double wide, List<SnowTunnel> output)
+        {
+            if (t.TopZ >= maxZ || t.FootZ <= minZ) return;
 
             // Its middle over the rectangle's stretch of it, looked at every few metres: the bends are 300 m long
             double from = Math.Max(t.TopZ, minZ), to = Math.Min(t.FootZ, maxZ);
@@ -412,10 +424,12 @@ namespace Shredsquatch.Terrain
             if (t.StartZ - LeadIn >= maxZ || t.EndZ <= minZ) return;
             for (double z = t.StartZ - LeadIn; z < t.StartZ + 10; z += CoinStep) AddCoin(in t, z, 0, minX, minZ, maxX, maxZ, output);
 
-            int waves = (int)((t.EndZ - t.StartZ - 30) / WaveEvery);
+            // Through a ridge there is time for one wave, halfway
+            bool one = t.Place == SnowTunnelPlace.Ridge;
+            int waves = one ? 1 : (int)((t.EndZ - t.StartZ - 30) / WaveEvery);
             for (int k = 0; k < waves; k++)
             {
-                double first = t.StartZ + 26 + k * WaveEvery + 24 * TerrainFeatures.U01(t.Seed, t.Key, k, SaltSnowTunnelCoins);
+                double first = one ? 0.5 * (t.StartZ + t.EndZ - WaveLong) : t.StartZ + 26 + k * WaveEvery + 24 * TerrainFeatures.U01(t.Seed, t.Key, k, SaltSnowTunnelCoins);
                 double side = (TerrainFeatures.Hash(t.Seed, t.Key, k, SaltSnowTunnelCoins) & 0x1000) == 0 ? -1 : 1;
                 double reach = t.Shape.BankU - 0.45;
                 for (int n = 0; n * CoinStep <= WaveLong; n++)
@@ -438,9 +452,16 @@ namespace Shredsquatch.Terrain
             output.Add(new SnowTunnelCoin { X = x, Z = z, Up = t.Shape.BankRise(u) + Lift / length });
         }
 
-        /// <summary>Where its board stands: beside the way in, on the side that has the most room.</summary>
+        /// <summary>Where its board stands: beside the way in. In a gully that is on the side of the rock, past everybody who rides on down it.</summary>
         public static void Board(in SnowTunnel t, out double x, out double z, out bool right)
         {
+            if (t.Place == SnowTunnelPlace.Ridge)
+            {
+                right = t.Dir > 0;
+                z = t.TopZ - 12;
+                x = t.CentreX(z) + t.Dir * 7.5 * SnowTunnel.Widen(t.Drift(z));
+                return;
+            }
             right = (TerrainFeatures.Hash(t.Seed, t.Key, 0, SaltSnowTunnelLook) & 0x100) != 0;
             z = t.TopZ - 6;
             x = t.CentreX(z) + (right ? 6.5 : -6.5) * SnowTunnel.Widen(t.Drift(z));

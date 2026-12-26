@@ -486,7 +486,8 @@ namespace Shredsquatch.Tests.PlayMode
                 drawn++;
                 Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
             }
-            Assert.That(drawn, Is.InRange(6, Shredsquatch.Art.TrickParkArt.MaxParts));
+            // (the three lines' colours and the white are one sheet: ParkPaint)
+            Assert.That(drawn, Is.InRange(5, Shredsquatch.Art.TrickParkArt.MaxParts));
 
             MethodInfo unload = typeof(TerrainGenerator).GetMethod("UnloadChunk", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsNotNull(unload, "TerrainGenerator.UnloadChunk");

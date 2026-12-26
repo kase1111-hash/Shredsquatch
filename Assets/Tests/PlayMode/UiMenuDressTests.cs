@@ -111,7 +111,34 @@ namespace Shredsquatch.Tests.PlayMode
         {
             UiView view = UiFactory.Build(HudLayout.Build(UiFormat.Wide), _canvas.transform);
             Assert.IsNull(view.Dress("scorePanel"));
-            Assert.IsNull(view.Graphic("scorePanel").sprite);
+            Assert.IsNull(view.Rect("scorePanel").Find("Snow"), "no snow lies on the HUD");
+            Assert.IsNull(view.Rect("scorePanel").Find("Hair"));
+
+            // Its own plate instead, and a line round it that goes with it when it fades
+            Assert.AreEqual("Ui_" + ToySprites.HudPlate, view.Graphic("scorePanel").sprite.texture.name);
+            Image line = Part(view, "scorePanel", "Rim");
+            float full = line.color.a;
+            Color panel = view.Graphic("scorePanel").color;
+            view.SetColor("scorePanel", new Color(panel.r, panel.g, panel.b, panel.a * 0.5f));
+            Assert.AreEqual(full * 0.5f, line.color.a, 0.01f);
+        }
+
+        [Test]
+        public void TheHudsBars_AreRoundAtTheirEnds_InEveryVersion()
+        {
+            UiView view = UiFactory.Build(HudLayout.Build(UiFormat.Wide), _canvas.transform);
+            AssertRound(view);
+            UiFactory.Relayout(view, HudLayout.Build(UiFormat.Tall, true));
+            AssertRound(view);
+        }
+
+        private static void AssertRound(UiView view)
+        {
+            foreach (string bar in new[] { HudLayout.ChaseBar, HudLayout.BearBar, HudLayout.SpeedBar })
+            {
+                Image track = view.Graphic(bar);
+                Assert.AreEqual(ToySprites.PillBorder / track.pixelsPerUnitMultiplier, track.rectTransform.rect.height * 0.5f, 0.01f, bar);
+            }
         }
 
         private static Image Part(UiView view, string row, string part)

@@ -183,6 +183,10 @@ namespace Shredsquatch.Tests.Editor
                         ForestLayout.Bands(seed, Settings, spot.X - 20, spot.Z - 20, spot.X + 20, spot.Z + 20, null, trees);
                         ForestLayout.Thickets(seed, Settings, spot.X - 20, spot.Z - 20, spot.X + 20, spot.Z + 20, Groves, null, trees);
                         trunks.AddRange(trees.Where(t => t.Species != ForestLayout.Species.Sapling).Select(t => (t.X, t.Z)));
+
+                        ForestLayout.Species behind = trees.Where(t => t.Species != ForestLayout.Species.Sapling).OrderBy(t => Far(spot, t.X, t.Z)).First().Species;
+                        Assert.AreNotEqual(ForestLayout.Species.Ponderosa, behind, who + ": a bare trunk hides nobody");
+                        Assert.AreNotEqual(ForestLayout.Species.Broadleaf, behind, who + ": a bare tree hides nobody");
                     }
                     else
                     {

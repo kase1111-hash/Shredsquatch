@@ -4,7 +4,8 @@ namespace Shredsquatch.Sasquatch
 {
     /// <summary>
     /// The chase down the couloir, engine-free: the Sasquatch runs down the middle of the rider's gully and
-    /// round its bends, not straight at the rider through the rock between them. Close up it goes for the rider.
+    /// round its bends, not straight at the rider through the rock between them, and through the tunnels between two gullies after
+    /// them. Close up it goes for the rider.
     /// Down a canyon it does the same (TrySteerCanyon).
     /// Course space.
     /// </summary>
@@ -45,18 +46,64 @@ namespace Shredsquatch.Sasquatch
         }
 
         /// <summary>
-        /// The same with the snow tunnel that stands in the middle of some gullies: past it on the rider's side, up on to it or in at its mouth
-        /// (SnowTunnelLayout.TryWayRound). under, riderUnder: who is under its roof.
+        /// The same with the snow tunnels that lead from one gully to the next (SnowTunnelThrough). It keeps to the gully it is in, past the hoods that lean into it, and
+        /// goes over to the rider's by a tunnel: the one the rider is in, or one they have taken, or could have, on the way down to them. Where there is none it runs on
+        /// down its own gully (IsCutOff). under, riderUnder: who is under a tunnel's roof.
         /// </summary>
         public static bool TrySteer(int seed, TerrainFeatureSettings s, double x, double z, bool under, double riderX, double riderZ, bool riderUnder, out double toX, out double toZ)
         {
-            if (!TrySteer(seed, x, z, riderX, riderZ, out toX, out toZ)) return false;
+            if (!SnowTunnelLayout.On(s)) return TrySteer(seed, x, z, riderX, riderZ, out toX, out toZ);
 
-            // A long way above it the gully still bends in between
-            if (!SnowTunnelLayout.TryWayRound(seed, s, x, z, under, riderX, riderZ, riderUnder, out double wayX, out double wayZ) || wayZ - z > 2 * Ahead) return true;
-            toX = wayX;
-            toZ = wayZ;
+            toX = riderX;
+            toZ = riderZ;
+            double dx = riderX - x, dz = riderZ - z, ahead = z + Ahead;
+            if (CourseMap.SectionAt(ahead) != CourseSection.Couloir) return false;
+            int cycle = CourseMap.CycleOf(ahead);
+            bool close = dx * dx + dz * dz <= Close * Close || dz <= 0;
+
+            bool riderIn = SnowTunnelThrough.TryIn(seed, riderX, riderZ, riderUnder, out SnowTunnel theirs);
+            if (SnowTunnelThrough.TryIn(seed, x, z, under, out SnowTunnel own))
+            {
+                if (close) return false;
+                toZ = riderIn && theirs.Key == own.Key ? ahead : System.Math.Min(ahead, own.FootZ + 2);
+                toX = own.CentreX(toZ);
+                return true;
+            }
+
+            if (!CourseMap.TryGetGully(seed, x, z, out CouloirGully gully) && !CourseMap.TryGetGully(seed, x, ahead, out gully)) return false;
+            int to = Gully(seed, cycle, gully.Index, riderX, riderZ, riderIn, in theirs);
+            if (to == gully.Index && close) return false;
+
+            // Onto a tunnel's line well before its mouth: it starts from the gully's middle
+            bool goes = SnowTunnelThrough.TryWayOut(seed, cycle, gully.Index, to, z - 1, riderZ, out SnowTunnel way);
+            toZ = ahead;
+            toX = goes && ahead > way.StartZ - LineIn ? way.CentreX(ahead)
+                : SnowTunnelThrough.PastHoods(seed, CourseMap.GullyCentreX(seed, cycle, gully.Index, ahead), ahead);
             return true;
+        }
+
+        // A tunnel's line leaves the middle of the gully so far above its mouth (m)
+        private const double LineIn = 48;
+
+        // The gully a rider is in, or on the way to; the chaser's own where they are out of its couloir
+        private static int Gully(int seed, int cycle, int own, double riderX, double riderZ, bool riderIn, in SnowTunnel theirs)
+        {
+            if (riderIn && theirs.Cycle == cycle) return theirs.ToGully;
+            return CourseMap.TryGetGully(seed, riderX, riderZ, out CouloirGully gully) && gully.Cycle == cycle ? gully.Index : own;
+        }
+
+        /// <summary>
+        /// True when the rider is in another gully of the couloir and no tunnel leads over to them from here on: there is a mountain between the two, so it has to come
+        /// over it (SasquatchAI puts it back behind the rider, and nobody sees it go).
+        /// </summary>
+        public static bool IsCutOff(int seed, TerrainFeatureSettings s, double x, double z, bool under, double riderX, double riderZ, bool riderUnder)
+        {
+            if (!SnowTunnelLayout.On(s) || CourseMap.SectionAt(z) != CourseSection.Couloir || CourseMap.SectionAt(riderZ) != CourseSection.Couloir) return false;
+            if (!CourseMap.TryGetGully(seed, x, z, out CouloirGully gully) || SnowTunnelThrough.TryIn(seed, x, z, under, out _)) return false;
+            bool riderIn = SnowTunnelThrough.TryIn(seed, riderX, riderZ, riderUnder, out SnowTunnel theirs);
+            if (riderIn && theirs.FromGully == gully.Index) return z > theirs.StartZ;
+            int to = Gully(seed, gully.Cycle, gully.Index, riderX, riderZ, riderIn, in theirs);
+            return to != gully.Index && !SnowTunnelThrough.TryWayOut(seed, gully.Cycle, gully.Index, to, z - 1, riderZ, out _);
         }
 
         private const double RimAt = 31, FloorRoom = 1.4;     // it keeps so far from a canyon's middle up on its rim, and so far off the rock on its floor (m)

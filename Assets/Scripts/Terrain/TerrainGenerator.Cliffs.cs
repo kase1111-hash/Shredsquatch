@@ -16,7 +16,8 @@ namespace Shredsquatch.Terrain
     ///
     /// The chunk's own frame only lays its coins and notes its work. The rest waits for frames that
     /// built no chunk, one piece a frame: the trees' models, drawing them, the boulders, cabins and poles, the
-    /// one solid of all there is to hit, then CourseTrunksPerFrame trunk capsules a frame.
+    /// one solid of all there is to hit, then CourseTrunksPerFrame trunk capsules a frame. The ski jumps in the last lip's
+    /// lanes come first (TerrainGenerator.SkiJump.cs).
     /// </summary>
     public partial class TerrainGenerator
     {
@@ -58,6 +59,8 @@ namespace Shredsquatch.Terrain
             CliffSectionLayout.MarkersInRect(_seed, _features, minX, minZ, maxX, maxZ, work.Poles, _cliffsCoins);
             if (work.Trees.Count + work.Boulders.Count + work.Cabins.Count + work.Poles.Count > 0) _cliffsWork.Add(work);
 
+            SkiJump_AddChunk(chunk, minX, minZ, maxX, maxZ);
+
             for (int i = 0; _coinPrefab != null && i < _cliffsCoins.Count; i++)
             {
                 float x = (float)(_cliffsCoins[i].X - originX), z = (float)(_cliffsCoins[i].Z - originZ);
@@ -85,6 +88,8 @@ namespace Shredsquatch.Terrain
 
         partial void Cliffs_Continue()
         {
+            if (SkiJump_Continue()) return;
+
             while (_cliffsWork.Count > 0 && _cliffsWork[0].Chunk == null) _cliffsWork.RemoveAt(0);
             if (_cliffsWork.Count == 0) return;
 
@@ -158,6 +163,7 @@ namespace Shredsquatch.Terrain
 
         partial void Cliffs_ForgetChunk(TerrainChunk chunk)
         {
+            SkiJump_ForgetChunk(chunk);
             for (int i = _cliffsWork.Count - 1; i >= 0; i--)
             {
                 if (_cliffsWork[i].Chunk == chunk || _cliffsWork[i].Chunk == null) _cliffsWork.RemoveAt(i);

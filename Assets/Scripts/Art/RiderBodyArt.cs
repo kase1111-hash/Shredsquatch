@@ -123,11 +123,14 @@ namespace Shredsquatch.Art
             switch (piece)
             {
                 case RiderBodyPiece.Head: return Sphere(HeadRadius, 24, 14);
-                case RiderBodyPiece.Hand: return Mitten();
+                case RiderBodyPiece.Hand: return Mitten(false);
                 case RiderBodyPiece.Foot: return Boot();
                 default: return BuildLoft(MakeLoft(piece));
             }
         }
+
+        /// <summary>The right mitten closed round something that lies across the palm (HandGrip), in its socket's space.</summary>
+        public static BodyMesh ClosedMitten() => Mitten(true);
 
         /// <summary>
         /// The loft a piece is swept from, in its socket's space: the torso up the spine from the
@@ -221,7 +224,7 @@ namespace Shredsquatch.Art
 
         // A padded mitten on the hand point, built along +Y (the forearm's way, towards the
         // fingertips), with the thumb towards -Z, away from the point of the elbow
-        private static BodyMesh Mitten()
+        private static BodyMesh Mitten(bool closed)
         {
             BodyMesh mitt = BuildLoft(new BodyLoft
             {
@@ -236,15 +239,23 @@ namespace Shredsquatch.Art
                 }
             });
 
-            // The thumb: a small ellipsoid 1.6 by 2.8 cm, tipped 22 degrees off the hand's line
+            for (int i = 0; closed && i < mitt.Vertices.Count; i++)
+            {
+                Vec3 at = mitt.Vertices[i], normal = Vec3.Zero;
+                HandGrip.Roll(ref at, ref normal);
+                mitt.Vertices[i] = at;
+            }
+
+            // The thumb: a small ellipsoid 1.6 by 2.8 cm, tipped 22 degrees off the hand's line. Closed it is
+            // under what is held, out from the palm
             BodyMesh thumb = Sphere(1f, 10, 6);
-            float angle = -22f * MathF.PI / 180f, cos = MathF.Cos(angle), sin = MathF.Sin(angle);
+            float angle = (closed ? -72f : -22f) * MathF.PI / 180f, cos = MathF.Cos(angle), sin = MathF.Sin(angle);
             int first = mitt.Vertices.Count;
             foreach (Vec2 uv in thumb.Uvs) mitt.Uvs.Add(new Vec2(uv.X * 0.02f, uv.Y * 0.02f));   // sized for a ball of 1 m
             foreach (Vec3 v in thumb.Vertices)
             {
                 float x = v.X * 0.016f, y = v.Y * 0.028f, z = v.Z * 0.016f;
-                mitt.Vertices.Add(new Vec3(x, y * cos - z * sin + 0.005f, y * sin + z * cos - 0.03f));
+                mitt.Vertices.Add(new Vec3(x, y * cos - z * sin + (closed ? -0.01f : 0.005f), y * sin + z * cos - (closed ? 0.045f : 0.03f)));
             }
             foreach (int index in thumb.Triangles) mitt.Triangles.Add(first + index);
             SmoothNormals(mitt);

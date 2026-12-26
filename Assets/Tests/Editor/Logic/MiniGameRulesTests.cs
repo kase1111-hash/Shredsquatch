@@ -39,12 +39,13 @@ namespace Shredsquatch.Tests.Editor
         {
             // A kept run has the kinds in its mask, and every save the sources and the achievements
             CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4, 5 }, Enum.GetValues(typeof(MiniGameKind)).Cast<MiniGameKind>().Select(kind => (int)kind));
-            CollectionAssert.AreEqual(new[] { 29, 30, 31, 32, 33, 34, 35, 36 }, new[]
+            CollectionAssert.AreEqual(new[] { 29, 30, 31, 32, 33, 34, 35, 36, 37, 38 }, new[]
             {
                 ScoreSource.SnowGauntlet, ScoreSource.GauntletHit, ScoreSource.IceFishing, ScoreSource.Darts, ScoreSource.Toasting,
-                ScoreSource.Shuffleboard, ScoreSource.SecondRail, ScoreSource.SleighPass
+                ScoreSource.Shuffleboard, ScoreSource.SecondRail, ScoreSource.SleighPass,
+                ScoreSource.JumpGap, ScoreSource.MooseDodge
             }.Select(source => (int)source));
-            Assert.AreEqual(37, Enum.GetValues(typeof(ScoreSource)).Length);
+            Assert.AreEqual(39, Enum.GetValues(typeof(ScoreSource)).Length);
         }
 
         [Test]

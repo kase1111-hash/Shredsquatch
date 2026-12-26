@@ -18,6 +18,9 @@ namespace Shredsquatch.UI
         /// <summary>A landing past 45 degrees: a wipeout.</summary>
         public const string Bail = "BAIL";
 
+        /// <summary>A trick that was turning for most of the air (StyleMeter), beside whatever the landing was.</summary>
+        public const string Smooth = "SMOOTH";
+
         /// <summary>A jump fired in the last moment before a kicker's lip.</summary>
         public const string PerfectPop = "PERFECT POP";
 
@@ -55,6 +58,13 @@ namespace Shredsquatch.UI
             if (points <= 0) return word ?? string.Empty;
             string paid = "+" + UiText.Number(points);
             return word == null ? paid : paid + "  " + word;
+        }
+
+        /// <summary>The same with the word for a smooth one after it: "+3,094  STOMPED!  SMOOTH", "+2,375  SMOOTH".</summary>
+        public static string Points(int points, LandingGrade grade, bool smooth)
+        {
+            string line = Points(points, grade);
+            return smooth && points > 0 ? line + "  " + Smooth : line;
         }
     }
 }

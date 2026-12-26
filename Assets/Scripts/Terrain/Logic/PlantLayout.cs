@@ -453,7 +453,8 @@ namespace Shredsquatch.Terrain
             return TerrainFeatures.IsReservedByTerrain(seed, s, x, z) || StructureLayout.IsReserved(seed, s, x, z)
                 || LiftLayout.IsReserved(seed, s, x, z) || SlalomLayout.IsReserved(seed, s, x, z)
                 || RailLineLayout.IsReserved(seed, s, x, z) || CragLayout.IsReserved(seed, s, x, z)
-                || AFrameLayout.IsReserved(seed, s, x, z) || SnowBeltLayout.IsReserved(seed, s, x, z);
+                || AFrameLayout.IsReserved(seed, s, x, z) || SnowBeltLayout.IsReserved(seed, s, x, z)
+                || JumpGapLips.IsReserved(seed, s, x, z);
         }
 
         /// <summary>True on the open part of a bank: near the lake's ice or a creek's, and off all that is kept free or built there.</summary>

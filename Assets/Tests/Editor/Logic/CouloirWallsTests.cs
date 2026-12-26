@@ -392,7 +392,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void ARiderInTheCouloir_IsShownTheirOwnGully()
         {
-            double start = Start(0), z = start + 600;
+            double start = Start(0), z = start + 300;     // above every snow tunnel between them
             double x = CourseMap.GullyCentreX(42, 0, 2, z);
             Assert.IsTrue(CouloirFaces.Shows(42, 0, 2, z, z + Chunk, x, z));
             Assert.IsFalse(CouloirFaces.Shows(42, 0, 1, z, z + Chunk, x, z), "behind the ridge");

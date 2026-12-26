@@ -33,6 +33,8 @@ namespace Shredsquatch.Tricks
         public int Points;
         /// <summary>Seconds of air.</summary>
         public float AirTime;
+        /// <summary>The rider kept turning for most of the air (StyleMeter): the points have that bonus in them.</summary>
+        public bool Smooth;
         /// <summary>The yaw was further off than the tilt.</summary>
         public bool YawLed => YawError > TiltError;
     }

@@ -105,6 +105,24 @@ namespace Shredsquatch.Sasquatch
             return true;
         }
 
+        // How long the rider has been in a gully it has no way over to any more, and how long that may last (s)
+        private float _cutOff;
+        private const float CutOffFor = 1.2f;
+
+        /// <summary>
+        /// The rider has gone over to the next gully by a tunnel that it has missed, and there is no other (GullyChase.IsCutOff): it is time to put it back behind them, which the
+        /// ridge between the two hides.
+        /// </summary>
+        private bool CutOffByTheRidge(float dt)
+        {
+            Vector3 at = transform.position, rider = _player.position;
+            bool off = FollowsGullies && GullyChase.IsCutOff(_terrain.Seed, _terrain.Features, at.x, CourseZHere(), IndoorZone.InTunnel(at), rider.x, CourseOrigin.CourseZ(rider.z), IndoorZone.InTunnel(rider));
+            _cutOff = off ? _cutOff + dt : 0f;
+            if (_cutOff < CutOffFor) return false;
+            _cutOff = 0f;
+            return true;
+        }
+
         /// <summary>Its next step, held under the ice between the walls and inside a hole's rim while it goes through (RiverChase.Hold).</summary>
         private void HoldTheStep(Vector3 from, ref Vector3 next, ref double courseZ)
         {

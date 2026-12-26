@@ -41,6 +41,41 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheHudsPlateAndPills_AreCutWhereNothingChanges()
+        {
+            foreach (string name in new[] { ToySprites.HudPlate, ToySprites.HudRim, ToySprites.Pill, ToySprites.PillLeft, ToySprites.PillRight })
+            {
+                SpriteImage image = ToySprites.Render(name);
+                Assert.Less(image.Border * 2, image.Width, name);
+                for (int y = 0; y < image.Height; y++)
+                {
+                    for (int x = image.Border; x < image.Width - image.Border; x++)
+                    {
+                        Assert.AreEqual(image.Alpha(image.Border, y), image.Alpha(x, y), name);
+                        Assert.AreEqual(image.White(image.Border, y), image.White(x, y), name);
+                    }
+                }
+            }
+            SpriteImage rim = ToySprites.Render(ToySprites.HudRim), left = ToySprites.Render(ToySprites.PillLeft);
+            Assert.AreEqual(0, rim.Alpha(32, 32), "a line, and nothing inside it");
+            Assert.Greater(rim.Alpha(32, 63), rim.Alpha(32, 0), "lit from above");
+            Assert.AreEqual(0, left.Alpha(0, 0), "round on the left");
+            Assert.AreEqual(255, left.Alpha(31, 0), "square on the right");
+        }
+
+        [Test]
+        public void TheSasquatchsHead_IsTheOnlyOneInColour()
+        {
+            foreach (string name in ToySprites.All)
+            {
+                SpriteImage image = ToySprites.Render(name);
+                bool grey = true;
+                for (int i = 0; i < image.Pixels.Length; i += 4) grey &= image.Pixels[i] == image.Pixels[i + 1] && image.Pixels[i] == image.Pixels[i + 2];
+                Assert.AreEqual(name != ToySprites.SquatchHead, grey, name);
+            }
+        }
+
+        [Test]
         public void TheRowsStrips_RepeatWithoutASeam()
         {
             foreach (string name in new[] { ToySprites.SnowStrip, ToySprites.HairStrip })

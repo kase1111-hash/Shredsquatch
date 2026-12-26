@@ -1,9 +1,10 @@
+using Shredsquatch.Tricks;
 using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The one-time hints for the throwing toys, the bear chase and the snow belts, shown on the HUD's prompt
+    /// The one-time hints for the throwing toys, the bear chase, the snow belts and smooth tricks, shown on the HUD's prompt
     /// panel (two lines of 28 px at most, each under the panel's 840 px). Every rider sees them
     /// once, new or not: the first-runs tutorial only reaches riders with fewer than three runs.
     /// A rider on the on-screen touch controls is told about those instead (TouchText): the
@@ -16,6 +17,7 @@ namespace Shredsquatch.UI
         public const string StunSeenKey = "HintStunSeen";
         public const string BearSeenKey = "HintBearSeen";
         public const string BeltSeenKey = "HintBeltSeen";
+        public const string SmoothSeenKey = "HintSmoothSeen";
 
         /// <summary>The throw hint comes on the first run that gets this far (km).</summary>
         public const float ThrowHintKm = 0.2f;
@@ -29,10 +31,14 @@ namespace Shredsquatch.UI
         /// <summary>The bear hint waits this long after the bear being chased breaks into a run, for "BEAR!" to clear.</summary>
         public const float BearHintDelay = WildlifeText.BearSeconds;
 
+        /// <summary>The smooth hint waits this long after the landing it is about, for the trick's popup to clear.</summary>
+        public const float SmoothHintDelay = 2.2f;
+
         public const string ThrowAndAim = "F/left click/RT: tap short, hold far - right click/(Y) aims";
         public const string CrosshairAndView = "C or R3 shows the crosshair - V or SELECT for the chase view";
         public const string Stun = "Look back and hold a throw: hit the Sasquatch to daze it";
         public const string Belt = "HOP ON! A snow belt gives you a push back up to speed";
+        public const string Smooth = "Keep turning all the way through a jump for SMOOTH points";
         public const string Bear = "Catch the bear: ride into it - a throw makes it stumble";
 
         /// <summary>
@@ -77,6 +83,22 @@ namespace Shredsquatch.UI
         public static bool BearHintDue(bool seen, float appearedAt, float now)
         {
             return !seen && appearedAt >= 0f && now >= appearedAt + BearHintDelay;
+        }
+
+        /// <summary>
+        /// The smooth hint's clock after a trick at <paramref name="now"/>: one that turned, in an air long enough for the
+        /// bonus, and did not get it starts the clock (below 0: not started). Any other trick leaves it as it was.
+        /// </summary>
+        public static float SmoothMissedAt(in LastTrick trick, float missedAt, float now)
+        {
+            bool missed = trick.Kind == LastTrickKind.Air && trick.Turned && !trick.Smooth && trick.AirTime >= StyleMeter.LeastAir;
+            return missed ? now : missedAt;
+        }
+
+        /// <summary>Whether the smooth hint is due now: never seen (nor a smooth trick landed), and one missed the bonus a moment ago.</summary>
+        public static bool SmoothHintDue(bool seen, float missedAt, float now)
+        {
+            return !seen && missedAt >= 0f && now >= missedAt + SmoothHintDelay;
         }
 
         /// <summary>True for the bear news that ends the chase the bear hint teaches: tagged, or it got away (BearChase.EndedBy).</summary>

@@ -139,6 +139,12 @@ namespace Shredsquatch.Art
         /// <summary>The pattern Color is seen through. A mesh made by ArtMeshFactory gets the UVs for it.</summary>
         public ArtTexture Texture;
 
+        /// <summary>The sprayed picture it wears instead (SprayPaint, SprayBoards); its triangles bring their places in it. ArtMeshFactory gives it the material.</summary>
+        public SprayKind Spray;
+
+        /// <summary>It is needles: drawn with NeedleColours' picture, in which every vertex has its place. Color is what they are where there is no picture.</summary>
+        public bool Needles;
+
         /// <summary>Faces that meet at a smaller angle than this are shaded as one round surface; 0 leaves every face flat.</summary>
         public float CreaseDegrees;
 
@@ -192,6 +198,8 @@ namespace Shredsquatch.Art
                 Smoothness = Smoothness,
                 Metallic = Metallic,
                 Texture = Texture,
+                Spray = Spray,
+                Needles = Needles,
                 CreaseDegrees = CreaseDegrees
             };
         }

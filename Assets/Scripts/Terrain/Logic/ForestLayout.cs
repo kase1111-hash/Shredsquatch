@@ -17,6 +17,9 @@ namespace Shredsquatch.Terrain
     /// more of them in the first 600 m so the opening view reads green, none within 22 m of a
     /// groomed run's centre.
     ///
+    /// Two of the kinds are few and stand out: ponderosas low on the mountain, where it is open and
+    /// dry, and blue spruces all the way down it.
+    ///
     /// Every tree keeps off the runs and the strips cleared beside them, the glacier's ice, the
     /// start lane, the course's sections (InCourseSection), which dress themselves, and whatever
     /// the caller's blocked test says (park features, structures, coins, props). A tree belongs
@@ -32,7 +35,9 @@ namespace Shredsquatch.Terrain
             Spruce,     // a narrow dark spire
             Fir,        // full and blunt
             Sapling,    // a young fir under 4 m: no trunk to hit
-            Broadleaf   // a bare broadleaf tree: brown branches
+            Broadleaf,  // a bare broadleaf tree: brown branches
+            BlueSpruce, // silver blue and dense, whole to the snow
+            Ponderosa   // tall: a bare orange trunk with a few round tufts high up
         }
 
         /// <summary>One tree of the forest.</summary>
@@ -142,13 +147,23 @@ namespace Shredsquatch.Terrain
             { 0.34, 0.50, 0.10 }
         };
 
+        // Out of those shares, by zone: how much of the pine is ponderosa, and how much of the spruce and
+        // of the fir is blue spruce. About one tree in ten each, no ponderosa from the tree line up. They
+        // are taken out of the one draw that picks the species, so every other tree is what it always was
+        private static readonly double[] PonderosaOfPine = { 0.40, 0.25, 0 };
+        private static readonly double[] BlueOfSpruce = { 0, 0.10, 0.16 };
+        private static readonly double[] BlueOfFir = { 0.35, 0.40, 0 };
+
         // Share of each band station that holds a tree, and chance of a thicket in a cell, by zone
         private static readonly double[] BandKeep = { 0.80, 0.85, 0.70 };
         private static readonly double[] ThicketChance = { 0.25, 0.45, 0.35 };
 
-        // A thicket is 45 % spruce, 30 % pine and 25 % fir
+        // A thicket is 45 % spruce, 30 % pine and 25 % fir; this much of its spruce is blue, and of the pine
+        // in its middle, where a tall tree does not stand alone, ponderosa (as far down as the bands have any)
         private const double ThicketSpruce = 0.45;
         private const double ThicketPine = 0.30;
+        private const double ThicketBlue = 0.20;
+        private const double ThicketPonderosa = 0.30;
 
         /// <summary>The zone a tree at z is in: 0 Tutorial (to 2 km), 1 Forest (to 5 km), 2 Extreme.</summary>
         public static int ZoneOf(double z)
@@ -168,6 +183,8 @@ namespace Shredsquatch.Terrain
                 case Species.Fir: return 2.65;
                 case Species.Sapling: return 1.0;
                 case Species.Broadleaf: return 3.0;
+                case Species.BlueSpruce: return 2.45;
+                case Species.Ponderosa: return 2.95;
                 default: return 2.15;
             }
         }
@@ -304,9 +321,17 @@ namespace Shredsquatch.Terrain
             }
 
             double pine = BandMix[zone, 0], spruce = BandMix[zone, 1], fir = BandMix[zone, 2];
-            if (u < pine) return Species.Pine;
-            if (u < pine + spruce) return Species.Spruce;
-            return u < pine + spruce + fir ? Species.Fir : Species.Broadleaf;
+            if (u < pine) return Of(u, pine, PonderosaOfPine[zone], Species.Ponderosa, Species.Pine);
+            u -= pine;
+            if (u < spruce) return Of(u, spruce, BlueOfSpruce[zone], Species.BlueSpruce, Species.Spruce);
+            u -= spruce;
+            return u < fir ? Of(u, fir, BlueOfFir[zone], Species.BlueSpruce, Species.Fir) : Species.Broadleaf;
+        }
+
+        // Which of two kinds, where one has part of the other's share of the draw: u runs from 0 to share
+        private static Species Of(double u, double share, double part, Species few, Species many)
+        {
+            return u < share * part ? few : many;
         }
 
         /// <summary>The thicket trees whose trunks stand inside the rectangle (see Plan).</summary>
@@ -393,7 +418,7 @@ namespace Shredsquatch.Terrain
                 {
                     X = x,
                     Z = z,
-                    Species = ThicketSpecies(r, (pick >> 8) * (1.0 / 16777216.0)),
+                    Species = ThicketSpecies(r, ZoneOf(z), (pick >> 8) * (1.0 / 16777216.0)),
                     Variant = (int)((look & 0xFF) % Variants),
                     Scale = ScaleMin + (ScaleMax - ScaleMin) * (((look >> 8) & 0xFF) / 255f),
                     Yaw = 360f * (((look >> 16) & 0xFF) / 256f),
@@ -410,16 +435,19 @@ namespace Shredsquatch.Terrain
         }
 
         // The species of a thicket tree r metres from its centre: saplings come in on the rim
-        private static Species ThicketSpecies(double r, double u)
+        private static Species ThicketSpecies(double r, int zone, double u)
         {
-            if (r > RimFrom)
+            bool rim = r > RimFrom;
+            if (rim)
             {
                 if (u < RimSaplings) return Species.Sapling;
                 u = (u - RimSaplings) / (1 - RimSaplings);
             }
 
-            if (u < ThicketSpruce) return Species.Spruce;
-            return u < ThicketSpruce + ThicketPine ? Species.Pine : Species.Fir;
+            if (u < ThicketSpruce) return Of(u, ThicketSpruce, ThicketBlue, Species.BlueSpruce, Species.Spruce);
+            u -= ThicketSpruce;
+            if (u >= ThicketPine) return Species.Fir;
+            return Of(u, ThicketPine, rim || PonderosaOfPine[zone] <= 0 ? 0 : ThicketPonderosa, Species.Ponderosa, Species.Pine);
         }
 
         /// <summary>
