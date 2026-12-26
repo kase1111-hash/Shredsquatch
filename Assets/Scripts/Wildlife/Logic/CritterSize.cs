@@ -54,6 +54,8 @@ namespace Shredsquatch.Wildlife
         private static readonly CritterSize Reindeer = new CritterSize(1.25f, 2.2f, 2.1f, 0.54f, 1f, 0.5f, 2.3f, 0.13f, 0.12f, 0.17f);
         private static readonly CritterSize Moose = new CritterSize(2.05f, 2.75f, 2.9f, 0.8f, 1.45f, 0.65f, 3f, 0.17f, 0.15f, 0.23f);
 
+        private static readonly CritterSize Dog = new CritterSize(0.55f, 0.9f, 0.98f, 0.36f, 0.45f, 0.45f, 1.2f, 0.1f, 0.085f, 0.1f);
+
         public static CritterSize Of(CritterKind kind)
         {
             return kind switch
@@ -63,6 +65,7 @@ namespace Shredsquatch.Wildlife
                 CritterKind.Bear => Bear,
                 CritterKind.Reindeer => Reindeer,
                 CritterKind.Moose => Moose,
+                CritterKind.Dog => Dog,
                 _ => Fox
             };
         }

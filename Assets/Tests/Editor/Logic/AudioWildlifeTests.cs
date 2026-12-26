@@ -26,7 +26,7 @@ namespace Shredsquatch.Tests.Editor
 
         /// <summary>The rabbits came in a later batch: theirs stand apart from the block above.</summary>
         private static readonly SoundId[] RabbitSounds = { SoundId.RabbitThump, SoundId.RabbitDash };
-        private static readonly SoundId[] OwlSounds = { SoundId.OwlHoot, SoundId.OwlWings };
+        private static readonly SoundId[] OwlSounds = { SoundId.OwlHoot, SoundId.OwlWings, SoundId.DogBark };
 
         /// <summary>...and the moose after them.</summary>
         private static readonly SoundId[] MooseSounds = { SoundId.MooseSnort, SoundId.MooseHooves, SoundId.MooseHit };
@@ -133,7 +133,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.MooseHooves + 1, (int)SoundId.MooseHit);
             Assert.AreEqual((int)SoundId.MooseHit + 1, (int)SoundId.OwlHoot);
             Assert.AreEqual((int)SoundId.OwlHoot + 1, (int)SoundId.OwlWings);
-            Assert.AreEqual((int)SoundId.OwlWings + 1, (int)SoundId.WindLoop);
+            Assert.AreEqual((int)SoundId.OwlWings + 1, (int)SoundId.DogBark);
+            Assert.AreEqual((int)SoundId.DogBark + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table
@@ -167,6 +168,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(WildlifeMoment.MooseLeft, SoundId.MooseHooves)]
         [TestCase(WildlifeMoment.OwlFlew, SoundId.OwlWings)]
         [TestCase(WildlifeMoment.OwlHooted, SoundId.OwlHoot)]
+        [TestCase(WildlifeMoment.DogWoofed, SoundId.DogBark)]
         public void EachMoment_PlaysItsAnimalsCall(WildlifeMoment moment, SoundId expected)
         {
             Assert.AreEqual(expected, Call(moment).Sound.Id);
@@ -297,6 +299,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(16, (int)WildlifeMoment.MooseLeft);
             Assert.AreEqual(17, (int)WildlifeMoment.OwlFlew);
             Assert.AreEqual(18, (int)WildlifeMoment.OwlHooted);
+            Assert.AreEqual(19, (int)WildlifeMoment.DogWoofed);
         }
 
         [Test]

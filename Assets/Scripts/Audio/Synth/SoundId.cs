@@ -200,6 +200,7 @@ namespace Shredsquatch.Audio.Synth
         // The owls
         OwlHoot,            // a brown owl from its bough: one long low hoo, and a broken one after it
         OwlWings,           // an owl leaving: two breaths of air, next to nothing
+        DogBark,            // a dog that is pleased with itself: a woof, and another
 
         // Loops (seamless)
         WindLoop,

@@ -64,6 +64,7 @@ namespace Shredsquatch.Wildlife
         private static readonly float[] FoxTailHang = { 33f, 44f, 56f };
         private static readonly float[] FoxTailAlert = { 5f, 0f, -5f };
         private static readonly float[] FoxTailRun = { 12f, 6f, 2f };
+        private const float WagDegrees = 48f, WagsASecond = 3.4f;     // the dog's
         private static readonly float[] FoxCurlYaw = { 32f, 110f, 168f };
         private static readonly float[] FoxCurlPitch = { 3f, 0f, 14f };
 
@@ -846,6 +847,13 @@ namespace Shredsquatch.Wildlife
                         hang = Lerp(hang, FoxCurlPitch[i], lie);
                         yaw = Lerp(yaw, FoxCurlYaw[i], lie);
                     }
+                }
+                else if (Kind == CritterKind.Dog)
+                {
+                    // Up over its back and going from side to side, the tip further than the root; it streams back when it runs
+                    float run = Math.Max(gallop, 0.35f * _trot * stepping);
+                    hang = Lerp(s.TailHang - 16f * i - 50f * alert, -8f, run);
+                    yaw = WagDegrees * (0.55f + 0.4f * i) * (1f - gallop) * (1f - 0.7f * lie) * MathF.Sin(MathF.PI * 2f * WagsASecond * Time - 0.5f * i);
                 }
                 else
                 {

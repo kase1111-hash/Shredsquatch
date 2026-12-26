@@ -11,7 +11,18 @@ namespace Shredsquatch.Art
         /// <summary>The trick park's painted boards (SprayBoards in the park's three colours): solid, with a plain spot of every colour for what is not sprayed.</summary>
         Park = 2,
         /// <summary>The same for the boxes that stand about the open mountain, in their own three colours.</summary>
-        Boxes = 3
+        Boxes = 3,
+        /// <summary>Not paint at all: the yellow of what is written in the snow (SoakedSnow), laid over it as the coat is.</summary>
+        Soaked = 4
+    }
+
+    /// <summary>What the kinds have in common.</summary>
+    public static class SprayKinds
+    {
+        public const int Count = 5;
+
+        /// <summary>It lies over what is under it, with no thickness of its own: no shadow, and nothing where the picture is empty.</summary>
+        public static bool IsLaidOver(SprayKind kind) => kind == SprayKind.Coat || kind == SprayKind.Soaked;
     }
 
     /// <summary>

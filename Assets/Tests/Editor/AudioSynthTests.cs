@@ -179,6 +179,7 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.MooseHit, 0.55f, 0.65f, 0.8f),
             new Spec(SoundId.OwlHoot, 1.1f, 1.2f, 0.5f),
             new Spec(SoundId.OwlWings, 0.7f, 0.8f, 0.22f),
+            new Spec(SoundId.DogBark, 0.6f, 0.75f, 0.6f),
 
             new Spec(SoundId.WindLoop, 4f, 4f, 0.5f),
             new Spec(SoundId.SnowLoop, 2f, 2f, 0.5f),

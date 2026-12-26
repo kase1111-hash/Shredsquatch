@@ -5,7 +5,7 @@ using Shredsquatch.Art;
 namespace Shredsquatch.Procedural
 {
     /// <summary>
-    /// The materials of what was painted with a spray can (SprayPaint, SprayBoards), one a kind for the whole
+    /// The materials of what was painted with a spray can (SprayPaint, SprayBoards), and of what is written in the snow (SoakedSnow), one a kind for the whole
     /// mountain. ArtMeshFactory hands them to every part that asks for one.
     /// The lime coat is the lit material everything wears, blended over what it was sprayed on through the
     /// shader's own blend properties and no keyword (as SnowTrackSystem's and ClearIceMaterial's), so that a
@@ -19,11 +19,14 @@ namespace Shredsquatch.Procedural
         /// <summary>Just before the tracks in the snow (2990), after everything solid.</summary>
         public const int CoatQueue = 2989;
 
+        /// <summary>What is written in the snow lies under any paint that is sprayed on it.</summary>
+        public const int SoakedQueue = 2988;
+
         // Past these mipmaps a sheet's strips would run together
         private const int SheetMips = 5;
 
-        private static readonly Material[] Made = new Material[4];     // by SprayKind
-        private static readonly Texture2D[] Pictures = new Texture2D[4];
+        private static readonly Material[] Made = new Material[SprayKinds.Count];     // by SprayKind
+        private static readonly Texture2D[] Pictures = new Texture2D[SprayKinds.Count];
 
         // With domain reload off in the editor, statics outlive the objects they point at
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -43,21 +46,23 @@ namespace Shredsquatch.Procedural
             if (at <= 0 || at >= Made.Length) return null;
             if (Made[at] != null) return Made[at];
 
-            Material material = kind == SprayKind.Coat ? Coat(template) : Sheet(kind, template);
+            Material material = kind == SprayKind.Coat ? Coat(kind, "SprayedLime", SprayPaint.Lime, SprayPaint.LimeGlow, SprayPaint.Smoothness, CoatQueue, template)
+                : kind == SprayKind.Soaked ? Coat(kind, "SoakedSnow", SoakedSnow.Yellow, SoakedSnow.Glow, SoakedSnow.Smoothness, SoakedQueue, template)
+                : Sheet(kind, template);
             Made[at] = material;
             return material;
         }
 
-        private static Material Coat(Material template)
+        // What is laid over the snow or a deck (SprayKinds.IsLaidOver)
+        private static Material Coat(SprayKind kind, string name, ArtColor color, ArtColor glow, float smoothness, int queue, Material template)
         {
-            ArtColor lime = SprayPaint.Lime, glow = SprayPaint.LimeGlow;
-            Material material = ProceduralRig.CreateMaterial(template, new Color(lime.R, lime.G, lime.B, 1f));
-            material.name = "SprayedLime";
+            Material material = ProceduralRig.CreateMaterial(template, new Color(color.R, color.G, color.B, 1f));
+            material.name = name;
             // A glow of its own, so the place to jump still reads lime at dusk and at night
             ProceduralRig.SetEmission(material, new Color(glow.R, glow.G, glow.B));
-            Finish(material);
+            Finish(material, smoothness);
 
-            Texture2D picture = Picture(SprayKind.Coat);
+            Texture2D picture = Picture(kind);
             if (picture == null) return material;
 
             ArtMeshFactory.SetTexture(material, picture);
@@ -68,7 +73,7 @@ namespace Shredsquatch.Procedural
             if (material.HasProperty("_DstBlendAlpha")) material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
             if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
             material.SetOverrideTag("RenderType", "Transparent");
-            material.renderQueue = CoatQueue;
+            material.renderQueue = queue;
             return material;
         }
 
@@ -77,15 +82,15 @@ namespace Shredsquatch.Procedural
             Material material = ProceduralRig.CreateMaterial(template, Color.white);
             material.name = "Sprayed" + kind;
             material.DisableKeyword("_EMISSION");
-            Finish(material);
+            Finish(material, SprayPaint.Smoothness);
             Texture2D picture = Picture(kind);
             if (picture != null) ArtMeshFactory.SetTexture(material, picture);
             return material;
         }
 
-        private static void Finish(Material material)
+        private static void Finish(Material material, float smoothness)
         {
-            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", SprayPaint.Smoothness);
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
         }
 
@@ -106,6 +111,18 @@ namespace Shredsquatch.Procedural
 
         private static Texture2D Make(SprayKind kind)
         {
+            if (kind == SprayKind.Soaked)
+            {
+                // Its lines repeat up the picture; only the few mipmaps its strips stay apart in
+                var soaked = new Texture2D(SoakedSnow.Width, SoakedSnow.Height, TextureFormat.RGBA32, SheetMips, false)
+                {
+                    name = "SoakedSnow", wrapModeU = TextureWrapMode.Clamp, wrapModeV = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8
+                };
+                soaked.SetPixelData(SoakedSnow.Build(), 0);
+                soaked.Apply(true, true);
+                return soaked;
+            }
+
             bool coat = kind == SprayKind.Coat;
             byte[] rgba = coat ? SprayPaint.Build() : SprayBoards.Build(kind == SprayKind.Park ? TrickParkArt.LineColours : SprayBoards.BoxColours);
             int width = coat ? SprayPaint.Width : SprayBoards.Size, height = coat ? SprayPaint.Height : SprayBoards.Size;

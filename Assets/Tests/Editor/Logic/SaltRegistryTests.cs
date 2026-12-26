@@ -55,6 +55,7 @@ namespace Shredsquatch.Tests.Editor
             ("owls", t => Starts(t, "Owl"), 755, 759),
             ("ski jump", t => Starts(t, "SkiJump"), 760, 769),
             ("jump gaps", t => Starts(t, "JumpGap"), 770, 779),
+            ("the snow's writing", t => Starts(t, "SnowWriting"), 780, 789),
             ("plants", t => Starts(t, "Plant"), 510, 529),
             ("fog wisps and clouds", t => Starts(t, "FogWisp", "SkyCloud"), 530, 539),
             ("great rocks", t => Starts(t, "GreatRock"), 540, 559),

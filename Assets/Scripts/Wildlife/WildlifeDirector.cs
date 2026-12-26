@@ -59,6 +59,7 @@ namespace Shredsquatch.Wildlife
         private RabbitSpecies _rabbits;
         private MooseSpecies _moose;
         private OwlSpecies _owls;
+        private DogSpecies _dogs;
         private WildlifeSpecies[] _species;
         private WildlifeSpotting _spotting;
         private bool[] _speciesOff;
@@ -128,6 +129,9 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>The owls on the boughs and the stumps.</summary>
         public OwlSpecies Owls => _owls;
+
+        /// <summary>The dog beside the writing in the snow.</summary>
+        public DogSpecies Dogs => _dogs;
 
         /// <summary>Which kinds of animal the rider has seen.</summary>
         public WildlifeSpotting Spotting => _spotting;
@@ -243,11 +247,13 @@ namespace Shredsquatch.Wildlife
             _rabbits = new RabbitSpecies(this);
             _moose = new MooseSpecies(this);
             _owls = new OwlSpecies(this);
+            _dogs = new DogSpecies(this);
             _species = new WildlifeSpecies[]
             {
                 _birds, _elk, _foxes, _bears, _rabbits,
                 _moose,
-                _owls
+                _owls,
+                _dogs
             };
             _speciesOff = new bool[_species.Length];
 
