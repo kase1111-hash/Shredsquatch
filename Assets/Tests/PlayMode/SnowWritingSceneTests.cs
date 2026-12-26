@@ -247,6 +247,53 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(1, _wildlife.Dogs.ActiveCount);
         }
 
+        /// <summary>Passed out of a woof's reach, the dog does not stay behind while the next writing is come to.</summary>
+        [UnityTest]
+        public IEnumerator TheDog_OfAWritingThatWasPassed_IsAtTheNext()
+        {
+            yield return Start(true);
+            yield return Mountain();
+            _wildlife.SetTerrain(_terrain);
+
+            // One that lies further down than its neighbour, and near enough for the margin to hold the dog back
+            SnowWritingPlace upper = default, lower = default;
+            double below = 0;
+            bool found = false;
+            for (int seed = 1; seed < 400 && !found; seed++)
+            {
+                _terrain.SetSeed(seed);
+                for (int column = -1; column <= 1 && !found; column++)
+                {
+                    if (!SnowWriting.TryGet(seed, _terrain.Features, SnowNote.Thanks, column, out SnowWritingPlace a) || !SnowWriting.TryGet(seed, _terrain.Features, SnowNote.Thanks, column + 1, out SnowWritingPlace b)) continue;
+                    (upper, lower) = a.DogZ < b.DogZ ? (a, b) : (b, a);
+                    below = upper.Z + SnowWriting.HalfLength(SnowNote.Thanks) + 2;
+                    if (!upper.HasDog || !lower.HasDog || below > lower.Z - SnowWriting.HalfLength(SnowNote.Thanks)) continue;
+                    double off = Away(in upper, below), next = Away(in lower, below);
+                    found = next > DogRules.UnseenAt + 3 && off < next + DogRules.ChangesFor - 3
+                        && lower.Near(Beside(in upper, in lower), below, DogRules.ComesBeside, DogRules.ComesAbove, 0);
+                }
+            }
+            Assert.IsTrue(found, "no two of them like that");
+            int first = Mathf.RoundToInt((float)System.Math.Min(upper.X, lower.X) / ChunkSize) - 1, last = Mathf.RoundToInt((float)System.Math.Max(upper.X, lower.X) / ChunkSize) + 1;
+            for (int x = first; x <= last; x++)
+                for (int z = 7; z <= 8; z++) Chunk(x * ChunkSize, z * ChunkSize).gameObject.layer = LayerMask.NameToLayer("Ground");
+            Physics.SyncTransforms();
+
+            float beside = (float)Beside(in upper, in lower);
+            Place(beside, (float)upper.DogZ - 110f);
+            _wildlife.Spawning = true;
+            for (int i = 0; i < 90 && _wildlife.Dogs.Dog == null; i++) yield return null;
+            Assert.AreEqual((float)upper.DogX, _wildlife.Dogs.Dog.transform.position.x, 0.5f, "at the one that is come to first");
+
+            Place(beside, (float)below);
+            for (int i = 0; i < 60; i++) yield return null;
+            Assert.AreEqual(0, Woofs(), "out of its reach");
+            Assert.AreEqual((float)lower.DogX, _wildlife.Dogs.Dog.transform.position.x, 0.5f, "at the next one");
+
+            double Beside(in SnowWritingPlace from, in SnowWritingPlace to) => from.DogX + 40 * System.Math.Sign(to.DogX - from.DogX);
+            double Away(in SnowWritingPlace place, double z) => System.Math.Sqrt(System.Math.Pow(place.DogX - Beside(in upper, in lower), 2) + System.Math.Pow(place.DogZ - z, 2));
+        }
+
         [UnityTest]
         public IEnumerator ASnowball_IsAGameToTheDog()
         {

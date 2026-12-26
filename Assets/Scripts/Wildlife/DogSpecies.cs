@@ -69,11 +69,13 @@ namespace Shredsquatch.Wildlife
 
             SnowWritingPlace place = default;
             double nearest = double.MaxValue;
+            bool ahead = false;     // the writing it is out at has not been passed
             int last = (int)Math.Floor((rider.x + Reach) / SnowWriting.Pitch);
             for (int column = (int)Math.Ceiling((rider.x - Reach) / SnowWriting.Pitch); column <= last; column++)
             {
                 if (!SnowWriting.TryGet(director.Seed, director.Features, SnowNote.Thanks, column, out SnowWritingPlace found) || !found.HasDog) continue;
                 if (!found.Near(rider.x, courseZ, DogRules.ComesBeside, DogRules.ComesAbove, 0) || _met.Contains(Key(in found))) continue;
+                ahead |= Key(in found) == _here;
                 double ax = found.DogX - rider.x, az = found.DogZ - courseZ, away = ax * ax + az * az;
                 if (away >= nearest) continue;
                 nearest = away;
@@ -86,11 +88,11 @@ namespace Shredsquatch.Wildlife
             CritterSize size = CritterSize.Of(CritterKind.Dog);
             if (ActiveCount > 0)
             {
-                // It changes over only where it makes a difference, and never before their eyes
+                // It changes over only where it makes a difference (behind a rider it is of no use at all), and never before their eyes
                 if (here == _here) return;
                 Vector3 now = _dog.transform.position;
                 float ox = now.x - rider.x, oz = now.z - rider.z, off = Mathf.Sqrt(ox * ox + oz * oz);
-                if (off < Math.Sqrt(nearest) + DogRules.ChangesFor || !Unseen(now, off, size.Height)) return;
+                if ((ahead && off < Math.Sqrt(nearest) + DogRules.ChangesFor) || !Unseen(now, off, size.Height)) return;
             }
 
             float x = (float)place.DogX, worldZ = CourseOrigin.WorldZ(place.DogZ);
