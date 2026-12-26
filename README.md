@@ -2034,7 +2034,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 ### Testing
 
-- **In Unity:** Window → Testing → Test Runner runs the Edit Mode suite (5,371 tests in 472 files) and the Play Mode suite (856 tests in 118 files) under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
+- **In Unity:** Window → Testing → Test Runner runs the Edit Mode suite (5,389 tests in 475 files) and the Play Mode suite (863 tests in 119 files) under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
 
 ```bash
 Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults editmode.xml
@@ -2044,7 +2044,7 @@ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults ed
 Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults playmode.xml
 ```
 
-- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests (5,029 of the 5,371) also run on plain .NET:
+- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests (5,047 of the 5,389) also run on plain .NET:
 
 ```bash
 dotnet test Tools/LogicTests
