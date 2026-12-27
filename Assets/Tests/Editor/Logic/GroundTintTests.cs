@@ -645,7 +645,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TheMoraine_IsGreyerThanTheSnowAboutIt()
+        public void TheMoraine_AndTheScree_AreGreyerThanTheSnowAboutThem()
         {
             var s = new TerrainFeatureSettings();
             var uv = new float[2 * Resolution * Resolution];
@@ -671,6 +671,25 @@ namespace Shredsquatch.Tests.Editor
                 });
                 Assert.Greater(stony, 60, "seed " + seed);
                 Assert.Greater(grey, 0.75 * stony);
+
+                var fans = new List<ScreeLayout.Fan>();
+                double top = CourseMap.SectionStart(CourseSection.Couloir, 0);
+                ScreeLayout.InRect(seed, s, -400, top, 400, top + CourseMap.CouloirLength, fans);
+                Assert.IsNotEmpty(fans);
+                foreach (ScreeLayout.Fan fan in fans)
+                {
+                    int cx = (int)Math.Round(fan.X / ChunkSize), row = (int)Math.Round(fan.Z / ChunkSize), gravel = 0;
+                    GroundTint.Build(seed, s, cx, row, ChunkSize, Apron(seed, s, cx, row), HeightMultiplier, Grove, uv);
+                    ForEach(cx, row, (x, z, i) =>
+                    {
+                        double share = ScreeLayout.Share(seed, fan, x, z);
+                        if (share < 0.6) return;
+                        gravel++;
+                        Assert.GreaterOrEqual(uv[2 * i], GroundTint.U(GroundTint.ScreeBare * share) - 1e-6f);
+                        Assert.Less(uv[2 * i + 1], GroundTint.V(0.5 / 3), "the cool grey of stone, not brown earth");
+                    });
+                    if (Math.Abs(fan.X - cx * ChunkSize) < 118 && Math.Abs(fan.Z - row * ChunkSize) < 118) Assert.Greater(gravel, 2, "it is there to see");
+                }
             }
 
             void ForEach(int cx, int cz, Action<double, double, int> what)
