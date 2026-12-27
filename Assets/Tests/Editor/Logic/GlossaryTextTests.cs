@@ -91,6 +91,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Words_AreForAReaderOfNine()
         {
+            int allLetters = 0, allWords = 0;
             foreach (GlossaryCard card in GlossaryText.Cards)
             {
                 int letters = 0, words = 0;
@@ -106,7 +107,10 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 Assert.LessOrEqual(letters / (float)words, 4.7f, card.Name);
+                allLetters += letters;
+                allWords += words;
             }
+            Assert.LessOrEqual(allLetters / (float)allWords, 4.5f, "short words, taken together");
         }
 
         [Test]
