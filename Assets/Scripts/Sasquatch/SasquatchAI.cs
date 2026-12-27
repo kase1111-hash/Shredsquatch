@@ -17,6 +17,10 @@ namespace Shredsquatch.Sasquatch
         // Cached component references
         private Player.PlayerController _playerController;
         private Player.CrashHandler _playerCrash;
+        private Player.SnowboardPhysics _playerPhysics;
+        private Player.PlayerInput _playerInput;
+        private float _leashSeconds;            // since it came
+        private bool _leashed;                  // it holds back this frame (ChaseRules.Leashed)
         private Player.CrevasseWatcher _playerCrevasse;     // added to the rider after the rest: looked up lazily
         private float _nextCrevasseLookup;
 
@@ -335,6 +339,8 @@ namespace Shredsquatch.Sasquatch
             if (_player == null) return;
 
             _isActive = true;
+            _leashSeconds = 0f;
+            _leashed = false;
             IsTheSameAgain = why == ChaseMoment.None;
             gameObject.SetActive(true);
             FindTerrain();
@@ -403,12 +409,32 @@ namespace Shredsquatch.Sasquatch
         private void UpdatePace()
         {
             _targetPace = Hurried(ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning)) * FootingHere();
-            _targetPace = HeldBack(_targetPace);
+            _targetPace = OnTheLeash(HeldBack(_targetPace));
+        }
+
+        // On Easy it keeps behind a rider who rides on (ChaseRules.Leashed)
+        private float OnTheLeash(float pace)
+        {
+            _leashSeconds += Time.deltaTime;
+            float held = ChaseRules.Leashed(pace, _gap, RiderCoursePace(), RiderDown(), _playerInput != null && _playerInput.IsBraking, _leashSeconds, _tuning);
+            _leashed = held < pace;
+            return held;
+        }
+
+        // m/s down the course
+        private float RiderCoursePace()
+        {
+            if (_playerPhysics == null && _player != null)
+            {
+                _playerPhysics = _player.GetComponent<Player.SnowboardPhysics>();
+                _playerInput = _player.GetComponent<Player.PlayerInput>();
+            }
+            return _playerPhysics != null ? _playerPhysics.Velocity.z : 0f;
         }
 
         private void UpdateCycle(float dt)
         {
-            ChaseMoment moment = _cycle.Tick(dt, _gap, RiderDown());
+            ChaseMoment moment = _cycle.Tick(dt, _gap, RiderDown(), _leashed);
             if (moment == ChaseMoment.Escaped || moment == ChaseMoment.GaveUp) Despawn(moment);
         }
 
@@ -766,6 +792,8 @@ namespace Shredsquatch.Sasquatch
             // Clear cached references so they get re-fetched
             _playerController = null;
             _playerCrash = null;
+            _playerPhysics = null;
+            _playerInput = null;
             _playerCrevasse = null;
             _nextCrevasseLookup = 0f;
         }

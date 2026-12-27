@@ -230,6 +230,7 @@ namespace Shredsquatch.Tests.Editor
             double tuckFor = 0.0, throwing = 0.0;
             float downFor = 0f, sinceStomp = 9f, nitro = 0f, repellent = 0f, stunned = 0f, immune = 0f;
             bool tucked = true, gold = false;
+            double hunted = 0.0;
 
             while (rider < EndKm * 1000.0)
             {
@@ -239,6 +240,7 @@ namespace Shredsquatch.Tests.Editor
                 if (who.GoldSkis && rider > 14500.0) gold = true;
 
                 bool down = downFor > 0f;
+                double from = rider;
                 if (down)
                 {
                     downFor -= Dt;
@@ -297,6 +299,7 @@ namespace Shredsquatch.Tests.Editor
                     {
                         sasquatch = rider - cycle.StartGap;
                         chase = ChaseRules.Pace(km, cycle.Generation, cycle.StartGap, false, grade, tuning);
+                        hunted = 0.0;
                     }
                     continue;
                 }
@@ -305,6 +308,10 @@ namespace Shredsquatch.Tests.Editor
                 gaps?.Add(gap);
                 float target = ChaseRules.Pace(km, cycle.Generation, gap, down, (float)slope(sasquatch), tuning);
                 if (OnLakeIce(sasquatch)) target *= ChaseRules.IceScale;
+                hunted += Dt;
+                float onLeash = ChaseRules.Leashed(target, gap, (float)((rider - from) / Dt), down, false, (float)hunted, tuning);
+                bool leashed = onLeash < target;
+                target = onLeash;
                 if (repellent > 0f) target *= 0.5f;
 
                 // A snowball stuns it for a moment, and not again for a few seconds
@@ -327,7 +334,7 @@ namespace Shredsquatch.Tests.Editor
 
                 gap = (float)(rider - sasquatch);
                 if (gap <= 3f && stunned <= 0f) return rider / 1000.0;
-                cycle.Tick(Dt, gap, down);
+                cycle.Tick(Dt, gap, down, leashed);
             }
             return rider / 1000.0;
         }

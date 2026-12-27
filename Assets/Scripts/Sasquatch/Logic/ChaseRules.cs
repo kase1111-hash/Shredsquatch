@@ -289,6 +289,40 @@ namespace Shredsquatch.Sasquatch
         }
 
         /// <summary>
+        /// The leash (ChaseTuning.LeashGap): it surges to LeashNear metres behind the rider and falls back to LeashFar,
+        /// once every LeashSeconds, so the meter goes from red to amber and back.
+        /// </summary>
+        public const float LeashNear = 60f, LeashFar = 340f, LeashSeconds = 150f;
+
+        /// <summary>m/s down the course: a slower rider crawls, and the leash does not hold for one.</summary>
+        public const float RidingPace = 8f;
+
+        // m/s for each metre it is off the place it holds, the share of the rider's pace it falls back to at the least,
+        // and the seconds into the hunt of its first surge: it has just come up from where it appeared
+        private const float LeashPull = 0.08f, LeashSlowest = 0.6f, FirstSurge = 60f;
+
+        /// <summary>How far behind the rider (m) the leash lets it come, this many seconds into the hunt.</summary>
+        public static float LeashHolds(float seconds)
+        {
+            float turn = MathF.Cos((seconds - FirstSurge) * (2f * MathF.PI / LeashSeconds));
+            return (LeashFar + LeashNear) * 0.5f - (LeashFar - LeashNear) * 0.5f * turn;
+        }
+
+        /// <summary>
+        /// Its pace (m/s) on a leash, on a difficulty that has one: near a rider who is up, not braking and going at least
+        /// RidingPace (riderPace: m/s down the course) it runs only as fast as takes it to where LeashHolds has it.
+        /// Never faster than it would run without, and just that pace for any other rider and difficulty.
+        /// </summary>
+        public static float Leashed(float pace, float gap, float riderPace, bool riderDown, bool braking, float seconds, ChaseTuning tuning)
+        {
+            if (!(tuning.LeashGap > 0f) || !(gap < tuning.LeashGap) || riderDown || braking || !(riderPace >= RidingPace)) return pace;
+            float held = riderPace + LeashPull * (gap - LeashHolds(seconds));
+            float least = riderPace * LeashSlowest;
+            if (held < least) held = least;
+            return held < pace ? held : pace;
+        }
+
+        /// <summary>
         /// What its pace is times where it stands: IceScale on the frozen lake's ice, thin or thick (it is too
         /// light on its feet to fall in), 1 on any snow and on the glacier.
         /// </summary>
