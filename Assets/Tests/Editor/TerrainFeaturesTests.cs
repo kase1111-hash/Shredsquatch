@@ -157,11 +157,11 @@ namespace Shredsquatch.Tests.Editor
                 {
                     for (double z = 9000; z <= CourseMap.CycleStart(1); z += 37)
                     {
-                        double section = CourseMap.SectionHeight(seed, x, z) - SnowTunnelThrough.CutAt(seed, on, x, z);
+                        double section = CourseMap.SectionHeight(seed, x, z) - SnowTunnelThrough.CutAt(seed, on, x, z) + MoraineLayout.RiseAt(seed, on, x, z);
                         double alone = TerrainFeatures.HeightOffset(seed, flatOn, x, z) - TerrainFeatures.HeightOffset(seed, flatOff, x, z);
                         Assert.AreEqual(section, alone, 1e-9, $"seed {seed} at ({x}, {z})");
 
-                        if (CourseMap.RollerRoom(z) >= 1)
+                        if (CourseMap.RollerRoom(z) >= 1 && MoraineLayout.RollerRoom(seed, on, z) >= 1)
                         {
                             double withRollers = TerrainFeatures.HeightOffset(seed, on, x, z) - TerrainFeatures.HeightOffset(seed, off, x, z);
                             Assert.AreEqual(section, withRollers, 1e-9, $"seed {seed} at ({x}, {z}), the rollers on");
