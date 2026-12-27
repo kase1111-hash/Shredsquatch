@@ -151,6 +151,8 @@ namespace Shredsquatch.Tests.Editor
             int looked = 0;
             foreach (string file in Directory.GetFiles(Path.Combine(root, "Assets", "Scripts"), "*.cs", SearchOption.AllDirectories))
             {
+                // (The Editor's own tools are not the game: they ride at the one they need)
+                if (file.Contains(Path.DirectorySeparatorChar + "Editor" + Path.DirectorySeparatorChar)) continue;
                 string code = File.ReadAllText(file);
                 if (!code.Contains("Difficulty.Hard")) continue;
                 looked++;

@@ -102,7 +102,9 @@ namespace Shredsquatch.Editor
         static GlossaryShots()
         {
             // Play Mode reloads the scripts, and with them this class
-            if (SessionState.GetBool(ActiveKey, false)) EditorApplication.update += Tick;
+            if (!SessionState.GetBool(ActiveKey, false)) return;
+            EditorApplication.update += Tick;
+            EditorApplication.playModeStateChanged += HandlePlayMode;
         }
 
         [MenuItem("Shredsquatch/Take Guide Pictures")]
@@ -131,6 +133,8 @@ namespace Shredsquatch.Editor
             s_wait = 0;
             s_until = 0;
             EditorApplication.update -= Tick;
+            EditorApplication.playModeStateChanged -= HandlePlayMode;
+            EditorApplication.playModeStateChanged += HandlePlayMode;
             EditorApplication.update += Tick;       // for an Editor that does not reload the scripts on the way into Play Mode
             EditorSceneManager.OpenScene("Assets/Scenes/GameScene.unity");
             EditorApplication.EnterPlaymode();
@@ -163,13 +167,25 @@ namespace Shredsquatch.Editor
             }
         }
 
-        private static void Finish(int code)
+        // Stopped by hand before the last picture: the next time Play is pressed the game is the developer's again
+        private static void HandlePlayMode(PlayModeStateChange change)
+        {
+            if (change == PlayModeStateChange.ExitingPlayMode) End();
+        }
+
+        private static void End()
         {
             EditorApplication.update -= Tick;
+            EditorApplication.playModeStateChanged -= HandlePlayMode;
             SessionState.SetBool(ActiveKey, false);
             s_hold = false;
             s_script = null;
             Time.captureFramerate = 0;
+        }
+
+        private static void Finish(int code)
+        {
+            End();
             AssetDatabase.Refresh();        // the new files get their .meta files
             if (SessionState.GetBool(ExitKey, false))
             {

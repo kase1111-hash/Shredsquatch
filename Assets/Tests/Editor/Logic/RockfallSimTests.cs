@@ -792,6 +792,46 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(pairs, 50, "groups that break loose while another is on its way");
         }
 
+        // One who dawdles and then speeds up, and one who falls every ten seconds: no group ever breaks loose on top of another, and they are never in two at once
+        [Test]
+        public void ForASlowRider_NoGroupBreaksLooseOnAnother([Values(Difficulty.Hard, Difficulty.Extreme)] Difficulty difficulty, [Values(0, 3)] int cycle, [Values(true, false)] bool falls)
+        {
+            int groups = 0;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                RockfallSim sim = Sim(seed, difficulty);
+                string at = $"seed {seed}";
+                double start = CourseMap.SectionStart(CourseSection.Couloir, cycle), z = start + 100;
+                float speed = 14f, down = 0f;
+                for (float time = 0f; z < start + CourseMap.CouloirLength; time += Dt)
+                {
+                    if (!falls) speed = z < start + 700 ? 14f : 28f;
+                    else if (down > 0f) speed = (down -= Dt) > 0f ? 0f : 9.7f;
+                    else if (time % 10f < Dt && time > 1f) down = 2f;
+                    else speed = Math.Min(30f, speed + 4f * Dt);
+
+                    double x = CourseMap.GullyCentreX(CourseSeed, cycle, 0, z), next = CourseMap.GullyCentreX(CourseSeed, cycle, 0, z + speed * Dt);
+                    sim.Step(Dt, new AvalancheRider { X = (float)x, Z = (float)(z - sim.OriginZ), Speed = speed, LateralSpeed = (float)((next - x) / Dt), Vulnerable = false });
+                    int about = 0;
+                    foreach (RockfallGroup g in sim.Groups)
+                    {
+                        double half = 0.5 * RockfallFormation.Depth(g.Count) + RockfallFormation.JostleZ;
+                        if (Math.Abs(g.CourseZ - z) < half) about++;
+                        if (!IsNew(sim, g)) continue;
+                        groups++;
+                        foreach (RockfallGroup o in sim.Groups)
+                        {
+                            if (o.Id == g.Id) continue;
+                            Assert.Greater(Math.Abs(o.CourseZ - g.CourseZ), half + 0.5 * RockfallFormation.Depth(o.Count) + RockfallFormation.JostleZ, at + ": on top of one another");
+                        }
+                    }
+                    Assert.LessOrEqual(about, 1, at + ": in two at once");
+                    z += speed * Dt;
+                }
+            }
+            Assert.Greater(groups, 100);
+        }
+
         [Test]
         public void ARiderWhoNeverLooks_IsHitAboutHalfTheTime()
         {

@@ -91,6 +91,7 @@ namespace Shredsquatch.Tests.Editor
             Never(AdviceNeeds.Chase, "hairy");
             Never(AdviceNeeds.Moose, "moose");
             Never(AdviceNeeds.Snowballs, "throw");
+            Never(AdviceNeeds.Snowballs, "snowball");
             Never(AdviceNeeds.NoBike, "bike");
             Never(AdviceNeeds.NoSled, "tumbled");
         }

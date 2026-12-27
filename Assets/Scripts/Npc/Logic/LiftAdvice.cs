@@ -72,7 +72,7 @@ namespace Shredsquatch.Npc
             new Line(AdviceVoice.Kid, AdviceNeeds.Always, "Twinkly stars? That's a gap to jump!"),
             new Line(AdviceVoice.Granny, AdviceNeeds.Always, "I check everyone's mittens. Two? Good!"),
             new Line(AdviceVoice.Granny, AdviceNeeds.NoBike, "1,000 coins buys a snow bike! Save up!"),
-            new Line(AdviceVoice.Granny, AdviceNeeds.Chase, "Big and hairy behind you? Snowball it!")
+            new Line(AdviceVoice.Granny, AdviceNeeds.Chase | AdviceNeeds.Snowballs, "Big and hairy behind you? Snowball it!")
         };
 
         /// <summary>

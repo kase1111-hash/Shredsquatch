@@ -113,6 +113,8 @@ namespace Shredsquatch.Terrain
             if (spec == null) return;
 
             spec.OriginY = CourseOrigin.CourseY(chunk.transform.position.y);
+            int cycle = work.Cycle, gully = work.Gully;
+            if (tier == 1) spec.Drift = (x, z) => (float)ScreeLayout.DriftShare(_seed, _features, cycle, gully, side, originZ + z);
             CouloirFaces.AddTo(work.Built, spec, work.Cycle, work.Gully, side, tier);
         }
 

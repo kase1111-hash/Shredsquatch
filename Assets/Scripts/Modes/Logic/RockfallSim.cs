@@ -84,6 +84,9 @@ namespace Shredsquatch.Modes
         // How long a group that found no room waits before it tries again (s)
         private const float RetryDelay = 1f;
 
+        // Two groups lie this far from one another as one breaks loose (m); and a slow rider may soon be this fast (m/s)
+        private const float GroupsApart = 4f, SoonAsFast = 25f;
+
         // A rock passing this much further out than touching is on the rider's line; a way out has WayMargin
         // more than touching to either side of its middle, and is WayInside from the floor's edge (m)
         private const float OnLineMargin = 0.4f, WayMargin = 0.8f, WayInside = 1f;
@@ -595,17 +598,34 @@ namespace Shredsquatch.Modes
             }
         }
 
-        // Whether the rider would meet a group that starts ahead metres down, deep metres long, within the level's Apart of meeting another
+        // Whether a group that starts ahead metres down, deep metres long, would lie on another, or the rider meet it within the level's Apart of
+        // meeting another, at their speed now or at the one they soon ride at
         private bool MeetsWithAnother(in AvalancheRider rider, float vz, float ahead, float deep)
         {
-            float closing = rider.Speed - vz;
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                RockfallGroup g = _groups[i];
+                float half = HalfDeep(g), gap = GapTo(g, rider);
+                if (ahead < gap + half + GroupsApart && ahead + deep > gap - half - GroupsApart) return true;
+            }
+            return MeetsWithAnother(rider, rider.Speed, vz, ahead, deep) || (rider.Speed < SoonAsFast && MeetsWithAnother(rider, SoonAsFast, vz, ahead, deep));
+        }
+
+        private static float HalfDeep(in RockfallGroup g) => 0.5f * RockfallFormation.Depth(g.Count) + RockfallFormation.JostleZ;
+
+        // How far down the slope from the rider a group's middle is (m)
+        private float GapTo(in RockfallGroup g, in AvalancheRider rider) => (float)(g.CourseZ - OriginZ) - rider.Z;
+
+        private bool MeetsWithAnother(in AvalancheRider rider, float speed, float vz, float ahead, float deep)
+        {
+            float closing = speed - vz;
             if (closing < MinClosing) return false;
             for (int i = 0; i < _groups.Count; i++)
             {
                 RockfallGroup g = _groups[i];
-                float other = rider.Speed - g.VZ;
+                float other = speed - g.VZ;
                 if (g.Left <= 0 || other <= 0.5f) continue;
-                float half = 0.5f * RockfallFormation.Depth(g.Count) + RockfallFormation.JostleZ, gap = (float)(g.CourseZ - OriginZ) - rider.Z;
+                float half = HalfDeep(g), gap = GapTo(g, rider);
                 if (ahead / closing < (gap + half) / other + _level.Apart && (ahead + deep) / closing > (gap - half) / other - _level.Apart) return true;
             }
             return false;

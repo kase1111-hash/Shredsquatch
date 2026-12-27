@@ -55,6 +55,8 @@ namespace Shredsquatch.Terrain
 
             var work = new LightShowWork { Chunk = chunk, Light = LightTreeLine };
             LightShowLayout.ItemsInRect(_seed, minX, minZ, maxX, maxZ, work.Light, work.Items);
+            // A deck past a jump gap's ramp may lie over one of the drive's edge bulbs: then there is none (the plan cannot ask, as the gaps ask it)
+            work.Items.RemoveAll(o => o.Kind == LightShowKind.EdgeBulb && JumpGapLips.BlocksLanding(_seed, _features, o.X, o.Z, 0.3));
             LightShowLayout.SolidsInRect(_seed, minX, minZ, maxX, maxZ, work.Light, work.Solids);
             if (work.Items.Count == 0) return;
             _lightShowWork.Add(work);

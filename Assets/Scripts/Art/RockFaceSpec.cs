@@ -96,5 +96,8 @@ namespace Shredsquatch.Art
 
         /// <summary>The snow's height round the foot, for the rubble and the drift; the points' FootY where null.</summary>
         public Func<float, float, float> Ground;
+
+        /// <summary>How much of the usual drift is banked against the foot at a place along it, 0 to 1; all of it where null. At 0 what lies there is gravel instead of snow.</summary>
+        public Func<float, float, float> Drift;
     }
 }

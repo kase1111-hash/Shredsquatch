@@ -790,7 +790,10 @@ namespace Shredsquatch.Core
                 _ghost.Blocked = (x, courseZ, room) => terrain != null
                     && (CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || AFrameLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room)
                         || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || BigRideLayout.BlocksStone(terrain.Seed, terrain.Features, x, courseZ, room)
-                        || SummitLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room));
+                        || SummitLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room)
+                        // What stands past a jump gap's ramp, but not to a rider on its line: beside them the ghost goes past it
+                        || (JumpGapLips.StopsRock(terrain.Seed, terrain.Features, x, courseZ, room)
+                            && !(_playerInstance != null && JumpGapLips.StopsRock(terrain.Seed, terrain.Features, _playerInstance.transform.position.x, courseZ, room))));
             }
             if (_rescue != null) _rescue.SetTerrain(_terrainGenerator);
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);

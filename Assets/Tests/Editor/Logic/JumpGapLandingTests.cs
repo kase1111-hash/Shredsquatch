@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
+using Shredsquatch.Modes;
 using Shredsquatch.Npc;
 using Shredsquatch.Player;
 using Shredsquatch.Rendering;
@@ -405,6 +406,26 @@ namespace Shredsquatch.Tests.Editor
                 lip.At(l.Near + 1, l.WaySide * (l.Wide + 1), out x, out z);
                 Assert.IsFalse(JumpGapLips.StopsRock(seed, Settings, x, z), where + ": beside it");
             }
+        }
+
+        [Test]
+        public void AnAvalanchesBoulder_BreaksOnAWall_AndRollsPastARail()
+        {
+            int solid = 0;
+            foreach (var (seed, lip, where) in Ramps())
+            {
+                JumpGapLanding l = lip.Landing;
+                bool broke = false;
+                for (double u = l.From - 5; u < l.TopEnd && !broke; u += 0.5)
+                {
+                    lip.At(u, 0, out double x, out double z);
+                    broke = AvalancheStops.At(seed, Settings, (float)x, z, 1.6f);
+                }
+                if (!l.IsSolid) continue;
+                Assert.IsTrue(broke, where);
+                solid++;
+            }
+            Assert.Greater(solid, 20);
         }
 
         // What runs down the hill after a rider comes past every one of them, from right above it and from the side, and never stands in one

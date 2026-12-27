@@ -68,7 +68,7 @@ namespace Shredsquatch.UI
                 "Snow can hide it. Only cross a glacier with a trained guide."),
             new GlossaryCard(MountainTerm.Chimney, "CHIMNEY", "CHIM-nee",
                 "A tall crack in a rock wall, wide enough for a whole person to fit inside. Climbers go up it by pushing on both walls at once.",
-                "A tall slot in the two red walls you can ride between, on the open mountain.",
+                "A tall slot in the purple and orange walls you can ride between, on the open mountain.",
                 "Climbing one takes a rope, a helmet and a teacher."),
             new GlossaryCard(MountainTerm.Col, "COL", "KOL, like doll",
                 "The low gap in a ridge between two peaks. People use it to cross over to the other side, so some cols are called passes.",
@@ -76,7 +76,7 @@ namespace Shredsquatch.UI
                 null),
             new GlossaryCard(MountainTerm.Cornice, "CORNICE", "KOR-niss",
                 "A lip of snow that wind builds out over the edge of a ridge. It hangs over empty air, like a frozen wave.",
-                "The curl of snow along the top of the wall on your left in THE COULOIR.",
+                "The curl of snow on top of the wall on your left as you ride down THE COULOIR.",
                 "A real one can snap off under you. Never go on top of one or under one."),
             new GlossaryCard(MountainTerm.Couloir, "COULOIR", "kool-WAR",
                 "A steep, narrow gully between walls of rock, often full of snow. The name comes from a French word for a corridor.",
@@ -88,7 +88,7 @@ namespace Shredsquatch.UI
                 "Snow can hide a real one. Only cross a glacier with a trained guide."),
             new GlossaryCard(MountainTerm.Dihedral, "DIHEDRAL", "dy-HEE-drul",
                 "An inside corner in a rock wall, where two flat faces meet like the pages of an open book.",
-                "An open-book corner in the red walls, a little way below the chimney.",
+                "An open-book corner in the purple and orange walls, a little way below the chimney.",
                 null),
             new GlossaryCard(MountainTerm.Hoarfrost, "HOARFROST", "HOR-frost",
                 "Feathery white ice that grows on twigs, grass and snow on cold, still nights. Water in the air turns straight into ice.",
@@ -100,7 +100,7 @@ namespace Shredsquatch.UI
                 null),
             new GlossaryCard(MountainTerm.Moat, "MOAT", "MOHT, like boat",
                 "The gap between a bank of snow and a rock wall. The rock gets warm in the sun, and the snow next to it melts away.",
-                "The dark gap at the foot of the red walls, where the snow stops short.",
+                "The dark gap at the foot of the purple and orange walls, where the snow stops short.",
                 "The snow at its edge can be thin and hollow. Keep well back."),
             new GlossaryCard(MountainTerm.Moraine, "MORAINE", "muh-RAYN",
                 "A ridge or heap of rocks and dirt that a glacier carried along and then dropped. Some show how far the ice once reached.",
@@ -112,7 +112,7 @@ namespace Shredsquatch.UI
                 "You cannot switch it off, but you can pick a safer place or a safer day."),
             new GlossaryCard(MountainTerm.OffWidth, "OFF-WIDTH", "OFF-width",
                 "A crack in the rock of an awkward size: too wide to jam your fist in, but too narrow to climb inside.",
-                "A thin black crack in the red walls. No, you won't fit!",
+                "A thin black crack in the purple and orange walls. No, you won't fit!",
                 null),
             new GlossaryCard(MountainTerm.Scree, "SCREE", "SKREE",
                 "A slope of small, loose stones that broke off the cliffs above. It slides and rattles under your feet.",
@@ -137,7 +137,7 @@ namespace Shredsquatch.UI
             new GlossaryCard(MountainTerm.WindSlab, "WIND SLAB", "WIND slab",
                 "A stiff layer of snow packed down by the wind. It often lies on softer snow, so the whole slab can crack and slide.",
                 "The smooth snow with a crack across it, just below the mountain over the mine.",
-                "Smooth, puffy snow below a ridge can start an avalanche. Stay off.")
+                "Smooth, stiff snow below a ridge can crack and slide. Stay off it.")
         };
 
         public static GlossaryCard Of(MountainTerm term) => Cards[(int)term];

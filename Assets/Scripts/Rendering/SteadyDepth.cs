@@ -31,6 +31,8 @@ namespace Shredsquatch.Rendering
 
         private void HandleBeginCameraRendering(ScriptableRenderContext context, Camera camera)
         {
+            // Reversed depth (not in a browser) is not rounded away, and there the endless matrix would take shaders' fog
+            if (SystemInfo.usesReversedZBuffer) return;
             if (camera == _camera && !camera.orthographic) _data.scriptableRenderer?.EnqueuePass(_pass);
         }
 

@@ -352,8 +352,8 @@ namespace Shredsquatch.Art
             Hut(site, in place, 2.8f, 4.6f, TealPart, YellowPart, high + FloorLift, low);
 
             OnUphillWall(b, in place);
-            b.Push().Translate(0f, 2.42f, 0f);
-            AddBoard(b, RentalWords, 0.12f, YellowPart);
+            b.Push().Translate(0f, 2.66f, 0f);          // clear of the door's frame and the window's
+            AddBoard(b, RentalWords, 0.10f, YellowPart);
             b.Pop();
             AddDoor(b, -2.1f, YellowPart, WhitePart);
             AddWindow(b, 1.0f, 1.4f, 2.6f, 0.9f, YellowPart);
@@ -589,7 +589,9 @@ namespace Shredsquatch.Art
             }
             else if (gear == 3)
             {
-                for (int side = -1; side <= 1; side += 2) Box(b, side * 0.12f, 0.02f, 0.05f, 0.09f, 0.04f, 1.3f);
+                // They lie along the slope, tips down it
+                float tip = MathF.Atan((float)((site.Snow(x, z - 0.6) - site.Snow(x, z + 0.6)) / 1.2)) * 180f / MathF.PI;
+                for (int side = -1; side <= 1; side += 2) b.Push().Translate(side * 0.12f, 0.02f, 0f).RotateX(tip).Translate(0f, 0f, 0.05f).Box(0.09f, 0.04f, 1.3f).Pop();
             }
             b.Pop();
             b.Pop();

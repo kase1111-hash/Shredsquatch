@@ -79,6 +79,31 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(ownMiddle.y, middle.y, 0.6f, "up: not the other way up");
         }
 
+        [UnityTest]
+        public IEnumerator WhatStandsPastTheFarPlane_IsDrawn_OnlyWithIt()
+        {
+            if (SystemInfo.usesReversedZBuffer) Assert.Ignore("reversed depth needs none of it");
+            _picture = new RenderTexture(64, 36, 24);
+            _eye = new GameObject("Eye");
+            Camera camera = _eye.AddComponent<Camera>();
+            camera.targetTexture = _picture;
+            camera.nearClipPlane = 0.14f;
+            camera.farClipPlane = 30f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            _board = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            _board.transform.position = new Vector3(0f, 0f, 40f);
+            _board.transform.localScale = new Vector3(20f, 12f, 1f);
+            _board.GetComponent<MeshRenderer>().sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            _board.GetComponent<MeshRenderer>().bounds = new Bounds(new Vector3(0f, 0f, 25f), Vector3.one * 40f);      // so that it is not culled
+            for (int frame = 0; frame < 3; frame++) yield return null;
+            Assert.AreEqual(0, Lit(out _), "past the camera's own far plane");
+
+            _eye.AddComponent<SteadyDepth>();
+            for (int frame = 0; frame < 3; frame++) yield return null;
+            Assert.Greater(Lit(out _), 20, "the pass is not run");
+        }
+
         // How many pixels are light, and where their middle is
         private int Lit(out Vector2 middle)
         {

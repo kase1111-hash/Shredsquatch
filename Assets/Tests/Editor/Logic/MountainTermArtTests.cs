@@ -202,7 +202,7 @@ namespace Shredsquatch.Tests.Editor
                     {
                         var model = new ArtModel { Name = "scree" };
                         MountainTermArt.AddScree(model, seed, in fan, fan.X, fan.Z, snow, light);
-                        int heap = 6 * (int)Math.Round(2 * ScreeLayout.HalfLong / (light ? MountainTermArt.HeapStepLight : MountainTermArt.HeapStep));
+                        int heap = 2 * MountainTermArt.HeapStrips * (int)Math.Round(2 * ScreeLayout.HalfLong / (light ? MountainTermArt.HeapStepLight : MountainTermArt.HeapStep));
                         Assert.AreEqual((light ? MountainTermArt.ScreeStonesLight : MountainTermArt.ScreeStones) * MountainTermArt.ScreeStoneTriangles + heap, model.TriangleCount);
                         Assert.AreEqual(2, model.Parts.Count, "the stones, and the gravel of the heap");
                         Sound(model);
@@ -217,15 +217,19 @@ namespace Shredsquatch.Tests.Editor
                         foreach (ArtPart part in skin.Parts) v.AddRange(part.Vertices);
                         foreach (ArtPart part in model.Parts) v.AddRange(part.Vertices.GetRange(skin.Parts.Find(p => p.Name == part.Name).Vertices.Count, part.Vertices.Count - skin.Parts.Find(p => p.Name == part.Name).Vertices.Count));
 
-                        // The heap is over any drift at the wall's foot, and out where a board gets to it is under the snow
+                        // The heap is high against the wall, and out where a board gets to it is hardly over the snow
                         for (int i = 0; i < 3 * heap; i++)
                         {
                             double course = fan.Z + v[i].Z, footX = ScreeLayout.FootX(seed, 0, fan.Gully, fan.Side, course - Couloir), off = fan.Side * (footX - (fan.X + v[i].X));
                             double up = v[i].Y - snow(fan.X + v[i].X, course);
-                            Assert.LessOrEqual(off, MountainTermArt.HeapOut * 1.07);
-                            if (off > 4) Assert.Less(up, 0);
-                            else if (Math.Abs(v[i].Z) < 4) Assert.Greater(up, off > 2.5 ? 0.6 : 0.9, $"{off} m out: over most drifts");
+                            Assert.LessOrEqual(off, MountainTermArt.HeapOut + 0.26);
+                            if (off > 5.2) Assert.Less(up, 0);
+                            else if (off > CouloirFaces.Guide + 0.7) Assert.LessOrEqual(up, 0.26, $"{off} m out, where a rider gets to");
+                            else if (off < 0.8 && Math.Abs(v[i].Z) < 4) Assert.Greater(up, 0.6, $"{off} m out");
                         }
+                        for (double off = CouloirFaces.Guide + 0.5; off < 10; off += 0.1) Assert.LessOrEqual(MountainTermArt.Heap(off, 0) - 0.1, 0.26, $"{off} m out, where a rider gets to");
+                        Assert.AreEqual(0, ScreeLayout.DriftShare(seed, S, 0, fan.Gully, fan.Side, fan.Z + 0.9 * ScreeLayout.HalfLong), "no drift lies over it");
+                        Assert.AreEqual(1, ScreeLayout.DriftShare(seed, S, 0, fan.Gully, fan.Side, fan.Z + 20), "and past it there is one");
                         for (int i = 3 * heap; i < v.Count; i += 3 * MountainTermArt.ScreeStoneTriangles)
                         {
                             float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;

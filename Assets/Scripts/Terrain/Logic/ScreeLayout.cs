@@ -34,6 +34,9 @@ namespace Shredsquatch.Terrain
         // The gravel goes on this far up behind the foot of the wall (m)
         private const double Behind = 2;
 
+        // Over so many metres the drift comes up again past a fan's end
+        private const double DriftEnds = 4;
+
         private const int MemoLimit = 4000;
 
         private struct Place : IEquatable<Place>
@@ -78,6 +81,18 @@ namespace Shredsquatch.Terrain
                     }
                 }
             }
+        }
+
+        /// <summary>How much of the snow's drift lies against a gully's wall at a course z, 0 to 1: none where a fan does, and all of it DriftEnds past its end.</summary>
+        public static double DriftShare(int seed, TerrainFeatureSettings s, int cycle, int gully, int side, double z)
+        {
+            if (!Enabled(s)) return 1;
+            double share = 1;
+            foreach (Fan fan in Of(seed, s, cycle, gully))
+            {
+                if (fan.Side == side) share = Math.Min(share, Math.Max(0, (Math.Abs(z - fan.Z) - HalfLong) / DriftEnds));
+            }
+            return share;
         }
 
         private static Fan[] Of(int seed, TerrainFeatureSettings s, int cycle, int gully)

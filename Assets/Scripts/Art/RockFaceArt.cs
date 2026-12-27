@@ -117,7 +117,7 @@ namespace Shredsquatch.Art
         {
             public RockFaceSpec Spec;
             public Built Out;
-            public ArtPart Rock, Dark, Snow;
+            public ArtPart Rock, Dark, Snow, Gravel;     // Gravel: null until there is some
             public ArtPart[] Layers;        // what the thick beds are drawn in, one after the other (RockFaceSpec.Layers); null: all in Rock
             public List<Station> Stations = new List<Station>();
             public List<Slice> Slices = new List<Slice>();
@@ -738,8 +738,13 @@ namespace Shredsquatch.Art
             Vec3 wallA = Level(a, footA - 0.35f, a.FootY + 0.15f + 0.85f * bankA), wallB = Level(b, footB - 0.35f, b.FootY + 0.15f + 0.85f * bankB);
             Vec3 outA = OnGround(w, a, footA + 0.9f + 2.2f * bankA), outB = OnGround(w, b, footB + 0.9f + 2.2f * bankB);
             Vec3 leanA = new Vec3(a.OutX, 2.6f, a.OutZ).Normalized(), leanB = new Vec3(b.OutX, 2.6f, b.OutZ).Normalized();
-            Smooth(w.Snow, wallA, outA, outB, leanA, Vec3.Up, Vec3.Up);
-            Smooth(w.Snow, wallA, outB, wallB, leanA, Vec3.Up, leanB);
+            ArtPart drift = w.Snow;
+            if (w.Spec.Drift != null && w.Spec.Drift(0.5f * (a.X + b.X), 0.5f * (a.Z + b.Z)) <= 0f)
+            {
+                drift = w.Gravel ??= Part(w.Out.Model, MountainTermArt.GravelPart, MountainTermArt.Gravel, 0.1f);
+            }
+            Smooth(drift, wallA, outA, outB, leanA, Vec3.Up, Vec3.Up);
+            Smooth(drift, wallA, outB, wallB, leanA, Vec3.Up, leanB);
 
             var random = RandomAt(w, a, SaltRubble);
             int count = random.Range(0, slice.Clear ? 2 : 4);
@@ -762,7 +767,8 @@ namespace Shredsquatch.Art
         private static float Bank(Work w, int q)
         {
             Station s = w.Stations[q];
-            return (float)TerrainFeatures.ValueNoise(w.Spec.Seed, (w.Spec.OriginX + s.X) / 6.5, (w.Spec.OriginZ + s.Z) / 6.5, SaltSnow);
+            float share = w.Spec.Drift != null ? w.Spec.Drift(s.X, s.Z) : 1f;
+            return share <= 0f ? 0f : share * (float)TerrainFeatures.ValueNoise(w.Spec.Seed, (w.Spec.OriginX + s.X) / 6.5, (w.Spec.OriginZ + s.Z) / 6.5, SaltSnow);
         }
 
         // How far the lowest rock that shows at station q stands out

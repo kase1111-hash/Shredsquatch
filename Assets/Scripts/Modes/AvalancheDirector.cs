@@ -30,7 +30,6 @@ namespace Shredsquatch.Modes
         private const float GroundProbeHeight = 60f;
         private const float GroundProbeDepth = 200f;
         private const float SmashSoundRange = 70f;
-        private const float CragShare = 0.5f;           // of its radius: how near a boulder's middle comes to a crag before it breaks on it
         private const int BurstChips = 9, BurstPuffs = 10;
         private const float FadeTime = 2f;              // s: the same for the rare one that times out before it gets that far
         private const float FadeDistance = 25f;         // shrinks away over the last metres before it is removed
@@ -93,7 +92,7 @@ namespace Shredsquatch.Modes
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
         }
 
-        /// <summary>The terrain whose crags, mine shafts, A-frame cabins, snow belts' cabins, trick park stumps, resort houses and river's front edge of ice the boulders break on.</summary>
+        /// <summary>The terrain whose crags, mine shafts, A-frame cabins, snow belts' cabins, the rest of AvalancheStops the boulders break on.</summary>
         public void SetTerrain(TerrainGenerator terrain)
         {
             _terrain = terrain;
@@ -103,14 +102,7 @@ namespace Shredsquatch.Modes
         {
             if (_terrain == null) return false;
             double courseZ = CourseOrigin.CourseZ(z);
-            return CragLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || BigRideLayout.BlocksStone(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || AFrameLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || SnowBeltLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || SummitLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || TrickParkLayout.BlocksStump(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || ResortLayout.BlocksStone(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || RiverFloors.MeetsTheFront(_terrain.Seed, _terrain.Features, x, courseZ, radius);
+            return AvalancheStops.At(_terrain.Seed, _terrain.Features, x, courseZ, radius);
         }
 
         /// <summary>The boulders on their way are gone: the rider rides on after standing still among them (the curling).</summary>

@@ -146,7 +146,10 @@ namespace Shredsquatch.Terrain
         {
             for (int i = _mineWork.Count - 1; i >= 0; i--)
             {
-                if (_mineWork[i].Chunk == chunk || _mineWork[i].Chunk == null) _mineWork.RemoveAt(i);
+                if (_mineWork[i].Chunk != chunk && _mineWork[i].Chunk != null) continue;
+                _mineWork[i].Model?.Release();
+                _mineWork[i].Mountain?.Model.Release();
+                _mineWork.RemoveAt(i);
             }
         }
     }
