@@ -25,7 +25,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 **What works:**
 - Snowboard physics with slope acceleration, carving, tuck, braking, powder drag, and a top speed that rises a little with the steepness
 - A side-on rider: left foot forward, riding switch after a landed half turn, on a smooth, rounded, matte body
-- Spins, grabs, flips that count every whole turn, and rodeos on the bumpers, in any air: a jump, a crest, a drop or a deck. Combo multipliers link real tricks only, and every landing is judged: stomped, clean, sketchy or a crash. A trick that keeps turning for most of its air is SMOOTH and pays a quarter more. On Easy no trick can make you wreck
+- Spins, grabs, flips that count every whole turn, and rodeos on the bumpers, in any air: a jump, a crest, a drop or a deck. Combo multipliers link real tricks only, and every landing is judged: stomped, clean, sketchy or a crash. A trick that keeps turning for most of its air is SMOOTH and pays a quarter more. Grinds are links of the combo too, and doing the same move over and over pays less and less. On Easy no trick can make you wreck
 - Easy, Normal and Hard, picked beside DROP IN, with bests of their own (see [Difficulty](#difficulty))
 - A course that changes as you go (see [The Course](#the-course)): a bunny slope, a steeper main slope from 1.5km, and from 9km a 15,736m cycle of ski town, glacier, light show, boulder field, ice river, frozen lake, couloir, tree line, cliffs, trick park, Alpine Lodge, mountain resort and moguls
 - Procedural infinite terrain with seeded generation and chunk streaming
@@ -44,7 +44,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Snow belts: moving belts laid in the snow that bring you up to 90 km/h (see [Snow Belts](#snow-belts))
 - A snow bike to save up for, 1,000 coins at the Alpine Lodge, with a ride, grabs and colours of its own (see [Snow Bikes](#snow-bikes))
 - A title in letters of its own, hairy and snowed on, and menus of snow-topped slabs whose lit row grows hair
-- A complete game flow: title screen (mode and difficulty, your records, local top runs), pause menu, results screen (new bests, unlocks, achievements, leaderboard rank) and settings (volumes, look sensitivity, rumble, rider outfit and toy colour with a turning picture of the rider, Sasquatch skin, board trail, and a display page with a frame rate limit, smooth edges and an FPS counter), usable with keyboard, gamepad or mouse
+- A complete game flow: title screen (mode and difficulty, your records, local top runs), pause menu, results screen (new bests, unlocks, achievements, leaderboard rank) and settings (volumes, look sensitivity, rumble, rider outfit and toy colour with a turning picture of the rider, Sasquatch skin, board trail, and a display page with the view, the camera motion, a frame rate limit, smooth edges and an FPS counter), usable with keyboard, gamepad or mouse
 - A MY GEAR page beside Settings: fifteen designs for the top of the board and fifteen for the base, pictures of your own, seven hats, goggles, gloves and long hair, eight jackets and eight pairs of pants for the Classic rider, and a colour wheel for nearly all of it (see [My Gear](#my-gear))
 - A HUD built in code: distance and best, trick score, coins and what the last trick was worth, speed, the Sasquatch chase meter with a danger tint and the Sasquatch's head closing in along its bar, a bear meter while a bear runs from you, trick and combo popups, a line for gaps cleared, moose dodged and animals seen for the first time, a grind balance meter, a JUMP! cue at a ramp's lip, powerup timers, announcements, a pop-up for each achievement with the next one to go for, hazard warnings (CREVASSE on the glacier, THIN ICE on the lake and MOOSE among them), arrows that show the wind in Storm Mode, a crosshair with a reload arc and a hit marker, first-run how-to prompts and one-time hints for throwing, for dazing the Sasquatch, for catching the bear, for the snow belts and for smooth tricks. Phones get their own version of it, sideways and upright, with no text under 10 CSS px, and a GOLD SKIS tag shows while a run has the gold skis
 - Points that pop up over hit targets and speech bubbles over the other riders, placed in the world on their own canvas under the HUD
@@ -74,14 +74,14 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - 39 achievements, and local leaderboards for each difficulty
 - Wipeouts: a short sliding tumble down the slope with loose limbs, seen from behind, then an automatic get-up at 35 km/h, with controls back in about 2 seconds and invincibility frames; the rider always gets up on open snow, never on a rock
 - Procedural animation: the rider carves, tucks, crouches and pops jumps, absorbs landings, grabs, spins, flips, boardslides, wipes out and gets back up, aims and throws; the arms stay low and quiet in a jump, and a throw is a full overarm swing, on the board and on the snow bike; the Sasquatch runs, roars, swats when repelled, lunges, sits down to its meal when it catches you, and sways about seeing stars when dazed
-- Screen shake and controller rumble, in the browser too (Chrome, Edge, and Safari on a Mac; Firefox and iPhones have none). Switching CONTROLLER RUMBLE on in the settings gives a short buzz to test it
+- Screen shake (the calm camera setting turns it off) and controller rumble, in the browser too (Chrome, Edge, and Safari on a Mac; Firefox and iPhones have none). Switching CONTROLLER RUMBLE on in the settings gives a short buzz to test it
 - Error recovery system with automatic reset
 - Powerups (Golden Board, Nitro, Repellent) and coin collectibles
 - A total run score with its multipliers: no-crash streak, average speed and the 10-coin trick bonus
 - Unlockable Sasquatch skins (each with a painted coat, a face and eyes of its own) and board trails (fire, a rainbow or lightning behind the board), picked in Settings from the ones your best distance has unlocked
 - A modelled snowboard with bindings and boots under every outfit but the Toy Soldier's
 - Eight rider outfits, all available from the start and picked in Settings: Classic, Toy Soldier (in six colours of plastic), Spiky Merc, Snow Bunny, Lost Hiker, Neon Rad, Yule Grump and Scrooge, each with its own voice
-- A chase view behind the rider as well as first person (V), remembered between runs
+- A chase view behind the rider as well as first person (V), remembered between runs; on a phone held upright a run starts in it until you pick a view
 - Throwing: snowballs, or plastic pellets for the Toy Soldier, with an aim mode and a crosshair. A tap tosses short and a longer hold throws further. Snowmen, signs, balloons and Christmas trees react and pay trick points once each, and a hit dazes the Sasquatch for a second
 - Other riders: fourteen characters who ski, board or sledge near you, overtake you, shout lines in speech bubbles over a babbling voice, cheer your tricks, flee the Sasquatch and get cross when hit, and in every mogul section a business mogul on gold skis to bump into for his skis. The ski patrol rides among them and stands guard above the glacier, the couloir and the cliffs
 - People in Hollypine, the Alpine Lodge, the resort and the light show who stroll, sit, chat, warm their hands at the fires, cheer your tricks and jump out of your way
@@ -161,7 +161,7 @@ The web build uses the Medium quality level (soft shadows to 50 m, no HDR), wher
 - On a phone or tablet the touch controls show during a run. They are on from the start where a finger is the browser's main pointer, and on any computer once a finger touches the game; a key, a gamepad, or a mouse click more than a second after the last touch turns them off again. While they are on, the game never captures the mouse pointer, so it needs neither pointer lock nor fullscreen
 - The game plays sideways or upright. Upright, the HUD and the menus stack into one column and the view widens so the slope ahead stays in sight. II at the top right pauses
 - On a phone the HUD takes its own layout, sideways and upright, with no text under 10 CSS px, and the tree line is drawn lighter, as on the Low quality level
-- On a phone the menus take bigger rows, each at least about a fingertip tall, and on touch RESTART and END RUN ask for a second tap within 3 seconds (the row reads TAP AGAIN TO RESTART or TAP AGAIN TO END RUN), so a slip of the finger never throws a run away
+- On a phone the menus take bigger rows, each at least about a fingertip tall, and on touch RESTART and END RUN ask for a second tap within 3 seconds (the row reads TAP AGAIN TO RESTART or TAP AGAIN TO END RUN), so a slip of the finger never throws a run away. With keys, a mouse or a gamepad they ask for a second press too once the run is past 1 km (AGAIN TO RESTART, AGAIN TO END RUN)
 
 The owner reports that the web build runs fine on their phone, and has played it on a computer with a controller. It is also checked by a script, in a headless browser that draws in software at about 11 frames a second. It loads, and the title screen, a run, a jump, the chase view and the pause menu work with nothing in the console. Esc, the browser freeing the mouse, leaving fullscreen, the window losing focus and a tab switch each pause a run, and Esc or P resumes it. Its frame rate on real graphics hardware has not been measured. The touch controls were tried the same way, in a headless browser set up as a phone with fake fingers, 844x390 sideways and then turned to 390x844 mid-run: a tap started a run, the stick steered both ways, JUMP charged and jumped, a second finger jumped while the first steered, a drag looked round, II paused and RESUME went on, and upright END RUN asked for a second tap and then ended the run, the results and the title showed in their phone layouts, and the settings changed by tap (two taps on the right of a full volume bar left it full, and one on its left took it down a step). Turned back sideways, the settings showed in their two columns. Nothing appeared in the console. No tap on the game reached the page as a mouse click.
 
@@ -187,7 +187,7 @@ The owner reports that the web build runs fine on their phone, and has played it
 - **Wildlife:** Birds burst from the trees as you pass, elk herds watch you and scatter, snow foxes lie down and vanish into the snow, and in Standard runs a bear runs from you down the slope: ride into it for 2,000 points, and throw to make it stumble. Rabbits run ahead of your board and dive into the snow. A moose warns you, charges once and runs off. Owls watch from the trees and the stumps. See all eight kinds of animal, over as many runs as you like, for Wildlife Spotter.
 - **Visual/SFX Polish:** Snowfall, dynamic lighting (dawn-to-night cycle), and a fully synthesized soundtrack and effects. Grain, ripples and corduroy in the snow, dust off the board, and wood, rock and brick you can tell apart.
 - **Collectibles & Powerups:** Golden boards (trick multipliers), speed bursts, "Yeti Repellent" (temp slow for beast), and gold skis won from the business mogul.
-- **UI/Meters:** Clean HUD—distance/speed, trick combo/counter/score, what the last trick was worth, a grind balance meter, a JUMP! cue on ramps, powerup timers, a Sasquatch proximity bar (green >600m, yellow 300-600m, red <300m, pulsing red with a red screen-edge tint <150m; on Hard, where it runs closer, >300m, 150-300m, <150m and <80m) with ticks where the danger rises, and a bear meter under it while a bear runs from you.
+- **UI/Meters:** Clean HUD—distance/speed, trick combo/counter/score, what the last trick was worth, a grind balance meter, a JUMP! cue on ramps (LET GO! while you hold the jump), powerup timers, a Sasquatch proximity bar (green >600m, yellow 300-600m, red <300m, pulsing red with a red screen-edge tint <150m; on Hard, where it runs closer, >300m, 150-300m, <150m and <80m) with ticks where the danger rises, and a bear meter under it while a bear runs from you.
 - **Menus:** Title screen with mode and difficulty, records and top runs; pause, results and settings screens, with a frame rate limit, smooth edges and an FPS counter; a MY GEAR page to put your board together, and a RIDE page for the snow bike.
 - **Achievements/Leaderboards:** 39 achievements with local leaderboard tracking. Platform integration (Steam, itch.io) planned.
 - **Difficulty & Ski Rescue:** Easy, Normal and Hard keep their own bests, and Ski Rescue has you tow hurt skiers down to the lodge.
@@ -212,6 +212,7 @@ The owner reports that the web build runs fine on their phone, and has played it
 | Aim | Hold Right Click |
 | Crosshair On/Off | C |
 | First Person / Chase View | V |
+| Look Back (hold) | B |
 | Pause/Menu | Esc or P |
 
 ### Xbox 360 Controller (Windows)
@@ -232,6 +233,7 @@ The owner reports that the web build runs fine on their phone, and has played it
 | Aim | Hold Y Button |
 | Crosshair On/Off | Right Stick Click |
 | First Person / Chase View | Back |
+| Look Back (hold) | Left Stick Click |
 | Pause/Menu | Start |
 
 **Windows Setup:** Xbox 360 controllers are natively supported on Windows 10/11. Simply plug in via USB or connect wirelessly with an Xbox 360 Wireless Gaming Receiver. The game auto-detects the controller—no additional drivers needed. For wired controllers, Windows will automatically install the driver. For wireless, ensure the receiver is plugged in and the controller is synced (press the sync button on both receiver and controller).
@@ -254,11 +256,12 @@ The owner reports that the web build runs fine on their phone, and has played it
 | Aim | Hold Face Button North (Y/Triangle) |
 | Crosshair On/Off | Right Stick Press |
 | First Person / Chase View | Select |
+| Look Back (hold) | Left Stick Click |
 | Pause/Menu | Start/Options |
 
 **Throw strength:** How far and how long you pull the trigger sets a snowball's throw. A quick tap is the shortest toss; a full pull held for 0.45s is the longest, and goes by itself; half a pull takes twice as long. It goes when you let go. F and a left click count as a full pull. The Toy Soldier's pellets fire while the trigger is past about a third of its travel, at a speed set by the pull.
 
-The title screen lists the throwing keys under the riding keys (F/LMB throw: tap short, hold far; RMB aim; C crosshair; V view). The first run that reaches 0.2km also shows them as a hint, leaving out any line whose keys you have already used, and 4 seconds after the Sasquatch appears on the chase meter a second hint says to look back and hit it with a throw (skipped if you already have). The first time a bear runs from you, a third hint follows its announcement while the chase is on: ride into it, and a throw makes it stumble (skipped if you have already tagged one). The first turning trick in a long enough air that is not SMOOTH brings a hint about that: keep turning all the way through a jump (see [Landings](#landings)). Each hint is shown once, ever, to new and old players alike.
+The title screen lists the throwing keys under the riding keys (F/LMB throw: tap short, hold far; RMB aim; C crosshair; V view). The first run that reaches 0.2km also shows them as a hint, leaving out any line whose keys you have already used, and the first time the Sasquatch is within 110m of you, as far as a held throw reaches, a second hint says how to look back and daze it with a throw (skipped if you already have). The first time a bear runs from you, a third hint follows its announcement while the chase is on: ride into it, and a throw makes it stumble (skipped if you have already tagged one). The first turning trick in a long enough air that is not SMOOTH brings a hint about that: keep turning all the way through a jump (see [Landings](#landings)). Each hint is shown once, ever, to new and old players alike.
 
 ### Touch (phone or tablet)
 
@@ -299,16 +302,20 @@ Slow down on the snow with the mat, out on [the frozen lake](#the-frozen-lake), 
 | Action | Keyboard | Gamepad | Touch |
 |--------|----------|---------|-------|
 | Move the cursor | W/S or Up/Down | D-Pad or Left Stick | - |
-| Change a value (mode, difficulty, volume, sensitivity, rider, colour, skin, trail, board, hat style, jacket, pants, ride, frame rate limit) | A/D or Left/Right (hold to repeat a volume or the sensitivity) | D-Pad or Left Stick | Tap the row's < or >, or a bar's left or right side |
+| Change a value (mode, difficulty, volume, sensitivity, rider, colour, skin, trail, board, hat style, jacket, pants, ride, view, camera motion, frame rate limit) | A/D or Left/Right (hold to repeat a volume or the sensitivity) | D-Pad or Left Stick | Tap the row's < or >, or a bar's left or right side |
 | Select | Enter or Space | A / Cross | Tap it |
 | Back, or resume from pause | Esc or P | B / Circle, Start | Tap BACK or RESUME |
 | Ride again / menu (results screen) | R / M | A / B | Tap RIDE AGAIN or MENU |
 
-The mouse works everywhere: hover to move the cursor, click to select, and on a row that changes a value click its < or > (or a bar's left or right side). A tap is a click, but on touch RESTART, END RUN and QUIT take a second tap within 3 seconds.
+The mouse works everywhere: hover to move the cursor, click to select, and on a row that changes a value click its < or > (or a bar's left or right side). A tap is a click, but on touch RESTART, END RUN and QUIT take a second tap within 3 seconds. Past 1 km into a run, RESTART and END RUN take a second press with keys, mouse and gamepad too.
+
+**Resuming:** When you are moving at 10 km/h or more, the ride goes on after a count of 3, 2, 1, also on CONTINUE and after a coffee. The slope stands still meanwhile, a jump you press and hold in the count charges as the ride goes on, and the pause key leads back to the pause page.
 
 **RIDE:** The button beside QUIT on the title says what you ride, RIDE: BOARD or RIDE: BIKE, and opens a page to change it and to paint the snow bike (see [Snow Bikes](#snow-bikes)). In a browser, where there is no QUIT, it has the row to itself.
 
-**Display settings:** DISPLAY, beside BACK on the settings page, opens a page of three rows.
+**Display settings:** DISPLAY, beside BACK on the settings page, opens a page of five rows.
+- **VIEW:** OWN EYES or BEHIND THE RIDER, the same choice as V on the slope. Until you pick one, a run on a phone held upright starts behind the rider, and any other run in first person
+- **CAMERA MOTION:** FULL (the default) or CALM, which keeps the picture steady: no shaking, leaning or widening with speed, and cuts where the view would glide
 - **FRAME RATE LIMIT:** 60 (the default), 120 or 240 frames a second. Where the limit fits the screen, frames wait for the screen, so nothing tears. A browser never draws more than the screen shows, whatever the limit
 - **SMOOTH EDGES:** on by default. It smooths the edges of everything in the view, and on a screen with small pixels draws the picture more finely too. Turn it off if the game runs slowly
 - **FPS COUNTER:** off by default. A small line at the bottom of the screen shows how many frames a second are being drawn, counted over the last half second, over the HUD and the menus alike
@@ -365,7 +372,7 @@ The mouse works everywhere: hover to move the cursor, click to select, and on a 
   - 3.0s+: Full combo potential (multiple spins + grab)
 - **Landing:** Every landing is judged by how far the board is off its line and how far the body is off upright; see [Landings](#landings). On Easy a trick is always landed.
 
-**Takeoff Zones:** Park kickers, log ramps, cabin drifts and the town's snow banks do not jump for you. Each has a lime band before its lip, 2-3.5m long: that is where to jump. The band glows a little, so it reads at dusk and at night, and JUMP! shows on the HUD as you reach it, turning gold when the moment is perfect. The lime is sprayed on with a can: uneven, ragged at the ends, with specks around it. The orange stripe at the lip stays a clean line.
+**Takeoff Zones:** Park kickers, log ramps, cabin drifts and the town's snow banks do not jump for you. Each has a lime band before its lip, 2-3.5m long: that is where to jump. The band glows a little, so it reads at dusk and at night, and the HUD says JUMP! as you reach it, or LET GO! if you are already holding the jump, turning gold when the moment is perfect. The lime is sprayed on with a can: uneven, ragged at the ends, with specks around it. The orange stripe at the lip stays a clean line.
 - Let go of jump within 0.35s of the lip and you pop at the lip with the ramp's full lift, plus what your hold adds
 - Let go in the last 0.12s for a **PERFECT POP**: 10% more height and 250 points
 - Let go early on the deck and you pop at once, with half the ramp's lift
@@ -448,7 +455,7 @@ Grindable surfaces appear throughout the mountain. Approach and jump onto rails 
 | Long Snow Fence | The moguls | 40 |
 | Lake Crossing | A rope on posts across each frozen lake | 30 |
 
-A long grind pays more by the metre: x1.33 after 2s and x2 after 5s. The cap is on those points only, not on the bonuses below. Past 120m the cap grows with the rail, so a 250m one pays up to about 8,300.
+A long grind pays more by the metre: x1.33 after 2s and x2 after 5s. The cap is on those points only, not on the bonuses below. Past 120m the cap grows with the rail, so a 250m one pays up to about 8,300. In a combo its multiplier counts on the first 60m of a grind and on the small bonuses; the metres past that and the whole-rail bonus pay as they are.
 
 **Whole rails:** Ride a long rail from its ramp to its very end in one grind, hops and all, for WHOLE RAIL! and +1,000, or +2,500 on a 250m one. Lift cables do not count.
 
@@ -474,13 +481,14 @@ A long grind pays more by the metre: x1.33 after 2s and x2 after 5s. The cap is 
 - A crooked landing, or a spin onto the rail, starts you off leaning. A grab wobbles you a quarter more
 - A hop that lands back on the rail halves the lean and rests your legs, but it takes 3 seconds of riding between hops to earn all of that: hopping all the way does not help
 - Boxes, benches and garden walls lean half as fast, lift cables and roof ridges three quarters
-- About to come off, you always get a warning first: for at least 0.6s the whole meter flashes red with a big arrow for the way to push, knocks come faster and faster, your arms go round and the view tips. Push that way in time and you stay on
+- About to come off, you always get a warning first: for at least 0.6s the whole meter flashes red, three times a second, with a big arrow for the way to push, knocks come faster and faster, your arms go round and the view tips. Push that way in time and you stay on
 - A light tick tells you a sharp bend is coming
 - Lean too far and you slip off beside the rail and ride on, a little slower. Only on Hard can it be a wipeout: when you were not steering against it, or were going faster than 120 km/h
 - In Storm Mode the gusts lean on you too
 
 **Grind Combos:**
-- Rail-to-rail transfers (jump from one rail to another): x2 multiplier
+- Any completed grind of 9m or more is a link of the combo, by its kind of rail, and is paid at the combo's multiplier. The combo does not run out while you are on a rail
+- Rail to rail: jump from one rail to a different one, in one flight or within 1 second, ride it to its end, and it pays x2 (RAIL TO RAIL!). Hopping off and on the same rail, or over to its twin, is no transfer
 - Spin onto rail (180/360 entry): +500 bonus
 - Grind + grab: +300 bonus (grab while grinding), once per grind
 - Perfect dismount (ollie in last 0.5m): +200 bonus
@@ -502,7 +510,7 @@ Park lines carry three box types. They have solid decks you ride on top of, rath
 - **Ollie Bonus:** +200 for an ollie off the last 20% of the deck. The ollie counts as a Small Bump ramp launch (a full hold goes 4.5m high instead of 3m, and flips are allowed), including a release just after the board leaves the end of the deck.
 - **Grab Bonus:** One +300 grab bonus per grind.
 - **Exit:** The slide ends 0.1s after you leave the deck, and slides shorter than 1.5m of deck don't count. Losing your balance forfeits the slide's points.
-- Box slides and rail grinds show a HUD popup with the points scored.
+- Box slides and rail grinds show a HUD popup with the points scored: RAIL TO RAIL! for a transfer, and AGAIN when the same kind has been done too often.
 
 ### Crash & Recovery
 
@@ -747,6 +755,7 @@ People live in Hollypine, the Alpine Lodge and the resort, and come to see the l
 
 ### Sasquatch Chase
 
+- **First signs:** Before it comes it can be heard twice, far up the slope at 1km and nearer at 3km, and each time a line of giant footprints crosses the snow in front of you. If you have never met it, the HUD has a word to say about each.
 - **Spawn:** 600m behind you at the 5km mark, with a roar and glowing eyes in the distance. The numbers here are Normal's; Easy and Hard change them (see [Difficulty](#difficulty)).
 - **Pace** (`ChaseRules`): 92 km/h at 5km, and about 1 km/h faster for every kilometre to 10km. From there it finds another gear every 10km. Its pace follows the grade as yours does.
 - **Rubber-Banding:**
@@ -861,7 +870,9 @@ Throw with F, a left click, the right trigger or THROW on a touch screen. You ca
 - **Where an aimed throw goes:** It lands where the middle of the screen points: on the first thing along the view within 160m, or at the point 160m out. A snowball takes the lowest arc that lands there. At empty sky, or at something out of reach, it flies straight along the aim line (a full throw at 20° lands about 160m out). A lighter throw flies slower and drops sooner. When a throw is aimed or steered onto the Sasquatch, another rider or a running animal, it leads it: it goes where that will be when the throw gets there, going by where its middle goes, so a throw at its back leads it as well as one at its middle. The lead rises and falls with the snow under it. The Sasquatch, a rider, an elk or a fox keeps its pace across the ground, while the bear goes over the snow as your board does: the steeper the snow under it, the more slowly it crosses the ground, and when it angles across the slope, the further its way swings across it. The lead goes the same way, so over rollers, where the slope runs out and down a drop's landing the throw still meets it. Where the slope steepens away from you, a brow can stand between you and the spot it will reach: the throw is then raised only as far as it takes to clear the brow (a pellet, being smaller, goes closer over it than a snowball), so it meets it if it has not dropped too far past the brow and otherwise passes just over it, rather than going into the snow in front of you. Where no throw would get over the snow in between, it is thrown at where it will be all the same. Every throw keeps 40% of your own motion (without the board's press into the slope), so one thrown back up the slope still flies. In first person the ball starts in view, at least 0.6m ahead of your eyes, and it leaves after the rider and the view are placed for the frame, so it goes by that frame's spin and look.
 - **Aiming:** Hold right click or the Y button. The view narrows to 58°, the look slows to 0.6x for a steady hand, and the throw steadies: a snowball wobbles by 1.1° on a quick throw the cone did not steer, and not at all aimed or steered; pellets spread 1.6° on such a quick throw and 0.2° aimed or steered.
 - **Crosshair:** C or a right stick click shows or hides it, and holding aim always shows it. It marks where an aimed throw goes; a quick throw goes along your travel and does not follow it. It is a ring and a dot in the colour of what you throw (white for snowballs, the soldier's plastic for pellets, lightened when it is too dark to see at night). The ring tightens while you aim, and an arc fills round it as the next throw gets ready. A hit flashes four ticks round the centre for 0.2s, crosshair or not: gold when the target paid points, ice blue for a dazed Sasquatch, white for a hit that paid nothing (another rider, an animal, or a target that has already paid).
-- **Chase view:** V or the Back button swaps between the rider's eyes and a camera behind them, 4.5m back and 1.8m up, looking down your line. It follows the way you are going rather than the way you face, so spins and flips do not whirl it round, and trees, rocks, ramps and the slope pull it in. It tilts with the slope of the line you ride and keeps that tilt when you stop; in the air it holds a downhill slope, and an uphill one (off a kicker or a wall) levels out. Looking around swings it round the rider, and it drifts back behind after 1.2s (in first person the look drifts back to straight ahead after 1.5s, and on touch after 0.5s, never while aiming). The view widens with speed up to 180 km/h and stops there, at 82.5°. Aiming moves it over the right shoulder. The view swaps only during a run, with a 0.3s glide, and the choice is kept for the next run.
+- **Chase view:** V or the Back button swaps between the rider's eyes and a camera behind them, 4.5m back and 1.8m up, looking down your line. It follows the way you are going rather than the way you face, so spins and flips do not whirl it round, and trees, rocks, ramps and the slope pull it in. It tilts with the slope of the line you ride and keeps that tilt when you stop; in the air it holds a downhill slope, and an uphill one (off a kicker or a wall) levels out. Looking around swings it round the rider, and it drifts back behind after 1.2s (in first person the look drifts back to straight ahead after 1.5s, and on touch after 0.5s, never while aiming). The view widens with speed up to 180 km/h and stops there, at 82.5°. Aiming moves it over the right shoulder. The view swaps during a run, with a 0.3s glide, or on the display page, and the choice is kept for the next run. Until you pick one, a run on a phone held upright starts in this view.
+- **Looking back:** Hold B or click the left stick to look back up the slope, in either view; let go and you look ahead again. It takes 0.18s. A quick throw while you look back goes behind you. In the chase view the camera then stands below you and a little to one side. It does nothing in low rooms, while you fall into a crevasse, or while the crash camera is up.
+- **Calm camera:** With CAMERA MOTION on CALM the view does not shake, tilt, roll, kick on a throw or widen with speed, view changes are cuts, and the red round the screen in a close chase is faint and steady.
 
 **Targets:** Each one pays once (the Sasquatch pays for every daze), and only during a run. Its points go straight into the trick score: the combo, Golden Board and coin multipliers do not apply to them, and they do not count as tricks landed. The points pop up over the target in the target's colour (carrot orange for snowmen, yellow for warning signs, sky blue for trail signs and boards, pink for balloons, green for Christmas trees, ice blue for the Sasquatch, honey for a bear, violet for the business mogul) with the word in white, rise 1.2m over 1.2s and fade out over the last 0.4s. A second hit of the same kind within 3m and 0.6s adds to the first popup instead (POP! x3). The results screen counts them on its Targets hit line.
 
@@ -1004,7 +1015,7 @@ Below the town, from 10.2km the first time (at night), the mountain turns to gla
 - **Crevasses:** Tears in the ice on a grid of 96m columns and 240m rows, with a shorter row at the foot of each field. **Slots** run 152-208m down the slope, 12-24m across, wandering and closing to a crack. **Snakes** swing from side to side. **Forks** part into two arms, always opening downhill. **Ladders** are short rungs across the slope, 40-52m wide and at most 8m deep, by turns left and right. **Bowls** have a 12m wide bridge of snow over the middle, with a line of coins to follow; it grips as snow. The first 96m of a field are always clear. A way 24m wide leads straight down between the columns, there is always a way out of wherever the ice lets you ride, and on some of it there is a rope line or a fin of ice to grind (see [Rails & Grinds](#rails--grinds)).
 - **Raised lips:** On four slots in ten one side stands 1.5-4m higher than the other, so from the high side it is a jump down and from the low side a wall of ice across the gap.
 - **What they look like:** Torn walls of ice drop 26m in layers, pale at the lip and darkening through blue to black, under broken snow cornices hung with icicles, with the stumps of snow bridges here and there. Bamboo marker wands with glowing tips stand about every 16m, 3m outside both long edges and in a row above rungs and bowls, their pennants flying away from the hole, so a crevasse can be seen coming at night. A CREVASSE warning sign stands beside the top of each group of holes. No coin or powerup is placed over a hole or within 6m of it, but for those on a bridge: they step sideways to clear it, or are left out.
-- **The warning:** A crevasse on your line within 25m, or 1.25 seconds ahead when you ride faster (up to 45m), shows CREVASSE on the HUD with an arrow pointing the quicker way round; one close beside your line raises the alarm on that side instead. It keeps its side of the HUD over a gust or boulder warning. The ice creaks once for each hole.
+- **The warning:** A crevasse on your line within 25m, or 1.25 seconds ahead when you ride faster (up to 45m), shows GO LEFT or GO RIGHT on the HUD with an arrow the quicker way round; one close beside your line shows CREVASSE on that side instead. The call holds its side for at least half a second. It keeps its side of the HUD over a gust or boulder warning. The ice creaks once for each hole.
 - **Skimming:** A gap short enough to cross in a third of a second is skimmed: at 90 km/h or more you ride straight over a ladder's rung. Slower, hop it or go round.
 - **The fall:** Sink more than 1.2m below the rim over a crevasse (the lower rim, where one side is raised), or hang on its lip with nothing under the board for 0.35s, and you fall in; a jump across is fine as long as it reaches the far lip. On the way down the view stares into the dark, and the dark closes in over 0.8s but leaves a little light. Your combo is lost, and the Sasquatch cannot reach you. At the bottom (12m down, or 1.3s after the drop at the latest) comes a dead stop, a thump and a hard shake in the last of the light, then the screen goes black within 0.4s, and 2s after the drop the run ends. The results screen's title is SQUASHED! in ice blue, over "Lost in the dark at the bottom of a crevasse" and the distance. The run is recorded like any other.
 
@@ -1034,11 +1045,11 @@ Below the boulder field a frozen river as wide as a street runs down the mountai
 
 - **On top:** Clear, slippery ice with nine holes in it, each marked by pennants. Fall through one and you land in the tunnel, unhurt
 - **Under the ice:** A tunnel 1.8km long, at least 41m wide past its mouth and 12m deep, with room to swing from side to side. Clear blue ice stands about in it: columns, slabs, fins, boulders, crystals, and arches with coins under them. Ride hard into one and you wreck. There is always a way at least 6m wide that winds past
-- **Icicles:** Thousands hang from the ceiling, and some rows come down. They crack and shake first, a ring on the ground shows where they will land, and arrows on the HUD point to the nearer way past. One that hits you knocks you down; one that just misses pays 300
+- **Icicles:** Thousands hang from the ceiling, and some rows come down. They crack and shake first, a ring on the ground shows where they will land, and GO LEFT or GO RIGHT on the HUD points to the nearer way past. One that hits you knocks you down; one that just misses pays 300
 - **Logs:** Trunks that slid into the holes lead back up on to the ice when you grind them, and one to three a river lead down
 - **The Sasquatch** comes the way you went, over the ice or under it, and changes over through a hole if you do
 
-**The snow gauntlet:** On top of the ice, some 320m between two gates. Two teams behind sixteen snow forts throw at you. Swerve and they miss; a hit turns your board and costs a little speed, but never knocks you down. Throw back: every hit pays 100 points and puts one out for good. The HUD keeps the score, and the finish pays:
+**The snow gauntlet:** On top of the ice, some 320m between two gates. Two teams behind sixteen snow forts throw at you. Swerve and they miss (GO LEFT or GO RIGHT on the HUD says which way); a hit turns your board and costs a little speed, but never knocks you down. Throw back: every hit pays 100 points and puts one out for good. The HUD keeps the score, and the finish pays:
 
 | Result | Points | Coins |
 |--------|--------|-------|
@@ -1107,7 +1118,7 @@ Below the lake the slope steepens into a couloir: gullies about 140m apart, thei
 **Rockfall (Standard runs, and Ski Rescue on Hard):**
 - From 150m into a couloir until 260m before its end, rocks come down in groups: three or four at a time in the first couloir, up to seven from the fourth (`RockfallFormation`). On Easy there are never more than three, and on Hard there is one more. One is clearly the biggest, up to 2.1m in radius, and the smallest 0.4m. Most groups roll down round the bends of your gully from 95-170m ahead, further the faster you ride; about four in ten spill off the edge of its walls, at least 80m ahead, and bound across the floor. They come every 9 seconds in the first couloir, down to every 5.5 seconds from the fourth
 - There is always a way past a group, and one near the middle of the gully
-- ROCKFALL warns before they reach you. With an arrow it lights the side to go to; without one, the rocks will pass close on that side. Both sides light with arrows only for a single rock on your own line
+- The HUD warns before they reach you. GO LEFT or GO RIGHT with an arrow is the side to go to; ROCKFALL without one means the rocks will pass close on that side. Both sides light with arrows only for a single rock on your own line
 - A hit knocks you down like any crash. Riding through a gap in a group pays +600 (Threaded), once a group. Being high enough in the air for one to pass under you pays a +2,500 Boulder Hop, and a close pass a +300 Close Call, both into the trick score
 - The rocks are jagged and pale, with a dusting of snow and a faint glow, so they show at night. They break on the boulders of the floor and on the hoods of the snow tunnels
 - Avalanche and Storm Mode have no rockfall, nor has Ski Rescue on Easy or Normal
@@ -1332,7 +1343,7 @@ Sounds from things on the slope come from where they happen: full volume within 
 | 900 | 2.5 rotations | 8,000 | 2.5s |
 | 1080 | 3 rotations | 12,000 | 3.0s |
 
-Any air can spin, a jump's or not (see [Jump Mechanics](#jump-mechanics)). The body turns at 270° a second: 0.67s for a 180, 1.33s for a 360 (210° a second on a snow bike). A spin's tier is its half turns, 135° or more counting as a 180, and it pays the best tier its airtime met: a 540 with 1.2s of air pays a 360 rather than nothing. The steer spins once a steer held through the take-off has been let go, and on a desktop mouse X spins as a rate per second, so it feels the same at any frame rate; on the snow it still looks round. Land half a turn round and you ride away switch. A wipeout in the air pays nothing.
+Any air can spin, a jump's or not (see [Jump Mechanics](#jump-mechanics)). The body turns at 270° a second: 0.67s for a 180, 1.33s for a 360 (210° a second on a snow bike). A spin's tier is its half turns, 135° or more counting as a 180, and it pays the best tier its airtime met: a 540 with 1.2s of air pays a 360 rather than nothing. A steer pushed with the jump's release, or up to 0.3s before the take-off (0.1s off a rail, where it is your balance), spins at once; one held for longer has to be let go first, and on a desktop mouse X spins as a rate per second, so it feels the same at any frame rate; on the snow it still looks round. Land half a turn round and you ride away switch. A wipeout in the air pays nothing.
 
 **Grabs (1-4 Keys or D-Pad):**
 
@@ -1367,7 +1378,7 @@ They pay the same.
 
 **Grab Hold Bonus:** +50 points per 0.5s held (max 2s hold = +200 bonus)
 
-**Flips (stick up/down or W/S in the air):** Any air will do, not just a ramp's. A fresh push turns you at 300° a second (1.25s for one flip, 2.45s for two; 260° on a snow bike); hold it to keep turning, and let go and the flip finishes at the next upright. W and S also tuck and brake, so one that is already held as the board leaves the snow has to be let go and pressed again.
+**Flips (stick up/down or W/S in the air):** Any air will do, not just a ramp's. A fresh push turns you at 300° a second (1.25s for one flip, 2.45s for two; 260° on a snow bike); hold it to keep turning, and let go and the flip finishes at the next upright. W and S also tuck and brake, so one held for longer than 0.3s as the board leaves the snow has to be let go and pressed again. One pushed together with the jump's release, or while the jump waits for a ramp's lip, flips at once. The bumpers' rodeos follow the same rule.
 
 | Trick | Points |
 |-------|--------|
@@ -1396,7 +1407,7 @@ Every landing is judged on two angles, and the worse one decides: how far the bo
 | **STOMPED!** | 10° | x1.25 and +750 | A short boost: +6 km/h at once and 8% more top speed for 1.5s |
 | Clean | 25° | Full, +500 | You ride away |
 | **SKETCHY** | 45° | x0.6 | You lose 15% of your speed and sway for 0.8s |
-| **BAIL** | Beyond | Nothing | You were still turning: a wipeout, and the combo is gone. Not on Easy |
+| **BAIL** | Beyond | Nothing | You were still turning: a wipeout, and the combo is gone. The popup says what went wrong: UPSIDE DOWN, UNDER-TURNED, OVER-TURNED, SPIN CUT SHORT, OVER-SPUN or SIDEWAYS. Not on Easy |
 
 A plain jump with no trick in it gets no bonus and no boost. A snow bike is more forgiving: clean is within 32° and sketchy within 55°.
 
@@ -1407,10 +1418,10 @@ A plain jump with no trick in it gets no bonus and no boost. A snow bike is more
 ### Combo System
 
 **Chain Rules:**
-- A link needs a real trick: a spin, a flip, a rodeo or a grab. Take off again within 1 second of landing one and the next adds a link
+- A link needs a real trick: a spin, a flip, a rodeo, a grab, or a completed grind of 9m or more. Take off again, or be on a rail, within 1 second of the last one and the next adds a link
 - A plain jump pays its points at x1. It never starts, extends or refreshes a combo
-- The same trick twice in a row pays and keeps the combo alive, but adds no link
-- The combo resets on a crash, or after more than 1 second on the snow
+- The same move twice in a row pays and keeps the combo alive, but adds no link. Another grab, or the flip the other way, is still the same move
+- The combo resets on a crash, or after more than 1 second on the snow. On a rail it waits, and the second starts afresh when you leave it
 
 **Combo Multipliers:**
 
@@ -1424,16 +1435,16 @@ A plain jump with no trick in it gets no bonus and no boost. A snow bike is more
 
 **Repetition Penalty:**
 
-Repeating the same spin within a combo degrades its point value—variety is rewarded:
+Doing the same move over and over pays less and less. The game remembers your last 8 tricks and grinds of the run, whether the combo went on or not, and marks down the whole trick, landing bonus and all:
 
-| Same Spin in a Combo | Point Modifier |
-|----------------------|----------------|
-| 1st-2nd time | 100% (full points) |
-| 3rd time | 50% points |
-| 4th time | 25% points |
-| 5th+ time | 10% points (minimum) |
+| Same Move among the Last 8 | You Get |
+|----------------------------|---------|
+| None or one | 100% |
+| Two | 50% |
+| Three | 25% |
+| Four or more | 10% |
 
-*Note: Each spin has a count of its own, which lasts until the combo ends; another trick in between does not reset it. Spins of different degrees count as different tricks (after 360 → 360 a 540 pays in full, and a third 360 half). Flips, rodeos and grabs are never marked down.*
+*A move is the spin's size, the number of flips and whether it was a rodeo. Which way a flip goes and which grab you hold do not matter, grabs alone are all one move, and grinds go by the kind of rail (the park's boxes are one kind). A grind too short for a link counts among the last 8 as well. A trick that starts a new combo never pays under 50%. The popup says AGAIN when a trick is marked down.*
 
 **Landing Bonus:** +500 for a clean landing, or +750 and x1.25 for a stomped one (see [Landings](#landings)).
 
@@ -1451,7 +1462,7 @@ Repeating the same spin within a combo degrades its point value—variety is rew
 - **Primary: Distance** – Real-time km counter. High score = farthest run.
 - **Trick Score** – Separate total/this-run counter.
 - **Targets** – Snowmen, signs, balloons and Christmas trees pay 100-300 points once each, every daze of the Sasquatch pays 500, mugging the business mogul 1,000 and tagging a bear 2,000, straight into the trick score (see [Throwing & Targets](#throwing--targets) and [Wildlife](#wildlife)). Slalom gates, hops over traffic and lift chairs, close calls and gaps threaded in the rockfall, perfect pops, jump gaps (250-600, see [Jump Gaps](#jump-gaps)), a moose that charged and missed (300), a game of curling (300-1,500), a ride through the hockey game (250), a goal in it (500), shaking off the Sasquatch, and every 10km of the run (2,000 points) pay the same way. The combo, Golden Board and coin multipliers do not apply to them, and they do not count as tricks landed.
-- **Grinds** – By the metre or the second (see [Rails & Grinds](#rails--grinds)), with +1,000 for riding a whole long rail and +2,500 for a whole 250m one.
+- **Grinds** – By the metre or the second (see [Rails & Grinds](#rails--grinds)), with +1,000 for riding a whole long rail and +2,500 for a whole 250m one. A grind of 9m or more is multiplied by the combo, over its first 60m.
 
 | Trick Type | Base Points |
 |------------|-------------|
@@ -1461,16 +1472,16 @@ Repeating the same spin within a combo degrades its point value—variety is rew
 | Grab (timing-based) | 150-600 (+hold bonus) |
 | Flip or rodeo | 2,000 and up |
 
-Every trick is multiplied by the combo's x1, x1.5, x2, x2.5 or x3, by how many are linked (see [Combo System](#combo-system)). A plain jump always pays at x1.
+Every trick, and every completed grind of 9m or more, is multiplied by the combo's x1, x1.5, x2, x2.5 or x3, by how many are linked (see [Combo System](#combo-system)). A plain jump always pays at x1.
 
-**Total Run Score:** Distance x (1 + Tricks/10000) x the run's multipliers – Encourages style without sacrificing survival.
+**Total Run Score:** Distance in km x (1 + Tricks/10000) x the run's multipliers x 1,000, shown as a whole number – Encourages style without sacrificing survival.
 
 **Multipliers:**
 - **No-Crash Streak:** +0.1 for every whole km of the run's longest stretch without a wipeout, up to x2.0 at 10 km (3.5 km clean is x1.3). It is the longest stretch that counts, not the last one, so the wipeout that lets the Sasquatch catch you does not cost you the bonus.
 - **Speed:** x1.5 if the run averaged 100 km/h or more down the mountain (distance over time on the board). Runs shorter than 1 km do not count.
 - **10 Coins:** from the 10th coin of a run, trick and grind points are doubled for the rest of that run (x4 while a Golden Board is also active). Coins you spend still count toward it. The HUD announces it, and the trick score's caption shows the multiplier in force.
 
-The streak and speed multipliers apply to the total at the end of the run; the results screen lists the ones that applied on its Bonus line.
+The streak and speed multipliers apply to the total at the end of the run; the results screen lists the ones that applied on its Bonus line. It reads, for example, "x2 no-crash  x1.5 speed".
 
 ## Powerups & Collectibles
 
@@ -1500,10 +1511,10 @@ EASY, NORMAL and HARD stand beside DROP IN on the title screen. A/D goes across 
 | | Easy | Normal | Hard |
 |---|------|--------|------|
 | Tricks | Always landed. What you meet in the air only brushes you (see [Landings](#landings)) | Land them straight | Land them straight |
-| The Sasquatch's pace | A tenth slower, and it comes more slowly at a rider who is down | See [Sasquatch Chase](#sasquatch-chase) | Faster from far back, and it eases off only once it is within 170m of you (300m on Normal) |
+| The Sasquatch's pace | A tenth slower, and it comes more slowly at a rider who is down. Stay up, keep moving and do not brake, and it only comes and goes behind you | See [Sasquatch Chase](#sasquatch-chase) | Faster from far back, and it eases off only once it is within 170m of you (300m on Normal) |
 | Drops in at 5km | 600m behind | 600m behind | 400m behind |
 | Settles behind a fast rider | Further back | About 450m | About 200m |
-| Gives up after 10 minutes | Yes | Yes | Never. More than 1,000m clear still shakes it off |
+| Gives up after 10 minutes | Yes, but the time it hangs back behind a rider who just rides along does not count | Yes | Never. More than 1,000m clear still shakes it off |
 | The next one | 1-2 minutes after an escape, 1 minute after it gave up, 450-600m behind | The same | 30-60s later, 300-400m behind |
 | After the lodge | 450-600m behind | 450-600m behind | 250-300m behind |
 | Rocks at once in the couloir | Three at most | 3-7 | One more |
@@ -1567,7 +1578,7 @@ Hurt skiers are waiting down the mountain, and you have the sled. It is open fro
 
 ## Game Over & Progression
 
-**Defeat:** The Sasquatch reaches you → it lunges, and the results screen fades in ("SQUATCHED!"). Fall into a crevasse on the glacier and the run ends in the dark at the bottom ("SQUASHED!", see [The Glacier](#the-glacier)). In Ski Rescue a wipeout with a skier on the sled ends the run (see [Ski Rescue](#ski-rescue)). Ending the run from the pause menu shows the same screen ("RUN OVER"); restarting or quitting mid-run still banks the distance.
+**Defeat:** The Sasquatch reaches you → the view goes to a spot in front of it, and for 2.5 seconds you see it lunge, roar and sit down to its meal under the word SQUATCHED!. Then the results screen fades in; after the first 0.6 seconds any key, click or tap brings it at once. Every other ending shows its results at once. Fall into a crevasse on the glacier and the run ends in the dark at the bottom ("SQUASHED!", see [The Glacier](#the-glacier)). In Ski Rescue a wipeout with a skier on the sled ends the run (see [Ski Rescue](#ski-rescue)). Ending the run from the pause menu shows the same screen ("RUN OVER"); restarting or quitting mid-run still banks the distance.
 
 **Back to the menu:** MENU on the results screen takes the rider back to the top of the mountain, so the title screen always sits over the start line at dawn, the same view the game boots into. The finished run is not recorded a second time, and the powerups and coin lines spawned for it are removed.
 
@@ -1654,7 +1665,7 @@ Assets/
 │   ├── Player/            # PlayerController, physics, input, camera and chase view, crash handling, rider body and outfits, the gear's look (GearLook, GearPictures), the swing of the hat, the hair and the cape (HatBounce, HairSwing, RiderCape), the throwing arm's swing (ThrowSwing), the board trails (BoardTrail, TrailFx), CrevasseWatcher, the snow bike (RideSwitcher, BikeRig, BikePose), the thin ice (ThinIceWatcher, ThinIceWater), solid fences (BounceFence), OpenSnow (where a fallen rider can stand), the lodge's rooms and floors (IndoorZone, IndoorWatcher, IndoorFloor), walls to slide along (LodgeWall), decks and roofs to ride (SignedDeck, IceDeck, RoofDeck, RidableTop)
 │   │   └── Logic/         # Engine-free board grip on glacier ice (IceGrip), the crevasse warning (CrevasseAhead), the dark down a crevasse (CrevasseDark), the chase view's tilt (ChaseSlope), the wider view on an upright screen (ViewFov), what the touch controls ask of the rider (TouchCommands), the top speed by steepness (BoardSpeed), how high a jump goes by how long it is held (JumpRules), Easy's grazes (AirMercy), the bounce off a car's roof (BounceRules), crest pops (CrestPop), the mouse's spin (MouseSpin) and its travel at any drawing sharpness (MouseTravel), the springs in a hat (HatSpring, HatSwing), the trails' path and painting (TrailPath, TrailPainter, TrailLooks), where a fallen rider gets up (RiderRelocation), the view's widening with speed (SpeedFov), sliding along walls (WallRules), bouncing off fences (BounceFenceRules), what a board and a snow bike can do (RideProfile) and how a bike tumbles (BikeThrow), the push of a snow belt (SnowBeltRules), the way out of a corner (CornerSwing), a fall out of the world (FallGuard) and the way out for a rider who is stuck (IndoorRescue, OutdoorRescue, PacingWatch)
 │   ├── Tricks/            # TrickController, TrickData, RailGrindController, GrindSurface
-│   │   └── Logic/         # Engine-free spin tiers and trick air (SpinRules), flips (FlipRules), the smooth tricks (StyleMeter), the landings' grades (LandingJudge) and Easy's help with them (LandingSettle), what the last trick was (LastTrick), and the balance of a grind, Easy's (GrindBalance) and Normal's and Hard's (GrindTilt)
+│   │   └── Logic/         # Engine-free spin tiers and trick air (SpinRules), flips (FlipRules), the smooth tricks (StyleMeter), the landings' grades (LandingJudge) and Easy's help with them (LandingSettle), what the last trick was (LastTrick), when a direction was pushed (PressClock, TakeoffPresses), what counts as the same move (TrickMove, MoveMemory), what a trick pays (TrickPay) and a grind (GrindPay), and the balance of a grind, Easy's (GrindBalance) and Normal's and Hard's (GrindTilt)
 │   ├── Terrain/           # TerrainGenerator (with its Runs, Props, Glacier, Surface, Height, Forest, GroundItems, Tint, Snow, Crags, Course, Sections, Boulders, Couloir, Cliffs, TrickPark, Lodge, RockFaces, RailLines, Lake, AFrames, Belts, Fences, SnowTunnelLids, SkiJump and JumpGaps parts), TerrainChunk, TerrainFeatures, ParkFeatureBuilder, StructureBuilder, TrickParkBuilder, LodgeBuilder, CoffeeMat, RockFaceBuilder, RailLineBuilder, CouloirSight, NoiseGenerator, FenceSolids, AFrameSolid, ChimneySmoke, the ski jump's solids and its board (SkiJumpBodies, SkiJumpBoard), and the snow belts (SnowBeltDeck, SnowBeltScroller, SnowBeltSolid)
 │   │   └── Logic/         # Engine-free course (CourseMap, one table of sections with a part for each one's ground), the sections' layouts (SectionLayouts, BoulderFieldLayout, LakeLayout, LakeDressing, CliffTerraces, CliffSectionLayout, TrickParkLayout, LodgePlan, LodgeLayout), the couloir's walls (CouloirProfile, CouloirFaces), rock steps (CliffStep, StepOutline), the town (TownLayout) and its back alleys (TownAlley), long rails (RailLineLayout, RailLineLooks, LongRailSupers), the solid sides of fences and rails (FenceBoxes), thin ice (ThinIceRules), snow belts (SnowBeltLayout), the tunnels through the couloir's ridges (SnowTunnelThrough, SnowTunnelHood, SnowTunnelLid), the ski jump (SkiJumpLayout, SkiJumpSite) and its board (SkiJumpLog, SkiJumpWords, SkiJumpFont, SkiJumpScreen), the jump gaps (JumpGap, JumpGapLayout, JumpGapLips, JumpGapRules, JumpGapWatch), coin trails (TerrainFeatures.CoinTrails), runs (RunLayout), cliffs (TerrainFeatures.Cliffs), relief (TerrainFeatures.Relief), glacier (GlacierLayout, GlacierMesh), cabins and lodges (StructureLayout), the forest (ForestLayout) and the scattered trees' mix (TreeMix), ground items (GroundItemsLayout), the crags (CragLayout, CragStyle, CragMix), the A-frame cabins (AFrameLayout, AFrameCabin, ChimneySmokeRules), the ground's tint (GroundTint), the snow's patterns (SnowTile), the snow as it is drawn (TerrainSurface) and the neighbouring chunks' prop squares (NeighbourPropSquares)
 │   ├── Sasquatch/         # SasquatchAI (with its Indoors part), SasquatchAnimator, SasquatchSkinManager, SweatBonus
@@ -1686,7 +1697,7 @@ Assets/
 │   │   └── Logic/         # Engine-free fire (BarrelFire) and the town's news (TrafficEvents)
 │   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory, UiCanvasFit, WorldLabels, TouchControls, TouchOverlay, CourseAnnouncer, FpsCounter
 │   │   ├── Layout/        # Engine-free screen layouts (HudLayout, MenuLayout, WorldLabelLayout, TouchLayout), sideways and upright (UiFormat), and their solver
-│   │   └── Logic/         # Engine-free popup and bubble motion, placement, slots and style; run-end, settings, hint and wildlife wording; the bear meter (BearMeter) and the announcement rule (AnnounceRules); the last trick's row (LastTrickLine), the line for gaps, moose and animals (RideNoteLine) and the achievements' pop-up (UnlockPopup); the touch controls' rules (TouchPad) and wording (TouchText); the section banners (CourseBanner), the mogul's wording (MogulText), the display page's (DisplayText), the gear pages' (GearText), the colour wheel (ColourWheel), how a picture lies on the board (BoardFit), the difficulties' (DifficultyText) and Ski Rescue's (RescueText), the chase meter's gaps (ChaseGaps), the coffee bar's receipt (ReceiptText, ReceiptPrinter), the wind's (WindText) and the results' news (ResultsNews); sprites
+│   │   └── Logic/         # Engine-free popup and bubble motion, placement, slots and style; run-end, settings, hint and wildlife wording; the bear meter (BearMeter) and the announcement rule (AnnounceRules); the last trick's row (LastTrickLine), the line for gaps, moose and animals (RideNoteLine) and the achievements' pop-up (UnlockPopup); the touch controls' rules (TouchPad) and wording (TouchText); the section banners (CourseBanner), the mogul's wording (MogulText), the display page's (DisplayText), the count before a ride goes on (CountIn), the pause page's second press (PauseText), the way to go past a danger (HazardText), the gear pages' (GearText), the colour wheel (ColourWheel), how a picture lies on the board (BoardFit), the difficulties' (DifficultyText) and Ski Rescue's (RescueText), the chase meter's gaps (ChaseGaps), the coffee bar's receipt (ReceiptText, ReceiptPrinter), the wind's (WindText) and the results' news (ResultsNews); sprites
 │   ├── Audio/             # AudioManager, GameAudioDirector (with its Wildlife part), ToyAudio
 │   │   ├── Synth/         # Engine-free synthesis of every sound and music track
 │   │   └── Logic/         # Engine-free voices (RiderVoices, RiderMood, NpcVoices), toy sounds (ToyCue, ToySounds), the animals' calls (WildlifeSounds, BearPanting), the lake's sounds (LakeSounds, LakeLifeSounds) and the music's choice and fades (MusicChoice)
@@ -1792,9 +1803,9 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 **TrickController (`Tricks/TrickController.cs`)**
 - Trick execution and combo tracking
 - Processes spin/grab/flip inputs
-- Manages repetition penalties and style bonuses, `StyleMeter`'s for a smooth trick among them
+- Marks down the same move among the run's last 8 (`MoveMemory`, `ComboRules.RepeatFactor`) and adds the style bonuses (`TrickPay`), `StyleMeter`'s for a smooth trick among them. `LinkGrind` makes a completed grind a link of the combo
 - `Last` (`LastTrick`) and `OnTrickScored` tell the HUD, the ski jump's board and the hints what the last trick was and what it paid; grinds report theirs with `NoteGrind`
-- Any air is trick air: off the snow after any launch, or once off it for `SpinRules.AirGrace` (0.12 s). A spin pays the best tier its airtime met (`SpinRules`). The steer spins in the air once a steer held through the take-off is let go, and on a desktop the mouse does too, as a rate (`MouseSpin`). `FullSpinAir` is true in a launched air at once and in any other air once it has lasted `SpinRules.SteerAirGrace` (0.2 s); before that the steer turns the rider at the carve rate (`SpinRules.HopSteerShare`) and the mouse looks round, and the touch stick steers. Air spins turn the body at `SpinRate`. On Easy `LandingSettle` brings the rider round before the snow, and `CrashHandler` asks `AirMercy` whether a hit is only a graze
+- Any air is trick air: off the snow after any launch, or once off it for `SpinRules.AirGrace` (0.12 s). A spin pays the best tier its airtime met (`SpinRules`). The steer spins in the air once a steer held through the take-off is let go, unless it was pushed for the jump (`TakeoffPresses`), and on a desktop the mouse does too, as a rate (`MouseSpin`). `FullSpinAir` is true in a launched air at once and in any other air once it has lasted `SpinRules.SteerAirGrace` (0.2 s); before that the steer turns the rider at the carve rate (`SpinRules.HopSteerShare`) and the mouse looks round, and the touch stick steers. Air spins turn the body at `SpinRate`. On Easy `LandingSettle` brings the rider round before the snow, and `CrashHandler` asks `AirMercy` whether a hit is only a graze
 
 **Gear, GearSettings and GearLook (`Core/`, `Player/`)**
 - `Gear` is the engine-free table of the board designs, the hats, the jackets and pants, and their colours; `GearSettings` keeps what was picked, with an event of its own (`Changed`), raised every frame while a colour is dragged
@@ -1814,7 +1825,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - The first-person view in the rider's eyes, and the chase view behind and above the rider: it follows the line ridden rather than the way the board points, tilts with that line's slope (`ChaseSlope`), is pulled in by trees, rocks, ramps and the slope, and orbits with the look
 - Aiming narrows the view and slows the look in both; an aimed throw goes from the camera through the middle of the screen. A quick throw follows the rider's travel instead (see ProjectileThrower)
 - The look eases back to straight ahead 1.5 s after the mouse or stick is left alone in first person (1.2 s in the chase view, 0.5 s on touch), at the same rate, and never while aiming. `LookYaw` reads the look and `SetLook` sets it
-- The view widens with speed as before up to 180 km/h and stops there, at 82.5° (`SpeedFov`)
+- The view widens with speed as before up to 180 km/h and stops there, at 82.5° (`SpeedFov`), and not at all with the calm camera. `LookBackTurn` is the swing of the look back, and `CatchShot` finds the place a catch is seen from
 - Lights hung on the camera (the night headlamp) are moved to the rider's head, so they stay with the rider in the chase view
 
 **The art kit (`Art/`, `Procedural/ArtMeshFactory.cs`, `Procedural/ModelArt.cs`)**
@@ -1921,7 +1932,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - The crosshair, bubble, arrow and colour-chip sprites and the touch controls' rings and discs are drawn as plain pixels in code (`ToySprites`) and turned into textures at runtime
 - The HUD, the menus and the touch controls each come in two formats (`UiFormat`): Wide for a screen held sideways or a desktop window, and Tall for one held upright (narrower than 1.25 times its height). The HUD's and the menus' Tall layouts start from the Wide one and move its nodes, so both have the same ids, and they switch format in place when a phone turns (`UiFactory.Relayout`). The touch controls are built afresh in the new format (`TouchOverlay`)
 - `UiCanvasFit` keeps every code-built canvas at the scale its layouts are solved for (`UiLayoutSolver.CanvasSize`): the 1920x1080 reference matched half to the screen's width and half to its height, as before, but never shorter than 935 units sideways or narrower than 900 units upright, so a phone's short or narrow screen still fits every layout
-- `TouchControls` reads the fingers through the Input System's EnhancedTouch (or Unity's legacy touches where that has none), turns touch mode on and off (`ControlScheme`), and hands what the fingers ask (`TouchCommands`) to `PlayerInput` every frame; the rules (the stick's curve, the tuck and brake thresholds, take-off guards for spins and flips, the jump, grab, throw and aim buttons and how long each is held, look drags and which finger owns which control) are engine-free (`TouchPad`). `TouchOverlay` draws the controls on a canvas of its own that never takes a tap
+- `TouchControls` reads the fingers through the Input System's EnhancedTouch (or Unity's legacy touches where that has none), turns touch mode on and off (`ControlScheme`), and hands what the fingers ask (`TouchCommands`) to `PlayerInput` every frame; the rules (the stick's curve, the tuck and brake thresholds, take-off guards for spins and flips, which let a push made with the jump's release through, the jump, grab, throw and aim buttons and how long each is held, look drags and which finger owns which control) are engine-free (`TouchPad`). `TouchOverlay` draws the controls on a canvas of its own that never takes a tap
 
 **AudioManager, GameAudioDirector and ToyAudio (`Audio/`)**
 - `AudioManager` synthesizes the clips a few milliseconds per frame, plays one-shots, mixes the looping beds and crossfades the music (`PlayMusic(track, fadeSeconds)`); a loop or a track that falls silent stops at a volume of 0. It also has eight voices for sounds placed in the world (another cuts off the oldest), four that sounds at a pitch take turns on (so a new pitch never bends one still sounding), the rider's mouth (one line at a time) and one long scripted sound at a time (the crevasse fall, then the squash)
@@ -2025,10 +2036,10 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 - JSON in PlayerPrefs: bests (distance and trick score for each difficulty, combo, and Ski Rescue's score and skiers for each difficulty), lifetime totals (runs, distance, coins and how many of them are spent), unlocks and whether the snow bike is yours
 - Achievement state, with the lifetime counts behind the cumulative ones (tricks, rail metres, bears tagged, flocks flushed and kinds of animal seen), and the local leaderboard of each difficulty
-- Settings (volumes, look sensitivity, rumble, the chosen Sasquatch skin and board trail, the rider outfit and toy colour, the frame rate limit, smooth edges, the FPS counter, and first person or chase view) and the last mode and difficulty played; the crosshair switch is not saved
+- Settings (volumes, look sensitivity, rumble, the chosen Sasquatch skin and board trail, the rider outfit and toy colour, the frame rate limit, smooth edges, the FPS counter, the camera motion, and first person or chase view once you have picked one) and the last mode and difficulty played; the crosshair switch is not saved
 - The gear: board top and base, hat, goggles, gloves, hair, jacket and pants, the board or the snow bike and the bike's three colours, every colour picked, and how each picture lies. Your own pictures are kept as files, `top.jpg` and `base.jpg` in `Boards/Mine` under the game's data folder, which a browser holds in its storage
 - Whether the throwing, Sasquatch, bear, snow belt and smooth trick hints have been shown
-- **The run you are on**, every 5 seconds and whenever the game is paused or hidden: the place, distance, clock, score, coins, gold skis, the Sasquatch behind you, the skiers you brought in. If the game closes in the middle of it, the title says CONTINUE with how far you had come, for example CONTINUE 8.20 KM. Ride on from there, or start a new run: the old one still counts, with its coins and distance. Powerups that last some seconds are gone after a break, and coins near the place may stand again
+- **The run you are on**, every 5 seconds and whenever the game is paused or hidden: the place, distance, clock, score, coins, gold skis, the Sasquatch behind you, the skiers you brought in. If the game closes in the middle of it, the title says CONTINUE with how far you had come, for example CONTINUE 8.20 KM. Ride on from there after a count of 3, 2, 1, or start a new run: the old one still counts, with its coins and distance. Powerups that last some seconds are gone after a break, and coins near the place may stand again
 
 **On more than one device:** where the page around the web build has an account to save to, runs, distance, coins, bests, boards, achievements, unlocks and looks travel with you. Two devices that each had progress are added together, and nothing counts twice. It comes in at the title screen, never under a run. Your own board pictures, the volumes and the display settings stay on each device.
 
