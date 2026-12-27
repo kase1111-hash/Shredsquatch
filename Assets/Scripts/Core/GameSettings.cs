@@ -23,6 +23,7 @@ namespace Shredsquatch.Core
         private const string FrameRateLimitKey = "FrameRateLimit";
         private const string ShowFpsKey = "ShowFps";
         private const string SmoothEdgesKey = "SmoothEdges";
+        private const string CalmCameraKey = "CalmCamera";
 
         public const float MinLookSensitivity = 0.2f;
         public const float MaxLookSensitivity = 3f;
@@ -41,6 +42,7 @@ namespace Shredsquatch.Core
         private static int _frameRateLimit = FrameRateRules.Default;
         private static bool _showFps;
         private static bool _smoothEdges = true;
+        private static bool _calmCamera;
 
         /// <summary>Raised after any setting changes.</summary>
         public static event Action Changed;
@@ -208,6 +210,26 @@ namespace Shredsquatch.Core
             }
         }
 
+        /// <summary>
+        /// CAMERA MOTION: CALM. The picture does not shake, lean, roll or widen with the ride, and the red at its
+        /// edges is weaker and steady. Off until the player asks for it.
+        /// </summary>
+        public static bool CalmCamera
+        {
+            get { EnsureLoaded(); return _calmCamera; }
+            set
+            {
+                EnsureLoaded();
+                if (_calmCamera == value) return;
+                _calmCamera = value;
+                PlayerPrefs.SetInt(CalmCameraKey, value ? 1 : 0);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>True once the player has ever picked a view (V, VIEW or the settings row): from then on nobody picks one for them.</summary>
+        public static bool ViewChosen => PlayerPrefs.HasKey(CameraViewKey);
+
         /// <summary>Write pending changes to disk (call when leaving the settings screen).</summary>
         public static void Save()
         {
@@ -257,6 +279,7 @@ namespace Shredsquatch.Core
             _frameRateLimit = FrameRateRules.Resolve(PlayerPrefs.GetInt(FrameRateLimitKey, FrameRateRules.Default));
             _showFps = PlayerPrefs.GetInt(ShowFpsKey, 0) != 0;
             _smoothEdges = PlayerPrefs.GetInt(SmoothEdgesKey, 1) != 0;
+            _calmCamera = PlayerPrefs.GetInt(CalmCameraKey, 0) != 0;
         }
     }
 }
