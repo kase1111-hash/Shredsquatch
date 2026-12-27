@@ -1092,6 +1092,8 @@ namespace Shredsquatch.Tests.Editor
                 {
                     AssertHoldsLines(over, o, id, MenuLayout.OverRows.Length, c);
                 }
+                Assert.LessOrEqual(("Bonus".Length + 2) * 0.5f * over.Find(MenuLayout.OverLabels).FontSize
+                    + BoldWidth("x1.9 no-crash  x1.5 speed", over.Find(MenuLayout.OverValues).FontSize), o[MenuLayout.OverValues].W, "the bonuses beside their name at " + c);
                 AssertHoldsLines(over, o, MenuLayout.OverNews, 10, c);
                 foreach (RunEndReason reason in System.Enum.GetValues(typeof(RunEndReason)))
                 {

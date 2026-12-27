@@ -154,7 +154,7 @@ namespace Shredsquatch.UI
                 // What the total below was multiplied by, as the results page says it
                 if (run.StreakMultiplier > 1f) Row("Streak bonus", UiText.Times(run.StreakMultiplier));
                 if (run.SpeedMultiplier > 1f) Row("Speed bonus", UiText.Times(run.SpeedMultiplier));
-                Row("Total score", UiText.Tenths(run.CalculateTotalScore()));
+                Row("Total score", UiText.Number(run.ShownTotalScore));
                 Gap();
             }
             Gap();

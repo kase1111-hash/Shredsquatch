@@ -159,6 +159,15 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TotalScore_IsShownInWholePoints_AThousandTimesTheSum()
+        {
+            Assert.AreEqual(0, new RunStats().ShownTotalScore);
+            Assert.AreEqual(500, new RunStats { Distance = 0.5f, RunSeconds = 600.0 }.ShownTotalScore);
+            Assert.AreEqual(1240, new RunStats { Distance = 1.24f, RunSeconds = 600.0, CleanSince = 1.24f }.ShownTotalScore);
+            Assert.AreEqual(int.MaxValue, new RunStats { Distance = 1e9f }.ShownTotalScore, "never wraps round");
+        }
+
+        [Test]
         public void TotalScore_MultipliesTheBonusesTogether()
         {
             // 5 km clean (x1.5) at 120 km/h (x1.5) with 10,000 trick points (base 5 x 2)

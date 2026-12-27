@@ -457,6 +457,9 @@ namespace Shredsquatch.Core
         {
             return CalculateBaseScore() * StreakMultiplier * SpeedMultiplier;
         }
+
+        /// <summary>The total score as players read it: a thousand times the sum above, in whole points.</summary>
+        public int ShownTotalScore => (int)System.Math.Min(int.MaxValue, System.Math.Round(CalculateTotalScore() * 1000.0));
     }
 
     /// <summary>

@@ -49,17 +49,17 @@ namespace Shredsquatch.UI
             values.Append(UiText.Clock(run.RunTime)).Append('\n');
             values.Append(Bonuses(run)).Append('\n');
 
-            // Distance x (1 + tricks / 10,000) x the bonuses: small numbers, so keep a decimal
-            values.Append(UiText.Tenths(run.CalculateTotalScore()));
+            // Distance x (1 + tricks / 10,000) x the bonuses, in thousandths
+            values.Append(UiText.Number(run.ShownTotalScore));
             return values.ToString();
         }
 
         /// <summary>
-        /// The multipliers the total score was given: "x1.3 streak  x1.5 speed", or "none".
+        /// The multipliers the total score was given: "x1.3 no-crash  x1.5 speed", or "none".
         /// </summary>
         private static string Bonuses(RunStats run)
         {
-            string streak = run.StreakMultiplier > 1f ? UiText.Times(run.StreakMultiplier) + " streak" : string.Empty;
+            string streak = run.StreakMultiplier > 1f ? UiText.Times(run.StreakMultiplier) + " no-crash" : string.Empty;
             string speed = run.SpeedMultiplier > 1f ? UiText.Times(run.SpeedMultiplier) + " speed" : string.Empty;
             if (streak.Length > 0 && speed.Length > 0) return streak + "  " + speed;
             return streak.Length > 0 || speed.Length > 0 ? streak + speed : "none";

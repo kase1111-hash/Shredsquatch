@@ -264,8 +264,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(rows.ContainsKey("Targets hit"));
             Assert.AreEqual("12 (x2 tricks)", rows["Coins"]);
             Assert.AreEqual("10:00", rows["Time"]);
-            Assert.AreEqual("x2 streak  x1.5 speed", rows["Bonus"]);
-            Assert.AreEqual("90.0", rows["Total score"]);
+            Assert.AreEqual("x2 no-crash  x1.5 speed", rows["Bonus"]);
+            Assert.AreEqual("90,000", rows["Total score"]);
 
             run.RecordTarget(100);
             rows = Results(run);
@@ -286,7 +286,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("x2", values[total - 2]);
             Assert.AreEqual("Speed bonus", labels[total - 1]);
             Assert.AreEqual("x1.5", values[total - 1]);
-            Assert.AreEqual("90.0", values[total], "20 km x 1.5 for the tricks x 2 x 1.5");
+            Assert.AreEqual("90,000", values[total], "20 km x 1.5 for the tricks x 2 x 1.5");
 
             // One alone: 3 km without a wipeout, slowly
             labels = new CreditsText(new RunStats { Distance = 3f, RunSeconds = 600.0 }).Labels.Split('\n');
