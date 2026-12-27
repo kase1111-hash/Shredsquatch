@@ -222,11 +222,12 @@ namespace Shredsquatch.Tricks
             };
         }
 
-        /// <summary>A trick's points as landed: its total times the grade's factor (rounded half away from zero), plus the grade's bonus; 0 for a crash or nothing.</summary>
-        public static int Pay(int trickTotal, LandingGrade g, int cleanBonus)
+        /// <summary>A trick's points as landed: its total times the grade's factor (rounded half away from zero), plus the grade's bonus; 0 for a crash or nothing. share: what a move done over and over still pays (ComboRules.RepeatFactor), which the total has been cut to already and the bonus is here.</summary>
+        public static int Pay(int trickTotal, LandingGrade g, int cleanBonus, float share = 1f)
         {
             if (trickTotal <= 0 || g == LandingGrade.Crash) return 0;
-            return (int)MathF.Round(trickTotal * PointsFactor(g), MidpointRounding.AwayFromZero) + Bonus(g, cleanBonus);
+            return (int)MathF.Round(trickTotal * PointsFactor(g), MidpointRounding.AwayFromZero)
+                + (int)MathF.Round(Bonus(g, cleanBonus) * share, MidpointRounding.AwayFromZero);
         }
 
         /// <summary>A plain air's points: the basic jump, times SketchyFactor when sketchy, none for a crash.</summary>

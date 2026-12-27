@@ -35,7 +35,7 @@ namespace Shredsquatch.Tests.Editor
                 int move = TrickMove.Air(tier, flips, rodeo, grabPoints > 0);
                 LastRepeat = ComboRules.RepeatFactor(_recent.Count(move), !ComboRules.Chains(_combo, start));
                 int total = TrickPay.Total(tier, flips, rodeo, 2 * flips, grabPoints, LastRepeat);
-                int landed = LandingJudge.Pay(total, LandingGrade.Stomp, Constants.Score.CleanLandBonus);
+                int landed = LandingJudge.Pay(total, LandingGrade.Stomp, Constants.Score.CleanLandBonus, LastRepeat);
                 ComboRules.Land(ref _combo, true, move, start, land);
                 _recent.Add(move);
                 _now = land;
@@ -51,9 +51,10 @@ namespace Shredsquatch.Tests.Editor
                 ComboRules.Hold(ref _combo, _now);
                 int move = TrickMove.Grind(type);
                 LastRepeat = ComboRules.RepeatFactor(_recent.Count(move), !ComboRules.Chains(_combo, _now));
-                ComboRules.Land(ref _combo, true, move, _now, _now);
+                bool link = metres >= GrindPay.LinkMetres;
+                if (link) ComboRules.Land(ref _combo, true, move, _now, _now);
                 _recent.Add(move);
-                return Pay(GrindPay.Points(near + bonuses, far + whole, ComboRules.Multiplier(_combo.Count),
+                return Pay(GrindPay.Points(near + bonuses, far + whole, link ? ComboRules.Multiplier(_combo.Count) : 1f,
                     LastRepeat * (transfer ? Constants.Score.RailTransferMultiplier : 1)));
             }
 
@@ -144,9 +145,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(1, ride.Combo, "the same move is no new link, whatever the grab");
             Assert.AreEqual(12188, paid[0]);
             Assert.AreEqual(12000, paid[1], "in full once more");
-            Assert.AreEqual(6469, paid[2]);
+            Assert.AreEqual(6094, paid[2]);
             for (int i = 4; i < 10; i++) Assert.Less(paid[i], 2000, "hop " + (i + 1));
-            Assert.AreEqual(45819, TenHops(false));
+            Assert.AreEqual(40832, TenHops(false));
         }
 
         [Test]
@@ -158,9 +159,9 @@ namespace Shredsquatch.Tests.Editor
                 ride.Wait(1f);
                 ride.Trick(1, 1, Indy);
                 Assert.AreEqual(1, ride.Combo);
-                Assert.AreEqual(i < 2 ? 12188 : 6469, ride.Last, "hop " + (i + 1));
+                Assert.AreEqual(i < 2 ? 12188 : 6094, ride.Last, "hop " + (i + 1));
             }
-            Assert.AreEqual(76128, TenHops(true));
+            Assert.AreEqual(73128, TenHops(true));
 
             // A beginner's back flip and nothing else
             ride = new Ride();
@@ -169,7 +170,39 @@ namespace Shredsquatch.Tests.Editor
                 ride.Wait(1f);
                 ride.Trick(0, 1, 0);
             }
-            Assert.AreEqual(2000, ride.Last, "of 3,250");
+            Assert.AreEqual(1625, ride.Last, "of 3,250");
+        }
+
+        [Test]
+        public void AGrabHop_OverAndOver_KeepsNoLandingBonusEither()
+        {
+            // Five moves for x3, then nothing but a tap of the jump and a grab
+            var ride = new Ride();
+            for (int i = 0; i < 5; i++) Varied(ride, i);
+            int first = ride.Trick(0, 0, 200);
+            Assert.AreEqual(3000, first);
+            for (int i = 0; i < 6; i++) ride.Trick(0, 0, 200);
+            Assert.AreEqual(6, ride.Combo, "the combo goes on");
+            Assert.AreEqual(300, ride.Last, "at a tenth, bonus and all");
+        }
+
+        [Test]
+        public void ARailCutShort_IsMarkedDownLikeAWholeOne()
+        {
+            // 7 m of a fence with a trick on and an ollie off, over and over, is worth less than riding it out
+            var cut = new Ride();
+            var whole = new Ride();
+            for (int i = 0; i < 6; i++)
+            {
+                cut.Wait(2f);
+                whole.Wait(2f);
+                int shortly = cut.Grind(RailType.FenceRail, GrindLineRules.PointsPerMetre(RailType.FenceRail) * 20f, 7f, 20f, 0, 1000);
+                int out12 = whole.Grind(RailType.FenceRail, GrindLineRules.PointsPerMetre(RailType.FenceRail) * 20f, 12f, 20f, 0, 1000);
+                Assert.Less(shortly, out12, "grind " + (i + 1));
+                Assert.AreEqual(whole.LastRepeat, cut.LastRepeat);
+            }
+            Assert.AreEqual(0.5f, cut.LastRepeat);
+            Assert.AreEqual(0, cut.Combo, "still no link");
         }
 
         [Test]

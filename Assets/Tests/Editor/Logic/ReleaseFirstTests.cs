@@ -32,6 +32,21 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void InTheCount_ANewPressIsTheRides_AndTheOldOneIsNot()
+        {
+            var button = new ReleaseFirst();
+            button.Page();
+            for (int i = 0; i < 5; i++) button.Count(true);
+            Assert.IsTrue(button.Ignores(true, false), "held since the page");
+
+            button.Page();
+            button.Count(true);
+            button.Count(false);
+            button.Count(true);
+            Assert.IsFalse(button.Ignores(true, false), "let go and pressed again while it was counted");
+        }
+
+        [Test]
         public void WithNoPage_NothingIsIgnored()
         {
             var button = new ReleaseFirst();

@@ -81,7 +81,7 @@ namespace Shredsquatch.Tests.Editor
                     SignPrints.At(i, right, out float across, out float down, out float yaw);
                     if (i > 0) Assert.Greater(side * across, side * lastAcross + 0.8f, "always on across the slope");
                     lastAcross = across;
-                    Assert.Less(Math.Abs(down), 7f);
+                    Assert.Less(Math.Abs(down), 8f);
                     Assert.Greater(side * Math.Sin(yaw), 0.9, "the toes point where it goes");
                     if (SignPrints.IsMiddle(i))
                     {
@@ -90,7 +90,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 Assert.AreEqual(SignPrints.MiddleCount, middle);
-                Assert.Greater(side * lastAcross, 12f);
+                Assert.Greater(side * lastAcross, 20f);
             }
             foreach (float pace in new[] { 0f, 20f, 50f }) Assert.That(SignPrints.Ahead(pace), Is.InRange(45f, 110f));
         }
@@ -107,10 +107,10 @@ namespace Shredsquatch.Tests.Editor
                     var aim = new SignAim();
                     const float dt = 1f / 30f;
                     float Heading(float at) => most * MathF.PI / 180f * MathF.Sin(2f * MathF.PI * at / period);
-                    for (float t = 0f; t < 30f; t += dt)
+                    for (float t = 0f; t < 45f; t += dt)
                     {
                         aim.Feed(22f * MathF.Sin(Heading(t)), 22f * MathF.Cos(Heading(t)), dt);
-                        if (t < 8f) continue;
+                        if (t < 15f) continue;
                         float ahead = SignPrints.Ahead(22f * MathF.Cos(Heading(t))), x = 0f, z = 0f;
                         for (float on = t; z < ahead; on += dt)
                         {
@@ -118,9 +118,9 @@ namespace Shredsquatch.Tests.Editor
                             z += 22f * MathF.Cos(Heading(on)) * dt;
                         }
                         all++;
-                        if (Math.Abs(x - aim.Aside(ahead)) < 14f) over++;
+                        if (Math.Abs(x - aim.Aside(ahead)) < 22f) over++;
                     }
-                    Assert.Greater(over / (float)all, 0.85f, most + " degrees, " + period + " s a turn");
+                    Assert.Greater(over / (float)all, 0.75f, most + " degrees, " + period + " s a turn");
                 }
             }
         }
@@ -132,7 +132,7 @@ namespace Shredsquatch.Tests.Editor
             for (int i = 0; i < 300; i++) aim.Feed(20f, 4f, 1f / 30f);
             Assert.IsFalse(aim.Settled(45f));
             Assert.AreEqual(SignAim.MostAside, aim.Aside(45f), 1e-4f);
-            for (int i = 0; i < 300; i++) aim.Feed(1f, 20f, 1f / 30f);
+            for (int i = 0; i < 1800; i++) aim.Feed(1f, 20f, 1f / 30f);
             Assert.IsTrue(aim.Settled(60f));
             Assert.AreEqual(3f, aim.Aside(60f), 0.5f);
 

@@ -174,6 +174,8 @@ namespace Shredsquatch.Tests.PlayMode
 
             Release(_keyboard.spaceKey, queueEventOnly: true);
             yield return null;
+            yield return null;
+            if (_jump.TakeoffArmed) Assert.IsNull(CueText(), "the jump is given: nothing more to do");
         }
 
         private static string CueText()

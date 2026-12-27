@@ -9,14 +9,14 @@ namespace Shredsquatch.Sasquatch
     public static class SignPrints
     {
         /// <summary>How many prints, how far from one to the next, and how far each foot is from the line's middle (m).</summary>
-        public const int Count = 22;
+        public const int Count = 34;
         public const float Stride = 1.45f, FootAside = 0.3f;
 
         /// <summary>One foot's print, along and across (m): a third longer than those it leaves on the chase.</summary>
         public const float Length = 0.72f, Width = 0.42f;
 
         /// <summary>At least this many of them, and of the MiddleCount in the middle, need open snow under them.</summary>
-        public const int LeastOpen = 14, MiddleCount = 8, LeastMiddle = 6;
+        public const int LeastOpen = 20, MiddleCount = 8, LeastMiddle = 6;
 
         // Turned this far down the hill from straight across it, and the toes this far out (radians)
         private const float Downhill = 0.3f, ToesOut = 0.12f;
@@ -48,11 +48,11 @@ namespace Shredsquatch.Sasquatch
     /// </summary>
     public struct SignAim
     {
-        /// <summary>The line of footprints lies at most this far (m) aside of the rider: they reach some 14 m to each side of its middle.</summary>
+        /// <summary>The line of footprints lies at most this far (m) aside of the rider: they reach some 23 m to each side of its middle.</summary>
         public const float MostAside = 11f;
 
-        // Seconds of riding the way is taken from
-        private const float Seconds = 2.5f;
+        // Seconds of riding the way is taken from: longer than any turn, or it would point the way the last one went
+        private const float Seconds = 12f;
 
         private float _x, _z;
 

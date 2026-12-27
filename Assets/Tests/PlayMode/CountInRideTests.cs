@@ -164,6 +164,36 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsFalse(_input.JumpHeld);
         }
 
+        [UnityTest]
+        public IEnumerator AJumpKeyPressedInTheCount_ChargesAsTheRideGoesOn_ButNotTheOneThatChoseResume()
+        {
+            yield return PausedAt(Fast);
+            var jump = _rider.GetComponent<JumpController>();
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            yield return null;
+            Assert.IsTrue(_menus.IsCountingIn);
+            yield return CountedOut(null);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(jump.IsCharging, "SPACE is still the page's");
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            yield return null;
+
+            _physics.SetSpeedAfterRecovery(Fast);
+            _manager.PauseGame();
+            yield return null;
+            yield return null;
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(_menus.IsCountingIn);
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            yield return CountedOut(null);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(jump.IsCharging, "pressed in the count and held");
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            yield return null;
+        }
+
         /// <summary>A run under way with the rider at this speed (km/h), and the pause page up over it.</summary>
         private IEnumerator PausedAt(float kmh)
         {

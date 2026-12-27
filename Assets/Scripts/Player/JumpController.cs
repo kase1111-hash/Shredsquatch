@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using Shredsquatch.Core;
+using Shredsquatch.UI;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
@@ -173,7 +174,16 @@ namespace Shredsquatch.Player
         {
             if (GameManager.Instance?.CurrentState != GameState.Playing)
             {
-                _jumpButton.Page();
+                if (GameFlowUI.Instance != null && GameFlowUI.Instance.IsCountingIn)
+                {
+                    // Pressed in the 3, 2, 1 and held: the charge starts as the ride goes on. One from before the pause is over
+                    _jumpButton.Count(_input.JumpHeld);
+                    if (!_input.JumpHeld) _isCharging = false;
+                }
+                else
+                {
+                    _jumpButton.Page();
+                }
                 return;
             }
 
@@ -367,6 +377,8 @@ namespace Shredsquatch.Player
 
         private void Arm(RampZone zone, TakeoffGrade grade, float charge01)
         {
+            // A second tap while the pop waits takes nothing from the charge it was given
+            if (_armedZone == zone) charge01 = Mathf.Max(charge01, _armedCharge01);
             _armedZone = zone;
             _armedGrade = grade;
             _armedCharge01 = charge01;

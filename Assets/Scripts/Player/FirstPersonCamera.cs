@@ -1132,8 +1132,15 @@ namespace Shredsquatch.Player
                 _viewBlend = 1f;
             }
 
-            // Another setting was changed: the view shown for the sled is not the saved one, and stays
-            if (_towForced) return;
+            if (_towForced)
+            {
+                // Another setting was changed: the view shown for the sled is not the saved one, and stays
+                if (!GameSettings.ThirdPerson) return;
+
+                // The view itself was picked on the display page: it is the rider's from here on, as with the view key
+                _towForced = false;
+                _towRefused = true;
+            }
             if (GameSettings.ThirdPerson != ThirdPerson) SetThirdPerson(GameSettings.ThirdPerson);
         }
 

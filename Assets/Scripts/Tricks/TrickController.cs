@@ -545,7 +545,7 @@ namespace Shredsquatch.Tricks
             }
 
             int landed = isTrick
-                ? LandingJudge.Pay(result.Smooth ? StyleMeter.Pay(total) : total, result.Grade, Constants.Score.CleanLandBonus)
+                ? LandingJudge.Pay(result.Smooth ? StyleMeter.Pay(total) : total, result.Grade, Constants.Score.CleanLandBonus, repeat)
                 : (_jumpAir && airTime >= 0.3f ? LandingJudge.PayPlain(Constants.Score.BasicJump, result.Grade) : 0);
 
             string trickName = BuildTrickName();
@@ -561,7 +561,7 @@ namespace Shredsquatch.Tricks
             if (GameManager.Instance != null) multiplier *= GameManager.Instance.CurrentRun.CoinTrickMultiplier;
             int finalPoints = Mathf.RoundToInt(landed * multiplier);
             int smoothPoints = result.Smooth
-                ? finalPoints - Mathf.RoundToInt(LandingJudge.Pay(total, result.Grade, Constants.Score.CleanLandBonus) * multiplier) : 0;
+                ? finalPoints - Mathf.RoundToInt(LandingJudge.Pay(total, result.Grade, Constants.Score.CleanLandBonus, repeat) * multiplier) : 0;
 
             ApplyLandingFeel(result);
 
@@ -637,19 +637,20 @@ namespace Shredsquatch.Tricks
 
         /// <summary>
         /// A grind ridden to its end is about to be paid (RailGrindController): from GrindPay.LinkMetres on it is a
-        /// link of the combo like a trick, and stands among the last few like one. What it is to be paid with.
+        /// link of the combo like a trick. Long or short it stands among the last few moves like one, so that cutting
+        /// a rail short is no way round being marked down. What it is to be paid with.
         /// </summary>
         public GrindLink LinkGrind(RailType type, float metres)
         {
-            if (!(metres >= GrindPay.LinkMetres)) return new GrindLink { Combo = 1f, Repeat = 1f };
-
             // The combo has waited for it (Update): its window is open unless there is none
             float now = Time.time;
             int move = TrickMove.Grind(type);
             int before = _combo.Count;
             float repeat = ComboRules.RepeatFactor(_recent.Count(move), !ComboRules.Chains(_combo, now));
-            if (ComboRules.Land(ref _combo, true, move, now, now) == ComboStep.Started && before > 0) OnComboEnded?.Invoke(before);
             _recent.Add(move);
+            if (!(metres >= GrindPay.LinkMetres)) return new GrindLink { Combo = 1f, Repeat = repeat };
+
+            if (ComboRules.Land(ref _combo, true, move, now, now) == ComboStep.Started && before > 0) OnComboEnded?.Invoke(before);
             OnComboUpdated?.Invoke(_combo.Count);
             return new GrindLink { Combo = ComboRules.Multiplier(_combo.Count), Repeat = repeat, Count = _combo.Count };
         }

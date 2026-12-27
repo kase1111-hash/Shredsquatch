@@ -1479,8 +1479,8 @@ namespace Shredsquatch.UI
         {
             // On a kicker's run-in what to do with the jump: "JUMP!", or with it held "LET GO!", which is the
             // jump; gold in the PERFECT POP window. How far a held one has charged is the rider's to show:
-            // they crouch (RiderPose), and a tick says it is full
-            int cue = _jump == null || !_jump.InTakeoffZone ? 0 : (_jump.InPerfectWindow ? 2 : 1) + (HoldsJump() ? HeldCue : 0);
+            // they crouch (RiderPose), and a tick says it is full. Let go, the pop waits for the lip: nothing more to do
+            int cue = _jump == null || !_jump.InTakeoffZone || _jump.TakeoffArmed ? 0 : (_jump.InPerfectWindow ? 2 : 1) + (HoldsJump() ? HeldCue : 0);
             if (cue != _shownJumpCue)
             {
                 _view.SetActive(HudLayout.JumpCue, cue != 0);
