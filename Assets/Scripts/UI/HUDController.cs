@@ -1415,6 +1415,7 @@ namespace Shredsquatch.UI
             }
 
             _view.SetText(HudLayout.PromptText, message);
+            PromptWords = message;
             _view.SetActive(HudLayout.Prompt, true);
             _promptTimer = seconds;
             FitPrompt();
@@ -1432,6 +1433,9 @@ namespace Shredsquatch.UI
 
         public bool IsPromptVisible => _promptTimer > 0f;
 
+        /// <summary>What the prompt last put up says.</summary>
+        public string PromptWords { get; private set; }
+
         /// <summary>
         /// Change what the prompt that is up says, keeping the time it has left; an empty message
         /// takes it down. With no prompt up nothing happens.
@@ -1447,6 +1451,7 @@ namespace Shredsquatch.UI
             }
 
             _view.SetText(HudLayout.PromptText, message);
+            PromptWords = message;
             FitPrompt();
         }
 

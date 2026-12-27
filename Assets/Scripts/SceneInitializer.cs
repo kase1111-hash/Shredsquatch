@@ -72,6 +72,7 @@ namespace Shredsquatch.Core
         private Yukigassen.YukigassenDirector _gauntlet;
         private MiniGames.MiniGameDirector _miniGames;
         private SweatBonus _sweat;
+        private FirstSigns _signs;
         private ViewSurface _viewSurface;
 
         private void Awake()
@@ -306,6 +307,8 @@ namespace Shredsquatch.Core
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _rescue = modes.AddComponent<RescueDirector>();                // hurt skiers, and the sled to bring them down on
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
+            _signs = modes.AddComponent<FirstSigns>();                     // the Sasquatch's roars and footprints before it comes
+            _signs.SetPrompts(_tutorial);
 
             // The frame rate limit from the settings, and the counter that shows what comes of it
             var display = new GameObject("Display");
@@ -624,6 +627,10 @@ namespace Shredsquatch.Core
                 achievementManager.SetSasquatch(sasquatchAI);
             }
 
+            // Its nearness brings the hint about it, and its coming is what the signs are about
+            if (_tutorial != null) _tutorial.SetSasquatch(sasquatchAI);
+            if (_signs != null) _signs.SetSasquatch(sasquatchAI);
+
             // The bonus every ten kilometres names the Sasquatch that got faster
             if (_sweat != null && sasquatchAI != null)
             {
@@ -727,6 +734,7 @@ namespace Shredsquatch.Core
                 if (_originShifter != null) _originShifter.SetPlayer(_playerInstance);
                 if (_audioDirector != null) _audioDirector.SetPlayer(_playerInstance);
                 if (_tutorial != null) _tutorial.SetPlayer(_playerInstance);
+                if (_signs != null) _signs.SetPlayer(_playerInstance);
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
                 if (_rockfall != null) _rockfall.SetPlayer(_playerInstance);

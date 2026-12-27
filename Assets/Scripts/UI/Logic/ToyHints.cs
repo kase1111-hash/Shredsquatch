@@ -14,7 +14,7 @@ namespace Shredsquatch.UI
     {
         /// <summary>PlayerPrefs keys that remember a hint was shown.</summary>
         public const string ThrowSeenKey = "HintThrowSeen";
-        public const string StunSeenKey = "HintStunSeen";
+        public const string StunSeenKey = "HintDazeSeen";
         public const string BearSeenKey = "HintBearSeen";
         public const string BeltSeenKey = "HintBeltSeen";
         public const string SmoothSeenKey = "HintSmoothSeen";
@@ -22,8 +22,14 @@ namespace Shredsquatch.UI
         /// <summary>The throw hint comes on the first run that gets this far (km).</summary>
         public const float ThrowHintKm = 0.2f;
 
-        /// <summary>The stun hint waits this long after the Sasquatch shows up, for its announcement to clear.</summary>
-        public const float StunHintDelay = 4f;
+        /// <summary>
+        /// The stun hint comes when the Sasquatch is this close behind (m): as far as a held throw reaches it.
+        /// It stays up for StunHintSeconds, and counts as seen once it has been up for StunHintRead.
+        /// </summary>
+        public const float StunHintGap = 110f, StunHintSeconds = 7f, StunHintRead = 4f;
+
+        /// <summary>...and only for a rider who is moving (m/s).</summary>
+        public const float StunHintPace = 3f;
 
         /// <summary>The snow belt's hint comes when one lies this far ahead at the most, and this far to a side (m); never for the one at the start.</summary>
         public const float BeltHintAhead = 70f, BeltHintAside = 30f, BeltHintFromZ = 600f;
@@ -34,16 +40,16 @@ namespace Shredsquatch.UI
         /// <summary>The smooth hint waits this long after the landing it is about, for the trick's popup to clear.</summary>
         public const float SmoothHintDelay = 2.2f;
 
-        public const string ThrowAndAim = "F/left click/RT: tap short, hold far - right click/(Y) aims";
+        public const string Throws = "F, left click or RT throws: tap short, hold far";
         public const string CrosshairAndView = "C or R3 shows the crosshair - V or SELECT for the chase view";
-        public const string Stun = "Look back and hold a throw: hit the Sasquatch to daze it";
+        public const string Stun = "Hold B or L3 to look back, hold a throw and let go:\nhit the Sasquatch to daze it";
         public const string Belt = "HOP ON! A snow belt gives you a push back up to speed";
         public const string Smooth = "Keep turning all the way through a jump for SMOOTH points";
         public const string Bear = "Catch the bear: ride into it - a throw makes it stumble";
 
         /// <summary>
         /// The throw hint for what this rider has not found yet: both lines, one of them, or null
-        /// when they have already thrown, aimed, switched the crosshair and changed the view.
+        /// when they have already thrown, switched the crosshair and changed the view.
         /// </summary>
         public static string ThrowHint(bool thrown, bool aimed, bool crosshairToggled, bool viewToggled)
         {
@@ -57,9 +63,10 @@ namespace Shredsquatch.UI
         /// </summary>
         public static string ThrowHint(bool thrown, bool aimed, bool crosshairToggled, bool viewToggled, bool touch)
         {
-            bool throwing = !(thrown && aimed);
+            // The keys' line is about throwing alone; the THROW button's says how to aim it too
+            bool throwing = touch ? !(thrown && aimed) : !thrown;
             bool looking = touch ? !viewToggled : !(crosshairToggled && viewToggled);
-            string throwLine = touch ? TouchText.ToyThrow : ThrowAndAim;
+            string throwLine = touch ? TouchText.ToyThrow : Throws;
             string lookLine = touch ? TouchText.ToyView : CrosshairAndView;
 
             if (throwing && looking) return throwLine + "\n" + lookLine;
@@ -72,6 +79,15 @@ namespace Shredsquatch.UI
         public static string StunHint(bool touch)
         {
             return touch ? TouchText.ToyStun : Stun;
+        }
+
+        /// <summary>
+        /// Whether the stun hint is due now: not seen yet, one hunts gap metres behind, near enough for a held throw,
+        /// and the rider is up (not down in the snow) and riding at this pace (m/s).
+        /// </summary>
+        public static bool StunHintDue(bool seen, bool hunted, float gap, bool up, float pace)
+        {
+            return !seen && hunted && gap > 0f && gap < StunHintGap && up && pace >= StunHintPace;
         }
 
         /// <summary>
