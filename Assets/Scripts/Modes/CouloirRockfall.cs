@@ -273,7 +273,7 @@ namespace Shredsquatch.Modes
             {
                 RockfallBoulder b = boulders[i];
                 if ((b.Id & 1) == 0 == _oddTurn || !b.Landed || b.Age < RollingRockBodies.GrowTime) continue;
-                if (!_bodies.TryGet(b.Id, out Vector3 at) || !(OnAHood(b.X, b.Z) || OnSolidRock(at, b.Radius * SolidShare))) continue;
+                if (!_bodies.TryGet(b.Id, out Vector3 at) || !(OnAHood(b.X, b.Z, b.Radius * SolidShare) || OnSolidRock(at, b.Radius * SolidShare))) continue;
 
                 _bodies.Burst(b.Id, BrokenChips, BrokenPuffs);
                 PlayImpact(at, b.Radius, riderPosition);
@@ -282,8 +282,8 @@ namespace Shredsquatch.Modes
         }
 
         // A mouth is never where the rocks are: whoever gets there is out of their way. The bank of a jump gap's landing breaks them too
-        private bool OnAHood(float x, float z) => SnowTunnelLayout.On(_terrain.Features) && SnowTunnelThrough.StopsRock(_terrain.Seed, x, CourseOrigin.CourseZ(z))
-            || JumpGapLips.StopsRock(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
+        private bool OnAHood(float x, float z, float radius) => SnowTunnelLayout.On(_terrain.Features) && SnowTunnelThrough.StopsRock(_terrain.Seed, x, CourseOrigin.CourseZ(z))
+            || JumpGapLips.StopsRock(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), radius);
 
         private bool OnSolidRock(Vector3 at, float radius)
         {

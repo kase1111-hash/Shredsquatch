@@ -201,10 +201,10 @@ namespace Shredsquatch.Terrain
         // A rock rolls over the low end of a bank (m)
         private const double StopsFrom = 0.5;
 
-        /// <summary>True where a rolling rock runs into a house, a deck or a block. It rolls past a rail.</summary>
-        public static bool StopsRock(int seed, TerrainFeatureSettings s, double x, double z)
+        /// <summary>True where a rolling rock of such a radius runs into a house, a deck or a block. It rolls past a rail.</summary>
+        public static bool StopsRock(int seed, TerrainFeatureSettings s, double x, double z, double radius = 0)
         {
-            if (!TryLanding(seed, s, x, z, 0, out JumpGapLip lip) || !lip.Landing.IsSolid) return false;
+            if (!TryLanding(seed, s, x, z, radius, out JumpGapLip lip) || !lip.Landing.IsSolid) return false;
             double along = lip.Along(x, z);
             return along <= lip.Landing.TopEnd && lip.Landing.TopAt(along) >= StopsFrom;
         }

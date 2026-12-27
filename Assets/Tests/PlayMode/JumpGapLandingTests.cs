@@ -465,11 +465,14 @@ namespace Shredsquatch.Tests.PlayMode
             for (int i = 0; i < 30 && rocks.Sim == null; i++) yield return null;
             Assert.IsNotNull(rocks.Sim);
 
-            _lip.At(l.From - 9, 0, out double x, out double z);
-            int id = rocks.Sim.Launch((float)x, (float)z, 9f * (float)_lip.DirX, 9f * (float)_lip.DirZ, 0.9f);
+            // A rock goes the way the gully goes: it sets off as far to one side of that as the landing stands
+            _lip.At(l.From - 9, 0, out _, out double z);
+            _lip.At(l.From + 3, 0, out double atX, out double atZ);
+            double x = CourseMap.GullyCentreX(Seed, _lip.Cycle, _lip.Lane, z) + atX - CourseMap.GullyCentreX(Seed, _lip.Cycle, _lip.Lane, atZ);
+            int id = rocks.Sim.Launch((float)x, (float)z, 0f, 9f, 0.9f);
             bool there = true;
             double last = 0;
-            for (int i = 0; i < 360 && there; i++)
+            for (float until = Time.time + 6f; Time.time < until && there;)
             {
                 yield return null;
                 there = false;
@@ -480,7 +483,7 @@ namespace Shredsquatch.Tests.PlayMode
                     last = _lip.Along(rock.X, rock.Z);
                 }
             }
-            Assert.IsFalse(there, "still rolling");
+            Assert.IsFalse(there, $"still rolling, {last - l.From:0.0} m past where the landing begins");
             Assert.That(last, Is.InRange(l.From - 3, l.TopEnd), "it went to pieces on the landing");
         }
     }
