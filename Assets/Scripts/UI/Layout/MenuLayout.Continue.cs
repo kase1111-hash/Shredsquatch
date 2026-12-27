@@ -12,12 +12,12 @@ namespace Shredsquatch.UI.Layout
         /// <summary>TitleItems with CONTINUE before them.</summary>
         public static readonly string[] TitleItemsCutOff =
         {
-            TitleContinue, TitlePlay, TitleDifficulty, TitleMode, TitleGear, TitleSettings, TitleRide, TitleQuit
+            TitleContinue, TitlePlay, TitleDifficulty, TitleMode, TitleGear, TitleSettings, TitleGuide, TitleRide, TitleQuit
         };
 
         private static readonly string[][] TitleRowsCutOff =
         {
-            new[] { TitleContinue }, new[] { TitlePlay, TitleDifficulty }, new[] { TitleMode }, new[] { TitleGear, TitleSettings }, new[] { TitleRide, TitleQuit }
+            new[] { TitleContinue }, new[] { TitlePlay, TitleDifficulty }, new[] { TitleMode }, new[] { TitleGear, TitleSettings, TitleGuide }, new[] { TitleRide, TitleQuit }
         };
 
         private const float TitleHeightCutOff = 4f * ItemPitch + ItemHeight;

@@ -135,7 +135,8 @@ namespace Shredsquatch.Tests.Editor
                 Encore(format, false, false), Encore(format, false, true),
                 MenuLayout.BuildHair(format), MenuLayout.BuildGoggle(format),
                 MenuLayout.BuildGlove(format), MenuLayout.BuildBoots(format),
-                MenuLayout.BuildMiniGame(format)
+                MenuLayout.BuildMiniGame(format),
+                MenuLayout.BuildGlossary(format), MenuLayout.BuildCard(format)
             };
         }
 
@@ -156,7 +157,8 @@ namespace Shredsquatch.Tests.Editor
                 Encore(format, phone, false), Encore(format, phone, true),
                 MenuLayout.BuildHair(format, phone), MenuLayout.BuildGoggle(format, phone),
                 MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone),
-                MenuLayout.BuildMiniGame(format, phone)
+                MenuLayout.BuildMiniGame(format, phone),
+                MenuLayout.BuildGlossary(format, phone), MenuLayout.BuildCard(format, phone)
             };
         }
 
@@ -216,6 +218,8 @@ namespace Shredsquatch.Tests.Editor
                 case "Ride": return MenuLayout.RideItems;
                 case "Shop": return MenuLayout.ShopItems;
                 case "Film": return MenuLayout.FilmItems;
+                case "Glossary": return MenuLayout.GlossaryItems;
+                case "Card": return MenuLayout.CardItems;
                 default: return MenuLayout.SettingsItems;
             }
         }
@@ -409,6 +413,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildGlove()), Placement(wideMenus[21]));
             Assert.AreEqual(Placement(MenuLayout.BuildBoots()), Placement(wideMenus[22]));
             Assert.AreEqual(Placement(MenuLayout.BuildMiniGame()), Placement(wideMenus[23]));
+            Assert.AreEqual(Placement(MenuLayout.BuildGlossary()), Placement(wideMenus[24]));
+            Assert.AreEqual(Placement(MenuLayout.BuildCard()), Placement(wideMenus[25]));
 
             // The title goes from four rows to five and back where it stands as well
             foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
@@ -851,7 +857,9 @@ namespace Shredsquatch.Tests.Editor
                 { "MiniGame", new[] { MenuLayout.MiniNavHint } },
                 { "Film", new[] { MenuLayout.FilmNavHint } },
                 { "Ride", new[] { MenuLayout.RideNavHint, MenuLayout.RideHint } },
-                { "Shop", new[] { MenuLayout.ShopNavHint, MenuLayout.ShopHint } }
+                { "Shop", new[] { MenuLayout.ShopNavHint, MenuLayout.ShopHint } },
+                { "Glossary", new[] { MenuLayout.GlossaryNavHint } },
+                { "Card", new[] { MenuLayout.CardNavHint } }
             };
 
             foreach (Case c in Upright())
@@ -879,12 +887,14 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            // Landscape keeps every line on one line, as it always was, on a phone too
+            // Landscape keeps every line on one line, as it always was, on a phone too (but for what a
+            // card of the guide has to tell: whole sentences, in every version)
+            string[] sentences = { MenuLayout.CardWhat, MenuLayout.CardMeet, MenuLayout.CardCare };
             foreach (bool phone in Versions)
             {
                 foreach (UiScreen menu in Menus(UiFormat.Wide, phone))
                 {
-                    foreach (UiNode node in menu.Nodes) Assert.IsFalse(node.Wrap, $"{Named(menu, phone)}/{node.Id}");
+                    foreach (UiNode node in menu.Nodes) Assert.AreEqual(System.Array.IndexOf(sentences, node.Id) >= 0, node.Wrap, $"{Named(menu, phone)}/{node.Id}");
                 }
             }
             // (the gold skis' tag aside: its two short words stack in the speed panel's corner; and what an
@@ -1243,7 +1253,9 @@ namespace Shredsquatch.Tests.Editor
             { MenuLayout.PicNavHint, TouchText.PictureNav },
             { MenuLayout.CurlNavHint, TouchText.CurlingNav },
             { MenuLayout.MiniNavHint, TouchText.MiniGameNav },
-            { MenuLayout.FilmNavHint, TouchText.FilmNav }
+            { MenuLayout.FilmNavHint, TouchText.FilmNav },
+            { MenuLayout.GlossaryNavHint, TouchText.GlossaryNav },
+            { MenuLayout.CardNavHint, TouchText.CardNav }
         };
 
         // The line under the mode is GameFlowUI's (ModeDescription), 77 characters at the longest

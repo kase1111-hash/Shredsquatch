@@ -33,7 +33,7 @@ namespace Shredsquatch.UI.Layout
         public const string TitleControls = "titleControls";
         public const string TitleToyControls = "titleToyControls";
         public const string TitleNavHint = "titleNavHint";
-        public static readonly string[] TitleItems = { TitlePlay, TitleDifficulty, TitleMode, TitleGear, TitleSettings, TitleRide, TitleQuit };
+        public static readonly string[] TitleItems = { TitlePlay, TitleDifficulty, TitleMode, TitleGear, TitleSettings, TitleGuide, TitleRide, TitleQuit };
 
         // Pause
         public const string PauseResume = "pauseResume";
@@ -41,7 +41,7 @@ namespace Shredsquatch.UI.Layout
         public const string PauseSettings = "pauseSettings";
         public const string PauseEnd = "pauseEnd";
         public const string PauseStats = "pauseStats";
-        public static readonly string[] PauseItems = { PauseResume, PauseRestart, PauseGear, PauseSettings, PauseEnd };
+        public static readonly string[] PauseItems = { PauseResume, PauseRestart, PauseGear, PauseSettings, PauseGuide, PauseEnd };
 
         // Game over
         public const string OverTitle = "overTitle";
@@ -236,8 +236,10 @@ namespace Shredsquatch.UI.Layout
             s.Button(TitleDifficulty, "titleMenu", HalfRow(first, true, ItemPitch - ItemHeight), "<  NORMAL  >", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleMode, "titleMenu", UiPlace.TopStretch(0f, ItemPitch, ItemHeight), "<  STANDARD  >", ItemFont, UiColors.Button, UiColors.White);
             UiPlace shared = UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight);
-            s.Button(TitleGear, "titleMenu", HalfRow(shared, false, ItemPitch - ItemHeight), "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
-            s.Button(TitleSettings, "titleMenu", HalfRow(shared, true, ItemPitch - ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(TitleGear, "titleMenu", shared, "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(TitleSettings, "titleMenu", shared, "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(TitleGuide, "titleMenu", shared, GuideLabel, ItemFont, UiColors.Button, UiColors.White);
+            PlaceThree(s, new[] { TitleGear, TitleSettings, TitleGuide }, shared, ItemPitch - ItemHeight, ItemFont);
             UiPlace last = UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight);
             s.Button(TitleRide, "titleMenu", HalfRow(last, false, ItemPitch - ItemHeight), BikeShopText.TitleButton(Core.RideKind.Snowboard), ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleQuit, "titleMenu", HalfRow(last, true, ItemPitch - ItemHeight), "QUIT", ItemFont, UiColors.Button, UiColors.White);
@@ -405,8 +407,10 @@ namespace Shredsquatch.UI.Layout
             s.Button(PauseResume, "pauseMenu", UiPlace.TopStretch(0f, 0f, ItemHeight), "RESUME", ItemFont, UiColors.Button, UiColors.White);
             s.Button(PauseRestart, "pauseMenu", UiPlace.TopStretch(0f, ItemPitch, ItemHeight), "RESTART", ItemFont, UiColors.Button, UiColors.White);
             UiPlace shared = UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight);
-            s.Button(PauseGear, "pauseMenu", HalfRow(shared, false, ItemPitch - ItemHeight), "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
-            s.Button(PauseSettings, "pauseMenu", HalfRow(shared, true, ItemPitch - ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(PauseGear, "pauseMenu", shared, "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(PauseSettings, "pauseMenu", shared, "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(PauseGuide, "pauseMenu", shared, GuideLabel, ItemFont, UiColors.Button, UiColors.White);
+            PlaceThree(s, new[] { PauseGear, PauseSettings, PauseGuide }, shared, ItemPitch - ItemHeight, ItemFont);
             s.Button(PauseEnd, "pauseMenu", UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight), "END RUN", ItemFont, UiColors.Button, UiColors.White);
 
             s.Text("pauseNavHint", null, UiPlace.BottomStretch(40f, 60f, 30f),

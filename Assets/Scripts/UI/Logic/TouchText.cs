@@ -51,6 +51,8 @@ namespace Shredsquatch.UI
         public const string CurlingNav = "Drag: point your stone     Hold the big button: throw and sweep";
         public const string MiniGameNav = "Drag: move     Hold the big button";
         public const string FilmNav = "Drag: look round     Two fingers: nearer, farther";
+        public const string GlossaryNav = "Tap a word to see it";
+        public const string CardNav = "Tap NEXT or PREVIOUS, or ALL WORDS for the list";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
 
         // The rows that end something take two taps (GameFlowUI): the first arms the row and it
@@ -71,7 +73,8 @@ namespace Shredsquatch.UI
         public static readonly string[] Footers =
         {
             TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav,
-            GearNav, HatNav, HairNav, GoggleNav, GloveNav, BootsNav, ClothesNav, RideNav, ShopNav, TintNav, PictureNav, CurlingNav, MiniGameNav
+            GearNav, HatNav, HairNav, GoggleNav, GloveNav, BootsNav, ClothesNav, RideNav, ShopNav, TintNav, PictureNav, CurlingNav, MiniGameNav,
+            GlossaryNav, CardNav
         };
 
         /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>

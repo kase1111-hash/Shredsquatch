@@ -56,7 +56,9 @@ namespace Shredsquatch.UI
             Boots,
             MiniGame,
             Catch,
-            CountIn
+            CountIn,
+            Glossary,
+            Card
         }
 
         private const int SortingOrder = 20;
@@ -215,6 +217,7 @@ namespace Shredsquatch.UI
             SetPreviewActive(false);
             DestroyGearPages();
             CloseCast();
+            DropCardPicture();
             if (_canvas != null) Destroy(_canvas.gameObject);
         }
 
@@ -486,6 +489,8 @@ namespace Shredsquatch.UI
                 case Page.MiniGame: return MenuLayout.BuildMiniGame(format, phone);
                 case Page.Film: return MenuLayout.BuildFilm(format, phone);
                 case Page.CountIn: return MenuLayout.BuildCountIn(format, phone);
+                case Page.Glossary: return MenuLayout.BuildGlossary(format, phone);
+                case Page.Card: return MenuLayout.BuildCard(format, phone);
                 default: return null;
             }
         }
@@ -524,6 +529,7 @@ namespace Shredsquatch.UI
             if (IsGearPage(_screen) && screen != _screen) SaveGear();
             if (_screen == Page.Picture && screen != Page.Picture) EndPicture();
             if (_screen == Page.Credits && screen != Page.Credits) CloseCast();
+            if (_screen == Page.Card && screen != Page.Card) DropCardPicture();
 
             // A row armed by a tap waits on its own page only
             Disarm();
@@ -611,6 +617,9 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Shop:
                     RefreshShop();
+                    break;
+                case Page.Card:
+                    RefreshCard();
                     break;
             }
 
@@ -1215,6 +1224,8 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Curling, MenuLayout.CurlNavHint, TouchText.CurlingNav, touch);
             SetControlHint(Page.MiniGame, MenuLayout.MiniNavHint, TouchText.MiniGameNav, touch);
             SetControlHint(Page.Film, MenuLayout.FilmNavHint, TouchText.FilmNav, touch);
+            SetControlHint(Page.Glossary, MenuLayout.GlossaryNavHint, TouchText.GlossaryNav, touch);
+            SetControlHint(Page.Card, MenuLayout.CardNavHint, TouchText.CardNav, touch);
         }
 
         private void SetControlHint(Page page, string id, string touchText, bool touch)
@@ -1573,6 +1584,10 @@ namespace Shredsquatch.UI
                     return;
                 }
             }
+            else if (_screen == Page.Glossary || _screen == Page.Card)
+            {
+                StepGlossary(horizontal, up ? -1 : down ? 1 : 0, _stepIsRepeat);
+            }
             else
             {
                 if (up) MoveSelection(-1);
@@ -1768,6 +1783,10 @@ namespace Shredsquatch.UI
                 case Page.Ride:
                     BackFromGear();
                     break;
+                case Page.Glossary:
+                case Page.Card:
+                    BackFromGlossary();
+                    break;
                 case Page.Shop:
                     LeaveShop(gm);
                     break;
@@ -1793,7 +1812,7 @@ namespace Shredsquatch.UI
         {
             if (string.IsNullOrEmpty(id)) return;
             GameManager gm = GameManager.Instance;
-            if (gm == null || ActivateCurling(id) || ActivateMiniGame(id)) return;
+            if (gm == null || ActivateCurling(id) || ActivateMiniGame(id) || ActivateGlossary(id)) return;
 
             switch (id)
             {
@@ -1901,7 +1920,7 @@ namespace Shredsquatch.UI
         {
             if (string.IsNullOrEmpty(id) || direction == 0) return;
 
-            if (StepAcrossEncore(id, direction, repeat) || StepToOtherHalf(id, repeat)) return;
+            if (StepAcrossEncore(id, direction, repeat) || StepAcrossThree(id, direction, repeat) || StepToOtherHalf(id, repeat)) return;
             if (IsGearPage(_screen))
             {
                 AdjustGear(id, direction, repeat);

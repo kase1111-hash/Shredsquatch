@@ -158,12 +158,8 @@ namespace Shredsquatch.UI
             {
                 // One way only: across on the difficulty is for stepping through it
                 case MenuLayout.TitlePlay: return MenuLayout.TitleDifficulty;
-                case MenuLayout.TitleGear: return MenuLayout.TitleSettings;
-                case MenuLayout.TitleSettings: return MenuLayout.TitleGear;
                 case MenuLayout.TitleRide: return MenuLayout.TitleQuit;
                 case MenuLayout.TitleQuit: return MenuLayout.TitleRide;
-                case MenuLayout.PauseGear: return MenuLayout.PauseSettings;
-                case MenuLayout.PauseSettings: return MenuLayout.PauseGear;
                 case MenuLayout.GearTopPicture: return MenuLayout.GearBasePicture;
                 case MenuLayout.GearBasePicture: return MenuLayout.GearTopPicture;
                 case MenuLayout.GearHat: return MenuLayout.GearHair;
@@ -212,6 +208,29 @@ namespace Shredsquatch.UI
             RefreshSelection();
             PlayUi(SoundId.UiMove);
             return true;
+        }
+
+        // MY GEAR, SETTINGS and GUIDE share a row, on the title and in pause
+        private static readonly string[][] Threes =
+        {
+            new[] { MenuLayout.TitleGear, MenuLayout.TitleSettings, MenuLayout.TitleGuide },
+            new[] { MenuLayout.PauseGear, MenuLayout.PauseSettings, MenuLayout.PauseGuide }
+        };
+
+        /// <summary>Across a row three buttons share: to the next one that way, round the end. False for any other row.</summary>
+        private bool StepAcrossThree(string id, int direction, bool repeat)
+        {
+            foreach (string[] row in Threes)
+            {
+                int at = System.Array.IndexOf(row, id);
+                if (at < 0) continue;
+                if (repeat) return true;
+                _selected = _items[_screen].IndexOf(row[(at + direction + row.Length) % row.Length]);
+                RefreshSelection();
+                PlayUi(SoundId.UiMove);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>A row a click steps through its values, by the side of the value it lands on.</summary>
