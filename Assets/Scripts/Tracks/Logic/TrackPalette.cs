@@ -21,6 +21,7 @@ namespace Shredsquatch.Tracks
         public const int ScratchClear = 5;
         public const int PrintClear = 7;
         public const int SlideClear = 9;
+        public const int GiantPrintClear = 11;
 
         /// <summary>The snow the marks lie on (Snow.mat's colour).</summary>
         public const float SnowR = 0.95f, SnowG = 0.97f, SnowB = 1f;
@@ -34,6 +35,7 @@ namespace Shredsquatch.Tracks
                 case TrackKind.Scratch: return ScratchClear;
                 case TrackKind.Print: return PrintClear;
                 case TrackKind.Slide: return SlideClear;
+                case TrackKind.GiantPrint: return GiantPrintClear;
                 default: return GrooveClear;   // Groove, Carve, Skis, Snowmobile, Runners
             }
         }
@@ -69,17 +71,21 @@ namespace Shredsquatch.Tracks
                     Set(0.93f, 0.96f, 1f, 0.5f, out r, out g, out b, out a);
                     return;
                 case PrintClear + 1:
-                    // Pressed down hard: the darkest mark, so a line of prints reads from far off
+                    // Pressed down hard: the darkest of the everyday marks, so a line of prints reads from far off
                     Set(0.70f, 0.77f, 0.92f, 0.85f, out r, out g, out b, out a);
                     return;
                 case SlideClear + 1:
                     // Smoothed by a body: broad and softer than a cut
                     Set(0.76f, 0.83f, 0.94f, 0.7f, out r, out g, out b, out a);
                     return;
+                case GiantPrintClear + 1:
+                    // A hole the sun does not reach: the blue of a shadow on the snow
+                    Set(0.30f, 0.39f, 0.62f, 0.94f, out r, out g, out b, out a);
+                    return;
             }
 
             // A clear row: its core's colour, no opacity (so blending toward the core never greys)
-            if (row > BermRow && row < SlideClear + 1 && (row - GrooveClear) % 2 == 0)
+            if (row > BermRow && row < GiantPrintClear + 1 && (row - GrooveClear) % 2 == 0)
             {
                 RowColour(row + 1, out r, out g, out b, out _);
                 a = 0f;

@@ -425,7 +425,21 @@ namespace Shredsquatch.Tracks
             float s = Clamp01(strength);
             float shade = middle ? 1f : 0.35f;
             float half = width * (middle ? 0.5f : 0.3f);
+            if (kind == TrackKind.GiantPrint)
+            {
+                Hole(middle ? half : width * 0.36f, s, TrackPalette.ClearRow(kind), offsets, rows, tilts);
+                return;
+            }
             Flat(half, s, shade, TrackPalette.ClearRow(kind), Depth(kind) * s * shade, offsets, rows, tilts);
+        }
+
+        // A foot's hole: as dark at heel and toe as in the middle, with steep walls and a flat floor
+        private static void Hole(float half, float s, int clear, float[] offsets, float[] rows, float[] tilts)
+        {
+            Set(offsets, -half, -half * 0.8f, 0f, half * 0.8f, half);
+            Set(rows, TrackPalette.V(clear, 0f), TrackPalette.V(clear, s), TrackPalette.V(clear, s), TrackPalette.V(clear, s),
+                TrackPalette.V(clear, 0f));
+            Set(tilts, LipTilt * s, WallTilt * s, 0f, -WallTilt * s, -LipTilt * s);
         }
 
         // A plain V across: clear at the lips, darkest in the middle, walls leaning inward

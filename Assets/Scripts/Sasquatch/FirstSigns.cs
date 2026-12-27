@@ -11,7 +11,7 @@ namespace Shredsquatch.Sasquatch
 {
     /// <summary>
     /// The Sasquatch gives signs of itself before it comes, in every run that has a chase: a roar from up the slope
-    /// behind the rider, twice (SignSchedule), and before each a line of giant footprints across the snow ahead
+    /// behind the rider, twice (SignSchedule), and before each a line of giant footprints down the snow ahead
     /// (SignPrints). A rider who has never met it reads a line about each as well. It lives apart from the
     /// Sasquatch, which is made late and switched off until it hunts.
     /// </summary>
@@ -54,7 +54,7 @@ namespace Shredsquatch.Sasquatch
         /// <summary>Who puts the lines on the HUD, in turn with its own (none is fine).</summary>
         public void SetPrompts(TutorialPrompts prompts) { _prompts = prompts; }
 
-        /// <summary>The rider the footprints cross in front of.</summary>
+        /// <summary>The rider the footprints are laid in front of.</summary>
         public void SetPlayer(GameObject player)
         {
             _player = player != null ? player.transform : null;
@@ -132,7 +132,7 @@ namespace Shredsquatch.Sasquatch
         }
 
         /// <summary>
-        /// Lay the line of footprints across the rider's way, all of it at once. False where too little of it, or of
+        /// Lay the line of footprints down the rider's way, all of it at once. False where too little of it, or of
         /// its middle, would be on open snow: a little further on there may be more. A rider heading far across the
         /// slope is waited for, unless it is the last chance.
         /// </summary>
@@ -164,7 +164,13 @@ namespace Shredsquatch.Sasquatch
             for (int i = 0; i < SignPrints.Count; i++)
             {
                 if (float.IsNaN(_at[i].y)) continue;
-                tracks.Stamp(_at[i], _yaw[i], SignPrints.Length, SignPrints.Width, TrackKind.Print, PrintStrength, TrackProfile.PrintLife);
+                tracks.Stamp(_at[i], _yaw[i], SignPrints.Length, SignPrints.Width, TrackKind.GiantPrint, PrintStrength, TrackProfile.PrintLife);
+                for (int t = 0; t < SignPrints.Toes; t++)
+                {
+                    SignPrints.ToeAt(t, _yaw[i], out float across, out float down);
+                    tracks.Stamp(_at[i] + new Vector3(across, 0f, down), _yaw[i], SignPrints.ToeLength, SignPrints.ToeWidth,
+                        TrackKind.GiantPrint, PrintStrength, TrackProfile.PrintLife);
+                }
             }
             Lines++;
 

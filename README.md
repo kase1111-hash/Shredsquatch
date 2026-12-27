@@ -755,7 +755,7 @@ People live in Hollypine, the Alpine Lodge and the resort, and come to see the l
 
 ### Sasquatch Chase
 
-- **First signs:** Before it comes it can be heard twice, far up the slope at 1km and nearer at 3km, and each time a line of giant footprints crosses the snow in front of you. If you have never met it, the HUD has a word to say about each.
+- **First signs:** Before it comes it can be heard twice, far up the slope at 1km and nearer at 3km, and each time a line of giant footprints runs down the snow in front of you. If you have never met it, the HUD has a word to say about each.
 - **Spawn:** 600m behind you at the 5km mark, with a roar and glowing eyes in the distance. The numbers here are Normal's; Easy and Hard change them (see [Difficulty](#difficulty)).
 - **Pace** (`ChaseRules`): 92 km/h at 5km, and about 1 km/h faster for every kilometre to 10km. From there it finds another gear every 10km. Its pace follows the grade as yours does.
 - **Rubber-Banding:**

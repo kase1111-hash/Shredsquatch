@@ -45,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rider for 2.5 seconds, and any press after the first 0.6 brings the results at
   once. A rider caught in the air comes down first (`CatchShot`, `CatchScene`)
 - The Sasquatch gives signs before it comes: a far roar at 1 km, a nearer one at
-  3 km, and a line of giant footprints across the snow before each
+  3 km, and a line of giant footprints down the snow before each
   (`FirstSigns`, `SignSchedule`, `SignPrints`)
 - Look back: hold B, or click the left stick (`LookBackTurn`)
 - VIEW and CAMERA MOTION on the display page. The calm camera does not shake,

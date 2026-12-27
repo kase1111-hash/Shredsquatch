@@ -108,7 +108,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator TheFootprints_CrossTheSnowInFrontOfTheRider_Once()
+        public IEnumerator TheFootprints_LieInTheSnowInFrontOfTheRider_Once()
         {
             const float startZ = 900f;
             var rider = new GameObject("Player") { tag = "Player" };
@@ -139,16 +139,16 @@ namespace Shredsquatch.Tests.PlayMode
             _manager.StartRun(GameMode.Standard);
             physics.ApplyBoost(12f);
             yield return Hold(0.8f, 0.4f);
-            Assert.AreEqual(0, tracks.CountOf(TrackKind.Print), "not yet");
+            Assert.AreEqual(0, tracks.CountOf(TrackKind.GiantPrint), "not yet");
 
             yield return Hold(0.9f, 0.6f);
             Assert.AreEqual(1, _signs.Lines);
-            int prints = tracks.CountOf(TrackKind.Print);
+            int prints = tracks.CountOf(TrackKind.GiantPrint);
             Assert.GreaterOrEqual(prints, SignPrints.LeastOpen);
 
             yield return Hold(0.95f, 0.6f);
             Assert.AreEqual(1, _signs.Lines, "one line of them for a sign");
-            Assert.AreEqual(prints, tracks.CountOf(TrackKind.Print));
+            Assert.AreEqual(prints, tracks.CountOf(TrackKind.GiantPrint));
 
             // The next sign's are laid at its own place, and a rider who has not met it reads about them
             yield return Hold(2.9f, 0.6f);
