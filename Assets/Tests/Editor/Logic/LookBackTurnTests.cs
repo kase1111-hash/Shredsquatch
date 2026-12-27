@@ -39,6 +39,23 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ItsShare_IsEased_WhateverWayThePlayerWasLooking()
+        {
+            var turn = new LookBackTurn();
+            float yaw = 120f, pitch = 0f;
+            turn.Step(true, ref yaw, ref pitch, -10f, false, 0f);
+            Assert.AreEqual(0f, turn.Share, "the lens stays as the key goes down");
+            Run(turn, true, ref yaw, ref pitch, 0.25f);
+            Assert.AreEqual(1f, turn.Share, 1e-4f);
+
+            yaw = 90f;
+            turn.Step(false, ref yaw, ref pitch, -10f, false, 0f);
+            Assert.AreEqual(1f, turn.Share, 1e-4f, "and as it comes up");
+            Run(turn, false, ref yaw, ref pitch, 0.25f);
+            Assert.AreEqual(0f, turn.Share);
+        }
+
+        [Test]
         public void ItTakesOverALookTheOtherWay_ByTheNearWay_WithoutAJump()
         {
             var turn = new LookBackTurn();

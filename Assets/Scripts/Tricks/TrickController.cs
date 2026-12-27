@@ -119,6 +119,9 @@ namespace Shredsquatch.Tricks
         /// <summary>The air now on, or the last one, began with the jump button let go: a direction pushed for it turns the rider at once (PressClock). TouchPad's guard asks too.</summary>
         public bool JumpWasLetGo { get; private set; }
 
+        /// <summary>That jump left a rail or a box, where the steer is the balance (PressClock.FreshOffRail).</summary>
+        public bool JumpWasOffRail { get; private set; }
+
         /// <summary>In the air, with a rodeo (a bumper flip) started this air.</summary>
         public bool IsRodeo => _isAirborne && _flip.IsRodeo;
 
@@ -334,9 +337,10 @@ namespace Shredsquatch.Tricks
             if (_input == null) { _guard = default; _steerSpinGuard = false; return; }
             _guard.Arm(_input.FlipAxis, _input.EdgeLeftHeld, _input.EdgeRightHeld);
             _steerSpinGuard = Mathf.Abs(_input.SteerInput) > SpinRules.SteerPush;
+            JumpWasOffRail = JumpWasLetGo && Grinding;
             if (!JumpWasLetGo) return;
             _presses.Free(ref _guard, Time.time, _jumpLetGoAt);
-            if (_presses.SteerFresh(_input.SteerInput, Time.time, _jumpLetGoAt)) _steerSpinGuard = false;
+            if (_presses.SteerFresh(_input.SteerInput, Time.time, _jumpLetGoAt, JumpWasOffRail)) _steerSpinGuard = false;
         }
 
         /// <summary>Whether this launch (JumpController.OnJump) came from the jump button let go: now, or before a wait for the lip or the snow.</summary>

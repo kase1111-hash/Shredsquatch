@@ -30,6 +30,9 @@ namespace Shredsquatch.Player
 
         // State (speeds are metres per second; Constants.Speed values are km/h)
         private Vector3 _velocity;
+
+        // How far (m) under a rider caught in the air the snow is looked for
+        private const float CaughtReach = 120f;
         private Vector3 _face;              // the last upright face the board turned along (flat, toward the rider)...
         private int _faceFrame = -1;        // ...and when
         private float _bounceHeading;       // a fence bounce: the nose swings to this...
@@ -582,8 +585,12 @@ namespace Shredsquatch.Player
 
         private void Update()
         {
-            if (GameManager.Instance?.CurrentState != GameState.Playing)
+            GameManager game = GameManager.Instance;
+            if (game?.CurrentState != GameState.Playing)
+            {
+                if (JustCaught(game)) ComeDown(Time.deltaTime);
                 return;
+            }
 
             // Down a crevasse there is nothing to stand on or steer by: only the drop
             if (InCrevasse)
@@ -1203,6 +1210,29 @@ namespace Shredsquatch.Player
             if (up <= 0f) return;
             if (_controller != null && _controller.enabled) _controller.Move(new Vector3(0f, up, 0f));
             else transform.position += new Vector3(0f, up, 0f);
+        }
+
+        /// <summary>The run is over and the Sasquatch has the rider: what was in the air still comes down (its catch is watched from outside).</summary>
+        internal static bool JustCaught(GameManager game) =>
+            game != null && game.CurrentState == GameState.GameOver && game.LastEndReason == RunEndReason.Caught;
+
+        // From where the rider was caught straight down onto the snow, a rail's fence or a roof. Nothing is told of
+        // it: the run and its last trick are over
+        private void ComeDown(float dt)
+        {
+            if (_isGrounded || InCrevasse) return;
+
+            Vector3 at = transform.position;
+            if (!Physics.Raycast(at + Vector3.up * 0.1f, Vector3.down, out RaycastHit snow, CaughtReach, _groundMask, QueryTriggerInteraction.Ignore)) return;
+            _velocity = new Vector3(0f, Mathf.Min(_velocity.y, 0f) - _gravity * dt, 0f);
+            at.y += _velocity.y * dt;
+            if (at.y <= snow.point.y)
+            {
+                at.y = snow.point.y;
+                _velocity = Vector3.zero;
+                _isGrounded = true;
+            }
+            transform.position = at;
         }
 
         /// <summary>Down between the crevasse walls: gravity and the drift, nothing to hit, until the bottom.</summary>

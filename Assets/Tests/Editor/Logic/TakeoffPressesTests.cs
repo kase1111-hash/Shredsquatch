@@ -72,6 +72,20 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void OffARail_ABalanceCorrection_IsNoSpin()
+        {
+            var presses = new TakeoffPresses();
+            for (int i = 0; i <= 60; i++) presses.Feed(0f, false, false, i >= 48 ? 1f : 0f, i * Dt);   // 0.2 s before
+            Assert.IsTrue(presses.SteerFresh(1f, 1f, 1f), "off the snow it was pushed for the jump");
+            Assert.IsFalse(presses.SteerFresh(1f, 1f, 1f, true), "off a rail it was the balance");
+
+            presses = new TakeoffPresses();
+            for (int i = 0; i <= 60; i++) presses.Feed(0f, false, false, i >= 57 ? 1f : 0f, i * Dt);   // with the release
+            Assert.IsTrue(presses.SteerFresh(1f, 1f, 1f, true));
+            Assert.IsTrue(presses.SteerFresh(1f, 1.4f, 0.9f, true), "or after it, while the jump waited");
+        }
+
+        [Test]
         public void OnlyThePushedWay_IsLetThrough()
         {
             // Tucking for a second and a rodeo pushed for the jump: the rodeo goes, the flip waits

@@ -473,7 +473,7 @@ namespace Shredsquatch.Progression
         private void OnRunStarted()
         {
             // A close call has to happen within one run
-            _wasInPulsingRed = false;
+            _closeCall.Clear();
 
             // A player whose best was there before the achievements were gets them now
             _scoreSeen = 0;
@@ -612,7 +612,7 @@ namespace Shredsquatch.Progression
             if (news.Moment == ChaseMoment.Escaped || news.Moment == ChaseMoment.GaveUp
                 || news.Moment == ChaseMoment.Respawned)
             {
-                _wasInPulsingRed = false;
+                _closeCall.Clear();
             }
             if (_saveData == null) return;
 
@@ -690,20 +690,11 @@ namespace Shredsquatch.Progression
             TryUnlock(AchievementId.SnowBike);
         }
 
-        private bool _wasInPulsingRed;
+        private readonly CloseCallWatch _closeCall = new CloseCallWatch();
 
         private void OnSasquatchDistanceChanged(float distance)
         {
-            // Track if we were in pulsing red (<150m) and escaped to safe (>300m)
-            if (distance < 150f)
-            {
-                _wasInPulsingRed = true;
-            }
-            else if (_wasInPulsingRed && distance > 300f)
-            {
-                TryUnlock(AchievementId.CloseCall);
-                _wasInPulsingRed = false;
-            }
+            if (_closeCall.Step(distance, _sasquatch != null && _sasquatch.IsLeashed)) TryUnlock(AchievementId.CloseCall);
         }
 
         // A ski rescue's kilometres count toward no best, and unlock none of these either

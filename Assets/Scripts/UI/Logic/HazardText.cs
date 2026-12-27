@@ -8,6 +8,9 @@ namespace Shredsquatch.UI
     {
         public const string GoLeft = "GO LEFT", GoRight = "GO RIGHT";
 
+        /// <summary>The words of a panel that says which way to go.</summary>
+        public static bool IsWay(string label) => label == GoLeft || label == GoRight;
+
         /// <summary>
         /// What the panels say of a danger called this: the way to go where the arrows point the one way
         /// round it, else its name (a plain alarm on its side, or arrows to both sides, either being well).

@@ -193,6 +193,37 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ARiderCaughtInTheAir_ComesDownOntoTheSnow()
+        {
+            yield return Ride();
+            var physics = _playerObject.GetComponent<SnowboardPhysics>();
+            var controller = _playerObject.GetComponent<CharacterController>();
+            controller.enabled = false;
+            _playerObject.transform.position += Vector3.up * 2f;
+            controller.enabled = true;
+            yield return BeCaught();
+            yield return Wait(1.2f);
+            float snow = _snowObject.transform.position.y + 0.5f;
+            Assert.AreEqual(snow, _playerObject.transform.position.y, 0.15f, "not hanging in the air");
+            Assert.IsTrue(physics.IsGrounded);
+        }
+
+        [UnityTest]
+        public IEnumerator ARiderCaughtMidTumble_StopsLyingInTheSnow()
+        {
+            yield return Ride();
+            var crash = _playerObject.GetComponent<CrashHandler>();
+            if (crash == null) crash = _playerObject.AddComponent<CrashHandler>();
+            yield return null;
+            _playerObject.GetComponent<SnowboardPhysics>().TriggerCrash(_playerObject.transform.position, 60f);
+            yield return null;
+            Assert.AreEqual(WipeoutPhase.Tumble, crash.Phase);
+            yield return BeCaught();
+            yield return Wait(2f);
+            Assert.AreEqual(WipeoutPhase.Settle, crash.Phase, "the roll is over, and nobody gets up");
+        }
+
+        [UnityTest]
         public IEnumerator APress_BringsTheResults_ButNotOneOfTheMashedOnes_AndDoesNotRideAgain()
         {
             yield return Ride();

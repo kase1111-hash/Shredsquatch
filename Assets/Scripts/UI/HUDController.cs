@@ -2092,8 +2092,13 @@ namespace Shredsquatch.UI
         // take the side over, whichever script calls last in the frame
         private int _hazardLeftPriority;
         private int _hazardRightPriority;
-        private bool _hazardLeftArrows;
-        private bool _hazardRightArrows;
+        private const float HazardSeconds = 0.25f;
+        private bool _hazardLeftWay;
+        private bool _hazardRightWay;
+
+        // A way to go (HazardText.IsWay) stays up this long before a danger of the lowest priority turns it round
+        private const float WayHoldSeconds = 0.4f;
+        private float _wayTurnedAt = -10f;
 
         /// <summary>
         /// Warn about something on the left or right (or both). Call it every frame the warning
@@ -2102,23 +2107,21 @@ namespace Shredsquatch.UI
         /// Without, it is a plain alarm: a boulder is on that side, and an arrow there would
         /// read as "go this way". A side showing a warning of higher priority (a crevasse, which
         /// ends the run, over a gust or a boulder) keeps it for as long as it is refreshed. One that has
-        /// turned to the other side takes its old arrow down at once: never the two together.
+        /// turned to the other side takes its old arrow down at once: never the two together. A lesser danger's
+        /// way to go (icicles, rocks, snowballs) does not turn within WayHoldSeconds of the last time.
         /// </summary>
         public void ShowHazard(bool left, bool right, string label, bool arrows = true, int priority = 0)
         {
             if (_view == null) return;
 
-            if (arrows && priority > 0 && left != right)
-            {
-                if (left && _hazardRightTimer > 0f && _hazardRightArrows && _hazardRightPriority == priority) DropHazard(false);
-                if (right && _hazardLeftTimer > 0f && _hazardLeftArrows && _hazardLeftPriority == priority) DropHazard(true);
-            }
+            bool way = arrows && left != right && HazardText.IsWay(label);
+            if (way && !TurnWay(left, priority)) return;
 
             if (left && (_hazardLeftTimer <= 0f || priority >= _hazardLeftPriority))
             {
-                _hazardLeftTimer = 0.25f;
+                _hazardLeftTimer = HazardSeconds;
+                _hazardLeftWay = way;
                 _hazardLeftPriority = priority;
-                _hazardLeftArrows = arrows;
                 _view.SetText(HudLayout.HazardLeftMark, arrows ? HudLayout.MarkLeft : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardLeftLabel, label);
                 _view.SetActive(HudLayout.HazardLeft, true);
@@ -2126,13 +2129,39 @@ namespace Shredsquatch.UI
 
             if (right && (_hazardRightTimer <= 0f || priority >= _hazardRightPriority))
             {
-                _hazardRightTimer = 0.25f;
+                _hazardRightTimer = HazardSeconds;
+                _hazardRightWay = way;
                 _hazardRightPriority = priority;
-                _hazardRightArrows = arrows;
                 _view.SetText(HudLayout.HazardRightMark, arrows ? HudLayout.MarkRight : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardRightLabel, label);
                 _view.SetActive(HudLayout.HazardRight, true);
             }
+        }
+
+        /// <summary>
+        /// A way to go comes up: the opposite one goes. False when that one is to stay: it is of a worse danger,
+        /// or turned only now.
+        /// </summary>
+        private bool TurnWay(bool left, int priority)
+        {
+            bool opposite = left ? _hazardRightWay && _hazardRightTimer > 0f : _hazardLeftWay && _hazardLeftTimer > 0f;
+            if (!opposite)
+            {
+                if ((left ? _hazardLeftTimer : _hazardRightTimer) <= 0f) _wayTurnedAt = Time.time;
+                return true;
+            }
+
+            int its = left ? _hazardRightPriority : _hazardLeftPriority;
+            if (its > priority) return false;
+            if (priority == 0 && Time.time - _wayTurnedAt < WayHoldSeconds)
+            {
+                if (left) _hazardRightTimer = HazardSeconds;
+                else _hazardLeftTimer = HazardSeconds;
+                return false;
+            }
+            DropHazard(!left);
+            _wayTurnedAt = Time.time;
+            return true;
         }
 
         private void DropHazard(bool left)

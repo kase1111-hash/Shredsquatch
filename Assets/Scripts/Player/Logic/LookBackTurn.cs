@@ -15,6 +15,7 @@ namespace Shredsquatch.Player
         private float _fromYaw;
         private float _toYaw;
         private float _fromPitch;
+        private float _fromShare;
         private float _t = 1f;
 
         /// <summary>The key is held: the view is back there, or on its way.</summary>
@@ -26,8 +27,11 @@ namespace Shredsquatch.Player
         /// <summary>Degrees added to their look down.</summary>
         public float Pitch { get; private set; }
 
-        /// <summary>How far round it is: 0 straight ahead, 1 dead behind.</summary>
-        public float Share => Math.Min(1f, Math.Abs(Yaw) / 180f);
+        /// <summary>
+        /// How far the look back is on: 0 straight ahead, 1 dead behind. The swing's own share, not the yaw's: a look
+        /// the player had turned already, taken over as the key goes down, does not move the lens at once.
+        /// </summary>
+        public float Share { get; private set; }
 
         /// <summary>
         /// One frame. ownYaw and ownPitch: the player's own look, which is put back to 0 when the key goes down or
@@ -41,6 +45,7 @@ namespace Shredsquatch.Player
                 Held = held;
                 _fromYaw = Wrap(Yaw + ownYaw);
                 _fromPitch = Pitch + ownPitch;
+                _fromShare = Share;
                 ownYaw = 0f;
                 ownPitch = 0f;
                 _t = 0f;
@@ -53,6 +58,7 @@ namespace Shredsquatch.Player
             {
                 Yaw = 0f;
                 Pitch = 0f;
+                Share = 0f;
                 return;
             }
 
@@ -60,6 +66,7 @@ namespace Shredsquatch.Player
             float eased = _t * _t * (3f - 2f * _t);
             Yaw = _fromYaw + (_toYaw - _fromYaw) * eased;
             Pitch = _fromPitch + ((Held ? backPitch : 0f) - _fromPitch) * eased;
+            Share = _fromShare + ((Held ? 1f : 0f) - _fromShare) * eased;
         }
 
         /// <summary>Straight ahead at once: a new run, a pause, the end.</summary>
@@ -68,6 +75,7 @@ namespace Shredsquatch.Player
             Held = false;
             Yaw = 0f;
             Pitch = 0f;
+            Share = 0f;
             _t = 1f;
         }
 

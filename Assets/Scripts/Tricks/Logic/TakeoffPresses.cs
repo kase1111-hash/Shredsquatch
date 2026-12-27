@@ -29,10 +29,11 @@ namespace Shredsquatch.Tricks
             if (_right.Fresh(now, jumpLetGoAt)) guard.Right = false;
         }
 
-        /// <summary>Whether the steer, held this way as the jump leaves, was pushed for it: then it spins at once.</summary>
-        public bool SteerFresh(float steer, float now, float jumpLetGoAt)
+        /// <summary>Whether the steer, held this way as the jump leaves (offRail: a rail or a box, where it is the balance too), was pushed for it: then it spins at once.</summary>
+        public bool SteerFresh(float steer, float now, float jumpLetGoAt, bool offRail = false)
         {
-            return steer < 0f ? _steerLeft.Fresh(now, jumpLetGoAt) : _steerRight.Fresh(now, jumpLetGoAt);
+            PressClock clock = steer < 0f ? _steerLeft : _steerRight;
+            return offRail ? clock.FreshOffRail(now, jumpLetGoAt) : clock.Fresh(now, jumpLetGoAt);
         }
     }
 }

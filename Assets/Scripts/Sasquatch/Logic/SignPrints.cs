@@ -41,4 +41,36 @@ namespace Shredsquatch.Sasquatch
         /// <summary>Whether a print is one of those in the middle, where the rider passes.</summary>
         public static bool IsMiddle(int i) => i >= (Count - MiddleCount) / 2 && i < (Count + MiddleCount) / 2;
     }
+
+    /// <summary>
+    /// Where a rider will cross the slope a few seconds on: along the way they have gone on the whole, not the way
+    /// the board points in the middle of a turn, and never far aside of where they are. Fed every frame.
+    /// </summary>
+    public struct SignAim
+    {
+        /// <summary>The line of footprints lies at most this far (m) aside of the rider: they reach some 14 m to each side of its middle.</summary>
+        public const float MostAside = 11f;
+
+        // Seconds of riding the way is taken from
+        private const float Seconds = 2.5f;
+
+        private float _x, _z;
+
+        /// <summary>One frame: the rider's velocity across (world x) and down the slope (m/s).</summary>
+        public void Feed(float across, float down, float dt)
+        {
+            if (!(dt > 0f) || float.IsNaN(across) || float.IsNaN(down)) return;
+            float share = 1f - MathF.Exp(-dt / Seconds);
+            _x += (across - _x) * share;
+            _z += (down - _z) * share;
+        }
+
+        /// <summary>m aside of the rider, this far ahead, that the line's middle belongs.</summary>
+        public float Aside(float ahead) => Math.Clamp(Wanted(ahead), -MostAside, MostAside);
+
+        /// <summary>The rider heads near enough down the slope for the line to be where they pass.</summary>
+        public bool Settled(float ahead) => Math.Abs(Wanted(ahead)) <= MostAside;
+
+        private float Wanted(float ahead) => _x / Math.Max(3f, _z) * ahead;
+    }
 }

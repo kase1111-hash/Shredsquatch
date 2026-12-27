@@ -36,6 +36,7 @@ namespace Shredsquatch.Sasquatch
         private Transform _player;
         private SnowboardPhysics _physics;
         private float _nextLook;
+        private SignAim _aim;
         private bool _met;
 
         /// <summary>The roars and the lines of footprints given this run.</summary>
@@ -83,6 +84,7 @@ namespace Shredsquatch.Sasquatch
         {
             _schedule.Reset();
             _nextLook = 0f;
+            _aim = default;
             Roars = Lines = 0;
 
             // Who has ever ridden as far as it comes has met it, also before this was written down
@@ -108,12 +110,13 @@ namespace Shredsquatch.Sasquatch
             if (_gameManager == null || _gameManager.CurrentState != GameState.Playing || _schedule.Next >= SignSchedule.Count) return;
             if (!GameModes.HasSasquatch(_gameManager.CurrentMode, _gameManager.CurrentDifficulty)) return;
 
+            if (_physics != null) _aim.Feed(_physics.Velocity.x, _physics.Velocity.z, Time.deltaTime);
             float km = _gameManager.CurrentRun.Distance;
             float spawnKm = Tuning().SpawnKm;
             if (_schedule.WantsPrints(km, spawnKm) && Time.time >= _nextLook)
             {
                 _nextLook = Time.time + LookEvery;
-                if (TryLayPrints(_schedule.Next)) _schedule.NotePrints();
+                if (TryLayPrints(_schedule.Next, _schedule.LastPrints(km, spawnKm))) _schedule.NotePrints();
             }
 
             int sign = _schedule.Roar(km, spawnKm);
@@ -130,9 +133,10 @@ namespace Shredsquatch.Sasquatch
 
         /// <summary>
         /// Lay the line of footprints across the rider's way, all of it at once. False where too little of it, or of
-        /// its middle, would be on open snow: a little further on there may be more.
+        /// its middle, would be on open snow: a little further on there may be more. A rider heading far across the
+        /// slope is waited for, unless it is the last chance.
         /// </summary>
-        private bool TryLayPrints(int sign)
+        private bool TryLayPrints(int sign, bool last)
         {
             SnowTrackSystem tracks = SnowTrackSystem.Instance;
             if (tracks == null || _physics == null) return false;
@@ -140,8 +144,9 @@ namespace Shredsquatch.Sasquatch
             Vector3 velocity = _physics.Velocity;
             if (velocity.z < 3f) return false;
             float ahead = SignPrints.Ahead(velocity.z);
+            if (!last && !_aim.Settled(ahead)) return false;
             Vector3 rider = _player.position;
-            float x = rider.x + velocity.x / velocity.z * ahead;
+            float x = rider.x + _aim.Aside(ahead);
             float z = rider.z + ahead;
 
             int open = 0, middle = 0;

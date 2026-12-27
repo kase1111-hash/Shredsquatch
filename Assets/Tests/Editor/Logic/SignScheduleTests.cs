@@ -96,6 +96,52 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ARiderInTurns_PassesOverTheLine()
+        {
+            // S-turns at 22 m/s, 20 to 40 degrees off the fall line, laid at every moment of them
+            foreach (float most in new[] { 20f, 30f, 40f })
+            {
+                foreach (float period in new[] { 3f, 5f })
+                {
+                    int over = 0, all = 0;
+                    var aim = new SignAim();
+                    const float dt = 1f / 30f;
+                    float Heading(float at) => most * MathF.PI / 180f * MathF.Sin(2f * MathF.PI * at / period);
+                    for (float t = 0f; t < 30f; t += dt)
+                    {
+                        aim.Feed(22f * MathF.Sin(Heading(t)), 22f * MathF.Cos(Heading(t)), dt);
+                        if (t < 8f) continue;
+                        float ahead = SignPrints.Ahead(22f * MathF.Cos(Heading(t))), x = 0f, z = 0f;
+                        for (float on = t; z < ahead; on += dt)
+                        {
+                            x += 22f * MathF.Sin(Heading(on)) * dt;
+                            z += 22f * MathF.Cos(Heading(on)) * dt;
+                        }
+                        all++;
+                        if (Math.Abs(x - aim.Aside(ahead)) < 14f) over++;
+                    }
+                    Assert.Greater(over / (float)all, 0.85f, most + " degrees, " + period + " s a turn");
+                }
+            }
+        }
+
+        [Test]
+        public void ARiderCrossingTheSlope_IsWaitedFor_AndNeverSentThePrintsFarAside()
+        {
+            var aim = new SignAim();
+            for (int i = 0; i < 300; i++) aim.Feed(20f, 4f, 1f / 30f);
+            Assert.IsFalse(aim.Settled(45f));
+            Assert.AreEqual(SignAim.MostAside, aim.Aside(45f), 1e-4f);
+            for (int i = 0; i < 300; i++) aim.Feed(1f, 20f, 1f / 30f);
+            Assert.IsTrue(aim.Settled(60f));
+            Assert.AreEqual(3f, aim.Aside(60f), 0.5f);
+
+            var schedule = new SignSchedule();
+            Assert.IsFalse(schedule.LastPrints(0.9f, 5f));
+            Assert.IsTrue(schedule.LastPrints(0.95f, 5f));
+        }
+
+        [Test]
         public void ItsLines_AreShort()
         {
             foreach (string line in new[] { ChaseText.FarSign, ChaseText.NearSign })

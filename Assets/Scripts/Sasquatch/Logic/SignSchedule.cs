@@ -16,6 +16,9 @@ namespace Shredsquatch.Sasquatch
         /// <summary>km before its roar that a sign's footprints may be laid: the snow there may be no place for them at first.</summary>
         public const float PrintsAheadKm = 0.15f;
 
+        /// <summary>km before its roar from which its footprints are laid however far aside the rider is heading.</summary>
+        public const float LastPrintsKm = 0.06f;
+
         /// <summary>km past its place from which a sign is left out: the rider did not ride here (a kept run ridden on).</summary>
         public const float MissedKm = 0.3f;
 
@@ -49,6 +52,9 @@ namespace Shredsquatch.Sasquatch
             float roar = RoarKm(_next, spawnKm);
             return km >= roar - PrintsAheadKm && km < roar;
         }
+
+        /// <summary>Its footprints wait no longer for a rider to come out of a turn (SignAim.Settled).</summary>
+        public bool LastPrints(float km, float spawnKm) => _next < Count && km >= RoarKm(_next, spawnKm) - LastPrintsKm;
 
         /// <summary>The next sign's footprints are in the snow.</summary>
         public void NotePrints() { _printed = true; }

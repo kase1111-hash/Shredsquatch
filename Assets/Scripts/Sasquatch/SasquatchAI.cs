@@ -406,6 +406,9 @@ namespace Shredsquatch.Sasquatch
             OnDistanceChanged?.Invoke(_currentDistance);
         }
 
+        /// <summary>It holds back right now, on Easy (ChaseRules.Leashed): a gap that opens is not the rider's doing.</summary>
+        public bool IsLeashed => _leashed;
+
         private void UpdatePace()
         {
             _targetPace = Hurried(ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning)) * FootingHere();

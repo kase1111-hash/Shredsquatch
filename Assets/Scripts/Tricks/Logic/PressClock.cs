@@ -9,6 +9,9 @@ namespace Shredsquatch.Tricks
         /// <summary>A direction pushed this long (s) before the air began, or later, is meant for the air; one held for longer was tucking, braking or steering.</summary>
         public const float FreshSeconds = 0.3f;
 
+        /// <summary>For the steer of a jump off a rail: there it is the balance, corrected in short pushes, so only one this close (s) to the jump's release is meant for the air.</summary>
+        public const float RailSeconds = 0.1f;
+
         /// <summary>It is pushed now.</summary>
         public bool Down { get; private set; }
 
@@ -28,5 +31,8 @@ namespace Shredsquatch.Tricks
         /// jump was let go (a jump let go on a kicker waits for its lip). One not seen yet began this very frame.
         /// </summary>
         public bool Fresh(float now, float jumpLetGoAt) => !Down || now - Since <= FreshSeconds || Since >= jumpLetGoAt;
+
+        /// <summary>The same for the steer of a jump off a rail: it began RailSeconds before the jump was let go, or later.</summary>
+        public bool FreshOffRail(float now, float jumpLetGoAt) => !Down || Since >= jumpLetGoAt - RailSeconds;
     }
 }

@@ -90,6 +90,30 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ALesserDangersWay_NeverPointsBothWays_AndTurnsOnlyAfterAMoment()
+        {
+            _hud.ShowHazard(true, false, HazardText.GoLeft);
+            _hud.ShowHazard(false, true, HazardText.GoRight);
+            Assert.IsTrue(IsShown(HudLayout.HazardLeft), "it does not flicker");
+            Assert.IsFalse(IsShown(HudLayout.HazardRight));
+
+            float end = Time.time + 0.6f;
+            while (Time.time < end)
+            {
+                _hud.ShowHazard(false, true, HazardText.GoRight);
+                Assert.AreNotEqual(IsShown(HudLayout.HazardLeft), IsShown(HudLayout.HazardRight), "one of them, never both");
+                yield return null;
+            }
+            Assert.IsTrue(IsShown(HudLayout.HazardRight), "it has turned");
+
+            // A crevasse's way is the one that stands, whatever else says
+            _hud.ShowHazard(true, false, HazardText.GoLeft, true, CrevassePriority);
+            _hud.ShowHazard(false, true, HazardText.GoRight);
+            Assert.IsTrue(IsShown(HudLayout.HazardLeft));
+            Assert.IsFalse(IsShown(HudLayout.HazardRight));
+        }
+
+        [UnityTest]
         public IEnumerator ALapsedCrevasseWarning_GivesItsSideUp()
         {
             _hud.ShowHazard(false, true, "CREVASSE", false, CrevassePriority);

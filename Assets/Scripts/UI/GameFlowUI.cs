@@ -2045,6 +2045,8 @@ namespace Shredsquatch.UI
                     if (!repeat) MoveSelection(id == MenuLayout.SetDisplay ? 1 : -1);
                     break;
 
+                case MenuLayout.DispView:
+                case MenuLayout.DispMotion:
                 case MenuLayout.DispLimit:
                 case MenuLayout.DispEdges:
                 case MenuLayout.DispFps:

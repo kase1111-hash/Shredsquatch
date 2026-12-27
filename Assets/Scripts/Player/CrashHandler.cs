@@ -180,7 +180,11 @@ namespace Shredsquatch.Player
 
             // Paused (or the run over): the wipeout waits where it is
             GameManager manager = GameManager.Instance;
-            if (manager != null && manager.CurrentState != GameState.Playing) return;
+            if (manager != null && manager.CurrentState != GameState.Playing)
+            {
+                if (SnowboardPhysics.JustCaught(manager)) FinishFall(Time.deltaTime);
+                return;
+            }
 
             // Down a crevasse the fall owns the body, and nobody gets up down there
             if (InCrevasse && IsDown) return;
@@ -194,6 +198,15 @@ namespace Shredsquatch.Player
             if ((step & WipeoutStep.GetUpStarted) != 0) StartGetUp();
             if (_timeline.GettingUp) TurnDownhill(_timeline.Progress);
             if ((step & WipeoutStep.ControlsBack) != 0) HandBackControls();
+        }
+
+        // Caught in the middle of it: the roll ends and the body stays down, one getting up gets up, and one still
+        // flashing is seen. They are not moved, and no controls come back
+        private void FinishFall(float dt)
+        {
+            if (InCrevasse || _timeline.Phase == WipeoutPhase.Settle) return;
+            _timeline.Step(dt, _physics.IsGrounded);
+            if (_timeline.GettingUp) TurnDownhill(_timeline.Progress);
         }
 
         // In the air for tricks, or on a box, a rail or a cable
