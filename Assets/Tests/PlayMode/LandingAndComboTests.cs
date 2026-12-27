@@ -331,7 +331,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Frames(10);
             yield return Flip(_keyboard.wKey);
             Assert.AreEqual(1, _tricks.ComboCount);
-            Assert.AreEqual(2000, _trickPoints, "a third time a half: 1000 x 1.25 + 750");
+            Assert.AreEqual(1625, _trickPoints, "a third time a half, landing and all: 1000 x 1.25 + 375");
             Assert.IsTrue(_landing.MarkedDown);
             Assert.AreEqual(0.5f, _tricks.Last.Repeat);
 

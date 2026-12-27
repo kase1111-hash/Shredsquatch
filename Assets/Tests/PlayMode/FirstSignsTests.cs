@@ -138,25 +138,31 @@ namespace Shredsquatch.Tests.PlayMode
 
             _manager.StartRun(GameMode.Standard);
             physics.ApplyBoost(12f);
-            _manager.CurrentRun.Distance = 0.8f;
-            yield return new WaitForSeconds(0.4f);
+            yield return Hold(0.8f, 0.4f);
             Assert.AreEqual(0, tracks.CountOf(TrackKind.Print), "not yet");
 
-            _manager.CurrentRun.Distance = 0.9f;
-            yield return new WaitForSeconds(0.6f);
+            yield return Hold(0.9f, 0.6f);
             Assert.AreEqual(1, _signs.Lines);
             int prints = tracks.CountOf(TrackKind.Print);
             Assert.GreaterOrEqual(prints, SignPrints.LeastOpen);
 
-            _manager.CurrentRun.Distance = 0.95f;
-            yield return new WaitForSeconds(0.6f);
+            yield return Hold(0.95f, 0.6f);
             Assert.AreEqual(1, _signs.Lines, "one line of them for a sign");
             Assert.AreEqual(prints, tracks.CountOf(TrackKind.Print));
 
             // The next sign's are laid at its own place, and a rider who has not met it reads about them
-            _manager.CurrentRun.Distance = 2.9f;
-            yield return new WaitForSeconds(0.6f);
+            yield return Hold(2.9f, 0.6f);
             Assert.AreEqual(2, _signs.Lines);
+        }
+
+        /// <summary>The run's distance kept at km for a while: the rider writes their own into it every frame.</summary>
+        private IEnumerator Hold(float km, float seconds)
+        {
+            for (float until = Time.time + seconds; Time.time < until;)
+            {
+                _manager.CurrentRun.Distance = km;
+                yield return null;
+            }
         }
 
         private IEnumerator At(float km, int roars)
