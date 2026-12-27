@@ -66,6 +66,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The first crevasses keep this far inside the head of an ice field: room to read the signs. Those at its foot keep FootInset.</summary>
         public const double CrevasseInset = 96;
 
+        /// <summary>From where on down a field there can be any crack at all, the one along its top edge too.</summary>
+        public const double SchrundInset = CrevasseInset;
+
         /// <summary>Nothing is scattered (rocks, coins, props) within this distance of a crevasse.</summary>
         public const double KeepOut = 6;
 

@@ -107,6 +107,7 @@ namespace Shredsquatch.Modes
                 || BigRideLayout.BlocksStone(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || AFrameLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || SnowBeltLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
+                || SummitLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || TrickParkLayout.BlocksStump(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || ResortLayout.BlocksStone(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || RiverFloors.MeetsTheFront(_terrain.Seed, _terrain.Features, x, courseZ, radius);

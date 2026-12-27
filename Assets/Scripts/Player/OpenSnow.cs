@@ -46,6 +46,8 @@ namespace Shredsquatch.Player
                 if (System.Math.Abs(CanyonLayout.NearestFloorX(seed, terrain.Features, snow.x, z, onFloorOnly ? RiderRelocation.Reach + 0.5 : 0) - snow.x) > 0.01) return false;
                 if (AFrameLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
                 if (SnowBeltLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 0.5)) return false;
+                if (SummitLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 0.5)) return false;
+                if (JumpGapLips.BlocksLanding(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 0.5)) return false;
 
                 // In town: never in a traffic lane, a shop or a parked car's slot (sidewalks and back lanes are fine)
                 if (!TownLayout.IsOpenGround(seed, snow.x, z)) return false;
@@ -53,7 +55,7 @@ namespace Shredsquatch.Player
                 if (StreetPlans.OnCrossRoad(terrain.Features, z, 1)) return false;
 
                 // As PowerupSpawner.MayNearCrevasse: no crevasse comes near anything above the glacier
-                if (z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut
+                if (z >= GlacierLayout.StartZ + GlacierLayout.SchrundInset - GlacierLayout.KeepOut
                     && GlacierLayout.NearCrevasse(seed, terrain.Features, snow.x, z, GlacierLayout.KeepOut)) return false;
 
                 switch (CourseMap.SectionAt(z))

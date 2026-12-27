@@ -54,7 +54,7 @@ namespace Shredsquatch.Terrain
     /// free place near where it is meant to be. Only the scattered things (TerrainFeatures.IsReserved, BlocksPark) keep off a ramp, and nothing
     /// here may ask those two. A pure function of the seed, the settings and the place, worked out once to a lane and kept.
     /// </summary>
-    public static class JumpGapLips
+    public static partial class JumpGapLips
     {
         /// <summary>Scattered things keep this far off beside a ramp and above it, and off the snow this far below its lip (m); park lines keep further.</summary>
         public const double KeepBeside = 2.5, KeepAbove = 22, KeepBelow = 46, ParkBeside = 10, ParkAbove = 40, ParkBelow = 70;

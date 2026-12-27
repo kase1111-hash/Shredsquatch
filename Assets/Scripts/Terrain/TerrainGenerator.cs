@@ -198,6 +198,7 @@ namespace Shredsquatch.Terrain
                     AFrames_Continue();
                     Belts_Continue();
                     JumpGaps_Continue();
+                    MountainTerms_Continue();
                     SnowWriting_Continue();
                 }
             }
@@ -385,7 +386,9 @@ namespace Shredsquatch.Terrain
                 Crags_AddChunk(chunk, coord);
                 AFrames_AddChunk(chunk, coord);
                 Belts_AddChunk(chunk, coord);
+                Summit_AddChunk(chunk, coord);
                 JumpGaps_AddChunk(chunk, coord);
+                MountainTerms_AddChunk(chunk, coord);
                 SnowWriting_AddChunk(chunk, coord);
             }
             catch (System.Exception ex)
@@ -417,6 +420,14 @@ namespace Shredsquatch.Terrain
 
         /// <summary>Drops whatever the dressing still meant to do for a chunk that is going away (before it is cleared).</summary>
         partial void ForgetCourseDressing(TerrainChunk chunk);
+
+        // The huts and the lift's top at the start, built at once: only the first chunk has them
+        partial void Summit_AddChunk(TerrainChunk chunk, Vector2Int coord);
+
+        // What the mountain guide names that belongs to no other system: the moraine's stones, the scree, the cornice
+        partial void MountainTerms_AddChunk(TerrainChunk chunk, Vector2Int coord);
+        partial void MountainTerms_Continue();
+        partial void MountainTerms_ForgetChunk(TerrainChunk chunk);
 
         // Seams for the town (TerrainGenerator.Town.cs, workstream G) and for the lift lines and
         // slalom courses (workstream H, TerrainGenerator.Lifts.cs / .Slalom.cs if it uses them).
@@ -1071,6 +1082,7 @@ namespace Shredsquatch.Terrain
                 AFrames_ForgetChunk(chunk);
                 Belts_ForgetChunk(chunk);
                 JumpGaps_ForgetChunk(chunk);
+                MountainTerms_ForgetChunk(chunk);
                 SnowWriting_ForgetChunk(chunk);
                 Fog_ForgetChunk(chunk);
                 chunk.Clear();

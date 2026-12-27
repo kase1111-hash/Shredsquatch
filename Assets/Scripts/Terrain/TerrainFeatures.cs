@@ -59,6 +59,12 @@ namespace Shredsquatch.Terrain
         /// <summary>The names in the snow (SnowWriting): a secret.</summary>
         public bool SnowWriting = true;
 
+        // The huts, the lift and the people at the start, both sides of the first snow belt (SummitLayout)
+        public bool Summit = true;
+
+        // The bank of stones across the slope where the glacier ends (MoraineLayout)
+        public bool Moraine = true;
+
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
         public float DropChanceExtreme = 0.5f;
@@ -409,7 +415,7 @@ namespace Shredsquatch.Terrain
             {
                 double amplitude = 1.0 + 0.25 * ForestBlend(wz) + 0.35 * ExtremeBlend(wz);
                 double weight = Smooth(0.55, 0.72, ValueNoise(seed, wx / RollerNoiseScale + 0.37, wz / RollerNoiseScale + 0.61, SaltRoller));
-                double room = (s.Sections ? CourseMap.RollerRoom(wz) : 1) * GlacierLayout.RollerRoom(s, wz);
+                double room = (s.Sections ? CourseMap.RollerRoom(wz) : 1) * GlacierLayout.RollerRoom(s, wz) * MoraineLayout.RollerRoom(seed, s, wz);
                 if (weight > 0 && room > 0) room *= BigRideLayout.GroundKeep(seed, s, wx, wz);
                 double growth = weight > 0 && room > 0 ? RollerGrowth(seed, s, wx, wz) : 1;
                 double phaseZ = wz + RollerBend * Math.Sin(2 * Math.PI * wx / RollerBendWavelength);
@@ -420,7 +426,7 @@ namespace Shredsquatch.Terrain
             double section = s.Sections ? CourseMap.SectionHeight(seed, wx, wz) : 0;
             // A tunnel through a ridge has its floor cut out of the snow (its roof is built over it)
             if (section > 0 && s.SnowTunnels && SnowTunnelThrough.InSlot(seed, wx, wz)) section = 0;
-            double lip = s.Glacier ? GlacierLayout.LipRise(seed, s, wx, wz) : 0;
+            double lip = s.Glacier ? GlacierLayout.LipRise(seed, s, wx, wz) + MoraineLayout.RiseAt(seed, s, wx, wz) : 0;
             double ride = s.BigRides ? BigRideLayout.HeightAt(seed, s, wx, wz) : 0;
             return roll + chute + drop + relief + section + lip + ride;
         }
@@ -447,7 +453,8 @@ namespace Shredsquatch.Terrain
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.IsReserved(seed, s, wx, wz)
                 || SlalomLayout.IsReserved(seed, s, wx, wz) || SectionLayouts.IsReserved(seed, s, wx, wz)
                 || RailLineLayout.IsReserved(seed, s, wx, wz) || CragLayout.IsReserved(seed, s, wx, wz)
-                || AFrameLayout.IsReserved(seed, s, wx, wz) || SnowBeltLayout.IsReserved(seed, s, wx, wz);
+                || AFrameLayout.IsReserved(seed, s, wx, wz) || SnowBeltLayout.IsReserved(seed, s, wx, wz)
+                || SummitLayout.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>
@@ -462,7 +469,7 @@ namespace Shredsquatch.Terrain
                 || SlalomLayout.IsReserved(seed, s, wx, wz) || SectionLayouts.IsReserved(seed, s, wx, wz)
                 || RailLineLayout.IsReserved(seed, s, wx, wz) || CragLayout.IsReserved(seed, s, wx, wz)
                 || AFrameLayout.IsReserved(seed, s, wx, wz) || SnowBeltLayout.IsReserved(seed, s, wx, wz)
-                || JumpGapLips.IsReserved(seed, s, wx, wz);
+                || JumpGapLips.IsReserved(seed, s, wx, wz) || SummitLayout.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>Metres of couloir wall above the gully floor from which the ground is reserved (IsReservedByTerrain).</summary>
@@ -497,6 +504,7 @@ namespace Shredsquatch.Terrain
 
             if (GlacierLayout.NearCrevasse(seed, s, wx, wz, GlacierLayout.KeepOut)) return true;
             if (BigRideLayout.IsReserved(seed, s, wx, wz)) return true;
+            if (MoraineLayout.IsReserved(seed, s, wx, wz)) return true;
 
             // Drops auto-launch up to 45 degrees off-axis, so the cleared landing fans out at 45 degrees;
             // that reaches into the neighbouring cells across the slope, and the runout into the next row.
@@ -540,7 +548,8 @@ namespace Shredsquatch.Terrain
                 || SlalomLayout.BlocksPark(seed, s, wx, wz) || SectionLayouts.BlocksPark(seed, s, wx, wz)
                 || RailLineLayout.BlocksPark(seed, s, wx, wz) || CragLayout.BlocksPark(seed, s, wx, wz)
                 || AFrameLayout.BlocksPark(seed, s, wx, wz) || SnowBeltLayout.BlocksPark(seed, s, wx, wz)
-                || JumpGapLips.BlocksPark(seed, s, wx, wz) || SnowWriting.IsReserved(seed, s, wx, wz);
+                || JumpGapLips.BlocksPark(seed, s, wx, wz) || SnowWriting.IsReserved(seed, s, wx, wz)
+                || SummitLayout.BlocksPark(seed, s, wx, wz);
         }
 
         /// <summary>
