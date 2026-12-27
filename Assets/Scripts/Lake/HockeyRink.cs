@@ -38,9 +38,9 @@ namespace Shredsquatch.Lake
             const float height = RinkArt.BoardY + RinkArt.BoardHeight * 0.5f;
             Solid(_board, "ScoreboardPosts", new Vector3(0f, height * 0.5f, 0.06f), new Vector3(RinkArt.BoardWidth, height, 0.25f));
             _red = Child("Red", _board);
-            _red.localPosition = new Vector3(-RinkArt.DigitX, RinkArt.DigitY, -0.06f);
+            _red.localPosition = new Vector3(-RinkArt.DigitX, RinkArt.DigitY, RinkArt.TextZ);
             _blue = Child("Blue", _board);
-            _blue.localPosition = new Vector3(RinkArt.DigitX, RinkArt.DigitY, -0.06f);
+            _blue.localPosition = new Vector3(RinkArt.DigitX, RinkArt.DigitY, RinkArt.TextZ);
 
             _puck = Child("Puck", _root);
             ParkFeatureBuilder.DrawAsProp(ArtMeshFactory.AttachModel("Rink/Puck", RinkArt.Puck, _puck, template), false);

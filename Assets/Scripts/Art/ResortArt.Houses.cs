@@ -137,7 +137,7 @@ namespace Shredsquatch.Art
             {
                 float y = floor + Shop + (s - 1) * Storey;
                 if (light) s = d.Floors;
-                k.Picture(f, -half, y, half, light ? top : Math.Min(top, y + Storey * 2f), d.Boards, 0.01f);
+                k.Picture(f, -half, y, half, light ? top : Math.Min(top, y + Storey * 2f), d.Boards, PropArt.DecalLift);
             }
             for (int s = 1; s < d.Floors; s++)
             {
@@ -345,8 +345,8 @@ namespace Shredsquatch.Art
             {
                 var f = new Face(P(0f, 0f, way * BarHalf), P(0f, 0f, way));
                 k.Rect(f, -Pass, ceiling, Pass, top, d.Wall);
-                if (d.BoardsFrom < 99) k.Picture(f, -Pass, ceiling + 1.9f, Pass, (ceiling + top) * 0.5f + 1f, d.Boards, 0.01f);
-                if (d.BoardsFrom < 99) k.Picture(f, -Pass, (ceiling + top) * 0.5f + 1f, Pass, top, d.Boards, 0.01f);
+                if (d.BoardsFrom < 99) k.Picture(f, -Pass, ceiling + 1.9f, Pass, (ceiling + top) * 0.5f + 1f, d.Boards, PropArt.DecalLift);
+                if (d.BoardsFrom < 99) k.Picture(f, -Pass, (ceiling + top) * 0.5f + 1f, Pass, top, d.Boards, PropArt.DecalLift);
                 for (float y = ceiling + 1.9f; y + Storey <= top + 0.1f; y += Storey)
                 {
                     for (int w = -1; w <= 1; w += 2)

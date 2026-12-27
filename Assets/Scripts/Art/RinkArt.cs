@@ -12,6 +12,8 @@ namespace Shredsquatch.Art
     {
         /// <summary>The painted lines lie this far over the ice (m).</summary>
         public const float LineLift = 0.03f;
+        public const float RedLift = LineLift + PropArt.DecalLift;
+        public const float TextZ = -0.045f - PropArt.DecalLift;
 
         /// <summary>How high the snow is heaped along the sides and across the ends (m). Nobody is stopped by it.</summary>
         public const float HeapHeight = 0.42f, EndHeight = 0.13f;
@@ -43,9 +45,9 @@ namespace Shredsquatch.Art
 
             const float wide = HockeyRules.HalfWidth - 0.45f;
             b.Paint("Red", LineRed, 0.25f);
-            Line(b, -wide, 0f, wide, 0f, 0.6f);
-            Line(b, -wide, -HockeyRules.GoalLine, wide, -HockeyRules.GoalLine, 0.22f);
-            Line(b, -wide, HockeyRules.GoalLine, wide, HockeyRules.GoalLine, 0.22f);
+            Line(b, -wide, 0f, wide, 0f, 0.6f, RedLift);
+            Line(b, -wide, -HockeyRules.GoalLine, wide, -HockeyRules.GoalLine, 0.22f, RedLift);
+            Line(b, -wide, HockeyRules.GoalLine, wide, HockeyRules.GoalLine, 0.22f, RedLift);
             Goal(b, -1f);
             Goal(b, 1f);
 
@@ -97,10 +99,10 @@ namespace Shredsquatch.Art
             b.Triangle(a, d, e, outward);
         }
 
-        private static void Line(ModelBuilder b, float x0, float z0, float x1, float z1, float breadth)
+        private static void Line(ModelBuilder b, float x0, float z0, float x1, float z1, float breadth, float lift = LineLift)
         {
             float half = breadth * 0.5f;
-            Face(b, new Vec3(x0, LineLift, z0 - half), new Vec3(x1, LineLift, z1 - half), new Vec3(x1, LineLift, z1 + half), new Vec3(x0, LineLift, z0 + half), Up);
+            Face(b, new Vec3(x0, lift, z0 - half), new Vec3(x1, lift, z1 - half), new Vec3(x1, lift, z1 + half), new Vec3(x0, lift, z0 + half), Up);
         }
 
         // Part of a ring, degrees from +X toward +Z
@@ -185,7 +187,7 @@ namespace Shredsquatch.Art
         {
             var b = new ModelBuilder("PuckStreak");
             b.Paint("Streak", Orange, Orange.Scaled(0.35f), 0.1f);
-            const float r = HockeyRules.PuckRadius * 0.95f, y = 0.06f;
+            const float r = HockeyRules.PuckRadius * 0.95f, y = 0.07f;
             b.Triangle(new Vec3(-r, y, 0f), new Vec3(r, y, 0f), new Vec3(0f, y, -1f), Up);
             return b.Build();
         }
@@ -221,7 +223,7 @@ namespace Shredsquatch.Art
 
         private static ModelBuilder At(ModelBuilder b, float x, float y)
         {
-            return b.Push().Translate(x, y, -0.06f);
+            return b.Push().Translate(x, y, TextZ);
         }
 
         /// <summary>A number for the scoreboard, its middle at the origin, read from -Z.</summary>

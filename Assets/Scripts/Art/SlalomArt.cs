@@ -66,7 +66,7 @@ namespace Shredsquatch.Art
             {
                 b.Paint("letters", Ink, 0.2f);
                 b.Push().Translate(0f, BannerY, 0f);
-                PropArt.BlockText(b, text, LetterCell, -0.045f);
+                PropArt.BlockText(b, text, LetterCell, -0.04f - PropArt.DecalLift);
                 b.Pop();
             }
             return b.Build();

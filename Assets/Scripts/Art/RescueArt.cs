@@ -269,7 +269,7 @@ namespace Shredsquatch.Art
             b.Push().Translate(0f, SignY, front - 0.3f).Box(3.3f, 0.78f, 0.1f).Pop();
             b.Paint("cream", Cream, 0.2f);
             b.Push().Translate(0f, SignY, front - 0.3f);
-            PropArt.BlockText(b, HutSign, 0.105f, -0.055f);
+            PropArt.BlockText(b, HutSign, 0.105f, -0.05f - PropArt.DecalLift);
             b.Pop();
 
             b.Paint(WindowPart, new ArtColor(1f, 0.82f, 0.45f), new ArtColor(0.62f, 0.42f, 0.14f), 0.4f);

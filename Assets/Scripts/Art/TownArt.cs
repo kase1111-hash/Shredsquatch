@@ -963,7 +963,8 @@ namespace Shredsquatch.Art
                 b.Plain(true).Push().Translate(0f, 1.75f, 0f).Box(half * 2f, 0.9f, 0.12f).Pop().Plain(false);
                 P(b, "Trim");
                 b.Push().Translate(0f, 1.75f, 0f);
-                PropArt.BlockText(b, WelcomeWords, (half * 2f - 0.4f) / (WelcomeWords.Length * 4f - 1f), -0.07f);
+                // (clear of the posts, which come through the board and are under the outer letters)
+                PropArt.BlockText(b, WelcomeWords, (half * 2f - 0.4f) / (WelcomeWords.Length * 4f - 1f), -0.08f - PropArt.DecalLift);
                 b.Pop();
                 b.Pop();
             }
