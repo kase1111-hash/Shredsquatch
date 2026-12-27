@@ -23,6 +23,7 @@ namespace Shredsquatch.Core
         private const string FrameRateLimitKey = "FrameRateLimit";
         private const string ShowFpsKey = "ShowFps";
         private const string SmoothEdgesKey = "SmoothEdges";
+        private const string CalmCameraKey = "CalmCamera";
 
         public const float MinLookSensitivity = 0.2f;
         public const float MaxLookSensitivity = 3f;
@@ -38,9 +39,12 @@ namespace Shredsquatch.Core
         private static RiderSkinType _riderSkin = RiderSkinType.Classic;
         private static ToyColor _riderColor = ToyColor.Green;
         private static bool _thirdPerson;
+        private static bool _viewChosen;
+        private static bool _defaultThirdPerson;
         private static int _frameRateLimit = FrameRateRules.Default;
         private static bool _showFps;
         private static bool _smoothEdges = true;
+        private static bool _calmCamera;
 
         /// <summary>Raised after any setting changes.</summary>
         public static event Action Changed;
@@ -147,19 +151,43 @@ namespace Shredsquatch.Core
 
         /// <summary>
         /// Ride with the camera behind the rider instead of in their eyes. Toggled in a run
-        /// (the view key); remembered for the next one.
+        /// (the view key) or on the display page; remembered for the next one. DefaultThirdPerson
+        /// until the player has picked one, and picking the view that is shown already counts.
         /// </summary>
         public static bool ThirdPerson
         {
-            get { EnsureLoaded(); return _thirdPerson; }
+            get { EnsureLoaded(); return _viewChosen ? _thirdPerson : _defaultThirdPerson; }
             set
             {
-                EnsureLoaded();
-                if (_thirdPerson == value) return;
+                bool shown = ThirdPerson;
+                if (_viewChosen && shown == value) return;
                 _thirdPerson = value;
+                _viewChosen = true;
                 PlayerPrefs.SetInt(CameraViewKey, value ? 1 : 0);
-                Changed?.Invoke();
+                if (shown != value) Changed?.Invoke();
             }
+        }
+
+        /// <summary>
+        /// The view for a player who has not picked one: behind the rider on an upright phone (GameFlowUI says so
+        /// as a run starts), else through the rider's eyes. Never saved, and no choice of the player's.
+        /// </summary>
+        public static bool DefaultThirdPerson
+        {
+            get => _defaultThirdPerson;
+            set
+            {
+                bool shown = ThirdPerson;
+                _defaultThirdPerson = value;
+                if (ThirdPerson != shown) Changed?.Invoke();
+            }
+        }
+
+        // With domain reload off in the editor, statics outlive the play session that set them
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetDefaults()
+        {
+            _defaultThirdPerson = false;
         }
 
         /// <summary>The most frames drawn a second: 60, 120 or 240 (FrameRateRules.Limits). FrameRateLimiter keeps to it.</summary>
@@ -208,6 +236,29 @@ namespace Shredsquatch.Core
             }
         }
 
+        /// <summary>
+        /// CAMERA MOTION: CALM. The picture does not shake, lean, roll or widen with the ride, and the red at its
+        /// edges is weaker and steady. Off until the player asks for it.
+        /// </summary>
+        public static bool CalmCamera
+        {
+            get { EnsureLoaded(); return _calmCamera; }
+            set
+            {
+                EnsureLoaded();
+                if (_calmCamera == value) return;
+                _calmCamera = value;
+                PlayerPrefs.SetInt(CalmCameraKey, value ? 1 : 0);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>True once the player has ever picked a view (V, VIEW or the settings row): from then on nobody picks one for them.</summary>
+        public static bool ViewChosen
+        {
+            get { EnsureLoaded(); return _viewChosen; }
+        }
+
         /// <summary>Write pending changes to disk (call when leaving the settings screen).</summary>
         public static void Save()
         {
@@ -253,10 +304,12 @@ namespace Shredsquatch.Core
             _boardTrail = (BoardTrailType)PlayerPrefs.GetInt(TrailKey, (int)BoardTrailType.None);
             _riderSkin = (RiderSkinType)PlayerPrefs.GetInt(RiderSkinKey, (int)RiderSkinType.Classic);
             _riderColor = (ToyColor)PlayerPrefs.GetInt(RiderColorKey, (int)ToyColor.Green);
+            _viewChosen = PlayerPrefs.HasKey(CameraViewKey);
             _thirdPerson = PlayerPrefs.GetInt(CameraViewKey, 0) != 0;
             _frameRateLimit = FrameRateRules.Resolve(PlayerPrefs.GetInt(FrameRateLimitKey, FrameRateRules.Default));
             _showFps = PlayerPrefs.GetInt(ShowFpsKey, 0) != 0;
             _smoothEdges = PlayerPrefs.GetInt(SmoothEdgesKey, 1) != 0;
+            _calmCamera = PlayerPrefs.GetInt(CalmCameraKey, 0) != 0;
         }
     }
 }

@@ -17,6 +17,15 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// Not riding yet but about to, with the page gone (the count before a ride goes on): once the page's press
+        /// has been let go, one that comes after it is the ride's, though it is not heard until then.
+        /// </summary>
+        public void Count(bool held)
+        {
+            if (!held) Waiting = false;
+        }
+
+        /// <summary>
         /// Once every frame of riding: whether the button must be ignored in it. It is free again in
         /// the first frame it is up. A press landing in this frame also frees it, since the button
         /// has to come up to be pressed again.

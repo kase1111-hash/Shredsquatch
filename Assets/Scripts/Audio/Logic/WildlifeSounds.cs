@@ -121,7 +121,10 @@ namespace Shredsquatch.Audio
             new AnimalCall(new CueSound(SoundId.OwlWings, 0.3f, 0.92f, 1.05f, 3f, 26f, 0.4f), follows: true),
 
             // OwlHooted: far through the trees, and never in a hurry
-            new AnimalCall(new CueSound(SoundId.OwlHoot, 0.55f, 0.95f, 1.04f, 14f, 170f, 0.9f))
+            new AnimalCall(new CueSound(SoundId.OwlHoot, 0.55f, 0.95f, 1.04f, 14f, 170f, 0.9f)),
+
+            // DogWoofed
+            new AnimalCall(new CueSound(SoundId.DogBark, 0.95f, 0.96f, 1.05f, 12f, 130f, 0.5f), follows: true)
         };
 
         /// <summary>The chased bear's breathing, every 0.6-1.0 s through the chase (BearPanting paces it).</summary>

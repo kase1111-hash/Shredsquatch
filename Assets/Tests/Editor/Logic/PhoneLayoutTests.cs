@@ -242,6 +242,12 @@ namespace Shredsquatch.Tests.Editor
             return UiLayoutSolver.Solve(screen, c.W, c.H);
         }
 
+        /// <summary>The HUD as the game draws it on this canvas: the how-to prompt where it has room for one.</summary>
+        private static UiScreen Hud(Case c, bool phone)
+        {
+            return HudLayout.Build(c.Format, phone, HudLayout.PlaceOf(c.Format, phone, c.H));
+        }
+
         /// <summary>The middle of the screen, where the slope ahead is.</summary>
         private static UiRect Sightline(Case c)
         {
@@ -359,6 +365,12 @@ namespace Shredsquatch.Tests.Editor
             // The HUD has a version for a phone in each format too, re-placed the same way
             AssertSameNodes(HudLayout.Build(UiFormat.Wide), HudLayout.Build(UiFormat.Wide, true), "sideways on a phone");
             AssertSameNodes(HudLayout.Build(UiFormat.Wide), HudLayout.Build(UiFormat.Tall, true), "upright on a phone");
+            foreach (HudLayout.PromptPlace place in System.Enum.GetValues(typeof(HudLayout.PromptPlace)))
+            foreach (bool phone in Versions)
+            {
+                AssertSameNodes(HudLayout.Build(UiFormat.Wide), HudLayout.Build(UiFormat.Tall, phone, place), "upright, prompt " + place);
+                Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Wide, phone)), Placement(HudLayout.Build(UiFormat.Wide, phone, place)), "sideways it stays where it was");
+            }
 
             // Each menu page has four versions, any of which can be re-placed as any other: the
             // page turned, or laid out for a phone (or no longer for one, when a window on a
@@ -461,7 +473,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (bool phone in Versions)
                 {
-                    UiScreen hud = HudLayout.Build(c.Format, phone);
+                    UiScreen hud = Hud(c, phone);
                     AssertOnTheCanvas(hud, Named(hud, phone), c);
                 }
                 UiScreen touch = TouchLayout.Build(c.Format);
@@ -514,7 +526,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     if (!phone && c.Format == UiFormat.Wide && c.W / c.H < 1.59f) continue;
 
-                    UiScreen hud = HudLayout.Build(c.Format, phone);
+                    UiScreen hud = Hud(c, phone);
                     var topLevel = new List<UiNode>();
                     foreach (UiNode node in hud.Nodes)
                     {
@@ -539,7 +551,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (bool phone in Versions)
             {
-                AssertSightlineClear(HudLayout.Build(UiFormat.Tall, phone), phone, Upright());
+                AssertSightlineClear(phone, Upright());
             }
         }
 
@@ -548,13 +560,14 @@ namespace Shredsquatch.Tests.Editor
         {
             // The desktop's landscape HUD is checked at 1920x1080 (UiLayoutTests); a phone's,
             // whose texts are bigger, at every landscape shape down to the shortest, 935 tall
-            AssertSightlineClear(HudLayout.Build(UiFormat.Wide, true), true, AllCases().FindAll(c => c.Format == UiFormat.Wide));
+            AssertSightlineClear(true, AllCases().FindAll(c => c.Format == UiFormat.Wide));
         }
 
-        private static void AssertSightlineClear(UiScreen hud, bool phone, List<Case> cases)
+        private static void AssertSightlineClear(bool phone, List<Case> cases)
         {
             foreach (Case c in cases)
             {
+                UiScreen hud = Hud(c, phone);
                 Dictionary<string, UiRect> rects = Solve(hud, c);
                 UiRect sightline = Sightline(c);
                 foreach (UiNode node in hud.Nodes)
@@ -605,7 +618,7 @@ namespace Shredsquatch.Tests.Editor
                 float h = format == UiFormat.Wide ? 1288f : 2000f;
                 foreach (bool phone in Versions)
                 {
-                    UiScreen hud = HudLayout.Build(format, phone);
+                    UiScreen hud = HudLayout.Build(format, phone, HudLayout.PlaceOf(format, phone, h));
                     string at = Named(hud, phone) + " " + format;
                     Dictionary<string, UiRect> rects = UiLayoutSolver.Solve(hud, w, h);
                     UiNode text = hud.Find(HudLayout.PromptText);
@@ -615,6 +628,71 @@ namespace Shredsquatch.Tests.Editor
                     Assert.GreaterOrEqual(rects[HudLayout.PromptText].H, 2f * LineHeight * text.FontSize, at);
                 }
             }
+        }
+
+        [Test]
+        public void Hud_PromptIsOffTheSlope_OnEveryUprightPhone()
+        {
+            // Trees, coins and signs come into view round the middle of the screen, over its whole width: the
+            // prompt lies over the chase meter there, high in the sky
+            foreach (Case c in Upright())
+            {
+                foreach (bool phone in Versions)
+                {
+                    if (HudLayout.PlaceOf(c.Format, phone, c.H) == HudLayout.PromptPlace.Low)
+                    {
+                        Assert.IsFalse(c.Phone, c.Name + ": a listed phone has the room");
+                        Assert.Less(c.H, HudLayout.PromptSkyFrom, c.Name);
+                        continue;
+                    }
+                    Dictionary<string, UiRect> rects = Solve(Hud(c, phone), c);
+                    Assert.GreaterOrEqual(rects[HudLayout.Prompt].Y, rects[HudLayout.ChasePanel].Top, $"{c}, phone {phone}");
+                    Assert.Less(rects[HudLayout.Prompt].Top, c.H - 132f, $"under the top row at {c}, phone {phone}");
+                }
+            }
+        }
+
+        [Test]
+        public void Hud_TheSkyHasRoomForEveryPromptsLines()
+        {
+            var prompts = new List<string>(TouchText.Prompts);
+            prompts.AddRange(TutorialText.Prompts);
+            prompts.AddRange(new[] { ToyHints.ThrowHint(false, false, false, false), ToyHints.Stun, ToyHints.Belt, ToyHints.Smooth, ToyHints.Bear });
+            foreach (Case c in Upright())
+            {
+                foreach (bool phone in Versions)
+                {
+                    if (HudLayout.PlaceOf(c.Format, phone, c.H) != HudLayout.PromptPlace.Sky) continue;
+                    UiScreen hud = Hud(c, phone);
+                    UiNode text = hud.Find(HudLayout.PromptText);
+                    Assert.IsTrue(text.Wrap, c.Name);
+                    UiRect room = Solve(hud, c)[HudLayout.PromptText];
+                    foreach (string prompt in prompts)
+                    {
+                        int lines = 0;
+                        foreach (string line in prompt.Split('\n')) lines += WrappedLines(line, room.W / text.FontSize);
+                        Assert.LessOrEqual(lines * LineHeight * text.FontSize, room.H, $"\"{prompt}\" in {lines} lines at {c}, phone {phone}");
+                    }
+                }
+            }
+        }
+
+        // Broken at spaces as the engine breaks them, a letter 0.475 em wide on average (the widest measured prompt: 0.464)
+        private static int WrappedLines(string line, float ems)
+        {
+            int lines = 1;
+            float at = 0f;
+            foreach (string word in line.Split(' '))
+            {
+                float wide = word.Length * 0.475f;
+                if (at > 0f && at + 0.475f + wide > ems)
+                {
+                    lines++;
+                    at = 0f;
+                }
+                at += (at > 0f ? 0.475f : 0f) + wide;
+            }
+            return lines;
         }
 
         [Test]
@@ -1092,6 +1170,8 @@ namespace Shredsquatch.Tests.Editor
                 {
                     AssertHoldsLines(over, o, id, MenuLayout.OverRows.Length, c);
                 }
+                Assert.LessOrEqual(("Bonus".Length + 2) * 0.5f * over.Find(MenuLayout.OverLabels).FontSize
+                    + BoldWidth("x1.9 no-crash  x1.5 speed", over.Find(MenuLayout.OverValues).FontSize), o[MenuLayout.OverValues].W, "the bonuses beside their name at " + c);
                 AssertHoldsLines(over, o, MenuLayout.OverNews, 10, c);
                 foreach (RunEndReason reason in System.Enum.GetValues(typeof(RunEndReason)))
                 {
@@ -1391,7 +1471,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (Case c in ScreenCases())
             {
                 if (!c.Phone) continue;
-                foreach (UiScreen screen in new[] { HudLayout.Build(c.Format, true), TouchLayout.Build(c.Format) })
+                foreach (UiScreen screen in new[] { Hud(c, true), TouchLayout.Build(c.Format) })
                 {
                     foreach (UiNode node in screen.Nodes)
                     {
@@ -1436,7 +1516,7 @@ namespace Shredsquatch.Tests.Editor
             { HudLayout.HazardLeftLabel, ("GUST COMING", 7.723f) },
             { HudLayout.HazardRightLabel, ("GUST COMING", 7.723f) },
             { "balanceLabel", ("BALANCE", 5.094f) },
-            { HudLayout.JumpCueText, (HudLayout.TakeoffCue, 3.310f) },
+            { HudLayout.JumpCueText, (HudLayout.ReleaseCue, 4.400f) },   // 4.35 by the bold Arial metrics, plus a margin; "JUMP!" is 3.310
             { "puGoldenLabel", (HudLayout.PowerupLabels[0], 10.567f) },
             { "puNitroLabel", (HudLayout.PowerupLabels[1], 6.710f) },
             { "puRepellentLabel", (HudLayout.PowerupLabels[2], 9.183f) },
@@ -1464,6 +1544,7 @@ namespace Shredsquatch.Tests.Editor
             // line, and the longest achievement's name as the menus know it (the pop-up's rows)
             CollectionAssert.Contains(TouchText.Prompts, WidestTouchPrompt + "\nPull the stick down to brake");
             Assert.AreEqual(PhoneWidest[HudLayout.TrickPoints].Text, LandingText.Points(1234567, Shredsquatch.Tricks.LandingGrade.Stomp, true));
+            Assert.Less(LandingText.Again.Length, LandingText.Smooth.Length, "and AGAIN stands in SMOOTH's place");
             Assert.AreEqual("10 coins: double trick points for the rest of the run", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins));
             (string Text, float Em)[] achievement = PhoneLines[HudLayout.ToastText];
             Assert.AreEqual(LongestAchievementName, achievement[0].Text + " " + achievement[1].Text);
@@ -1475,14 +1556,15 @@ namespace Shredsquatch.Tests.Editor
 
             foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
             {
-                UiScreen hud = HudLayout.Build(format, true);
                 foreach (Case c in AllCases().FindAll(k => k.Format == format))
                 {
+                    UiScreen hud = Hud(c, true);
                     Dictionary<string, UiRect> rects = Solve(hud, c);
 
-                    // On one line wherever it is, in the box the words wrap in
+                    // On one line wherever it is, in the box the words wrap in (in the sky they wrap: see below)
                     UiNode prompt = hud.Find(HudLayout.PromptText);
-                    Assert.LessOrEqual(WidestTouchPromptEm * prompt.FontSize, rects[HudLayout.PromptText].W, $"{format} phone prompt at {c}");
+                    if (HudLayout.PlaceOf(format, true, c.H) != HudLayout.PromptPlace.Sky)
+                        Assert.LessOrEqual(WidestTouchPromptEm * prompt.FontSize, rects[HudLayout.PromptText].W, $"{format} phone prompt at {c}");
                     Assert.IsTrue(prompt.Wrap, $"{format} phone prompt");
 
                     foreach (KeyValuePair<string, (string Text, float Em)> widest in PhoneWidest)
@@ -1618,7 +1700,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (bool touch in new[] { false, true })
             {
                 if (!c.Phone) continue;
-                UiScreen hud = HudLayout.Build(c.Format, true);
+                UiScreen hud = Hud(c, true);
                 Dictionary<string, UiRect> rects = Solve(hud, c);
                 UiScreen pad = TouchLayout.Build(c.Format);
                 Dictionary<string, UiRect> padRects = Solve(pad, c);
@@ -1763,7 +1845,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                foreach (bool phone in Versions) AssertButtonsClear(c, HudLayout.Build(c.Format, phone), phone);
+                foreach (bool phone in Versions) AssertButtonsClear(c, Hud(c, phone), phone);
             }
         }
 
@@ -1799,7 +1881,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                foreach (bool phone in Versions) AssertStickClear(c, HudLayout.Build(c.Format, phone), phone);
+                foreach (bool phone in Versions) AssertStickClear(c, Hud(c, phone), phone);
             }
         }
 
@@ -1839,7 +1921,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                foreach (bool phone in Versions) AssertUnderTheThumbs(c, HudLayout.Build(c.Format, phone), phone);
+                foreach (bool phone in Versions) AssertUnderTheThumbs(c, Hud(c, phone), phone);
             }
         }
 

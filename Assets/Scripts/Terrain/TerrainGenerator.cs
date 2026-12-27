@@ -134,11 +134,14 @@ namespace Shredsquatch.Terrain
             {
                 Debug.LogWarning("[TerrainGenerator] _slopeBias is no longer read: CourseMap sets the grade");
             }
+
+            SnowWriting_Begin();
         }
 
         private void OnDestroy()
         {
             CourseOrigin.Shifted -= HandleShifted;
+            SnowWriting_End();
 
             if (ErrorRecoveryManager.Instance != null)
             {
@@ -195,6 +198,7 @@ namespace Shredsquatch.Terrain
                     AFrames_Continue();
                     Belts_Continue();
                     JumpGaps_Continue();
+                    SnowWriting_Continue();
                 }
             }
         }
@@ -382,6 +386,7 @@ namespace Shredsquatch.Terrain
                 AFrames_AddChunk(chunk, coord);
                 Belts_AddChunk(chunk, coord);
                 JumpGaps_AddChunk(chunk, coord);
+                SnowWriting_AddChunk(chunk, coord);
             }
             catch (System.Exception ex)
             {
@@ -1066,6 +1071,7 @@ namespace Shredsquatch.Terrain
                 AFrames_ForgetChunk(chunk);
                 Belts_ForgetChunk(chunk);
                 JumpGaps_ForgetChunk(chunk);
+                SnowWriting_ForgetChunk(chunk);
                 Fog_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);

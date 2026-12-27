@@ -115,6 +115,7 @@ namespace Shredsquatch.Core
             public const float RepeatPenalty50 = 0.5f;
             public const float RepeatPenalty25 = 0.25f;
             public const float RepeatPenaltyMin = 0.1f;
+            public const int RepeatMemory = 8;         // tricks and grinds of the run a repeat is looked for among
         }
 
         // Terrain chunks

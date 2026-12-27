@@ -385,8 +385,8 @@ namespace Shredsquatch.Art
 
         private static int LampSide(int n) => n & 1;
 
-        // A place on the hollow's line at any z, by the same rule as the stations'
-        private static Vec3 OnWall(in SnowTunnel t, double z, int side, double along, double off, double originX, double originZ, Func<double, double, double> snow)
+        /// <summary>A place on the hollow's line (along, in its points) at any z, off metres from it, by the same rule as the stations': where things on the wall are.</summary>
+        public static Vec3 OnWall(in SnowTunnel t, double z, int side, double along, double off, double originX, double originZ, Func<double, double, double> snow)
         {
             SnowTunnelShape shape = t.Shape;
             SnowTunnelShape.Point(shape.InnerU, shape.InnerY, along, out double u, out double y);

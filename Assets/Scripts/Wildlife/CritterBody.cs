@@ -512,6 +512,8 @@ namespace Shredsquatch.Wildlife
                     return new Bounds(new Vector3(0f, 1.45f, 0.25f), new Vector3(3.2f, 3.4f, 4.4f));
                 case CritterKind.Moose:
                     return new Bounds(new Vector3(0f, 1.6f, 0.35f), new Vector3(3.6f, 3.8f, 5.4f));
+                case CritterKind.Dog:
+                    return new Bounds(new Vector3(0f, 0.6f, 0f), new Vector3(1.7f, 2f, 2.4f));
                 case CritterKind.Bear:
                     return new Bounds(new Vector3(0f, 1.15f, 0f), new Vector3(2.6f, 2.9f, 3.6f));
                 default:

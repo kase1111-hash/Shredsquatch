@@ -41,6 +41,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`EvergreenArt`, `ForestLayout`)
 - New sounds: the moose's snort, hooves and hit, the owls' hoot and wings, and
   three glass notes for a gap cleared
+- The catch is seen before its results: the view goes to the Sasquatch and the
+  rider for 2.5 seconds, and any press after the first 0.6 brings the results at
+  once. A rider caught in the air comes down first (`CatchShot`, `CatchScene`)
+- The Sasquatch gives signs before it comes: a far roar at 1 km, a nearer one at
+  3 km, and a line of giant footprints down the snow before each
+  (`FirstSigns`, `SignSchedule`, `SignPrints`)
+- Look back: hold B, or click the left stick (`LookBackTurn`)
+- VIEW and CAMERA MOTION on the display page. The calm camera does not shake,
+  tilt, roll, kick or widen, cuts where the view would glide, and keeps the red
+  edge of a close chase faint and steady
+- A count of 3, 2, 1 before a paused ride goes on, also after a coffee and on
+  CONTINUE, when the rider is at 10 km/h or more. The pause key in the count
+  leads back to the pause page, and a jump pressed in it and held charges as the
+  ride goes on (`CountIn`)
+- RAIL TO RAIL!: jump from one rail to a different one and the second grind pays
+  twice
+- A bail says what went wrong: UPSIDE DOWN, UNDER-TURNED, OVER-TURNED, SPIN CUT
+  SHORT, OVER-SPUN or SIDEWAYS (`LandingJudge`)
 
 ### Changed
 
@@ -65,6 +83,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rider's arms stay low and quiet in a jump. A throw is a full overarm swing,
   on the board and on the snow bike, and the right hand closes round a snowball,
   a cane or the toy rifle (`ThrowSwing`, `HandGrip`)
+- Doing the same move over and over pays less and less, flips, rodeos, grabs and
+  grinds too: half, a quarter, then a tenth, landing bonus and all, counted among
+  the run's last 8.
+  Another grab or flip direction is no new link, and the popup says AGAIN.
+  Scores already on your boards stay as they are (`TrickMove`, `MoveMemory`)
+- Grinds belong to the combo: it waits on a rail, and a completed grind of 9 m
+  or more is a link, paid at its multiplier over the first 60 m (`GrindPay`)
+- On Easy the Sasquatch no longer catches a rider who stays up and keeps moving:
+  it comes close and falls back, and catches one who falls near it, stands,
+  brakes or crawls. A gap it leaves by itself does not count as a close call
+  (`ChaseRules.Leashed`, `CloseCallWatch`)
+- Warnings with an arrow say GO LEFT or GO RIGHT, for crevasses, icicles,
+  rockfall and the snow gauntlet, and never flicker between the two
+  (`HazardText`, `CrevasseCall`)
+- The take-off cue says LET GO! while the jump is held
+- The hint to daze the Sasquatch comes when it is near enough to hit, and names
+  the look-back key. Everybody gets it once more
+- RESTART and END RUN take a second press with keys, mouse and gamepad too once
+  the run is past 1 km
+- On a phone held upright a run starts behind the rider until the player picks a
+  view, and the tip box lies in the sky instead of over the slope
+- The total score is shown in whole points, a thousand times the old number
+  (90.0 is now 90,000)
+- The BALANCE meter's warning flashes three times a second instead of six
+
+### Fixed
+
+- A flip, spin or rodeo pushed together with the jump's release works at once, on
+  keys, gamepads and touch. A longer tuck or carve still waits to be let go
+  (`TakeoffPresses`)
 
 ## [1.0.1] - 2026-12-25
 

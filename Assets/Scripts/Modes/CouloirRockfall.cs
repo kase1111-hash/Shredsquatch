@@ -374,7 +374,8 @@ namespace Shredsquatch.Modes
         private void Warn()
         {
             RockfallWarning warning = _sim.Warning;
-            if (warning.Any && HUDController.Instance != null) HUDController.Instance.ShowHazard(warning.Left, warning.Right, "ROCKFALL", warning.Arrows);
+            if (warning.Any && HUDController.Instance != null)
+                HUDController.Instance.ShowHazard(warning.Left, warning.Right, HazardText.Label("ROCKFALL", warning.Left, warning.Right, warning.Arrows), warning.Arrows);
         }
 
         private float HeightAboveGround(Vector3 position)

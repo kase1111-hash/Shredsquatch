@@ -140,6 +140,9 @@ namespace Shredsquatch.Art
                 case CritterKind.Moose:
                     Moose(b, variant, bone);
                     break;
+                case CritterKind.Dog:
+                    Dog(b, bone);
+                    break;
                 default:
                     Fox(b, bone);
                     break;

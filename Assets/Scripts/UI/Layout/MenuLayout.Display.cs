@@ -1,7 +1,8 @@
 namespace Shredsquatch.UI.Layout
 {
     /// <summary>
-    /// The settings' second page, DISPLAY: the frame rate limit, smooth edges and the FPS counter. The settings
+    /// The settings' second page, DISPLAY: the view, how much the camera moves, the frame rate limit,
+    /// smooth edges and the FPS counter. The settings
     /// page already has all the rows an ultrawide window or a phone can hold, so DISPLAY shares
     /// BACK's row there and opens this one, which comes in the same four versions.
     /// </summary>
@@ -13,17 +14,20 @@ namespace Shredsquatch.UI.Layout
         public const string DispLimit = "dispLimit";
         public const string DispEdges = "dispEdges";
         public const string DispFps = "dispFps";
+        public const string DispView = "dispView";
+        public const string DispMotion = "dispMotion";
         public const string DispBack = "dispBack";
         public const string DispTitle = "dispTitle";
         public const string DispHint = "dispHint";
         public const string DispNavHint = "dispNavHint";
-        public static readonly string[] DisplayItems = { DispLimit, DispEdges, DispFps, DispBack };
+        public static readonly string[] DisplayItems = { DispView, DispMotion, DispLimit, DispEdges, DispFps, DispBack };
 
-        // Four rows, so they take the other pages' size rather than the settings' tight one
+        // Six rows still fit at the other pages' size rather than the settings' tight one
         private const float DisplayWidth = 760f;
-        private const float DisplayHeight = 3f * ItemPitch + ItemHeight;
-        private const float WidePhoneDisplayHeight = 3f * WidePhonePitch + WidePhoneRow;
-        private const float TallPhoneDisplayHeight = 3f * TallPhonePitch + TallPhoneRow;
+        private const float DisplayHeight = 5f * ItemPitch + ItemHeight;
+        private const float WidePhoneDisplayHeight = 2f * WidePhonePitch + WidePhoneRow;    // two columns of three
+        private const float PhoneDisplayValueWidth = 460f;      // "<  BEHIND THE RIDER  >"
+        private const float TallPhoneDisplayHeight = 5f * TallPhonePitch + TallPhoneRow;
 
         /// <summary>The landscape display page (UiFormat.Wide).</summary>
         public static UiScreen BuildDisplay()
@@ -60,10 +64,12 @@ namespace Shredsquatch.UI.Layout
             s.Text(DispTitle, null, UiPlace.TopCenter(0f, SettingsTitleInset, 1200f, 104f), "DISPLAY", 88, UiColors.White, UiAlign.Center, true);
 
             s.Group("dispMenu", null, UiPlace.Center(0f, 0f, DisplayWidth, DisplayHeight));
-            DisplayRow(s, DispLimit, 0, "FRAME RATE LIMIT");
-            DisplayRow(s, DispEdges, 1, "SMOOTH EDGES");
-            DisplayRow(s, DispFps, 2, "FPS COUNTER");
-            s.Button(DispBack, "dispMenu", UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
+            DisplayRow(s, DispView, 0, "VIEW");
+            DisplayRow(s, DispMotion, 1, "CAMERA MOTION");
+            DisplayRow(s, DispLimit, 2, "FRAME RATE LIMIT");
+            DisplayRow(s, DispEdges, 3, "SMOOTH EDGES");
+            DisplayRow(s, DispFps, 4, "FPS COUNTER");
+            s.Button(DispBack, "dispMenu", UiPlace.TopStretch(0f, 5f * ItemPitch, ItemHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
 
             // Under the rows: what the row under the cursor is about
             s.Text(DispHint, null, UiPlace.Center(0f, -DisplayHeight * 0.5f - 32f, 1100f, 32f), "", 22, UiColors.Dim, UiAlign.Center);
@@ -82,13 +88,19 @@ namespace Shredsquatch.UI.Layout
             s.Move(DispNavHint, UiPlace.BottomStretch(TallSide, 40f, TallFooter20)).Wrapped();
         }
 
-        /// <summary>A phone held sideways: the title at the top, four fingertip rows about the middle with the hint under them.</summary>
+        /// <summary>A phone held sideways: the title at the top, the fingertip rows in two columns about the middle with
+        /// the hint under them. The first column is the wider one, for the view's words.</summary>
         private static void PlaceWidePhoneDisplay(UiScreen s)
         {
             s.Move(DispTitle, UiPlace.TopCenter(0f, 12f, 1200f, 72f)).Sized(60);
 
             s.Move("dispMenu", UiPlace.Center(0f, 12f, 1144f, WidePhoneDisplayHeight));
-            PhoneDisplayRows(s, WidePhonePitch, WidePhoneRow, WidePhoneSettingFont, WidePhoneRowFont);
+            for (int i = 0; i < DisplayItems.Length; i++)
+            {
+                float down = i % 3 * WidePhonePitch;
+                s.Move(DisplayItems[i], i < 3 ? UiPlace.TopLeft(0f, down, 620f, WidePhoneRow) : UiPlace.TopRight(0f, down, 500f, WidePhoneRow));
+            }
+            PhoneDisplayTexts(s, WidePhoneSettingFont, WidePhoneRowFont);
 
             s.Move(DispHint, UiPlace.Center(0f, 12f - WidePhoneDisplayHeight * 0.5f - 32f, 1144f, 38f)).Sized(WidePhoneText);
             s.Move(DispNavHint, UiPlace.BottomStretch(40f, 22f, 38f)).Sized(WidePhoneText);
@@ -100,19 +112,22 @@ namespace Shredsquatch.UI.Layout
             s.Move(DispTitle, UiPlace.Center(0f, TallPhoneDisplayHeight * 0.5f + 90f, 820f, 84f)).Sized(72);
 
             s.Move("dispMenu", UiPlace.Center(0f, 0f, 852f, TallPhoneDisplayHeight));
-            PhoneDisplayRows(s, TallPhonePitch, TallPhoneRow, TallPhoneSettingFont, TallPhoneBackFont);
+            PhoneRows(s, DisplayItems, TallPhonePitch, TallPhoneRow, TallPhoneSettingFont);
+            PhoneDisplayTexts(s, TallPhoneSettingFont, TallPhoneBackFont);
 
             s.Move(DispHint, UiPlace.Center(0f, -TallPhoneDisplayHeight * 0.5f - 56f, 820f, 72f)).Sized(TallPhoneText);
             s.Move(DispNavHint, UiPlace.BottomStretch(TallSide, 10f, 72f)).Sized(TallPhoneText);
         }
 
-        private static void PhoneDisplayRows(UiScreen s, float pitch, float height, int fontSize, int backFont)
+        private static void PhoneDisplayTexts(UiScreen s, int fontSize, int backFont)
         {
-            PhoneRows(s, DisplayItems, pitch, height, fontSize);
-            s.Find(DispBack).Sized(backFont);
-            foreach (string id in new[] { DispLimit, DispEdges, DispFps })
+            foreach (string id in DisplayItems)
             {
-                s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, ChoiceValueWidth, 44f)).Sized(fontSize);
+                bool back = id == DispBack;
+                s.Find(id).Sized(back ? backFont : fontSize);
+                if (back) continue;
+                bool view = id == DispView;
+                s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, view ? PhoneDisplayValueWidth : 220f, 44f)).Sized(fontSize);
             }
         }
 

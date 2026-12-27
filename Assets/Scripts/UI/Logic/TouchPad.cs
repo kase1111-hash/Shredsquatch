@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Shredsquatch.Player;
 using Shredsquatch.Throwing;
+using Shredsquatch.Tricks;
 using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
@@ -46,7 +47,8 @@ namespace Shredsquatch.UI
 
         // Steering or tucking into a kicker must not start a spin or a flip by itself: an axis
         // already pushed past TakeOffPush as the rider leaves the ground does nothing in the air
-        // until it comes back inside TakeOffRelease (or the thumb lifts)
+        // until it comes back inside TakeOffRelease (or the thumb lifts). One pushed together with the
+        // finger coming off JUMP is meant for the air and works at once (PressClock)
         public const float TakeOffPush = 0.3f;
         public const float TakeOffRelease = 0.25f;
 
@@ -125,6 +127,8 @@ namespace Shredsquatch.UI
         // What the game says about the rider
         private bool _active;
         private bool _airborne;
+        private bool _jumped;
+        private bool _offRail;
         private bool _pellets;
         private bool _wasAirborne;
 
@@ -135,6 +139,11 @@ namespace Shredsquatch.UI
         private bool _brake;
         private bool _spinGuard;
         private bool _flipGuard;
+
+        // Since when the stick has been pushed each way, and when a finger last came off JUMP, on a clock of Step's
+        private PressClock _pushLeft, _pushRight, _pushUp, _pushDown;
+        private float _clock;
+        private float _jumpUpAt = float.NegativeInfinity;
 
         // The deep carve at the rim: how long the stick has been held out (s), which way, and
         // whether this hold has already counted
@@ -184,15 +193,18 @@ namespace Shredsquatch.UI
         /// <summary>
         /// This frame's state of play, before the fingers: whether the controls are on (touch
         /// controls in use, riding, no menu up), whether the rider is in the air doing tricks, and
-        /// whether THROW fires pellets (held) rather than snowballs (thrown on lift). Turning the
-        /// controls off forgets every finger, as Forget does.
+        /// whether THROW fires pellets (held) rather than snowballs (thrown on lift); jumped: the air
+        /// began with a finger coming off JUMP, not off a lip; offRail: off a rail or a box. Turning the controls off forgets every
+        /// finger, as Forget does.
         /// </summary>
-        public void SetContext(bool active, bool airborne, bool pellets)
+        public void SetContext(bool active, bool airborne, bool pellets, bool jumped = false, bool offRail = false)
         {
             if (!active) Forget();
             _active = active;
             _airborne = airborne;
             _pellets = pellets;
+            _jumped = jumped;
+            _offRail = offRail;
         }
 
         /// <summary>
@@ -419,11 +431,19 @@ namespace Shredsquatch.UI
             float vx = 0f, vy = 0f;
             if (_stick != null) StickPush(out vx, out vy);
 
-            // Leaving the ground with the stick already pushed: that axis waits to be let go
+            if (dt > 0f && !float.IsInfinity(dt)) _clock += dt;
+            _pushLeft.Feed(-vx, _clock);
+            _pushRight.Feed(vx, _clock);
+            _pushUp.Feed(vy, _clock);
+            _pushDown.Feed(-vy, _clock);
+            if (_jumpReleased) _jumpUpAt = _clock;
+
+            // Leaving the ground with the stick already pushed: that axis waits to be let go, unless it
+            // was pushed for the jump
             if (_airborne && !_wasAirborne)
             {
-                _spinGuard = _stick != null && Math.Abs(vx) > TakeOffPush;
-                _flipGuard = _stick != null && Math.Abs(vy) > TakeOffPush;
+                _spinGuard = _stick != null && Math.Abs(vx) > TakeOffPush && !ForTheJump(vx < 0f ? _pushLeft : _pushRight, _offRail);
+                _flipGuard = _stick != null && Math.Abs(vy) > TakeOffPush && !ForTheJump(vy < 0f ? _pushDown : _pushUp);
             }
             else if (!_airborne)
             {
@@ -490,6 +510,9 @@ namespace Shredsquatch.UI
             ClearEvents();
             return commands;
         }
+
+        private bool ForTheJump(PressClock push, bool offRail = false) =>
+            _jumped && (offRail ? push.FreshOffRail(_clock, _jumpUpAt) : push.Fresh(_clock, _jumpUpAt));
 
         /// <summary>
         /// The deep carve at the rim: -1 or 1 on the frame the stick, on the snow, has been held out

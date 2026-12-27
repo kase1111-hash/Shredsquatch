@@ -23,7 +23,7 @@ namespace Shredsquatch.UI
         // The throwing toys' hints (ToyHints). There is no crosshair button on the screen, so the
         // throw hint teaches throwing, aiming and the view only
         public const string ToyThrow = "THROW: tap short, hold far. Drag it to aim";
-        public const string ToyView = "VIEW swaps to the chase view";
+        public const string ToyView = "VIEW changes the view";
         public const string ToyStun = "Hold THROW and drag to look back\nA long throw at the Sasquatch dazes it";
 
         /// <summary>THROW's label while a finger on it drags the view round to aim.</summary>

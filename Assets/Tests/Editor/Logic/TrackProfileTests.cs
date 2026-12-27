@@ -266,6 +266,7 @@ namespace Shredsquatch.Tests.Editor
             // Cut, pressed and smoothed snow is darker than fresh snow laid over it at full strength
             Assert.GreaterOrEqual(TrackPalette.Contrast(TrackPalette.GrooveClear + 1), 0.15f, "groove");
             Assert.GreaterOrEqual(TrackPalette.Contrast(TrackPalette.PrintClear + 1), 0.15f, "print");
+            Assert.GreaterOrEqual(TrackPalette.Contrast(TrackPalette.GiantPrintClear + 1), 0.45f, "a giant's print is read at full speed");
             Assert.GreaterOrEqual(TrackPalette.Contrast(TrackPalette.SlideClear + 1), 0.10f, "slide");
             Assert.GreaterOrEqual(TrackPalette.Contrast(TrackPalette.SkidClear + 1), 0.05f, "skid");
 
@@ -278,7 +279,7 @@ namespace Shredsquatch.Tests.Editor
         public void EachClearRow_IsItsCoresColour_WithNoOpacity()
         {
             foreach (int clear in new[] { TrackPalette.GrooveClear, TrackPalette.SkidClear, TrackPalette.ScratchClear,
-                         TrackPalette.PrintClear, TrackPalette.SlideClear })
+                         TrackPalette.PrintClear, TrackPalette.SlideClear, TrackPalette.GiantPrintClear })
             {
                 TrackPalette.RowColour(clear, out float r, out float g, out float b, out float a);
                 TrackPalette.RowColour(clear + 1, out float cr, out float cg, out float cb, out float ca);

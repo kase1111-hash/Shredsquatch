@@ -54,7 +54,9 @@ namespace Shredsquatch.UI
             Goggles,
             Gloves,
             Boots,
-            MiniGame
+            MiniGame,
+            Catch,
+            CountIn
         }
 
         private const int SortingOrder = 20;
@@ -277,8 +279,8 @@ namespace Shredsquatch.UI
             if (news.Moment == WildlifeMoment.BearTagged) _runBearsTagged++;
         }
 
-        /// <summary>A menu page is up (title, pause, results or settings), over the game or not.</summary>
-        public bool IsMenuUp => _screen != Page.None;
+        /// <summary>A menu page is up (title, pause, results or settings), over the game or not. The count before a ride goes on is none.</summary>
+        public bool IsMenuUp => _screen != Page.None && !IsCountingIn;
 
         #region Building
 
@@ -315,6 +317,8 @@ namespace Shredsquatch.UI
             AddScreen(Page.Goggles, PageLayout(Page.Goggles, _format, _phone), MenuLayout.GoggleItems);
             AddScreen(Page.Gloves, PageLayout(Page.Gloves, _format, _phone), MenuLayout.GloveItems);
             AddScreen(Page.Boots, PageLayout(Page.Boots, _format, _phone), MenuLayout.BootsItems);
+            AddScreen(Page.Catch, PageLayout(Page.Catch, _format, _phone), MenuLayout.CatchItems);
+            AddScreen(Page.CountIn, PageLayout(Page.CountIn, _format, _phone), MenuLayout.CountInItems);
             PlaceEndingPages();
 
             KeepOverTitleSize();
@@ -462,6 +466,7 @@ namespace Shredsquatch.UI
                 case Page.Title: return TitleLayout(format, phone);
                 case Page.Pause: return MenuLayout.BuildPause(format, phone);
                 case Page.GameOver: return MenuLayout.BuildGameOver(format, phone);
+                case Page.Catch: return MenuLayout.BuildCatch(format, phone);
                 case Page.Settings: return MenuLayout.BuildSettings(format, phone);
                 case Page.Display: return MenuLayout.BuildDisplay(format, phone);
                 case Page.Receipt: return MenuLayout.BuildReceipt(format, phone);
@@ -480,6 +485,7 @@ namespace Shredsquatch.UI
                 case Page.Curling: return MenuLayout.BuildCurling(format, phone);
                 case Page.MiniGame: return MenuLayout.BuildMiniGame(format, phone);
                 case Page.Film: return MenuLayout.BuildFilm(format, phone);
+                case Page.CountIn: return MenuLayout.BuildCountIn(format, phone);
                 default: return null;
             }
         }
@@ -499,12 +505,13 @@ namespace Shredsquatch.UI
                     Show(PausedPage());
                     break;
                 case GameState.GameOver:
-                    Show(EndPage());
+                    if (!BeginCatch()) Show(EndPage());
                     break;
                 case GameState.Film:
                     Show(Page.Film);
                     break;
                 default:
+                    ReadyViewForRun();
                     Show(Page.None);
                     break;
             }
@@ -1144,11 +1151,12 @@ namespace Shredsquatch.UI
         private readonly Dictionary<string, string> _keyHints = new Dictionary<string, string>();
 
         /// <summary>
-        /// The on-screen pause button: pauses the run being ridden, as the pause key does, and does
-        /// nothing while a page is up (on the pause page, RESUME is the way back).
+        /// The on-screen pause button: pauses the run being ridden, or about to be after 3, 2, 1,
+        /// as the pause key does, and does nothing while a page is up (on the pause page, RESUME is the way back).
         /// </summary>
         private void HandlePauseRequested()
         {
+            StopCountIn();
             GameManager gm = GameManager.Instance;
             if (gm == null || _screen != Page.None || gm.CurrentState != GameState.Playing) return;
             PauseRun(gm);
@@ -1165,6 +1173,11 @@ namespace Shredsquatch.UI
             if (!WebPage.TakeHidden()) return false;
             if (_screen == Page.Curling && CurlingDirector.Instance != null) CurlingDirector.Instance.LookAway();
             if (_screen == Page.MiniGame && MiniGameDirector.Instance != null) MiniGameDirector.Instance.LookAway();
+            if (IsCountingIn)
+            {
+                StopCountIn();
+                return true;
+            }
             if (_screen != Page.None || gm.CurrentState != GameState.Playing) return false;
 
             PauseRun(gm);
@@ -1224,7 +1237,7 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// The player changed controls: the footers follow, and a row a tap armed goes back to its
-        /// own words when the keys, mouse or gamepad take over (they act at once).
+        /// own words when the keys, mouse or gamepad take over.
         /// </summary>
         private void HandleSchemeChanged()
         {
@@ -1244,8 +1257,8 @@ namespace Shredsquatch.UI
         {
             switch (id)
             {
-                case MenuLayout.PauseRestart: return TouchText.ConfirmRestart;
-                case MenuLayout.PauseEnd: return TouchText.ConfirmEnd;
+                case MenuLayout.PauseRestart: return ControlScheme.Touch ? TouchText.ConfirmRestart : PauseText.ConfirmRestart;
+                case MenuLayout.PauseEnd: return ControlScheme.Touch ? TouchText.ConfirmEnd : PauseText.ConfirmEnd;
                 case MenuLayout.TitleQuit: return TouchText.ConfirmQuit;
                 case MenuLayout.GearReset: return ControlScheme.Touch ? TouchText.ConfirmReset : GearText.Sure;
                 default: return null;
@@ -1253,10 +1266,17 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// RESET asks everyone twice, keys and gamepad too: the colours a player mixed are gone with it,
-        /// and it lies beside BACK.
+        /// RESET asks everyone twice, keys, mouse and gamepad too: the colours a player mixed are gone with it,
+        /// and it lies beside BACK. So do RESTART and END RUN once there is a run to lose.
         /// </summary>
-        private static bool AsksTwice(string id) => id == MenuLayout.GearReset;
+        private static bool AsksTwice(GameManager gm, string id)
+        {
+            if (id == MenuLayout.GearReset) return true;
+            return (id == MenuLayout.PauseRestart || id == MenuLayout.PauseEnd) && gm != null && gm.CurrentRun.Distance > WorthAskingKm;
+        }
+
+        // A run this far down the mountain (km) is not thrown away by one press
+        private const float WorthAskingKm = 1f;
 
         private bool IsArmed(Page screen, string id)
         {
@@ -1305,7 +1325,7 @@ namespace Shredsquatch.UI
         /// </summary>
         private void ActivateClicked(Page screen, string id)
         {
-            string confirm = ControlScheme.Touch || AsksTwice(id) ? ConfirmText(id) : null;
+            string confirm = ControlScheme.Touch || AsksTwice(GameManager.Instance, id) ? ConfirmText(id) : null;
             if (confirm != null && !IsArmed(screen, id))
             {
                 Arm(screen, id, confirm);
@@ -1434,6 +1454,7 @@ namespace Shredsquatch.UI
             LoadPicturesOnce();
             UpdateGearSave(dt);
             UpdateEndingPages(dt);
+            UpdateCatchTitle();
 
             Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
@@ -1454,11 +1475,23 @@ namespace Shredsquatch.UI
             bool pausePressed = (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
 
+            if (IsCountingIn)
+            {
+                UpdateCountIn(gm, pausePressed, dt);
+                return;
+            }
+
             if (WatchSequence(gm, keyboard, gamepad, now)) return;
 
             if (_screen == Page.None)
             {
                 if (pausePressed && gm.CurrentState == GameState.Playing) PauseRun(gm);
+                return;
+            }
+
+            if (_screen == Page.Catch)
+            {
+                UpdateCatch(keyboard, gamepad, dt);
                 return;
             }
 
@@ -1501,13 +1534,13 @@ namespace Shredsquatch.UI
                 || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
 
             string row = CurrentItem();
-            if (confirm && AsksTwice(row) && !IsArmed(_screen, row))
+            if (confirm && AsksTwice(gm, row) && !IsArmed(_screen, row))
             {
                 Arm(_screen, row, ConfirmText(row));
                 return;
             }
 
-            // The keys and gamepad act at once, so they take back a tap's arming of a row
+            // Any other press takes back the arming of a row; the second one on it does what it says
             if (up || down || leftHeld || rightHeld || confirm) Disarm();
 
             int horizontal = HorizontalStep(leftHeld, rightHeld, now);
@@ -1572,14 +1605,16 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// Pauses the run when the browser frees the mouse or leaves fullscreen in the middle of
-        /// it, and says whether it did. The Esc that does either may never reach the game, so
+        /// it or of the count before it goes on, and says whether it did. A mouse that was never
+        /// locked is not let go of: a lock may come during the count, late, or not at all.
+        /// The Esc that does either may never reach the game, so
         /// without this the run would go on with no mouse look and no cursor, or with the player
         /// suddenly out of fullscreen. The touch controls never lock the pointer, so on touch only
         /// fullscreen is watched.
         /// </summary>
         private bool WatchBrowserLetGo(GameManager gm)
         {
-            bool riding = _screen == Page.None && gm.CurrentState == GameState.Playing;
+            bool riding = IsCountingIn || (_screen == Page.None && gm.CurrentState == GameState.Playing);
 
             // The camera frees the pointer when the player switches to touch mid-run: that is not
             // the browser letting go, so the lock is forgotten, never missed
@@ -1590,7 +1625,8 @@ namespace Shredsquatch.UI
             bool letGo = riding && ((_pointerWasLocked && !locked) || (_wasFullscreen && !fullscreen));
             _pointerWasLocked = locked;
             _wasFullscreen = fullscreen;
-            if (letGo) PauseRun(gm);
+            if (letGo && IsCountingIn) StopCountIn();
+            else if (letGo) PauseRun(gm);
             return letGo;
         }
 
@@ -1628,6 +1664,7 @@ namespace Shredsquatch.UI
             // The tab may be closed next, and a hidden page draws no more frames to count down in
             if (_gearSaveIn > 0f) SaveGear();
 
+            StopCountIn();
             GameManager gm = GameManager.Instance;
             if (gm != null && _screen == Page.None && gm.CurrentState == GameState.Playing) PauseRun(gm);
         }
@@ -1736,7 +1773,7 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Pause:
                     PlayUi(SoundId.UiPause);
-                    gm.ResumeGame();
+                    RideOn(gm);
                     break;
                 case Page.GameOver:
                     PlayUi(SoundId.UiBack);
@@ -1786,7 +1823,7 @@ namespace Shredsquatch.UI
 
                 case MenuLayout.PauseResume:
                     PlayUi(SoundId.UiPause);
-                    gm.ResumeGame();
+                    RideOn(gm);
                     break;
                 case MenuLayout.PauseRestart:
                     PlayUi(SoundId.UiSelect);
@@ -2008,6 +2045,8 @@ namespace Shredsquatch.UI
                     if (!repeat) MoveSelection(id == MenuLayout.SetDisplay ? 1 : -1);
                     break;
 
+                case MenuLayout.DispView:
+                case MenuLayout.DispMotion:
                 case MenuLayout.DispLimit:
                 case MenuLayout.DispEdges:
                 case MenuLayout.DispFps:

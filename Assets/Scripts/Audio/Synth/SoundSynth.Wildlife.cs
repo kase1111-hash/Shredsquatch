@@ -435,6 +435,37 @@ namespace Shredsquatch.Audio.Synth
 
         #endregion
 
+        #region Dog
+
+        // A round, friendly bark from the chest: up quickly, and down again
+        private static readonly VoiceLine WoofLine = new VoiceLine
+        {
+            Pitch = new[] { (0f, 175f), (0.03f, 330f), (0.09f, 290f), (0.2f, 165f) },
+            F1 = new[] { (0f, 380f), (0.05f, 720f), (0.2f, 420f) },
+            F2 = new[] { (0f, 900f), (0.05f, 1350f), (0.2f, 850f) },
+            F3 = new[] { (0f, 2300f), (0.2f, 2200f) },
+            Level = new[] { (0f, 0.3f), (0.012f, 1f), (0.09f, 0.8f), (0.2f, 0f) },
+            Scale = 1.05f,
+            Breath = 0.22f,
+            VibratoDepth = 0f,
+            Jitter = 0.015f,
+            Shimmer = 0.14f,
+            Brightness = 2400f,
+            Drive = 2f
+        };
+
+        /// <summary>"Woof!", and once more for good measure.</summary>
+        private static float[] DogBark(ref Rng rng)
+        {
+            var sound = new float[Samples(0.68f)];
+            Mix(sound, Voice(0.2f, ref rng, WoofLine), 0f, 1f);
+            Mix(sound, Voice(0.2f, ref rng, WoofLine), 0.34f, 0.85f);
+            AddEcho(sound, 0.11f, 0.2f, 1100f, 0.12f);
+            return Finish(sound, 0.6f, 0.03f);
+        }
+
+        #endregion
+
         #region Owl
 
         // Round E4 and a little under it, soft at both ends: a hoot has no edge

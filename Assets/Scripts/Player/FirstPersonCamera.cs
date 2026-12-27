@@ -15,12 +15,14 @@ namespace Shredsquatch.Player
     /// shoulder. Aiming narrows the view and steadies the look in both; throws kick it up a touch.
     /// On the touch controls a finger drags the view round and both views ease back to straight
     /// ahead once it lets go. Left alone for a second and a half, the first-person look eases back
-    /// to straight ahead too, so a look round never stays turned. A narrow (portrait) screen gets
-    /// a wider view.
+    /// to straight ahead too, so a look round never stays turned. Held, the look-back key turns either view
+    /// up the slope (FirstPersonCamera.LookBack), and a catch is seen from outside (FirstPersonCamera.Catch).
+    /// The calm camera setting leaves out all that moves the view for show. A narrow (portrait) screen
+    /// gets a wider view.
     /// </summary>
     // After RiderAnimator (order 0), which places the camera mount and the body for the frame
     [DefaultExecutionOrder(20)]
-    public class FirstPersonCamera : MonoBehaviour
+    public partial class FirstPersonCamera : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private Transform _cameraHolder;
@@ -267,6 +269,8 @@ namespace Shredsquatch.Player
         private void HandleShifted(Vector3 delta)
         {
             _lastRootPosition += delta;
+            _catchEye += delta;
+            _catchFrom += delta;
         }
 
         private void OnDestroy()
@@ -292,6 +296,7 @@ namespace Shredsquatch.Player
 
             HandleViewToggle();
             HandleLookInput();
+            UpdateLookBack();
             UpdateCameraEffects();
         }
 
@@ -315,6 +320,7 @@ namespace Shredsquatch.Player
 
             ApplyViewBlend();
             ApplyFieldOfView();
+            UpdateCatch();
             ApplyStage();
             UpdateCameraAtHead();
         }
@@ -447,6 +453,11 @@ namespace Shredsquatch.Player
         private void UpdateCameraEffects()
         {
             if (_camera == null) return;
+            if (GameSettings.CalmCamera)
+            {
+                StillView();
+                return;
+            }
 
             // Speed-based FOV
             if (_physics != null)
@@ -487,6 +498,7 @@ namespace Shredsquatch.Player
         /// <summary>Back to the rider at once, in the view the player had. Does nothing when nobody has the camera.</summary>
         public void ClearStage()
         {
+            EndCatch();
             if (!_staged) return;
             _staged = false;
             _viewBlend = 1f;
@@ -540,12 +552,15 @@ namespace Shredsquatch.Player
 
             // Base rotation, the throw's kick nodding it up, and the shake
             Vector2 shake = ShakeOffset();
-            Vector3 rotation = new Vector3(_xRotation - _kickPitch + shake.x, _yRotation + shake.y, _currentTilt + _railRoll);
+            // (looking back, a lean goes the other way round)
+            float lean = (_currentTilt + _railRoll) * (1f - 2f * _lookBack.Share);
+            Vector3 rotation = new Vector3(_xRotation + _lookBack.Pitch - _kickPitch + shake.x,
+                _yRotation + _lookBack.Yaw + shake.y, lean);
 
             // Local rotation: the holder sits under the player body (via RiderAnimator's rig),
             // whose yaw is driven by steering and whose flips and wipeouts turn the view.
             // A world-space assignment would cancel all of that.
-            _cameraHolder.localRotation = Quaternion.Euler(rotation);
+            _cameraHolder.localRotation = LevelEyes(Time.deltaTime) * Quaternion.Euler(rotation);
 
             if (_cameraIsChild && _viewBlend >= 1f)
             {
@@ -563,8 +578,8 @@ namespace Shredsquatch.Player
         /// </summary>
         private void ApplyChaseView(float dt, bool crash)
         {
-            // The head (and the headlamp now on it) looks the way the rider rides
-            if (_cameraHolder != null) _cameraHolder.localRotation = Quaternion.identity;
+            // The head (and the headlamp now on it) looks the way the rider rides, or back with them
+            if (_cameraHolder != null) _cameraHolder.localRotation = Quaternion.Euler(0f, _lookBack.Yaw, 0f);
 
             Vector3 rootPosition = RootPosition();
             if (_hasLastRootPosition && (rootPosition - _lastRootPosition).sqrMagnitude > ChaseSnapDistance * ChaseSnapDistance)
@@ -584,21 +599,25 @@ namespace Shredsquatch.Player
             }
 
             float aim = ProceduralAnimation.EaseInOutCubic(_aimBlend);
-            float pitch = Mathf.Clamp(_xRotation, ChasePitchMin, OverrideMaxPitch);
-            float yaw = _chaseYaw + _yRotation;
+            float pitch = Mathf.Clamp(_xRotation + _lookBack.Pitch, ChasePitchMin, OverrideMaxPitch);
+            float yaw = _chaseYaw + _yRotation + _lookBack.Yaw;
+
+            // Looking back, the lens stands down the slope from the rider and looks up it, past their shoulder
+            float back = _lookBack.Share;
+            Vector3 aside = new Vector3(BackAside * back, 0f, 0f);
 
             // Riding: up and back on the boom, looking a little way down the line. Never past
             // OverrideMaxPitch: much further and the look would pass straight down and flip round.
-            float ridePitch = Mathf.Min(_chaseSlope * ChaseSlopeFollow + pitch, OverrideMaxPitch);
+            float ridePitch = Mathf.Min(_chaseSlope * ChaseSlopeFollow * (1f - 2f * back) + pitch, OverrideMaxPitch);
             Quaternion rideFrame = Quaternion.Euler(ridePitch, yaw, 0f);
             Vector3 pivot = rootPosition + Vector3.up * ChasePivotHeight;
             _towBlend = Mathf.MoveTowards(_towBlend, _towing ? 1f : 0f, dt / TowEaseSeconds);
             float tow = ProceduralAnimation.EaseInOutCubic(_towBlend);
-            Vector3 ridePosition = pivot + rideFrame * new Vector3(0f, Mathf.Lerp(ChaseUp, TowUp, tow), -Mathf.Lerp(ChaseBack, TowBack, tow));
-            Vector3 lookPoint = pivot + rideFrame * new Vector3(0f, ChaseLookUp, Mathf.Lerp(ChaseLookAhead, TowLookAhead, tow));
+            Vector3 ridePosition = pivot + rideFrame * (aside + new Vector3(0f, Mathf.Lerp(ChaseUp, TowUp, tow), -Mathf.Lerp(ChaseBack, TowBack, tow)));
+            Vector3 lookPoint = pivot + rideFrame * (aside + new Vector3(0f, ChaseLookUp, Mathf.Lerp(ChaseLookAhead, TowLookAhead, tow)));
 
             // Aiming: close over the right shoulder, looking exactly where the look points
-            Quaternion aimFrame = Quaternion.Euler(pitch, yaw, 0f);
+            Quaternion aimFrame = Quaternion.Euler(pitch - _chaseSlope * back, yaw, 0f);
             Vector3 shoulder = rootPosition + Vector3.up * ShoulderHeight + aimFrame * new Vector3(ShoulderRight, 0f, 0f);
             Vector3 aimPosition = shoulder + aimFrame * new Vector3(0f, ShoulderUp, -ShoulderBack);
 
@@ -610,7 +629,7 @@ namespace Shredsquatch.Player
             Quaternion rotation = Quaternion.Slerp(rideRotation, aimFrame, aim);
 
             Vector2 shake = ShakeOffset();
-            rotation *= Quaternion.Euler(-_kickPitch + shake.x, shake.y, _currentTilt * ChaseTiltShare + _railRoll * ChaseRailShare);
+            rotation *= Quaternion.Euler(-_kickPitch + shake.x, shake.y, (_currentTilt * ChaseTiltShare + _railRoll * ChaseRailShare) * (1f - 2f * back));
 
             if (IsFinite(position))
             {
@@ -855,7 +874,7 @@ namespace Shredsquatch.Player
         {
             _viewBlendSeconds = seconds > 0f ? seconds : ViewBlendSeconds;
             bool riding = GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing;
-            if (!_cameraIsChild || !riding)
+            if (!_cameraIsChild || !riding || GameSettings.CalmCamera)
             {
                 _viewBlend = 1f;
                 return;
@@ -959,8 +978,10 @@ namespace Shredsquatch.Player
 
         #endregion
 
+        /// <summary>Shake the view. Not with the calm camera on.</summary>
         public void AddShake(float intensity)
         {
+            if (GameSettings.CalmCamera) return;
             _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
         }
 
@@ -1013,9 +1034,10 @@ namespace Shredsquatch.Player
         /// 180). Only look input moves it (the mouse, the right stick, a finger on the view): spins,
         /// flips and wipeouts turn the rider and the view with it, not this. It eases back to 0 when
         /// the look is left alone (first person 1.5 s, chase view 1.2 s, touch 0.5 s). A quick throw
-        /// follows the look instead of the rider's travel from 60 degrees.
+        /// follows the look instead of the rider's travel from 60 degrees. The look-back key counts: 180 while
+        /// it is held.
         /// </summary>
-        public float LookYaw => Mathf.DeltaAngle(0f, _yRotation);
+        public float LookYaw => Mathf.DeltaAngle(0f, _yRotation + _lookBack.Yaw);
 
         /// <summary>
         /// Turn the player's own look to yawDegrees right of straight ahead and pitchDegrees down
@@ -1069,7 +1091,7 @@ namespace Shredsquatch.Player
         /// <summary>A small upward kick of the view when the rider throws or shoots.</summary>
         public void AddKick(float degrees)
         {
-            if (!(degrees > 0f)) return;
+            if (!(degrees > 0f) || GameSettings.CalmCamera) return;
             _kickPitch = Mathf.Min(MaxKick, _kickPitch + degrees);
         }
 
@@ -1103,13 +1125,29 @@ namespace Shredsquatch.Player
 
         private void HandleSettingsChanged()
         {
-            // Another setting was changed: the view shown for the sled is not the saved one, and stays
-            if (_towForced) return;
+            // At once, under the pause menu too
+            if (GameSettings.CalmCamera)
+            {
+                StillView();
+                _viewBlend = 1f;
+            }
+
+            if (_towForced)
+            {
+                // Another setting was changed: the view shown for the sled is not the saved one, and stays
+                if (!GameSettings.ThirdPerson) return;
+
+                // The view itself was picked on the display page: it is the rider's from here on, as with the view key
+                _towForced = false;
+                _towRefused = true;
+            }
             if (GameSettings.ThirdPerson != ThirdPerson) SetThirdPerson(GameSettings.ThirdPerson);
         }
 
         private void HandleStateChanged(GameState state)
         {
+            if (state != GameState.Playing) _lookBack.Clear();
+
             switch (state)
             {
                 case GameState.Playing:
@@ -1144,6 +1182,9 @@ namespace Shredsquatch.Player
             ClearStage();
             _xRotation = 0f;
             _yRotation = 0f;
+            _lookBack.Clear();
+            _backSlope = 0f;
+            _level = 0f;
             _currentTilt = 0f;
             _railRoll = 0f;
             _smoothedInput = Vector2.zero;

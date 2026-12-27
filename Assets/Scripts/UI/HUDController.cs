@@ -89,6 +89,7 @@ namespace Shredsquatch.UI
         private UiView _view;
         private UiFormat _format;
         private bool _phone;
+        private HudLayout.PromptPlace _promptPlace;
 
         // The phone choice, made the way GameFlowUI makes it for the menus: the browser's main
         // pointer is a finger (WebPage.TouchFirst, asked once in Start and kept) and the screen in
@@ -192,10 +193,14 @@ namespace Shredsquatch.UI
         private bool _hasPendingGrade;
         private LandingGrade _pendingGrade;
         private bool _pendingSmooth;
+        private bool _pendingAgain;
+        private BailReason _pendingBail;
         private int _pendingGradeFrame = -1;
         private int _pendingGradePoints;
 
-        // The stomp's speed boost, and the kicker's "JUMP!": 0 hidden, 1 in the zone, 2 in the PERFECT window
+        // The stomp's speed boost, and the kicker's "JUMP!": 0 hidden, 1 in the zone, 2 in the PERFECT window,
+        // and HeldCue more while the jump is held ("LET GO!")
+        private const int HeldCue = 2;
         private bool _shownBoost;
         private int _shownJumpCue;
         private int _shownPush;              // the balance meter's arrow: -1 left, +1 right
@@ -367,10 +372,11 @@ namespace Shredsquatch.UI
             {
                 _canvas = UiFactory.CreateCanvas("HUD Canvas", SortingOrder);
                 _format = UiFormats.ForScreen(Screen.width, Screen.height);
+                _promptPlace = PromptPlaceFor(_format, _phone);
 
                 // The standard version: the first frame's WatchFormat switches to the phone's
                 // when the screen is a phone's (the pointer is only known from Start)
-                _view = UiFactory.Build(HudLayout.Build(_format, _phone), _canvas.transform, font);
+                _view = UiFactory.Build(HudLayout.Build(_format, _phone, _promptPlace), _canvas.transform, font);
                 KeepAnnouncementSize();
 
                 // Nothing on the HUD is clickable; don't let it swallow menu clicks
@@ -421,14 +427,23 @@ namespace Shredsquatch.UI
 
             UiFormat format = UiFormats.ForScreen(Screen.width, Screen.height);
             bool phone = IsPhoneScreen();
-            if (format == _format && phone == _phone) return;
+            HudLayout.PromptPlace prompt = PromptPlaceFor(format, phone);
+            if (format == _format && phone == _phone && prompt == _promptPlace) return;
 
             _format = format;
             _phone = phone;
-            UiFactory.Relayout(_view, HudLayout.Build(format, phone));
+            _promptPlace = prompt;
+            UiFactory.Relayout(_view, HudLayout.Build(format, phone, prompt));
             KeepAnnouncementSize();
             FitAnnouncement();
+            FitPrompt();
             KeepPlaces();
+        }
+
+        private static HudLayout.PromptPlace PromptPlaceFor(UiFormat format, bool phone)
+        {
+            UiLayoutSolver.CanvasSize(Screen.width, Screen.height, out _, out float height, out _);
+            return HudLayout.PlaceOf(format, phone, height);
         }
 
         /// <summary>
@@ -863,6 +878,17 @@ namespace Shredsquatch.UI
             ShowPrompt(BikeShopText.TooPoor(BikeShopRules.Saved(_gameManager.Progress.Purse, _gameManager.CurrentRun.CoinsHeld)));
         }
 
+        /// <summary>
+        /// Up again over the stopped slope for the 3, 2, 1 before the ride goes on (GameFlowUI), with the numbers
+        /// of the run as it stands, or away again under the pause page.
+        /// </summary>
+        public void ShowForCountIn(bool on)
+        {
+            if (_canvas == null || _gameManager == null || _gameManager.CurrentState != GameState.Paused) return;
+            if (_canvas.gameObject.activeSelf != on) _canvas.gameObject.SetActive(on);
+            if (on) UpdateStats(_gameManager);
+        }
+
         private void HandleStateChanged(GameState state)
         {
             // Only during the run. Under the pause menu its frozen popups would sit behind the
@@ -906,7 +932,7 @@ namespace Shredsquatch.UI
             if (_hasPendingGrade && _pendingGradeFrame == _popupFrame)
             {
                 _hasPendingGrade = false;
-                ShowGrade(_pendingGrade, _pendingSmooth);
+                ShowGrade(_pendingGrade, _pendingSmooth, _pendingAgain);
             }
 
             AnimateTrickPopup();
@@ -944,41 +970,43 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// How the landing went (TrickController.OnLanded): a stomp, a smooth trick or a sketchy landing is written
-        /// on the popup of the trick it paid, which comes in the same frame, before or after this.
+        /// How the landing went (TrickController.OnLanded): a stomp, a smooth trick, a sketchy landing or a trick
+        /// marked down is written on the popup of the trick it paid, which comes in the same frame, before or after this.
         /// A sketchy landing or a bail with no popup gets its own callout.
         /// </summary>
         private void HandleLanded(LandingResult result)
         {
             if (_view == null) return;
             LandingGrade grade = result.Grade;
-            if (grade == LandingGrade.Clean && !result.Smooth) return;
+            if (grade == LandingGrade.Clean && !result.Smooth && !result.MarkedDown) return;
 
+            _pendingBail = result.Bail;
             if (_popupFrame == Time.frameCount)
             {
-                ShowGrade(grade, result.Smooth);
+                ShowGrade(grade, result.Smooth, result.MarkedDown);
                 return;
             }
 
             _hasPendingGrade = true;
             _pendingGrade = grade;
             _pendingSmooth = result.Smooth;
+            _pendingAgain = result.MarkedDown;
             _pendingGradeFrame = Time.frameCount;
             _pendingGradePoints = result.Points;
         }
 
-        /// <summary>Write the grade on the trick popup that is up: "+1,234  STOMPED!" in gold, "SKETCHY" in amber, a clean "SMOOTH" in ice blue.</summary>
-        private void ShowGrade(LandingGrade grade, bool smooth)
+        /// <summary>Write the grade on the trick popup that is up: "+1,234  STOMPED!" in gold, "SKETCHY" in amber, a clean "SMOOTH" in ice blue, a clean "AGAIN" dim.</summary>
+        private void ShowGrade(LandingGrade grade, bool smooth, bool again)
         {
             if (grade == LandingGrade.Crash)
             {
-                ShowCallout(LandingText.Bail, 0, DangerColor);
+                ShowBail(_pendingBail);
                 return;
             }
 
-            _view.SetText(HudLayout.TrickPoints, LandingText.Points(_popupPoints, grade, smooth));
+            _view.SetText(HudLayout.TrickPoints, LandingText.Points(_popupPoints, grade, smooth, again));
             _view.SetTextColor(HudLayout.TrickPoints, grade == LandingGrade.Stomp ? RewardColor
-                : grade == LandingGrade.Sketchy ? WarningColor : IceColor);
+                : grade == LandingGrade.Sketchy ? WarningColor : again ? DimColor : IceColor);
             _view.SetActive(HudLayout.TrickPoints, true);
         }
 
@@ -997,9 +1025,21 @@ namespace Shredsquatch.UI
                     ShowCallout(LandingText.Sketchy, 0, WarningColor);
                     break;
                 case LandingGrade.Crash:
-                    ShowCallout(LandingText.Bail, 0, DangerColor);
+                    ShowBail(_pendingBail);
                     break;
             }
+        }
+
+        // "BAIL", and under it what went wrong
+        private void ShowBail(BailReason reason)
+        {
+            ShowCallout(LandingText.Bail, 0, DangerColor);
+            _trickTimer = LandingText.BailSeconds;
+            string why = LandingText.Reason(reason);
+            if (why == null) return;
+            _view.SetText(HudLayout.TrickPoints, why);
+            _view.SetTextColor(HudLayout.TrickPoints, WhiteColor);
+            _view.SetActive(HudLayout.TrickPoints, true);
         }
 
         private void HandlePerfectPop(int points)
@@ -1037,9 +1077,13 @@ namespace Shredsquatch.UI
         private void ShowGrindScore(int points)
         {
             // Rail grinds and box slides score outside TrickController, so pop them up here
-            if (points > 0)
+            if (points <= 0) return;
+            bool transfer = _railController != null && _railController.LastWasTransfer;
+            ShowTrick(transfer ? LandingText.RailToRail : _lastGrindName, points);
+            if (_railController != null && _railController.LastWasMarkedDown)
             {
-                ShowTrick(_lastGrindName, points);
+                _view.SetText(HudLayout.TrickPoints, LandingText.Points(points, LandingGrade.Clean, false, true));
+                _view.SetTextColor(HudLayout.TrickPoints, DimColor);
             }
         }
 
@@ -1371,11 +1415,26 @@ namespace Shredsquatch.UI
             }
 
             _view.SetText(HudLayout.PromptText, message);
+            PromptWords = message;
             _view.SetActive(HudLayout.Prompt, true);
             _promptTimer = seconds;
+            FitPrompt();
+        }
+
+        /// <summary>In the sky the panel is only as tall as its words, wrapped in the width there is; elsewhere it keeps its box.</summary>
+        private void FitPrompt()
+        {
+            if (_promptPlace != HudLayout.PromptPlace.Sky) return;
+            RectTransform panel = _view.Rect(HudLayout.Prompt);
+            Text words = _view.Label(HudLayout.PromptText);
+            if (panel != null && words != null)
+                panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, words.preferredHeight + HudLayout.PromptPadding);
         }
 
         public bool IsPromptVisible => _promptTimer > 0f;
+
+        /// <summary>What the prompt last put up says.</summary>
+        public string PromptWords { get; private set; }
 
         /// <summary>
         /// Change what the prompt that is up says, keeping the time it has left; an empty message
@@ -1392,6 +1451,8 @@ namespace Shredsquatch.UI
             }
 
             _view.SetText(HudLayout.PromptText, message);
+            PromptWords = message;
+            FitPrompt();
         }
 
         private void UpdatePrompt(float dt)
@@ -1416,13 +1477,19 @@ namespace Shredsquatch.UI
 
         private void UpdateMeters()
         {
-            // On a kicker's run-in the word "JUMP!", gold in the PERFECT POP window. How far a held jump
-            // has charged is the rider's to show: they crouch (RiderPose), and a tick says it is full
-            int cue = _jump == null || !_jump.InTakeoffZone ? 0 : (_jump.InPerfectWindow ? 2 : 1);
+            // On a kicker's run-in what to do with the jump: "JUMP!", or with it held "LET GO!", which is the
+            // jump; gold in the PERFECT POP window. How far a held one has charged is the rider's to show:
+            // they crouch (RiderPose), and a tick says it is full. Let go, the pop waits for the lip: nothing more to do
+            int cue = _jump == null || !_jump.InTakeoffZone || _jump.TakeoffArmed ? 0 : (_jump.InPerfectWindow ? 2 : 1) + (HoldsJump() ? HeldCue : 0);
             if (cue != _shownJumpCue)
             {
                 _view.SetActive(HudLayout.JumpCue, cue != 0);
-                if (cue != 0) _view.SetTextColor(HudLayout.JumpCueText, cue == 2 ? RewardColor : WhiteColor);
+                if (cue != 0)
+                {
+                    bool held = cue > HeldCue;
+                    _view.SetText(HudLayout.JumpCueText, held ? HudLayout.ReleaseCue : HudLayout.TakeoffCue);
+                    _view.SetTextColor(HudLayout.JumpCueText, cue - (held ? HeldCue : 0) == 2 ? RewardColor : WhiteColor);
+                }
                 _shownJumpCue = cue;
             }
 
@@ -1476,6 +1543,12 @@ namespace Shredsquatch.UI
                 _view.SetActive(HudLayout.BalancePushRight, push > 0);
                 _shownPush = push;
             }
+        }
+
+        // A held jump does not charge while a bump has the board off the snow: what the cue says stays for that
+        private bool HoldsJump()
+        {
+            return _jump.IsCharging || (_shownJumpCue > HeldCue && _physics != null && !_physics.IsGrounded);
         }
 
         // The meter's warning, to push right (+1) or left (-1), or 0: the meter as it was
@@ -1693,7 +1766,8 @@ namespace Shredsquatch.UI
             Danger = _chaseMeter.Danger;
 
             // Close behind (ChaseGaps.Pulse) the panel and the screen edges pulse, faster the closer it gets
-            _pulse += dt * Mathf.Lerp(4f, 11f, Danger);
+            // (with the calm camera the edges are faint and still: DangerGlow)
+            _pulse += dt * DangerGlow.PulseRate(Danger);
             float beat = _chaseMeter.Pulsing ? 0.5f + 0.5f * Mathf.Sin(_pulse) : 0f;
 
             _view.SetColor(HudLayout.ChasePanel,
@@ -1703,7 +1777,7 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.Vignette, tinted);
             if (tinted)
             {
-                float alpha = Danger * (0.35f + 0.3f * beat);
+                float alpha = DangerGlow.Alpha(Danger, beat, GameSettings.CalmCamera);
                 _view.SetColor(HudLayout.Vignette, new Color(DangerColor.r, DangerColor.g, DangerColor.b, alpha));
             }
         }
@@ -2018,6 +2092,13 @@ namespace Shredsquatch.UI
         // take the side over, whichever script calls last in the frame
         private int _hazardLeftPriority;
         private int _hazardRightPriority;
+        private const float HazardSeconds = 0.25f;
+        private bool _hazardLeftWay;
+        private bool _hazardRightWay;
+
+        // A way to go (HazardText.IsWay) stays up this long before a danger of the lowest priority turns it round
+        private const float WayHoldSeconds = 0.4f;
+        private float _wayTurnedAt = -10f;
 
         /// <summary>
         /// Warn about something on the left or right (or both). Call it every frame the warning
@@ -2025,15 +2106,21 @@ namespace Shredsquatch.UI
         /// outward: right for the way a gust will push, or the ways out from under a boulder.
         /// Without, it is a plain alarm: a boulder is on that side, and an arrow there would
         /// read as "go this way". A side showing a warning of higher priority (a crevasse, which
-        /// ends the run, over a gust or a boulder) keeps it for as long as it is refreshed.
+        /// ends the run, over a gust or a boulder) keeps it for as long as it is refreshed. One that has
+        /// turned to the other side takes its old arrow down at once: never the two together. A lesser danger's
+        /// way to go (icicles, rocks, snowballs) does not turn within WayHoldSeconds of the last time.
         /// </summary>
         public void ShowHazard(bool left, bool right, string label, bool arrows = true, int priority = 0)
         {
             if (_view == null) return;
 
+            bool way = arrows && left != right && HazardText.IsWay(label);
+            if (way && !TurnWay(left, priority)) return;
+
             if (left && (_hazardLeftTimer <= 0f || priority >= _hazardLeftPriority))
             {
-                _hazardLeftTimer = 0.25f;
+                _hazardLeftTimer = HazardSeconds;
+                _hazardLeftWay = way;
                 _hazardLeftPriority = priority;
                 _view.SetText(HudLayout.HazardLeftMark, arrows ? HudLayout.MarkLeft : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardLeftLabel, label);
@@ -2042,12 +2129,46 @@ namespace Shredsquatch.UI
 
             if (right && (_hazardRightTimer <= 0f || priority >= _hazardRightPriority))
             {
-                _hazardRightTimer = 0.25f;
+                _hazardRightTimer = HazardSeconds;
+                _hazardRightWay = way;
                 _hazardRightPriority = priority;
                 _view.SetText(HudLayout.HazardRightMark, arrows ? HudLayout.MarkRight : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardRightLabel, label);
                 _view.SetActive(HudLayout.HazardRight, true);
             }
+        }
+
+        /// <summary>
+        /// A way to go comes up: the opposite one goes. False when that one is to stay: it is of a worse danger,
+        /// or turned only now.
+        /// </summary>
+        private bool TurnWay(bool left, int priority)
+        {
+            bool opposite = left ? _hazardRightWay && _hazardRightTimer > 0f : _hazardLeftWay && _hazardLeftTimer > 0f;
+            if (!opposite)
+            {
+                if ((left ? _hazardLeftTimer : _hazardRightTimer) <= 0f) _wayTurnedAt = Time.time;
+                return true;
+            }
+
+            int its = left ? _hazardRightPriority : _hazardLeftPriority;
+            if (its > priority) return false;
+            if (priority == 0 && Time.time - _wayTurnedAt < WayHoldSeconds)
+            {
+                if (left) _hazardRightTimer = HazardSeconds;
+                else _hazardLeftTimer = HazardSeconds;
+                return false;
+            }
+            DropHazard(!left);
+            _wayTurnedAt = Time.time;
+            return true;
+        }
+
+        private void DropHazard(bool left)
+        {
+            if (left) _hazardLeftTimer = 0f;
+            else _hazardRightTimer = 0f;
+            _view.SetActive(left ? HudLayout.HazardLeft : HudLayout.HazardRight, false);
         }
 
         private void UpdateHazards(float dt)

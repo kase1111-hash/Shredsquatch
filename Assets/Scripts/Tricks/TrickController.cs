@@ -25,6 +25,8 @@ namespace Shredsquatch.Tricks
         private float _airStartTime;
         private FlipState _flip;                     // this air's flip and rodeo
         private FlipGuard _guard;                    // the take-off guard, armed at each air's start
+        private TakeoffPresses _presses;             // since when each direction has been held
+        private float _jumpLetGoAt = float.NegativeInfinity;   // when the jump button last came up
         private LandingSettle _settle;               // Easy: this air's rider brought round upright before the snow
         private StyleMeter _style;                   // how smoothly this air has been turned
         private bool _fullSpinSeen;                  // the air became a full spin air: its yaw is judged
@@ -45,9 +47,12 @@ namespace Shredsquatch.Tricks
         private GrabType _paidGrab;
         private bool Grinding => _railGrind != null && _railGrind.IsGrinding;
 
+        // The longest a jump let go waits (s): for a kicker's lip or, in a mogul hop, for the snow
+        private const float LongestJumpWait = 0.6f;
+
         // Combo tracking (ComboRules)
         private ComboState _combo;
-        private Dictionary<TrickType, int> _trickRepeatCount = new Dictionary<TrickType, int>();
+        private readonly MoveMemory _recent = new MoveMemory();   // the run's last few, for the marks down
 
         // Events
         public event System.Action<string, int> OnTrickCompleted;   // name, points
@@ -110,6 +115,12 @@ namespace Shredsquatch.Tricks
 
         /// <summary>Seconds of the stomp's speed boost left (LandingJudge.StompSeconds at a stomp, counting down; 0 when none).</summary>
         public float StompBoostRemaining { get; private set; }
+
+        /// <summary>The air now on, or the last one, began with the jump button let go: a direction pushed for it turns the rider at once (PressClock). TouchPad's guard asks too.</summary>
+        public bool JumpWasLetGo { get; private set; }
+
+        /// <summary>That jump left a rail or a box, where the steer is the balance (PressClock.FreshOffRail).</summary>
+        public bool JumpWasOffRail { get; private set; }
 
         /// <summary>In the air, with a rodeo (a bumper flip) started this air.</summary>
         public bool IsRodeo => _isAirborne && _flip.IsRodeo;
@@ -177,6 +188,7 @@ namespace Shredsquatch.Tricks
             _settle = default;
             _style = default;
             _guard = default;
+            JumpWasLetGo = false;
             _fullSpinSeen = false;
             _grindAtAirStart = false;
             _jumpAir = false;
@@ -204,6 +216,11 @@ namespace Shredsquatch.Tricks
                 return;
 
             TickFeel(Time.deltaTime);   // the stomp boost's clock and the sway
+            if (_input != null)
+            {
+                _presses.Feed(_input.FlipAxis, _input.EdgeLeftHeld, _input.EdgeRightHeld, _input.SteerInput, Time.time);
+                if (_input.JumpReleased) _jumpLetGoAt = Time.time;
+            }
 
             // Falling into a crevasse: no landing will come, so the jump is over and input can't spin the view
             if (_physics != null && _physics.InCrevasse)
@@ -219,6 +236,9 @@ namespace Shredsquatch.Tricks
                 SpinRate = 0f;
                 return;
             }
+
+            // On a rail or a box, or over it in a hop that may land back on it, the combo waits
+            if (OntoGrind() || (_railGrind != null && _railGrind.IsHopHeld)) ComboRules.Hold(ref _combo, Time.time);
 
             // Any air is trick air once it has lasted SpinRules.AirGrace or began with a launch (decision 3);
             // a jump or a lip has already started it through OnJump
@@ -253,7 +273,7 @@ namespace Shredsquatch.Tricks
             {
                 SpinRate = 0f;
 
-                // No jump inside the chain window: the combo is over. Ending it here (rather than
+                // No jump or rail inside the chain window: the combo is over. Ending it here (rather than
                 // silently at the next landing) lets the HUD and the coin magnet stop on time.
                 if (ComboRules.Lapsed(_combo, Time.time)) EndCombo(true);
             }
@@ -270,10 +290,10 @@ namespace Shredsquatch.Tricks
             _flip = default;
             _settle = default;
             _style = default;
+            JumpWasLetGo = false;
             ArmGuards();
             _fullSpinSeen = FullSpinAir;
             _grindAtAirStart = Grinding;   // false here (a free air begins only off a grind); kept for symmetry
-            _steerSpinGuard = _input != null && Mathf.Abs(_input.SteerInput) > SpinRules.SteerPush;
         }
 
         /// <summary>The air is over and pays nothing (a wipeout, a relocation).</summary>
@@ -296,23 +316,41 @@ namespace Shredsquatch.Tricks
             _currentTrick.StartTime = Time.time;
 
             // W held to tuck, S to brake or a bumper held to carve as the board leaves are the flip and
-            // rodeo controls in the air: a direction already held counts only once let go and pushed again
+            // rodeo controls in the air: a direction already held counts only once let go and pushed again,
+            // unless it was pushed for this very jump
             _flip = default;
             _settle = default;
             _style = default;
+            JumpWasLetGo = LetGo();
             ArmGuards();
             _fullSpinSeen = true;
             _grindAtAirStart = Grinding;   // a rail ollie: the grind it leaves is not one that takes the air
-
-            // The touch pad's take-off guard for the steer: a steer held as the board leaves waits to be let go
-            _steerSpinGuard = _input != null && Mathf.Abs(_input.SteerInput) > SpinRules.SteerPush;
         }
 
-        /// <summary>The air begins: a flip direction or a bumper already held waits to be let go (FlipGuard).</summary>
+        /// <summary>
+        /// The air begins: a flip direction, a bumper (FlipGuard) or a steer already held waits to be let go. After
+        /// a jump that was let go, the ones pushed together with it are let through (TakeoffPresses); an air
+        /// nobody jumped into (a lip, a mogul, a drop) lets none through.
+        /// </summary>
         private void ArmGuards()
         {
-            if (_input == null) { _guard = default; return; }
+            if (_input == null) { _guard = default; _steerSpinGuard = false; return; }
             _guard.Arm(_input.FlipAxis, _input.EdgeLeftHeld, _input.EdgeRightHeld);
+            _steerSpinGuard = Mathf.Abs(_input.SteerInput) > SpinRules.SteerPush;
+            JumpWasOffRail = JumpWasLetGo && Grinding;
+            if (!JumpWasLetGo) return;
+            _presses.Free(ref _guard, Time.time, _jumpLetGoAt);
+            if (_presses.SteerFresh(_input.SteerInput, Time.time, _jumpLetGoAt, JumpWasOffRail)) _steerSpinGuard = false;
+        }
+
+        /// <summary>Whether this launch (JumpController.OnJump) came from the jump button let go: now, or before a wait for the lip or the snow.</summary>
+        private bool LetGo()
+        {
+            if (_input == null || _jumpController == null || _jumpController.LastLaunchWasAuto) return false;
+            if (_input.JumpReleased) _jumpLetGoAt = Time.time;   // this frame's, whoever runs first
+            // Held through a lip that throws by itself: nothing was let go. A kicker's jump always was
+            if (_input.JumpHeld && _jumpController.LastTakeoff == TakeoffGrade.None) return false;
+            return Time.time - _jumpLetGoAt <= LongestJumpWait;
         }
 
         /// <summary>On Easy a trick is always landed (Difficulties.TricksCannotWreck).</summary>
@@ -486,13 +524,12 @@ namespace Shredsquatch.Tricks
             int flips = FlipRules.Flips(_flip.Pitch);
             bool rodeo = _flip.IsRodeo && flips >= 1;
 
-            // A trick from an air that began past the window starts a new combo: its spins are fresh
-            if (!ComboRules.Chains(_combo, _airStartTime)) _trickRepeatCount.Clear();
-            int total = CalculateTrickScore(airTime, flips, rodeo);
+            int total = CalculateTrickScore(airTime, flips, rodeo, out int move, out float repeat);
             bool isTrick = _paidSpin != TrickType.None || _paidGrab != GrabType.None || _paidFlips >= 1;
 
             LandingResult result = LandingJudge.Judge(judgedYaw, judgedPitch, _fullSpinSeen, ontoGrind, isTrick, easy, Ride.CleanLimit, Ride.SketchyLimit);
             result.AirTime = airTime;
+            result.Repeat = isTrick ? repeat : 0f;
             result.Smooth = _style.Smooth(airTime, flips, OwnHalfTurns(airTime, rodeo), result.Grade);
             RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
             run?.RecordAir(airTime);
@@ -508,13 +545,14 @@ namespace Shredsquatch.Tricks
             }
 
             int landed = isTrick
-                ? LandingJudge.Pay(result.Smooth ? StyleMeter.Pay(total) : total, result.Grade, Constants.Score.CleanLandBonus)
+                ? LandingJudge.Pay(result.Smooth ? StyleMeter.Pay(total) : total, result.Grade, Constants.Score.CleanLandBonus, repeat)
                 : (_jumpAir && airTime >= 0.3f ? LandingJudge.PayPlain(Constants.Score.BasicJump, result.Grade) : 0);
 
             string trickName = BuildTrickName();
             int before = _combo.Count;
-            ComboStep step = landed > 0 ? ComboRules.Land(ref _combo, isTrick, trickName, _airStartTime, Time.time) : ComboStep.None;
+            ComboStep step = landed > 0 ? ComboRules.Land(ref _combo, isTrick, move, _airStartTime, Time.time) : ComboStep.None;
             if (step == ComboStep.Started && before > 0) OnComboEnded?.Invoke(before);   // the old one lapsed in the air
+            if (step != ComboStep.None) _recent.Add(move);
 
             // The combo multiplier for links only (a plain air pays at x1), then the Golden Board's x2
             // while it lasts and the coin bonus's x2 once the run has earned it
@@ -523,7 +561,7 @@ namespace Shredsquatch.Tricks
             if (GameManager.Instance != null) multiplier *= GameManager.Instance.CurrentRun.CoinTrickMultiplier;
             int finalPoints = Mathf.RoundToInt(landed * multiplier);
             int smoothPoints = result.Smooth
-                ? finalPoints - Mathf.RoundToInt(LandingJudge.Pay(total, result.Grade, Constants.Score.CleanLandBonus) * multiplier) : 0;
+                ? finalPoints - Mathf.RoundToInt(LandingJudge.Pay(total, result.Grade, Constants.Score.CleanLandBonus, repeat) * multiplier) : 0;
 
             ApplyLandingFeel(result);
 
@@ -547,7 +585,7 @@ namespace Shredsquatch.Tricks
             Note(new LastTrick
             {
                 Kind = isTrick ? LastTrickKind.Air : LastTrickKind.PlainAir, Name = trickName, Points = finalPoints, SmoothPoints = smoothPoints,
-                Grade = result.Grade, Multiplier = multiplier, ComboCount = _combo.Count, AirTime = airTime, Turned = Turned
+                Grade = result.Grade, Multiplier = multiplier, ComboCount = _combo.Count, Repeat = result.Repeat, AirTime = airTime, Turned = Turned
             });
 
             _currentTrick.Reset();
@@ -588,16 +626,40 @@ namespace Shredsquatch.Tricks
         /// A grind has been paid (RailGrindController, which scores its own): once the points are in the run's
         /// score. A fall off a long line that kept its metres counts as well; one that paid nothing does not.
         /// </summary>
-        public void NoteGrind(string what, int points, float multiplier)
+        public void NoteGrind(string what, int points, float multiplier, int comboCount = 0, float repeat = 1f)
         {
             if (points <= 0) return;
-            Note(new LastTrick { Kind = LastTrickKind.Grind, Name = what, Points = points, Grade = LandingGrade.Clean, Multiplier = multiplier });
+            Note(new LastTrick
+            {
+                Kind = LastTrickKind.Grind, Name = what, Points = points, Grade = LandingGrade.Clean, Multiplier = multiplier, ComboCount = comboCount, Repeat = repeat
+            });
         }
 
-        /// <summary>A new run has no last trick yet. The serial counts on, so that nobody who waits for a landing takes an old one for it.</summary>
+        /// <summary>
+        /// A grind ridden to its end is about to be paid (RailGrindController): from GrindPay.LinkMetres on it is a
+        /// link of the combo like a trick. Long or short it stands among the last few moves like one, so that cutting
+        /// a rail short is no way round being marked down. What it is to be paid with.
+        /// </summary>
+        public GrindLink LinkGrind(RailType type, float metres)
+        {
+            // The combo has waited for it (Update): its window is open unless there is none
+            float now = Time.time;
+            int move = TrickMove.Grind(type);
+            int before = _combo.Count;
+            float repeat = ComboRules.RepeatFactor(_recent.Count(move), !ComboRules.Chains(_combo, now));
+            _recent.Add(move);
+            if (!(metres >= GrindPay.LinkMetres)) return new GrindLink { Combo = 1f, Repeat = repeat };
+
+            if (ComboRules.Land(ref _combo, true, move, now, now) == ComboStep.Started && before > 0) OnComboEnded?.Invoke(before);
+            OnComboUpdated?.Invoke(_combo.Count);
+            return new GrindLink { Combo = ComboRules.Multiplier(_combo.Count), Repeat = repeat, Count = _combo.Count };
+        }
+
+        /// <summary>A new run has no last trick yet, and nothing to repeat. The serial counts on, so that nobody who waits for a landing takes an old one for it.</summary>
         private void HandleRunStarted()
         {
             Last = new LastTrick { Serial = Last.Serial };
+            _recent.Clear();
         }
 
         // The landing paid a spin, a flip or a rodeo
@@ -670,34 +732,30 @@ namespace Shredsquatch.Tricks
             else SwayRoll = 0f;
         }
 
-        private int CalculateTrickScore(float airTime, int flips, bool rodeo)
+        // The trick's points before its landing, marked down as a whole when the move has been done over and over
+        private int CalculateTrickScore(float airTime, int flips, bool rodeo, out int move, out float repeat)
         {
-            int total = 0;
-
             // Spin: the best tier the airtime met (a 540 with 1.2 s of air pays a 360); a rodeo's degrees
             // carry all of its yaw, so it pays no spin of its own
-            _paidSpin = rodeo ? TrickType.None : SpinTrickForTier(SpinRules.PaidTier(_currentTrick.Rotation, airTime));
-            if (_paidSpin != TrickType.None)
-            {
-                var def = TrickDatabase.GetDefinition(_paidSpin);
-                if (def != null) total += ApplyRepetitionPenalty(_paidSpin, def.BasePoints);
-            }
+            int tier = rodeo ? 0 : SpinRules.PaidTier(_currentTrick.Rotation, airTime);
+            _paidSpin = SpinTrickForTier(tier);
 
             // Grab (timing-based): in an air that began without a launch only with SpinRules.MinFreeGrabAir of air
             _paidGrab = _currentTrick.Grab != GrabType.None && (_jumpAir || airTime >= SpinRules.MinFreeGrabAir)
                 ? _currentTrick.Grab : GrabType.None;
-            if (_paidGrab != GrabType.None)
-                total += CalculateGrabPoints(_currentTrick.GrabStartTime, _currentTrick.GrabHoldDuration);
+            bool grab = _paidGrab != GrabType.None;
+            int grabPoints = grab ? TrickPay.GrabPoints(_currentTrick.GrabStartTime, _currentTrick.GrabHoldDuration) : 0;
 
             // Flip or rodeo: every whole turn counts (FlipRules)
             _paidFlips = flips;
             _paidRodeo = rodeo;
-            if (rodeo) total += FlipRules.RodeoPoints(flips, FlipRules.HalfTurns(_currentTrick.Rotation));
-            else if (flips >= 1) total += FlipRules.FlipPoints(flips);
 
-            // Style bonuses: a rodeo is a flip with a spin (x2, x3 with a grab). The landing's grade and
-            // bonus, and a plain jump's points, are FinishAir's
-            return ApplyStyleBonuses(total, rodeo ? TrickType.Spin180 : _paidSpin, _paidGrab, flips >= 1);
+            // A trick from an air that began past the window starts a new combo
+            move = TrickMove.Air(tier, flips, rodeo, grab);
+            repeat = ComboRules.RepeatFactor(_recent.Count(move), !ComboRules.Chains(_combo, _airStartTime));
+
+            // The landing's grade and bonus, and a plain jump's points, are FinishAir's
+            return TrickPay.Total(tier, flips, rodeo, FlipRules.HalfTurns(_currentTrick.Rotation), grabPoints, repeat);
         }
 
         /// <summary>The spin trick of a tier of half turns (SpinRules.TierFor): 1 is the 180 ... 6 the 1080.</summary>
@@ -707,59 +765,6 @@ namespace Shredsquatch.Tricks
             4 => TrickType.Spin720, 5 => TrickType.Spin900, 6 => TrickType.Spin1080,
             _ => TrickType.None
         };
-
-        private int CalculateGrabPoints(float grabStartTime, float holdDuration)
-        {
-            // Base points from timing
-            int basePoints;
-            if (grabStartTime >= 1.0f) basePoints = 600;      // Expert (late grab)
-            else if (grabStartTime >= 0.6f) basePoints = 450; // Skilled
-            else if (grabStartTime >= 0.3f) basePoints = 300; // Standard
-            else basePoints = 150;                            // Panic grab
-
-            // Hold bonus: +50 per 0.5s, max 2s
-            float clampedHold = Mathf.Min(holdDuration, 2f);
-            int holdBonus = Mathf.FloorToInt(clampedHold / 0.5f) * 50;
-
-            return basePoints + holdBonus;
-        }
-
-        private int ApplyRepetitionPenalty(TrickType trick, int basePoints)
-        {
-            if (!_trickRepeatCount.ContainsKey(trick))
-            {
-                _trickRepeatCount[trick] = 0;
-            }
-
-            _trickRepeatCount[trick]++;
-            return Mathf.RoundToInt(basePoints * ComboRules.RepeatFactor(_trickRepeatCount[trick]));
-        }
-
-        private int ApplyStyleBonuses(int total, TrickType spin, GrabType grab, bool flipped)
-        {
-            float multiplier = 1f;
-
-            bool hasSpin = spin != TrickType.None;
-            bool hasGrab = grab != GrabType.None;
-
-            // Flip + Spin + Grab = x3
-            if (flipped && hasSpin && hasGrab)
-            {
-                multiplier = 3f;
-            }
-            // Flip + Spin = x2
-            else if (flipped && hasSpin)
-            {
-                multiplier = 2f;
-            }
-            // Spin + Grab = x1.5
-            else if (hasSpin && hasGrab)
-            {
-                multiplier = 1.5f;
-            }
-
-            return Mathf.RoundToInt(total * multiplier);
-        }
 
         /// <summary>The name of what the landing paid (CalculateTrickScore), spin, flip or rodeo, grab ("360 Back Flip Indy", "Backside Rodeo 360 Indy"): "Air" when only the jump paid.</summary>
         private string BuildTrickName()
@@ -786,6 +791,7 @@ namespace Shredsquatch.Tricks
             return parts.Count > 0 ? string.Join(" ", parts) : "Air";
         }
 
+        /// <summary>The combo is over; the moves remembered for the marks down stay.</summary>
         public void EndCombo(bool wasClean)
         {
             if (_combo.Count > 0)
@@ -793,7 +799,6 @@ namespace Shredsquatch.Tricks
                 OnComboEnded?.Invoke(_combo.Count);
             }
             _combo = default;
-            _trickRepeatCount.Clear();
         }
     }
 }

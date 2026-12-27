@@ -158,7 +158,8 @@ namespace Shredsquatch.Modes
             Act(at, velocity);
             Sync(dt);
             IcicleWarning warning = _sim.Warning;
-            if (warning.Any && HUDController.Instance != null) HUDController.Instance.ShowHazard(warning.Left, warning.Right, "ICICLES", warning.Arrows);
+            if (warning.Any && HUDController.Instance != null)
+                HUDController.Instance.ShowHazard(warning.Left, warning.Right, HazardText.Label("ICICLES", warning.Left, warning.Right, warning.Arrows), warning.Arrows);
         }
 
         private void Leave()

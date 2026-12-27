@@ -16,7 +16,8 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// SPACE and the gamepad's A close a page and jump. The press that closed one (RESUME, a
-    /// receipt, RIDE AGAIN) never jumps, however long it is held; the next press does. A rider put
+    /// receipt, RIDE AGAIN) never jumps, however long it is held, through the count before the ride
+    /// goes on too; the next press does. A rider put
     /// together in code on a slope, with the menus up.
     /// </summary>
     [TestFixture]
@@ -39,6 +40,7 @@ namespace Shredsquatch.Tests.PlayMode
         private GameObject _rider;
         private SnowboardPhysics _physics;
         private JumpController _jump;
+        private GameFlowUI _menus;
         private int _jumps;
 
         [SetUp]
@@ -60,7 +62,7 @@ namespace Shredsquatch.Tests.PlayMode
             _managerObject = new GameObject("GameManager");
             _manager = _managerObject.AddComponent<GameManager>();
             _menusObject = new GameObject("GameFlowUI");
-            _menusObject.AddComponent<GameFlowUI>();
+            _menus = _menusObject.AddComponent<GameFlowUI>();
             EventSystem made = hadEventSystem ? null : Object.FindAnyObjectByType<EventSystem>();
             _eventSystemObject = made != null ? made.gameObject : null;
         }
@@ -109,6 +111,7 @@ namespace Shredsquatch.Tests.PlayMode
             Press(_keyboard.spaceKey);
             yield return null;
             Release(_keyboard.spaceKey);
+            yield return CountedIn();
             yield return Frames(30);
             Assert.AreEqual(GameState.Playing, _manager.CurrentState);
             Assert.AreEqual(0, _jumps);
@@ -171,7 +174,9 @@ namespace Shredsquatch.Tests.PlayMode
         {
             Assert.AreNotEqual(GameState.Playing, _manager.CurrentState, "a page is up");
             Press(button);
-            yield return Frames(12);
+            yield return Frames(2);
+            yield return CountedIn();
+            yield return Frames(10);
             Assert.AreEqual(GameState.Playing, _manager.CurrentState, "the press closed the page");
             Release(button);
             yield return Frames(30);
@@ -243,6 +248,13 @@ namespace Shredsquatch.Tests.PlayMode
         {
             float until = Time.unscaledTime + seconds;
             while (Time.unscaledTime < until) yield return null;
+        }
+
+        /// <summary>Through 3, 2, 1, which a rider at speed gets before a stopped ride goes on.</summary>
+        private IEnumerator CountedIn()
+        {
+            float until = Time.realtimeSinceStartup + 20f;
+            while (_menus.IsCountingIn && Time.realtimeSinceStartup < until) yield return null;
         }
 
         private static IEnumerator Frames(int count)

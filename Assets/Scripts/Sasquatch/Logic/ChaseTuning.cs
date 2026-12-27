@@ -54,12 +54,16 @@ namespace Shredsquatch.Sasquatch
             StunSeconds = 0.6f, StunRest = 5f
         };
 
-        /// <summary>A tenth slower at everything, and in no hurry to reach a rider who is down.</summary>
+        /// <summary>
+        /// A tenth slower at everything, in no hurry to reach a rider who is down, and on a leash close behind one
+        /// who rides on (ChaseRules.Leashed): only a rider who falls, stands, brakes or crawls is caught.
+        /// </summary>
         public static readonly ChaseTuning Easy = new ChaseTuning
         {
             PaceScale = 0.9f, CeilingScale = 0.9f, FarScale = 0.9f,
             DownBand = 1.3f,
-            DownPaceMost = 38f
+            DownPaceMost = 38f,
+            LeashGap = 450f
         };
 
         /// <summary>Made here only: what an instance does not say is Normal's.</summary>
@@ -100,6 +104,9 @@ namespace Shredsquatch.Sasquatch
         /// Infinite on Normal, where only the top pace holds it.
         /// </summary>
         public float DownPaceMost { get; private set; } = float.PositiveInfinity;
+
+        /// <summary>m: nearer than this it is on the leash behind a rider who rides on (ChaseRules.Leashed). 0: there is none.</summary>
+        public float LeashGap { get; private set; }
 
         /// <summary>s of hunting before it may give up. Infinite: it never does.</summary>
         public float GiveUpSeconds { get; private set; } = ChaseRules.GiveUpSeconds;

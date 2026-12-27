@@ -17,7 +17,8 @@ namespace Shredsquatch.Tests.PlayMode
     /// code on a simulated keyboard on a long level deck. W and S flip in the air on a fresh push, E
     /// rodeos; a landing is stomped, clean, sketchy or a crash by how far off it was; a stomp pays more
     /// and speeds the board up briefly, a sketchy landing slows it and sways the body, a crash pays
-    /// nothing; plain hops never combo and the same trick twice adds no link; a spin held for most of the
+    /// nothing and says why; plain hops never combo and the same move again, whichever way the flip goes, adds no
+    /// link and pays less from the third on; a key pushed as the jump is let go turns the rider; a spin held for most of the
     /// air is smooth and pays a quarter more; the last trick tells of all of it. Every frame is 1/60 s of
     /// game time.
     /// </summary>
@@ -311,7 +312,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator TwoDifferentTricks_Combo_TheSameTwice_DoesNot()
+        public IEnumerator TwoDifferentTricks_Combo_TheSameAgain_DoesNot_AndIsMarkedDown()
         {
             yield return Ready();
 
@@ -321,20 +322,62 @@ namespace Shredsquatch.Tests.PlayMode
 
             yield return Frames(10);
             yield return Flip(_keyboard.sKey);
-            Assert.AreEqual("Back Flip", _trickName, "a different trick");
-            Assert.AreEqual(2, _comboValue, "links");
-            Assert.AreEqual(2, _tricks.ComboCount);
-            Assert.AreEqual(4875, _trickPoints, "3250 at the x1.5 of a two-link combo");
+            Assert.AreEqual("Back Flip", _trickName, "shown by its own name");
+            Assert.AreEqual(1, _tricks.ComboCount, "but the same move: no link");
+            Assert.AreEqual(2, _comboUpdates, "the combo is told it goes on");
+            Assert.AreEqual(3250, _trickPoints, "in full once more");
+            Assert.IsFalse(_landing.MarkedDown);
 
             yield return Frames(10);
-            int updates = _comboUpdates;
-            yield return Flip(_keyboard.sKey);
-            Assert.AreEqual("Back Flip", _trickName, "the same trick again");
-            Assert.AreEqual(2, _tricks.ComboCount, "adds no link");
-            Assert.AreEqual(updates + 1, _comboUpdates, "but the combo is told it goes on");
-            Assert.AreEqual(2, _comboValue);
-            Assert.AreEqual(4875, _trickPoints, "flips are not repeat-reduced, only spins are");
+            yield return Flip(_keyboard.wKey);
+            Assert.AreEqual(1, _tricks.ComboCount);
+            Assert.AreEqual(1625, _trickPoints, "a third time a half, landing and all: 1000 x 1.25 + 375");
+            Assert.IsTrue(_landing.MarkedDown);
+            Assert.AreEqual(0.5f, _tricks.Last.Repeat);
+
+            yield return Frames(10);
+            yield return Spin(40);
+            Assert.AreEqual("180", _trickName, "a different trick");
+            Assert.AreEqual(2, _comboValue, "links");
+            Assert.AreEqual(2, _tricks.ComboCount);
+            Assert.AreEqual(2062, _trickPoints, 1, "1375 at the x1.5 of a two-link combo");
+            Assert.IsFalse(_landing.MarkedDown);
             Assert.AreEqual(0, _comboEnded, "the chain never broke");
+        }
+
+        [UnityTest]
+        public IEnumerator AFlipPushedAsTheJumpIsLetGo_Flips()
+        {
+            yield return Ready();
+
+            // W down and Space up in one frame
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Frames(30);
+            Press(_keyboard.wKey, queueEventOnly: true);
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Until(() => _tricks.IsAirborne, 0.5f);
+            Assert.IsTrue(_tricks.IsAirborne, "the jump takes off");
+            yield return Frames(3);
+            Assert.IsTrue(_tricks.JumpWasLetGo);
+            Assert.IsTrue(_tricks.IsFlipping, "pushed for the jump, it flips");
+            Release(_keyboard.wKey, queueEventOnly: true);
+        }
+
+        [UnityTest]
+        public IEnumerator ATuckHeldThroughTheJump_DoesNotFlip()
+        {
+            yield return Ready();
+
+            Press(_keyboard.wKey, queueEventOnly: true);
+            yield return Frames(30);
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Frames(30);
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Until(() => _tricks.IsAirborne, 0.5f);
+            Assert.IsTrue(_tricks.IsAirborne, "the jump takes off");
+            yield return Frames(5);
+            Assert.IsFalse(_tricks.IsFlipping, "a tuck held through the jump stays one");
+            Release(_keyboard.wKey, queueEventOnly: true);
         }
 
         [UnityTest]
@@ -387,6 +430,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Spin(20);          // sideways
 
             Assert.AreEqual(LandingGrade.Crash, _landing.Grade);
+            Assert.AreEqual(BailReason.Sideways, _landing.Bail);
             Assert.AreEqual(LastTrickKind.Bail, _tricks.Last.Kind);
             Assert.AreEqual(0, _tricks.Last.Points);
             Assert.IsFalse(_tricks.Last.IsTrick);
@@ -433,6 +477,7 @@ namespace Shredsquatch.Tests.PlayMode
         /// <summary>About 1.5 s of air with D held for so many of its frames (4.5 degrees each), then the landing and one frame more.</summary>
         private IEnumerator Spin(int frames)
         {
+            int landingsBefore = _landings;
             _physics.ApplyJumpForce(15f);
             yield return Until(() => _tricks.IsAirborne, 0.2f);
             Assert.IsTrue(_tricks.IsAirborne, "a launch is trick air at once");
@@ -442,7 +487,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Until(() => _physics.IsGrounded, 2f);
             Assert.IsTrue(_physics.IsGrounded, "the board comes down on the deck");
             yield return null;
-            Assert.AreEqual(1, _landings, "one landing");
+            Assert.AreEqual(landingsBefore + 1, _landings, "one landing");
         }
 
         /// <summary>A level slab that is not the mountain's snow (no crest pops there), its top at topY.</summary>

@@ -54,6 +54,25 @@ namespace Shredsquatch.Audio
             _hearingTown = false;
         }
 
+        /// <summary>
+        /// The Sasquatch, before it comes (FirstSigns): its howl from far up the slope behind the rider, dull with the
+        /// distance, or its roar from nearer by. Quieter than the one it comes with, which fills the valley.
+        /// </summary>
+        public void RoarFromBehind(Vector3 rider, bool near)
+        {
+            AudioManager audio = AudioManager.Instance;
+            if (audio == null || !IsRiding() || _falling) return;
+
+            float behind = near ? SignNearBehind : SignFarBehind;
+            audio.PlayAt(near ? SoundId.SasquatchRoar : SoundId.EscapeRoar, rider + new Vector3(0f, 0.25f * behind, -behind), 1f, 1f,
+                SignFullWithin, SignSilentFrom);
+        }
+
+        // m: how far up the slope the two signs' roars are, and where a sound of theirs starts to fade and is gone:
+        // the rider hears about a third of the far one and 0.6 of the near one, and rides on out of it
+        private const float SignFarBehind = 210f, SignNearBehind = 130f;
+        private const float SignFullWithin = 30f, SignSilentFrom = 300f;
+
         private void HandleChaseNews(ChaseNews news)
         {
             if (!IsRiding() || _falling) return;

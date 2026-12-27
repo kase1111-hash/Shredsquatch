@@ -12,7 +12,7 @@ using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.Tests.PlayMode
 {
-    /// <summary>The settings' DISPLAY page by the keys: into it from the settings, its three choices, and back out a page at a time.</summary>
+    /// <summary>The settings' DISPLAY page by the keys: into it from the settings, its five choices, and back out a page at a time.</summary>
     [TestFixture]
     public class UiDisplayPageTests : InputTestFixture
     {
@@ -24,6 +24,9 @@ namespace Shredsquatch.Tests.PlayMode
         private int _limit;
         private bool _showFps;
         private bool _edges;
+        private bool _view;
+        private bool _viewChosen;
+        private bool _calm;
 
         [SetUp]
         public override void Setup()
@@ -34,6 +37,11 @@ namespace Shredsquatch.Tests.PlayMode
             _limit = GameSettings.FrameRateLimit;
             _showFps = GameSettings.ShowFps;
             _edges = GameSettings.SmoothEdges;
+            _view = GameSettings.ThirdPerson;
+            _viewChosen = GameSettings.ViewChosen;
+            _calm = GameSettings.CalmCamera;
+            GameSettings.ThirdPerson = false;
+            GameSettings.CalmCamera = false;
             GameSettings.FrameRateLimit = 60;
             GameSettings.ShowFps = false;
             GameSettings.SmoothEdges = true;
@@ -60,6 +68,14 @@ namespace Shredsquatch.Tests.PlayMode
             GameSettings.FrameRateLimit = _limit;
             GameSettings.ShowFps = _showFps;
             GameSettings.SmoothEdges = _edges;
+            GameSettings.CalmCamera = _calm;
+            GameSettings.DefaultThirdPerson = false;
+            GameSettings.ThirdPerson = _view;
+            if (!_viewChosen)
+            {
+                PlayerPrefs.DeleteKey("CameraView");
+                GameSettings.Reload();
+            }
             Time.timeScale = 1f;
             base.TearDown();
         }
@@ -82,6 +98,21 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Tap(_keyboard.enterKey);
             Assert.IsTrue(IsUp(MenuLayout.DispLimit), "the display page is up");
             Assert.IsFalse(IsUp(MenuLayout.SetMaster), "in the settings' place");
+
+            // The view first, as V changes it on the slope, and how much the camera moves
+            Assert.AreEqual(DisplayText.View(false), Words(MenuLayout.DispView + MenuLayout.ValueSuffix));
+            Assert.AreEqual(DisplayText.ViewKeysHint, Words(MenuLayout.DispHint));
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(GameSettings.ThirdPerson);
+            Assert.AreEqual(DisplayText.View(true), Words(MenuLayout.DispView + MenuLayout.ValueSuffix));
+            yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(DisplayText.MotionFullHint, Words(MenuLayout.DispHint));
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(GameSettings.CalmCamera);
+            Assert.AreEqual(DisplayText.Motion(true), Words(MenuLayout.DispMotion + MenuLayout.ValueSuffix));
+            Assert.AreEqual(DisplayText.MotionCalmHint, Words(MenuLayout.DispHint));
+
+            yield return Tap(_keyboard.downArrowKey);
             Assert.AreEqual(DisplayText.Limit(60), Words(MenuLayout.DispLimit + MenuLayout.ValueSuffix));
             Assert.AreEqual(DisplayText.DefaultLimitHint, Words(MenuLayout.DispHint));
 
@@ -118,6 +149,34 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ARunOnAnUprightPhone_StartsBehindTheRider_UntilAViewIsPicked()
+        {
+            yield return null;
+            PlayerPrefs.DeleteKey("CameraView");
+            GameSettings.Reload();
+            bool upright = Screen.height > Screen.width;
+
+            ControlScheme.SetTouch(true);
+            _gameManager.StartRun(GameMode.Standard);
+            Assert.AreEqual(upright, GameSettings.ThirdPerson);
+            Assert.IsFalse(PlayerPrefs.HasKey("CameraView"), "it is no choice of the player's");
+
+            // The run keeps its view, whatever becomes of the controls or the screen in it
+            ControlScheme.SetTouch(false);
+            _gameManager.PauseGame();
+            _gameManager.ResumeGame();
+            Assert.AreEqual(upright, GameSettings.ThirdPerson);
+            _gameManager.StartRun(GameMode.Standard);
+            Assert.IsFalse(GameSettings.ThirdPerson, "with keys and a mouse, through the rider's eyes");
+
+            GameSettings.ThirdPerson = false;
+            ControlScheme.SetTouch(true);
+            _gameManager.StartRun(GameMode.Standard);
+            Assert.IsFalse(GameSettings.ThirdPerson, "the player's own view");
+            ControlScheme.SetTouch(false);
+        }
+
+        [UnityTest]
         public IEnumerator FromAPause_ItComesBackToThePause()
         {
             yield return null;
@@ -127,8 +186,15 @@ namespace Shredsquatch.Tests.PlayMode
             Click(MenuLayout.PauseSettings);
             Click(MenuLayout.SetDisplay);
             Assert.IsTrue(IsUp(MenuLayout.DispLimit));
+            Assert.AreEqual(DisplayText.View(false), Words(MenuLayout.DispView + MenuLayout.ValueSuffix));
             Click(MenuLayout.DispBack);
             Assert.IsTrue(IsUp(MenuLayout.SetMaster));
+
+            // V changed the view meanwhile: the page tells the truth each time it opens
+            GameSettings.ThirdPerson = true;
+            Click(MenuLayout.SetDisplay);
+            Assert.AreEqual(DisplayText.View(true), Words(MenuLayout.DispView + MenuLayout.ValueSuffix));
+            Click(MenuLayout.DispBack);
             Click(MenuLayout.SetBack);
             Assert.IsTrue(IsUp(MenuLayout.PauseResume), "back over the stopped run");
             Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);

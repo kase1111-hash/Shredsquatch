@@ -14,6 +14,13 @@ namespace Shredsquatch.UI
         public const string NextSubtitle = "Another one, and it's faster";
         public const float SpawnSeconds = 3.5f;
 
+        /// <summary>
+        /// What a rider who has never met it reads at each sign of it before it comes (FirstSigns), on the HUD's
+        /// prompt panel: at the far roar, and at the footprints before the nearer one.
+        /// </summary>
+        public const string FarSign = "Something big is awake up there.";
+        public const string NearSign = "Those are not elk tracks.";
+
         /// <summary>The rider got 1000 m clear and it lost the trail.</summary>
         public const string EscapedTitle = "ESCAPED!";
 

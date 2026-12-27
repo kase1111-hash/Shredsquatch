@@ -24,6 +24,7 @@ namespace Shredsquatch.Wildlife
         MooseHit = 15,          // ... and knocked them down
         MooseLeft = 16,         // ... and runs off, whether it hit them or not
         OwlFlew = 17,           // an owl left its place, without a sound of its wings
-        OwlHooted = 18          // a brown owl called from its bough
+        OwlHooted = 18,         // a brown owl called from its bough
+        DogWoofed = 19          // the dog beside the writing in the snow has seen the rider, says so and trots off
     }
 }

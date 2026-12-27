@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.Throwing;
 using Shredsquatch.Tricks;
@@ -13,7 +14,7 @@ namespace Shredsquatch.UI
     /// waits for its moment (and for the previous prompt to clear) and is skipped once the rider
     /// has already done what it teaches. The throwing toys get two hints of their own that every
     /// rider sees once, new or not: the keys, on the first run that gets going, and dazing the
-    /// Sasquatch, a few seconds after it first shows up. The bear chase gets one too: how to
+    /// Sasquatch, the first time it is as close behind as a held throw reaches. The bear chase gets one too: how to
     /// catch a bear, a moment after one breaks into a run, and only while that chase is on. So does the
     /// bonus for a smooth trick, after the first landing that could have had it and did not.
     /// A rider on the on-screen touch controls is told about those instead of keys (TouchText),
@@ -65,7 +66,15 @@ namespace Shredsquatch.UI
         private bool _watchingToys;     // the first look each run is the baseline for the toggles
         private bool _lastCrosshairOn;
         private bool _lastThirdPerson;
-        private float _chaseSeenAt = -1f;
+
+        // The Sasquatch and the rider's falls, for its hint; when that hint went up (below 0: it is not up)
+        private SasquatchAI _sasquatch;
+        private CrashHandler _crash;
+        private float _stunHintAt = -1f;
+
+        // A line somebody else has for the rider (Tell), and until when it is worth saying
+        private string _told;
+        private float _toldUntil;
 
         // The bear chase: whether its hint has been seen (ever), when the bear being chased broke
         // into a run (below 0: no chase on), and whether the prompt last put up is the hint
@@ -146,10 +155,24 @@ namespace Shredsquatch.UI
             _tricks = player != null ? player.GetComponent<TrickController>() : null;
             _camera = player != null ? player.GetComponentInChildren<FirstPersonCamera>(true) : null;
             _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
+            _crash = player != null ? player.GetComponent<CrashHandler>() : null;
 
             if (_jump != null) _jump.OnJump += HandleJump;
             if (_rails != null) _rails.OnGrindStart += HandleGrindStart;
             if (_tricks != null) _tricks.OnTrickScored += HandleTrick;
+        }
+
+        /// <summary>The Sasquatch whose nearness brings its hint (none is fine).</summary>
+        public void SetSasquatch(SasquatchAI sasquatch) { _sasquatch = sasquatch; }
+
+        /// <summary>
+        /// One line for the rider, put up as soon as no other prompt is (the tutorial's next step waits for it),
+        /// and dropped where that takes more than waitSeconds.
+        /// </summary>
+        public void Tell(string line, float waitSeconds)
+        {
+            _told = line;
+            _toldUntil = _runTime + waitSeconds;
         }
 
         private void HandleRunStarted()
@@ -181,7 +204,8 @@ namespace Shredsquatch.UI
             _shownBalance = false;
 
             _watchingToys = false;
-            _chaseSeenAt = -1f;
+            _stunHintAt = -1f;
+            _told = null;
             _bearSeenAt = -1f;
             _bearHintUp = false;
             _nextBeltLook = 0f;
@@ -254,7 +278,6 @@ namespace Shredsquatch.UI
             _runTime += Time.deltaTime;
             TrackInput();
             TrackToys();
-            if (_chaseSeenAt < 0f && hud.IsChaseVisible) _chaseSeenAt = _runTime;
 
             // A chase can also end with no news (a scripted bear put in the chased one's place):
             // the bear hint's clock, and the hint, follow the game's own view of the chase too
@@ -264,7 +287,13 @@ namespace Shredsquatch.UI
                 TakeDownBearHint();
             }
 
-            if (_runTime < _quietUntil || hud.IsPromptVisible) return;
+            WatchStunHint(hud);
+
+            if (hud.IsPromptVisible) return;
+
+            // The one hint whose moment is short: it does not wait out the pause between two prompts
+            if (StunHint() || _runTime < _quietUntil) return;
+            if (TellNow()) return;
 
             // The first-runs tutorial goes first; the toys' hints fill the gaps between its steps
             float distance = gm.CurrentRun.Distance;
@@ -380,8 +409,7 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// The throwing toys' hints, each once ever: the keys the rider has not found yet when the
-        /// run gets going, then dazing the Sasquatch once it has been on the chase bar a moment.
+        /// The throwing toys' hint, once ever: the keys the rider has not found yet when the run gets going.
         /// </summary>
         private void ToyHint(float distance)
         {
@@ -405,11 +433,47 @@ namespace Shredsquatch.UI
                 }
             }
 
-            if (!_stunHintSeen && _chaseSeenAt >= 0f && _runTime >= _chaseSeenAt + ToyHints.StunHintDelay)
+        }
+
+        /// <summary>Dazing the Sasquatch, when it is close enough behind a rider who is up and riding: true when it took this moment.</summary>
+        private bool StunHint()
+        {
+            if (_stunHintSeen || _sasquatch == null || ProjectileThrower.Local == null || IndoorZone.Current != null) return false;
+
+            bool hunted = _sasquatch.IsActive && !_sasquatch.IsStunned;
+            bool up = _crash == null || !_crash.IsDown;
+            float pace = _physics != null && !_physics.InCrevasse ? _physics.Velocity.magnitude : 0f;
+            if (!ToyHints.StunHintDue(_stunHintSeen, hunted, _sasquatch.ChaseGap, up, pace)) return false;
+
+            Show(ToyHints.StunHint(false), ToyHints.StunHint(true), ToyHints.StunHintSeconds);
+            _stunHintAt = _runTime;
+            return true;
+        }
+
+        /// <summary>
+        /// The hint about the Sasquatch is seen once it has been up long enough to read. One that came down before that,
+        /// for another prompt or the end of the run, comes again.
+        /// </summary>
+        private void WatchStunHint(HUDController hud)
+        {
+            if (_stunHintAt < 0f) return;
+            if (!hud.IsPromptVisible || hud.PromptWords != ToyHints.StunHint(ControlScheme.Touch)) _stunHintAt = -1f;
+            else if (_runTime >= _stunHintAt + ToyHints.StunHintRead)
             {
                 MarkSeen(ref _stunHintSeen, ToyHints.StunSeenKey);
-                Show(ToyHints.StunHint(false), ToyHints.StunHint(true));
+                _stunHintAt = -1f;
             }
+        }
+
+        /// <summary>The line somebody has for the rider (Tell): true when it took this moment.</summary>
+        private bool TellNow()
+        {
+            if (_told == null) return false;
+            string line = _told;
+            _told = null;
+            if (_runTime > _toldUntil) return false;
+            Show(line);
+            return true;
         }
 
         private void TrackInput()
@@ -458,13 +522,15 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>A prompt that reads the same on the keys and on the on-screen controls.</summary>
-        private void Show(string message)
+        private void Show(string message) { Show(message, _promptSeconds); }
+
+        private void Show(string message, float seconds)
         {
             HUDController hud = HUDController.Instance;
             if (hud == null) return;
 
-            hud.ShowPrompt(message, _promptSeconds);
-            _quietUntil = _runTime + _promptSeconds + _gapSeconds;
+            hud.ShowPrompt(message, seconds);
+            _quietUntil = _runTime + seconds + _gapSeconds;
             _bearHintUp = message == ToyHints.Bear;
             _promptKeys = _promptTouch = null;
         }
@@ -473,9 +539,11 @@ namespace Shredsquatch.UI
         /// A prompt in the words of the controls the rider is using: the keys and gamepad, or the
         /// on-screen touch controls. Both are kept, so a switch while it is up rewords it.
         /// </summary>
-        private void Show(string keys, string touch)
+        private void Show(string keys, string touch) { Show(keys, touch, _promptSeconds); }
+
+        private void Show(string keys, string touch, float seconds)
         {
-            Show(TouchText.Pick(ControlScheme.Touch, keys, touch));
+            Show(TouchText.Pick(ControlScheme.Touch, keys, touch), seconds);
             _promptKeys = keys;
             _promptTouch = touch;
         }

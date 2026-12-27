@@ -248,6 +248,22 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator WithTheSledOn_TheViewPickedOnTheDisplayPage_Counts()
+        {
+            yield return PickUp();
+            Assert.IsTrue(_view.ThirdPerson, "the chase view came up by itself");
+
+            GameSettings.ShowFps = !GameSettings.ShowFps;
+            GameSettings.ShowFps = !GameSettings.ShowFps;
+            Assert.IsTrue(_view.ThirdPerson, "another setting leaves it");
+
+            GameSettings.ThirdPerson = true;
+            Assert.IsTrue(_view.ThirdPerson);
+            GameSettings.ThirdPerson = false;
+            Assert.IsFalse(_view.ThirdPerson, "picked: their own eyes, sled or no sled");
+        }
+
+        [UnityTest]
         public IEnumerator TheWorldMoves_AndTheSledWithIt()
         {
             yield return PickUp();

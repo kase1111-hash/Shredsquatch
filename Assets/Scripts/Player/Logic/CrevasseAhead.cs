@@ -163,6 +163,10 @@ namespace Shredsquatch.Player
         /// where the line meets it, lies to the right of the line. Dead centre counts as left.
         /// </summary>
         public static bool WayOutLeft(Crevasse c, double x, double z, double dirX, double dirZ, double distance)
+            => WayOut(c, x, z, dirX, dirZ, distance) >= 0;
+
+        /// <summary>How far to the right of the line that middle lies, metres: the further, the quicker the way round to the left (below 0: to the right).</summary>
+        public static double WayOut(Crevasse c, double x, double z, double dirX, double dirZ, double distance)
         {
             double length = Math.Sqrt(dirX * dirX + dirZ * dirZ);
             if (length < 1e-6)
@@ -189,7 +193,7 @@ namespace Shredsquatch.Player
             }
 
             // The rider's right is (dirZ, -dirX); the slot runs down the slope, so across it is x
-            return (middle - hitX) * dirZ >= 0;
+            return (middle - hitX) * dirZ;
         }
 
         private static bool Open(Crevasse c, double x, double z)

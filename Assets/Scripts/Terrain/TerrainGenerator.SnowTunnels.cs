@@ -64,6 +64,7 @@ namespace Shredsquatch.Terrain
 
                     SnowTunnels_LayCoins(chunk, in tunnel, work.Snow, originX, originZ, half);
                     SnowTunnels_PutBoard(chunk, in tunnel, originX, originZ, half);
+                    SnowTunnels_PutDot(chunk, in tunnel, work.Snow, originX, originZ, half);
                 }
                 if (work.Pieces.Count == 0) return;
                 _snowTunnelWork.Add(work);
@@ -101,6 +102,22 @@ namespace Shredsquatch.Terrain
             if (board == null) return;
             float x = (float)(courseX - originX), z = (float)(courseZ - originZ);
             chunk.AdoptObject(board, new Vector3(x, PropFactory.BaseHeight(plan, chunk, x, z), z), Quaternion.Euler(0f, plan.Yaw, 0f));
+        }
+
+        // On the wall, for whoever finds it (SnowTunnelDot)
+        private void SnowTunnels_PutDot(TerrainChunk chunk, in SnowTunnel tunnel, Func<double, double, double> snow, double originX, double originZ, double half)
+        {
+            if (!SnowTunnelDot.TryGet(in tunnel, SnowTunnelArt.LampFirst, SnowTunnelArt.LampEvery, out SnowTunnelDot dot)) return;
+            // Half open both ways: a tunnel can run down the border of two chunks
+            double middle = tunnel.CentreX(dot.Z);
+            if (dot.Z < originZ - half || dot.Z >= originZ + half || middle < originX - half || middle >= originX + half) return;
+
+            Vec3 on = SnowTunnelArt.OnWall(in tunnel, dot.Z, dot.Side, SnowTunnelDot.Along, 0.02, originX, originZ, snow);
+            var at = new Vector3(on.X, on.Y, on.Z);
+            double x = tunnel.CentreX(dot.NameZ);
+            var name = new Vector3((float)(x - originX), (float)snow(x, dot.NameZ), (float)(dot.NameZ - originZ));
+            SnowTunnelDotSpot spot = SnowTunnelDotSpot.Build(name - at, () => _player, PlainMaterial);
+            chunk.AdoptObject(spot.gameObject, at, Quaternion.identity);
         }
 
         // One step of the tunnels still on their way whose turn it is, on a frame that built no chunk

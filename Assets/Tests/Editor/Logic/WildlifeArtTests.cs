@@ -16,7 +16,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class WildlifeArtTests
     {
-        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer, CritterKind.Moose };
+        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer, CritterKind.Moose, CritterKind.Dog };
 
         private static readonly ArtColor Snow = new ArtColor(0.95f, 0.97f, 1f);
 

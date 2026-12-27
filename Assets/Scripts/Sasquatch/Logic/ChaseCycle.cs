@@ -60,7 +60,7 @@ namespace Shredsquatch.Sasquatch
         /// <summary>Sasquatches lost this run (escaped or gave up).</summary>
         public int Lost => Escapes + GiveUps;
 
-        /// <summary>Seconds the current Sasquatch has hunted (0 while not hunting).</summary>
+        /// <summary>Seconds the current Sasquatch has hunted (0 while not hunting), but for those on a leash: they do not tire it.</summary>
         public float HuntSeconds { get; private set; }
 
         /// <summary>Seconds since the last was lost (0 while not gone).</summary>
@@ -98,15 +98,16 @@ namespace Shredsquatch.Sasquatch
         /// One frame. gap: the course gap (m); riderDown: tumbling, settling or getting up. While
         /// Hunting: past EscapeGap it is Escaped; after the tuning's GiveUpSeconds, with the rider up and the gap
         /// from RedZone to GiveUpGap, it GaveUp. While Gone: after RespawnDelay it is Respawned (one
-        /// generation on, StartGap set). dt of 0 or less, or NaN, changes nothing.
+        /// generation on, StartGap set). dt of 0 or less, or NaN, changes nothing. leashed: it holds back this frame
+        /// (ChaseRules.Leashed), and does not tire, or whoever just rides along would be paid for outlasting it.
         /// </summary>
-        public ChaseMoment Tick(float dt, float gap, bool riderDown)
+        public ChaseMoment Tick(float dt, float gap, bool riderDown, bool leashed = false)
         {
             if (!(dt > 0f)) return ChaseMoment.None;
             switch (Phase)
             {
                 case ChasePhase.Hunting:
-                    HuntSeconds += dt;
+                    if (!leashed) HuntSeconds += dt;
                     if (gap > ChaseRules.EscapeGap)
                     {
                         Escapes++;

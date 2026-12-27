@@ -25,6 +25,7 @@ namespace Shredsquatch.Terrain
         public const int SaltSnowTunnelCoins = 734;
         public const int SaltSnowTunnelLook = 735;
         public const int SaltSnowTunnelSpot = 736;
+        public const int SaltSnowTunnelDot = 739;
 
         /// <summary>Metres from one line between the crevasses to the next.</summary>
         public const double GlacierPitch = GlacierLayout.ColumnQuads * GlacierLayout.Quad;

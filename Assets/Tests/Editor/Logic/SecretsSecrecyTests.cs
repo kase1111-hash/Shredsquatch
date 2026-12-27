@@ -71,6 +71,33 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(2, rows, "the top's name and the base's");
         }
 
+        /// <summary>
+        /// The writing in the snow, the dog beside it and the dot in the tunnels are for whoever comes upon them. The papers name
+        /// the one it thanks only where they always have, as the maker of the game this one was inspired by.
+        /// </summary>
+        [Test]
+        public void TheWritingInTheSnow_IsToldOfNowhere()
+        {
+            string[] told = { "robinett", "branham", @"yellow (snow|writing|letters)", @"\bgr[ea]y dot", @"(?<!hot[ -])\bdogs?\b", @"\bwoof", @"(written|writing|names?) in the snow" };
+            string root = GameSources.Root();
+            if (root == null) Assert.Ignore("the papers are not beside the tests");
+            foreach (string name in new[] { "README.md", "CHANGELOG.md" })
+            {
+                string text = File.ReadAllText(Path.Combine(root, name));
+                foreach (string secret in told) AssertNot(text, secret, name);
+                Assert.AreEqual(name == "README.md" ? 1 : 0, Regex.Matches(text, "pirih", Any).Count, name);
+            }
+
+            // And the names stand in the game's code where they are drawn from, and in no other word a player reads
+            var names = new List<string>();
+            foreach (Said said in Literals())
+            {
+                if (Regex.IsMatch(said.Text, "robinett|branham|pirih|warren", Any)) names.Add(said.File + " " + said.Text);
+                else if (!IsCodesOwn(said.Text)) foreach (string secret in told) if (!secret.Contains("dog") && !secret.Contains("woof")) AssertNot(said.Text, secret, said.File);
+            }
+            CollectionAssert.AreEquivalent(new[] { "SnowWriting.cs CHRIS PIRIH", "SnowWriting.cs KASE BRANHAM", "SnowTunnelDot.cs WARREN", "SnowTunnelDot.cs ROBINETT" }, names);
+        }
+
         /// <summary>The rules this goes by catch what they should, and let the game's ordinary words be.</summary>
         [Test]
         public void TheRules_CatchWhatTheyShould()

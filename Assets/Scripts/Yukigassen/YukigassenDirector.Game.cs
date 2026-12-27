@@ -48,7 +48,7 @@ namespace Shredsquatch.Yukigassen
             if (near && !_announced && _sim.Phase == YukigassenPhase.Waiting) Announce();
             if (on && !_greeted) Greet(now);
             if (_sim.Escape != 0 && _sim.Level.Warns && HUDController.Instance != null)
-                HUDController.Instance.ShowHazard(_sim.Escape < 0, _sim.Escape > 0, YukigassenText.Incoming);
+                HUDController.Instance.ShowHazard(_sim.Escape < 0, _sim.Escape > 0, _sim.Escape < 0 ? HazardText.GoLeft : HazardText.GoRight);
 
             for (int i = 0; i < _sim.Beats.Count; i++) Tell(_sim.Beats[i], now);
         }

@@ -22,10 +22,10 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsNull(ToyHints.ThrowHint(true, true, true, true), "nothing left to teach");
 
             string both = ToyHints.ThrowHint(false, false, false, false);
-            Assert.AreEqual(ToyHints.ThrowAndAim + "\n" + ToyHints.CrosshairAndView, both);
+            Assert.AreEqual(ToyHints.Throws + "\n" + ToyHints.CrosshairAndView, both);
 
-            Assert.AreEqual(ToyHints.ThrowAndAim, ToyHints.ThrowHint(true, false, true, true), "aim not found yet");
-            Assert.AreEqual(ToyHints.ThrowAndAim, ToyHints.ThrowHint(false, true, true, true), "throw not found yet");
+            Assert.IsNull(ToyHints.ThrowHint(true, false, true, true), "it says nothing of aiming, so it does not wait for it");
+            Assert.AreEqual(ToyHints.Throws, ToyHints.ThrowHint(false, true, true, true), "throw not found yet");
             Assert.AreEqual(ToyHints.CrosshairAndView, ToyHints.ThrowHint(true, true, false, true));
             Assert.AreEqual(ToyHints.CrosshairAndView, ToyHints.ThrowHint(true, true, true, false));
         }
@@ -33,22 +33,26 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Hints_FitThePromptPanel()
         {
-            foreach (string line in new[] { ToyHints.ThrowAndAim, ToyHints.CrosshairAndView, ToyHints.Stun, ToyHints.Smooth })
+            foreach (string line in new[] { ToyHints.Throws, ToyHints.CrosshairAndView, ToyHints.Smooth })
             {
                 Assert.LessOrEqual(line.Length, PromptLineLength, line);
                 Assert.IsFalse(line.Contains("\n"), line);
             }
+            string[] stun = ToyHints.Stun.Split('\n');
+            Assert.AreEqual(2, stun.Length);
+            foreach (string line in stun) Assert.LessOrEqual(line.Length, PromptLineLength, line);
 
             string longest = ToyHints.ThrowHint(false, false, false, false);
             Assert.LessOrEqual(longest.Split('\n').Length, 2);
 
-            // The keys match the controls: throw, aim, crosshair and view, on keyboard and pad
-            foreach (string key in new[] { "F", "left click", "RT", "right click", "(Y)" })
+            // The keys match the controls: throw, crosshair, view and looking back, on keyboard and pad
+            foreach (string key in new[] { "F", "left click", "RT", "throws" })
             {
-                StringAssert.Contains(key, ToyHints.ThrowAndAim);
+                StringAssert.Contains(key, ToyHints.Throws);
             }
-            StringAssert.Contains("tap short, hold far", ToyHints.ThrowAndAim, "how hard it goes is how long it is held");
-            StringAssert.Contains("hold a throw", ToyHints.Stun, "a tap falls short of the Sasquatch");
+            StringAssert.Contains("tap short, hold far", ToyHints.Throws, "how hard it goes is how long it is held");
+            StringAssert.Contains("hold a throw and let go", ToyHints.Stun, "a tap falls short of the Sasquatch");
+            StringAssert.Contains("Hold B or L3 to look back", ToyHints.Stun);
             foreach (string key in new[] { "C", "R3", "V", "SELECT" })
             {
                 StringAssert.Contains(key, ToyHints.CrosshairAndView);
@@ -61,7 +65,24 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreNotEqual(ToyHints.ThrowSeenKey, ToyHints.StunSeenKey);
             Assert.Greater(ToyHints.ThrowHintKm, 0f);
             Assert.Less(ToyHints.ThrowHintKm, 0.5f, "early in the first run that gets going");
-            Assert.Greater(ToyHints.StunHintDelay, 0f);
+            Assert.AreEqual("HintDazeSeen", ToyHints.StunSeenKey, "a key of its own: who has seen the words before it gets these once");
+        }
+
+        [Test]
+        public void TheStunHint_ComesWhenAHeldThrowReachesIt_ToARiderWhoCanUseIt()
+        {
+            Assert.LessOrEqual(ToyHints.StunHintGap, Shredsquatch.Throwing.QuickAim.SasquatchConeRange);
+            Assert.IsTrue(ToyHints.StunHintDue(false, true, 109f, true, 20f));
+            Assert.IsFalse(ToyHints.StunHintDue(true, true, 109f, true, 20f), "once ever");
+            Assert.IsFalse(ToyHints.StunHintDue(false, false, 109f, true, 20f), "nothing hunts");
+            Assert.IsFalse(ToyHints.StunHintDue(false, true, 600f, true, 20f), "not as it appears");
+            Assert.IsFalse(ToyHints.StunHintDue(false, true, -5f, true, 20f), "it has run past");
+            Assert.IsFalse(ToyHints.StunHintDue(false, true, 109f, false, 20f), "the rider is down");
+            Assert.IsFalse(ToyHints.StunHintDue(false, true, 109f, true, 0f), "the rider stands");
+            Assert.Less(ToyHints.StunHintRead, ToyHints.StunHintSeconds);
+
+            // Reading speed: 80 letters at 20 a second
+            Assert.GreaterOrEqual(ToyHints.StunHintRead, ToyHints.Stun.Length / 20f - 0.1f);
         }
 
         [Test]

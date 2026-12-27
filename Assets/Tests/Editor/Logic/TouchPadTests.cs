@@ -311,6 +311,66 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void AStickPushedAsTheThumbLetsGoOfJump_TurnsTheRiderAtOnce()
+        {
+            // Riding straight, JUMP held; off it and the stick up and over in one go, a frame before and a frame after
+            foreach (int late in new[] { -1, 0, 1 })
+            {
+                TouchPad pad = Pad();
+                pad.FingerDown(1, StickX, StickY);
+                Down(pad, 2, JumpRect);
+                for (int i = 0; i < 60; i++) pad.Step(Dt);
+                if (late < 0)
+                {
+                    Push(pad, 1, 0.6f, 0.7f);
+                    pad.Step(Dt);
+                }
+                Up(pad, 2, JumpRect);
+                if (late == 0) Push(pad, 1, 0.6f, 0.7f);
+                Assert.IsTrue(pad.Step(Dt).JumpReleased);
+                if (late > 0) Push(pad, 1, 0.6f, 0.7f);
+
+                pad.SetContext(true, true, false, true);
+                TouchCommands commands = pad.Step(Dt);
+                Assert.IsTrue(commands.FlipForward, "it flips, " + late);
+                Assert.Greater(commands.Spin, 0.9f, "and spins, " + late);
+            }
+        }
+
+        [Test]
+        public void AStickPushedWhileTheJumpWaitsForTheLip_CountsToo_ALongTuckDoesNot()
+        {
+            TouchPad pad = Pad();
+            pad.FingerDown(1, StickX, StickY);
+            Down(pad, 2, JumpRect);
+            Push(pad, 1, 0f, 0.7f);                       // tucking for a second
+            for (int i = 0; i < 60; i++) pad.Step(Dt);
+            Up(pad, 2, JumpRect);
+            pad.Step(Dt);
+            Push(pad, 1, -0.6f, 0.7f);                    // over to the left just after letting go...
+            for (int i = 0; i < 27; i++) pad.Step(Dt);    // ...and 0.45 s to the lip
+
+            pad.SetContext(true, true, false, true);
+            TouchCommands commands = pad.Step(Dt);
+            Assert.Less(commands.Spin, -0.9f, "pushed for the jump, however long it waited");
+            Assert.IsFalse(commands.FlipForward, "the tuck is only a tuck");
+        }
+
+        [Test]
+        public void AStickPushedJustBeforeALip_WithNoJump_IsStillHeldBack()
+        {
+            TouchPad pad = Pad();
+            pad.FingerDown(1, StickX, StickY);
+            for (int i = 0; i < 30; i++) pad.Step(Dt);
+            Push(pad, 1, 0.75f, 0.6f);
+            pad.Step(Dt);
+            pad.SetContext(true, true, false);
+            TouchCommands commands = pad.Step(Dt);
+            Assert.AreEqual(0f, commands.Spin);
+            Assert.IsFalse(commands.FlipForward);
+        }
+
+        [Test]
         public void ALightPushAtTakeOff_IsNotHeldBack()
         {
             TouchPad pad = Pad();

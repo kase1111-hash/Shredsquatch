@@ -22,7 +22,7 @@ namespace Shredsquatch.Tests.Editor
         };
         private static readonly string[] Numbers =
         {
-            "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen", "HintSmoothSeen",
+            "HintThrowSeen", "HintDazeSeen", "HintBearSeen", "HintBeltSeen", "HintSmoothSeen",
             "SeenBird", "SeenElk", "SeenFox", "SeenBear", "SeenRabbit", "SeenMoose", "SeenBrownOwl", "SeenSnowOwl",
             "SasquatchSkin", "BoardTrail", "RiderSkin", "RiderColor"
         };
@@ -146,9 +146,9 @@ namespace Shredsquatch.Tests.Editor
             var shelf = new AccountShelf(new NoPage());
             LocalSave save = shelf.Read();
             save.Hints.Add("PlayerProgress");
-            save.Hints.Add("HintStunSeen");
+            save.Hints.Add("HintDazeSeen");
             shelf.Keep(save);
-            Assert.AreEqual(1, PlayerPrefs.GetInt("HintStunSeen"));
+            Assert.AreEqual(1, PlayerPrefs.GetInt("HintDazeSeen"));
             Assert.AreEqual(7, shelf.Read().Progress.TotalRuns);
         }
 

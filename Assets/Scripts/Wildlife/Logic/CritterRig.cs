@@ -504,6 +504,24 @@ namespace Shredsquatch.Wildlife
             return s;
         }
 
+        /// <summary>
+        /// The dog: the fox's frame at a sturdier size, its head carried high on a longer neck, and a shorter tail that
+        /// stands up and wags (CritterPose).
+        /// </summary>
+        internal static CritterShape Dog(CritterShape fox, float size, float headTop)
+        {
+            CritterShape s = fox.Scaled(CritterKind.Dog, size, headTop);
+            s.NeckLength = 0.21f;
+            s.NeckPitch = 62f;
+            s.HeadDown = 4f;
+            s.TailBase = 0.14f;
+            s.TailMid = 0.13f;
+            s.TailTip = 0.12f;
+            s.TailRadius = 0.05f;
+            s.TailHang = -14f;
+            return s;
+        }
+
         private static void SetGallop(CritterShape s, float frontL, float frontR, float hindL, float hindR)
         {
             s.GallopOffset[0] = frontL;
@@ -536,6 +554,11 @@ namespace Shredsquatch.Wildlife
         private static readonly CritterShape ReindeerShape = CritterShape.Reindeer(ElkBullShape, ReindeerScale, ReindeerHeadTop);
         private static readonly CritterShape MooseShape = CritterShape.Moose();
 
+        /// <summary>The dog's size against the fox's.</summary>
+        public const float DogScale = 1.45f;
+        private const float DogHeadTop = 0.24f;
+        private static readonly CritterShape DogShape = CritterShape.Dog(FoxShape, DogScale, DogHeadTop);
+
         public static CritterShape Shape(CritterKind kind)
         {
             switch (kind)
@@ -545,6 +568,7 @@ namespace Shredsquatch.Wildlife
                 case CritterKind.Bear: return BearShape;
                 case CritterKind.Reindeer: return ReindeerShape;
                 case CritterKind.Moose: return MooseShape;
+                case CritterKind.Dog: return DogShape;
                 default: return FoxShape;
             }
         }

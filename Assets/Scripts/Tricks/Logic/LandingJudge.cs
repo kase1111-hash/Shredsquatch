@@ -15,6 +15,24 @@ namespace Shredsquatch.Tricks
         Crash = 3
     }
 
+    /// <summary>What was wrong with a landing that crashed (LandingJudge.Reason).</summary>
+    public enum BailReason
+    {
+        None = 0,
+        /// <summary>Head down, or near it.</summary>
+        UpsideDown = 1,
+        /// <summary>A flip short of upright.</summary>
+        UnderTurned = 2,
+        /// <summary>A flip past upright.</summary>
+        OverTurned = 3,
+        /// <summary>A spin short of the next half turn.</summary>
+        SpinShort = 4,
+        /// <summary>A spin past the half turn it had made.</summary>
+        OverSpun = 5,
+        /// <summary>The board across the way of travel.</summary>
+        Sideways = 6
+    }
+
     /// <summary>What TrickController.OnLanded reports, once for every landing of an air it tracked.</summary>
     public struct LandingResult
     {
@@ -35,6 +53,12 @@ namespace Shredsquatch.Tricks
         public float AirTime;
         /// <summary>The rider kept turning for most of the air (StyleMeter): the points have that bonus in them.</summary>
         public bool Smooth;
+        /// <summary>The share paid of it, as a move done over and over (ComboRules.RepeatFactor): 1 in full. 0 when no trick was paid.</summary>
+        public float Repeat;
+        /// <summary>Marked down for being the same move again.</summary>
+        public bool MarkedDown => Repeat > 0f && Repeat < 1f;
+        /// <summary>Why it was a crash; None for any other grade.</summary>
+        public BailReason Bail;
         /// <summary>The yaw was further off than the tilt.</summary>
         public bool YawLed => YawError > TiltError;
     }
@@ -147,8 +171,32 @@ namespace Shredsquatch.Tricks
             r.TiltError = MathF.Abs(tilt);
             r.Side = r.YawError >= r.TiltError ? (yaw < 0f ? -1 : 1) : (tilt < 0f ? -1 : 1);
             r.Grade = Grade(r.YawError, r.TiltError, isTrick, cleanLimit, sketchyLimit);
+            if (r.Grade == LandingGrade.Crash && !easy) r.Bail = Reason(rotation, pitch, judgeYaw);
             if (easy && (r.Grade == LandingGrade.Sketchy || r.Grade == LandingGrade.Crash)) r.Grade = LandingGrade.Clean;
             return r;
+        }
+
+        /// <summary>Off upright by more than this it is upside down, whichever way it was turning.</summary>
+        public const float UpsideDownFrom = 120f;
+        /// <summary>Off the way of travel by more than this it is sideways, whichever way it was spinning.</summary>
+        public const float SidewaysFrom = 75f;
+
+        /// <summary>
+        /// Why a landing crashed, by the angle that was worse: rotation is the air's yaw, pitch its flip, judgeYaw as for
+        /// Judge. A flip under its first whole turn is under-turned however little there is of it, and a turn
+        /// that never got half way to a 180 is no spin: sideways.
+        /// </summary>
+        public static BailReason Reason(float rotation, float pitch, bool judgeYaw)
+        {
+            float yaw = judgeYaw ? SignedYawError(rotation) : 0f;
+            float tilt = SignedTilt(pitch);
+            if (MathF.Abs(tilt) >= MathF.Abs(yaw))
+            {
+                if (MathF.Abs(tilt) >= UpsideDownFrom) return BailReason.UpsideDown;
+                return MathF.Abs(pitch) > 360f && tilt * pitch > 0f ? BailReason.OverTurned : BailReason.UnderTurned;
+            }
+            if (MathF.Abs(yaw) >= SidewaysFrom || !(MathF.Abs(rotation) >= 90f)) return BailReason.Sideways;
+            return yaw * rotation > 0f ? BailReason.OverSpun : BailReason.SpinShort;
         }
 
         /// <summary>The grade's points factor: Stomp 1.25, Clean 1, Sketchy 0.6, Crash 0.</summary>
@@ -174,11 +222,12 @@ namespace Shredsquatch.Tricks
             };
         }
 
-        /// <summary>A trick's points as landed: its total times the grade's factor (rounded half away from zero), plus the grade's bonus; 0 for a crash or nothing.</summary>
-        public static int Pay(int trickTotal, LandingGrade g, int cleanBonus)
+        /// <summary>A trick's points as landed: its total times the grade's factor (rounded half away from zero), plus the grade's bonus; 0 for a crash or nothing. share: what a move done over and over still pays (ComboRules.RepeatFactor), which the total has been cut to already and the bonus is here.</summary>
+        public static int Pay(int trickTotal, LandingGrade g, int cleanBonus, float share = 1f)
         {
             if (trickTotal <= 0 || g == LandingGrade.Crash) return 0;
-            return (int)MathF.Round(trickTotal * PointsFactor(g), MidpointRounding.AwayFromZero) + Bonus(g, cleanBonus);
+            return (int)MathF.Round(trickTotal * PointsFactor(g), MidpointRounding.AwayFromZero)
+                + (int)MathF.Round(Bonus(g, cleanBonus) * share, MidpointRounding.AwayFromZero);
         }
 
         /// <summary>A plain air's points: the basic jump, times SketchyFactor when sketchy, none for a crash.</summary>
