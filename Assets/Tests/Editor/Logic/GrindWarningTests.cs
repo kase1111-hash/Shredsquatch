@@ -181,6 +181,7 @@ namespace Shredsquatch.Tests.Editor
             int changes = 0;
             for (int i = 1; i < 600; i++) if (GrindWarning.Lit(i / 600f) != GrindWarning.Lit((i - 1) / 600f)) changes++;
             Assert.AreEqual((int)(GrindWarning.Flashes * 2f), changes, 1);
+            Assert.LessOrEqual(GrindWarning.Flashes, 3f, "no more than three times a second");
             Assert.AreEqual(100f / 3.6f * GrindWarning.BendNotice, GrindWarning.NoticeMetres(100f), 1e-3f);
         }
     }

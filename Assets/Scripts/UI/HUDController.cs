@@ -1713,7 +1713,8 @@ namespace Shredsquatch.UI
             Danger = _chaseMeter.Danger;
 
             // Close behind (ChaseGaps.Pulse) the panel and the screen edges pulse, faster the closer it gets
-            _pulse += dt * Mathf.Lerp(4f, 11f, Danger);
+            // (with the calm camera the edges are faint and still: DangerGlow)
+            _pulse += dt * DangerGlow.PulseRate(Danger);
             float beat = _chaseMeter.Pulsing ? 0.5f + 0.5f * Mathf.Sin(_pulse) : 0f;
 
             _view.SetColor(HudLayout.ChasePanel,
@@ -1723,7 +1724,7 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.Vignette, tinted);
             if (tinted)
             {
-                float alpha = Danger * (0.35f + 0.3f * beat);
+                float alpha = DangerGlow.Alpha(Danger, beat, GameSettings.CalmCamera);
                 _view.SetColor(HudLayout.Vignette, new Color(DangerColor.r, DangerColor.g, DangerColor.b, alpha));
             }
         }

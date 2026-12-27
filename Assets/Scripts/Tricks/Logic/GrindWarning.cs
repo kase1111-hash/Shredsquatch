@@ -9,8 +9,8 @@ namespace Shredsquatch.Tricks
     {
         /// <summary>Knocks a second as the warning starts, and as it runs out.</summary>
         public const float SlowKnocks = 5f, FastKnocks = 9f;
-        /// <summary>Times a second the meter flashes.</summary>
-        public const float Flashes = 6f;
+        /// <summary>Times a second the meter flashes: no more than three, which is hard on nobody's eyes.</summary>
+        public const float Flashes = 3f;
         /// <summary>A bend of a rail this sharp (degrees) is told ahead and felt in the hands: about one knot in four.</summary>
         public const float SharpBend = 4f;
         /// <summary>It is told this long (s) before the board is on it.</summary>
