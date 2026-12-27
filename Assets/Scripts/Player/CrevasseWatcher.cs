@@ -11,9 +11,9 @@ namespace Shredsquatch.Player
 {
     /// <summary>
     /// Watches for the rider dropping into a crevasse. Then the fall, the dark and the squash,
-    /// and the run ends (RunEndReason.Crevasse). On the way there it warns: CREVASSE on the HUD
-    /// (an arrow the quicker way round one dead ahead, a plain alarm on the side of one close
-    /// beside the line) and a creak from the ice, once for each crevasse.
+    /// and the run ends (RunEndReason.Crevasse). On the way there it warns on the HUD
+    /// (GO LEFT or GO RIGHT, with an arrow the quicker way round one dead ahead; CREVASSE, a plain
+    /// alarm, on the side of one close beside the line) and a creak from the ice, once for each crevasse.
     /// </summary>
     public class CrevasseWatcher : MonoBehaviour
     {
@@ -56,6 +56,7 @@ namespace Shredsquatch.Player
         private readonly long[] _creaked = new long[CreakMemory];
         private int _creakedCount;
         private int _creakedNext;
+        private readonly CrevasseCall _call = new CrevasseCall();
 
         private float _overHoleTime;
 
@@ -161,6 +162,7 @@ namespace Shredsquatch.Player
 
         private void ResetState()
         {
+            _call.Reset();
             IsFalling = false;
             _haveSlot = false;
             _fallTime = 0f;
@@ -426,23 +428,16 @@ namespace Shredsquatch.Player
             double z = CourseOrigin.CourseZ(p.z);
             CrevasseWarning warning = CrevasseAhead.Scan(seed, features, p.x, z, dirX, dirZ, _scratch,
                 CrevasseAhead.RangeAt(System.Math.Sqrt((double)v.x * v.x + (double)v.z * v.z)));
-            if (!warning.Found) return;
+            double wayLeft = warning.OnLine ? CrevasseAhead.WayOut(warning.Crevasse, p.x, z, dirX, dirZ, warning.Distance) : 0;
+            _call.Update(Time.time, in warning, wayLeft);
 
             HUDController hud = HUDController.Instance;
-            if (hud != null)
+            if (hud != null && _call.Any)
             {
-                if (warning.OnLine)
-                {
-                    // Dead ahead: point the quicker way round
-                    bool left = CrevasseAhead.WayOutLeft(warning.Crevasse, p.x, z, dirX, dirZ, warning.Distance);
-                    hud.ShowHazard(left, !left, Label, true, WarningPriority);
-                }
-                else
-                {
-                    // Close beside the line: an alarm on that side, not an arrow toward it
-                    hud.ShowHazard(warning.Left, warning.Right, Label, false, WarningPriority);
-                }
+                string label = HazardText.Label(Label, _call.Left, _call.Right, _call.Arrows);
+                hud.ShowHazard(_call.Left, _call.Right, label, _call.Arrows, WarningPriority);
             }
+            if (!warning.Found) return;
 
             if (!HasCreaked(warning.Id))
             {

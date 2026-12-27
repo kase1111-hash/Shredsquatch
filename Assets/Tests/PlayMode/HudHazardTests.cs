@@ -68,9 +68,25 @@ namespace Shredsquatch.Tests.PlayMode
             _hud.ShowHazard(false, true, "GUST", true);
             Assert.AreEqual("GUST", TextOf(HudLayout.HazardRightLabel));
 
-            _hud.ShowHazard(false, true, "CREVASSE", true, CrevassePriority);
-            Assert.AreEqual("CREVASSE", TextOf(HudLayout.HazardRightLabel));
+            _hud.ShowHazard(false, true, HazardText.GoRight, true, CrevassePriority);
+            Assert.AreEqual(HazardText.GoRight, TextOf(HudLayout.HazardRightLabel));
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AWayRoundThatTurns_TakesItsOldArrowDown_ButNoAlarmBesideIt()
+        {
+            _hud.ShowHazard(true, false, HazardText.GoLeft, true, CrevassePriority);
+            Assert.IsTrue(IsShown(HudLayout.HazardLeft));
+            _hud.ShowHazard(false, true, HazardText.GoRight, true, CrevassePriority);
+            Assert.IsTrue(IsShown(HudLayout.HazardRight));
+            Assert.IsFalse(IsShown(HudLayout.HazardLeft), "never GO LEFT and GO RIGHT together");
+            yield return null;
+
+            _hud.ShowHazard(true, false, "CREVASSE", false, CrevassePriority);
+            _hud.ShowHazard(false, true, HazardText.GoRight, true, CrevassePriority);
+            Assert.IsTrue(IsShown(HudLayout.HazardLeft), "the hole's own side keeps its alarm");
+            Assert.AreEqual("CREVASSE", TextOf(HudLayout.HazardLeftLabel));
         }
 
         [UnityTest]

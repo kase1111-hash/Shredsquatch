@@ -110,6 +110,9 @@ namespace Shredsquatch.UI.Layout
         /// <summary>What JumpCue says in a kicker's takeoff zone.</summary>
         public const string TakeoffCue = "JUMP!";
 
+        /// <summary>...and to a rider who holds the jump already: letting go is the jump.</summary>
+        public const string ReleaseCue = "LET GO!";
+
         /// <summary>The ghost's marks are this far either side of the middle: clear of JumpCue between them.</summary>
         private const float GhostCueAside = 124f;
 
@@ -218,6 +221,83 @@ namespace Shredsquatch.UI.Layout
                 else PlaceWidePhone(s);
             }
             return s;
+        }
+
+        /// <summary>
+        /// ...with the how-to prompt where a canvas this tall has room for it (PlaceOf). Upright that is off the
+        /// slope: what the game draws. The versions above keep it low, where any canvas of the format has the room.
+        /// </summary>
+        public static UiScreen Build(UiFormat format, bool phone, PromptPlace prompt)
+        {
+            UiScreen s = Build(format, phone);
+            if (format != UiFormat.Tall) return s;
+            if (prompt == PromptPlace.Row) PlacePromptRow(s, phone);
+            else if (prompt == PromptPlace.Sky) PlacePromptSky(s, phone);
+            return s;
+        }
+
+        /// <summary>Where the how-to prompt lies.</summary>
+        public enum PromptPlace
+        {
+            /// <summary>Low, under the sightline: sideways, and on a canvas too square for the others.</summary>
+            Low,
+
+            /// <summary>In the sky between the two lanes, narrow and as many lines tall as its words take.</summary>
+            Sky,
+
+            /// <summary>Right across under the lanes, over the chase meter, with the hazard warnings a row lower.</summary>
+            Row
+        }
+
+        /// <summary>An upright canvas from this tall has a row to itself for the prompt between the lanes and the column...</summary>
+        public const float PromptRowFrom = 1910f;
+
+        /// <summary>...and one from this tall has room for it in the sky between the lanes, on a phone and otherwise.</summary>
+        public const float PromptSkyFromPhone = 1412f, PromptSkyFrom = 1550f;
+
+        /// <summary>Where the prompt goes on a canvas of this height.</summary>
+        public static PromptPlace PlaceOf(UiFormat format, bool phone, float canvasHeight)
+        {
+            if (format != UiFormat.Tall) return PromptPlace.Low;
+            if (canvasHeight >= PromptRowFrom) return PromptPlace.Row;
+            return canvasHeight >= (phone ? PromptSkyFromPhone : PromptSkyFrom) ? PromptPlace.Sky : PromptPlace.Low;
+        }
+
+        /// <summary>What the prompt's panel is taller than its words.</summary>
+        public const float PromptPadding = 16f;
+
+        // The toast or the powerups end over it and the chase meter begins under it (the row ends 538 or 506 down,
+        // the meter 547 on the shortest such canvas). The warnings go under the row, and at the edges a phone's
+        // pass the wider meters of its column
+        private static void PlacePromptRow(UiScreen s, bool phone)
+        {
+            s.Move(Prompt, phone ? UiPlace.TopCenter(0f, 450f, 880f, 88f) : UiPlace.TopCenter(0f, 424f, 880f, 82f));
+            if (phone)
+            {
+                s.Move(HazardLeft, UiPlace.TopLeft(8f, 540f, 240f, 92f));
+                s.Move(HazardRight, UiPlace.TopRight(8f, 540f, 240f, 92f));
+                s.Move(HazardLeftMark, UiPlace.TopStretch(0f, 2f, 54f));
+                s.Move(HazardRightMark, UiPlace.TopStretch(0f, 2f, 54f));
+                s.Move(HazardLeftLabel, UiPlace.BottomStretch(0f, 1f, 36f));
+                s.Move(HazardRightLabel, UiPlace.BottomStretch(0f, 1f, 36f));
+                return;
+            }
+            s.Move(HazardLeft, UiPlace.TopLeft(24f, 508f, 250f, 100f));
+            s.Move(HazardRight, UiPlace.TopRight(24f, 508f, 250f, 100f));
+        }
+
+        // All the room there is between the lanes, from under the speed panel to the chase meter: the HUD draws the
+        // panel only as tall as its words, from the top (HUDController.FitPrompt)
+        private static void PlacePromptSky(UiScreen s, bool phone)
+        {
+            float left = phone ? 456f : 372f, right = phone ? 332f : 352f;
+            float top = phone ? 140f : 162f, over = (phone ? 408f : 448f) + 4f;
+            s.Move(Prompt, new UiPlace
+            {
+                AnchorMinX = 0f, AnchorMinY = 0.5f, AnchorMaxX = 1f, AnchorMaxY = 1f, PivotX = 0.5f, PivotY = 1f,
+                X = (left - right) * 0.5f, Y = -top, W = -(left + right), H = -(top + over)
+            });
+            s.Move(PromptText, UiPlace.Stretch(12f, PromptPadding * 0.5f, 12f, PromptPadding * 0.5f)).Wrapped();
         }
 
         private static UiScreen BuildWide()
@@ -434,7 +514,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(HazardRight, UiPlace.TopRight(24f, 426f, 250f, 100f));
 
             // Under the sightline and over the thumbs: the prompt (two lines of 28 px fit its
-            // 880), then the jump cue and the grind balance, each clear of the JUMP, GRAB and
+            // 880; most canvases have room to take it off the slope: PlaceOf), then the jump cue and the grind balance, each clear of the JUMP, GRAB and
             // THROW buttons at every width
             s.Move(Prompt, Column(-254f, 880f, 96f));
             s.Move(JumpCue, Column(-306f, 160f, 44f));

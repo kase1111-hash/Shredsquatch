@@ -89,6 +89,7 @@ namespace Shredsquatch.UI
         private UiView _view;
         private UiFormat _format;
         private bool _phone;
+        private HudLayout.PromptPlace _promptPlace;
 
         // The phone choice, made the way GameFlowUI makes it for the menus: the browser's main
         // pointer is a finger (WebPage.TouchFirst, asked once in Start and kept) and the screen in
@@ -197,7 +198,9 @@ namespace Shredsquatch.UI
         private int _pendingGradeFrame = -1;
         private int _pendingGradePoints;
 
-        // The stomp's speed boost, and the kicker's "JUMP!": 0 hidden, 1 in the zone, 2 in the PERFECT window
+        // The stomp's speed boost, and the kicker's "JUMP!": 0 hidden, 1 in the zone, 2 in the PERFECT window,
+        // and HeldCue more while the jump is held ("LET GO!")
+        private const int HeldCue = 2;
         private bool _shownBoost;
         private int _shownJumpCue;
         private int _shownPush;              // the balance meter's arrow: -1 left, +1 right
@@ -369,10 +372,11 @@ namespace Shredsquatch.UI
             {
                 _canvas = UiFactory.CreateCanvas("HUD Canvas", SortingOrder);
                 _format = UiFormats.ForScreen(Screen.width, Screen.height);
+                _promptPlace = PromptPlaceFor(_format, _phone);
 
                 // The standard version: the first frame's WatchFormat switches to the phone's
                 // when the screen is a phone's (the pointer is only known from Start)
-                _view = UiFactory.Build(HudLayout.Build(_format, _phone), _canvas.transform, font);
+                _view = UiFactory.Build(HudLayout.Build(_format, _phone, _promptPlace), _canvas.transform, font);
                 KeepAnnouncementSize();
 
                 // Nothing on the HUD is clickable; don't let it swallow menu clicks
@@ -423,14 +427,23 @@ namespace Shredsquatch.UI
 
             UiFormat format = UiFormats.ForScreen(Screen.width, Screen.height);
             bool phone = IsPhoneScreen();
-            if (format == _format && phone == _phone) return;
+            HudLayout.PromptPlace prompt = PromptPlaceFor(format, phone);
+            if (format == _format && phone == _phone && prompt == _promptPlace) return;
 
             _format = format;
             _phone = phone;
-            UiFactory.Relayout(_view, HudLayout.Build(format, phone));
+            _promptPlace = prompt;
+            UiFactory.Relayout(_view, HudLayout.Build(format, phone, prompt));
             KeepAnnouncementSize();
             FitAnnouncement();
+            FitPrompt();
             KeepPlaces();
+        }
+
+        private static HudLayout.PromptPlace PromptPlaceFor(UiFormat format, bool phone)
+        {
+            UiLayoutSolver.CanvasSize(Screen.width, Screen.height, out _, out float height, out _);
+            return HudLayout.PlaceOf(format, phone, height);
         }
 
         /// <summary>
@@ -1404,6 +1417,17 @@ namespace Shredsquatch.UI
             _view.SetText(HudLayout.PromptText, message);
             _view.SetActive(HudLayout.Prompt, true);
             _promptTimer = seconds;
+            FitPrompt();
+        }
+
+        /// <summary>In the sky the panel is only as tall as its words, wrapped in the width there is; elsewhere it keeps its box.</summary>
+        private void FitPrompt()
+        {
+            if (_promptPlace != HudLayout.PromptPlace.Sky) return;
+            RectTransform panel = _view.Rect(HudLayout.Prompt);
+            Text words = _view.Label(HudLayout.PromptText);
+            if (panel != null && words != null)
+                panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, words.preferredHeight + HudLayout.PromptPadding);
         }
 
         public bool IsPromptVisible => _promptTimer > 0f;
@@ -1423,6 +1447,7 @@ namespace Shredsquatch.UI
             }
 
             _view.SetText(HudLayout.PromptText, message);
+            FitPrompt();
         }
 
         private void UpdatePrompt(float dt)
@@ -1447,13 +1472,19 @@ namespace Shredsquatch.UI
 
         private void UpdateMeters()
         {
-            // On a kicker's run-in the word "JUMP!", gold in the PERFECT POP window. How far a held jump
-            // has charged is the rider's to show: they crouch (RiderPose), and a tick says it is full
-            int cue = _jump == null || !_jump.InTakeoffZone ? 0 : (_jump.InPerfectWindow ? 2 : 1);
+            // On a kicker's run-in what to do with the jump: "JUMP!", or with it held "LET GO!", which is the
+            // jump; gold in the PERFECT POP window. How far a held one has charged is the rider's to show:
+            // they crouch (RiderPose), and a tick says it is full
+            int cue = _jump == null || !_jump.InTakeoffZone ? 0 : (_jump.InPerfectWindow ? 2 : 1) + (HoldsJump() ? HeldCue : 0);
             if (cue != _shownJumpCue)
             {
                 _view.SetActive(HudLayout.JumpCue, cue != 0);
-                if (cue != 0) _view.SetTextColor(HudLayout.JumpCueText, cue == 2 ? RewardColor : WhiteColor);
+                if (cue != 0)
+                {
+                    bool held = cue > HeldCue;
+                    _view.SetText(HudLayout.JumpCueText, held ? HudLayout.ReleaseCue : HudLayout.TakeoffCue);
+                    _view.SetTextColor(HudLayout.JumpCueText, cue - (held ? HeldCue : 0) == 2 ? RewardColor : WhiteColor);
+                }
                 _shownJumpCue = cue;
             }
 
@@ -1507,6 +1538,12 @@ namespace Shredsquatch.UI
                 _view.SetActive(HudLayout.BalancePushRight, push > 0);
                 _shownPush = push;
             }
+        }
+
+        // A held jump does not charge while a bump has the board off the snow: what the cue says stays for that
+        private bool HoldsJump()
+        {
+            return _jump.IsCharging || (_shownJumpCue > HeldCue && _physics != null && !_physics.IsGrounded);
         }
 
         // The meter's warning, to push right (+1) or left (-1), or 0: the meter as it was
@@ -2050,6 +2087,8 @@ namespace Shredsquatch.UI
         // take the side over, whichever script calls last in the frame
         private int _hazardLeftPriority;
         private int _hazardRightPriority;
+        private bool _hazardLeftArrows;
+        private bool _hazardRightArrows;
 
         /// <summary>
         /// Warn about something on the left or right (or both). Call it every frame the warning
@@ -2057,16 +2096,24 @@ namespace Shredsquatch.UI
         /// outward: right for the way a gust will push, or the ways out from under a boulder.
         /// Without, it is a plain alarm: a boulder is on that side, and an arrow there would
         /// read as "go this way". A side showing a warning of higher priority (a crevasse, which
-        /// ends the run, over a gust or a boulder) keeps it for as long as it is refreshed.
+        /// ends the run, over a gust or a boulder) keeps it for as long as it is refreshed. One that has
+        /// turned to the other side takes its old arrow down at once: never the two together.
         /// </summary>
         public void ShowHazard(bool left, bool right, string label, bool arrows = true, int priority = 0)
         {
             if (_view == null) return;
 
+            if (arrows && priority > 0 && left != right)
+            {
+                if (left && _hazardRightTimer > 0f && _hazardRightArrows && _hazardRightPriority == priority) DropHazard(false);
+                if (right && _hazardLeftTimer > 0f && _hazardLeftArrows && _hazardLeftPriority == priority) DropHazard(true);
+            }
+
             if (left && (_hazardLeftTimer <= 0f || priority >= _hazardLeftPriority))
             {
                 _hazardLeftTimer = 0.25f;
                 _hazardLeftPriority = priority;
+                _hazardLeftArrows = arrows;
                 _view.SetText(HudLayout.HazardLeftMark, arrows ? HudLayout.MarkLeft : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardLeftLabel, label);
                 _view.SetActive(HudLayout.HazardLeft, true);
@@ -2076,10 +2123,18 @@ namespace Shredsquatch.UI
             {
                 _hazardRightTimer = 0.25f;
                 _hazardRightPriority = priority;
+                _hazardRightArrows = arrows;
                 _view.SetText(HudLayout.HazardRightMark, arrows ? HudLayout.MarkRight : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardRightLabel, label);
                 _view.SetActive(HudLayout.HazardRight, true);
             }
+        }
+
+        private void DropHazard(bool left)
+        {
+            if (left) _hazardLeftTimer = 0f;
+            else _hazardRightTimer = 0f;
+            _view.SetActive(left ? HudLayout.HazardLeft : HudLayout.HazardRight, false);
         }
 
         private void UpdateHazards(float dt)

@@ -8,6 +8,8 @@ using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
+using Shredsquatch.UI;
+using Shredsquatch.UI.Layout;
 using PlayerInput = Shredsquatch.Player.PlayerInput;
 
 namespace Shredsquatch.Tests.PlayMode
@@ -145,6 +147,45 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Frames(3);
             Assert.IsTrue(tricks.IsFlipping, "W pushed after the jump was let go is meant for the air");
             Release(_keyboard.wKey, queueEventOnly: true);
+        }
+
+        [UnityTest]
+        public IEnumerator TheHudsCue_SaysJump_AndLetGoToARiderWhoHoldsIt()
+        {
+            KickerOnSlope(ParkPiece.KickerMedium);
+            Rider(new Vector3(0f, 0.05f, 0f));
+            yield return SetOff();
+            var hudObject = new GameObject("HUD");
+            _made.Add(hudObject);
+            HUDController hud = hudObject.AddComponent<HUDController>();
+            yield return null;
+            hud.SetPlayer(_rider.GetComponent<PlayerController>());
+            _physics.ApplyBoost(14f);
+
+            yield return Until(() => _jump.InTakeoffZone, 10f);
+            Assert.IsTrue(_jump.InTakeoffZone, "the rider reaches the takeoff zone");
+            yield return Frames(2);
+            Assert.AreEqual(HudLayout.TakeoffCue, CueText());
+
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Frames(3);
+            Assert.IsTrue(_jump.InTakeoffZone, "still on the run-in");
+            Assert.AreEqual(HudLayout.ReleaseCue, CueText(), "letting go is the jump");
+
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            yield return null;
+        }
+
+        private static string CueText()
+        {
+            RectTransform[] rects = Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < rects.Length; i++)
+            {
+                if (rects[i].name != HudLayout.JumpCueText) continue;
+                return rects[i].parent.gameObject.activeSelf ? rects[i].GetComponent<UnityEngine.UI.Text>().text : null;
+            }
+            Assert.Fail("No HUD node " + HudLayout.JumpCueText);
+            return null;
         }
 
         [UnityTest]

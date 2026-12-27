@@ -10,7 +10,7 @@ namespace Shredsquatch.Yukigassen
         /// <summary>Somebody hurt is on the sled: they stop, and wave.</summary>
         public const string TruceTitle = "SNOW GAUNTLET", TruceSubtitle = "They hold their fire: patrol coming through!";
 
-        public const string Landed = "GOT ONE!", Taken = "SNOWBALLED!", WallDown = "THROUGH THE WALL!", Incoming = "SNOWBALL!";
+        public const string Landed = "GOT ONE!", Taken = "SNOWBALLED!", WallDown = "THROUGH THE WALL!";
 
         /// <summary>The last of a team is down.</summary>
         public const string TeamOut = "WHOLE TEAM OUT!";
