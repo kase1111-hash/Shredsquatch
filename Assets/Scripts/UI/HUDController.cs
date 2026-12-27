@@ -865,6 +865,17 @@ namespace Shredsquatch.UI
             ShowPrompt(BikeShopText.TooPoor(BikeShopRules.Saved(_gameManager.Progress.Purse, _gameManager.CurrentRun.CoinsHeld)));
         }
 
+        /// <summary>
+        /// Up again over the stopped slope for the 3, 2, 1 before the ride goes on (GameFlowUI), with the numbers
+        /// of the run as it stands, or away again under the pause page.
+        /// </summary>
+        public void ShowForCountIn(bool on)
+        {
+            if (_canvas == null || _gameManager == null || _gameManager.CurrentState != GameState.Paused) return;
+            if (_canvas.gameObject.activeSelf != on) _canvas.gameObject.SetActive(on);
+            if (on) UpdateStats(_gameManager);
+        }
+
         private void HandleStateChanged(GameState state)
         {
             // Only during the run. Under the pause menu its frozen popups would sit behind the

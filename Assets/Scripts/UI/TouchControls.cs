@@ -19,7 +19,8 @@ namespace Shredsquatch.UI
     /// works out whether the player is using touch (a finger on the screen turns it on; a key,
     /// a gamepad or a real mouse click turns it off), hands the fingers to TouchPad, which holds
     /// the rules, passes what that asks for to the rider's PlayerInput, and tells TouchOverlay
-    /// what to draw. The controls only take fingers while a run is being ridden with no menu up.
+    /// what to draw. The controls only take fingers while a run is being ridden with no menu up,
+    /// and during the 3, 2, 1 before one goes on: thumbs that are down by then steer from its first frame.
     /// </summary>
     // Before PlayerInput (-100), which adds this frame's touch to the keys and the gamepad
     [DefaultExecutionOrder(-110)]
@@ -77,6 +78,9 @@ namespace Shredsquatch.UI
         private int _screenHeight;
         private float _scale = 1f;
         private UiFormat _format;
+
+        // The frame before was one of the count before a ride goes on
+        private bool _wasCounting;
 
         // When a finger was last on the screen (unscaled seconds)
         private float _lastTouchTime = float.NegativeInfinity;
@@ -155,28 +159,36 @@ namespace Shredsquatch.UI
             FindPlayer(now);
 
             bool active = ControlScheme.Touch && Riding();
+            bool counting = ControlScheme.Touch && !active && GameFlowUI.Instance != null && GameFlowUI.Instance.IsCountingIn;
             bool airborne = _tricks != null && _tricks.FullSpinAir && !(_grind != null && _grind.IsGrinding);   // a mogul hop still steers
             ProjectileThrower thrower = ProjectileThrower.Local;
             bool pellets = thrower != null && thrower.UsesPellets;
 
             // Going off forgets every finger, so nothing held carries over into a menu
-            _pad.SetContext(active, airborne, pellets, _tricks != null && _tricks.JumpWasLetGo);
+            _pad.SetContext(active || counting, airborne, pellets, _tricks != null && _tricks.JumpWasLetGo);
             FeedPad();
             // While a deep carve is on, the stick out at the far rim is steering out of it
             bool deepCarving = _physics != null && _physics.DeepCarving;
-            // Off open snow (a short pop, a grind) a carve could not start, so the rim hold waits
-            bool offSnow = (_physics != null && (!_physics.IsGrounded || _physics.CurrentGrindSurface != null))
+            // Off open snow (a short pop, a grind), or while it is counted, a carve could not start, so the rim hold waits
+            bool offSnow = counting || (_physics != null && (!_physics.IsGrounded || _physics.CurrentGrindSurface != null))
                 || (_grind != null && _grind.IsGrinding);
             TouchCommands commands = _pad.Step(Time.unscaledDeltaTime, deepCarving, offSnow);
             Active = active;
 
             if (active)
             {
+                if (_wasCounting)
+                {
+                    // A button held since the count is pressed as the ride goes on: nobody heard it go down
+                    commands.JumpPressed |= commands.JumpHeld;
+                    commands.ThrowPressed |= commands.ThrowHeld;
+                }
                 if (_input != null) _input.SetTouchCommands(in commands);
-                if (_pad.PauseTapped) ControlScheme.RequestPause();
             }
+            _wasCounting = counting;
+            if ((active || counting) && _pad.PauseTapped) ControlScheme.RequestPause();
 
-            DrawOverlay(active);
+            DrawOverlay(active || counting);
         }
 
         #endregion

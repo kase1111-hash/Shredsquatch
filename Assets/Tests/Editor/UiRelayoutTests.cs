@@ -55,7 +55,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildGear, MenuLayout.BuildHat, MenuLayout.BuildClothes, MenuLayout.BuildTint, MenuLayout.BuildPicture,
                 MenuLayout.BuildCurling, MenuLayout.BuildRide, MenuLayout.BuildShop, MenuLayout.BuildFilm,
                 MenuLayout.BuildHair, MenuLayout.BuildGoggle, MenuLayout.BuildGlove, MenuLayout.BuildBoots, MenuLayout.BuildMiniGame,
-                MenuLayout.BuildCatch
+                MenuLayout.BuildCatch,
+                MenuLayout.BuildCountIn
             };
         }
 

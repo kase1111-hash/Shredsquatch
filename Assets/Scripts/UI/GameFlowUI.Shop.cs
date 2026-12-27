@@ -136,7 +136,7 @@ namespace Shredsquatch.UI
                 RideSwitcher.Local.Swap();
             }
             PlayUi(SoundId.UiPause);
-            gm.ResumeGame();
+            RideOn(gm);
         }
 
         #endregion

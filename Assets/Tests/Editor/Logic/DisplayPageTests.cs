@@ -217,7 +217,8 @@ namespace Shredsquatch.Tests.Editor
                     MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone), MenuLayout.BuildTitle(format, phone, true),
                     MenuLayout.BuildFilm(format, phone),
                     MenuLayout.BuildHair(format, phone), MenuLayout.BuildGoggle(format, phone),
-                    MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone)
+                    MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone),
+                    MenuLayout.BuildCountIn(format, phone)
                 })
                 foreach (Canvas c in Canvases(format))
                 {

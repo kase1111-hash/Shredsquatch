@@ -260,7 +260,7 @@ namespace Shredsquatch.UI
 
             PlayUi(SoundId.UiPause);
             if (gm.LastSale == CoffeeSale.SoldAndDone) gm.EndRun(RunEndReason.Coffee);
-            else gm.ResumeGame();
+            else RideOn(gm);     // the mat is ridden over at any speed
         }
 
         #endregion

@@ -15,7 +15,7 @@ namespace Shredsquatch.Tests.PlayMode
     /// and nothing else, a tap left of the middle of a stepping row's value (its bar, or the
     /// words of "&lt;  NAME  &gt;") steps it back and a tap right of it steps it on, the footers
     /// name the controls in use, and the rows that throw a run away or leave (RESTART, END RUN,
-    /// QUIT) take a second tap on touch, where a click acts at once.
+    /// QUIT) take a second tap on touch, where a click acts at once until the run is a kilometre old.
     /// </summary>
     [TestFixture]
     public class UiTouchMenuTests
@@ -300,6 +300,29 @@ namespace Shredsquatch.Tests.PlayMode
 
             Tap(MenuLayout.PauseEnd, 0.5f);
             Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState, "a click ends the run at once");
+        }
+
+        [UnityTest]
+        public IEnumerator PastAKilometre_TheMouseIsAskedTwiceToo()
+        {
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            PauseTheRide();
+            _gameManager.CurrentRun.Distance = 1.2f;
+            Assert.IsFalse(ControlScheme.Touch, "the mouse and keys are in use");
+
+            Tap(MenuLayout.PauseRestart, 0.5f);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "the first click only asks");
+            Assert.AreEqual(PauseText.ConfirmRestart, RowLabel(MenuLayout.PauseRestart).text);
+
+            // Another row asks in its turn, and the first one's asking is taken back
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(PauseRowName(MenuLayout.PauseRestart), RowLabel(MenuLayout.PauseRestart).text);
+            Assert.AreEqual(PauseText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);
+
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState, "the second click means it");
         }
 
         [UnityTest]

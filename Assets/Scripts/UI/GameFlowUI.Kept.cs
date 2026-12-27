@@ -104,7 +104,11 @@ namespace Shredsquatch.UI
         /// <summary>CONTINUE, in the run's own mode and difficulty whatever the rows under it say.</summary>
         private void ContinueCutOffRun(GameManager gm)
         {
-            if (gm.ContinueRun()) return;
+            if (gm.ContinueRun())
+            {
+                CountInContinuedRun(gm);
+                return;
+            }
 
             // Nothing to ride on after all: the row goes
             PlayUi(SoundId.UiBack);

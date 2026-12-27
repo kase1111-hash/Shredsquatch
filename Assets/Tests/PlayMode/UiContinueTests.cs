@@ -161,6 +161,9 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(Difficulty.Easy, _menus.SelectedDifficulty, "the title's own choice is another");
 
             yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(_menus.IsCountingIn, "3, 2, 1 before the board is off again");
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);
+            yield return CountedIn();
             Assert.AreEqual(GameState.Playing, _gameManager.CurrentState);
             Assert.IsFalse(_menus.IsMenuUp);
             Assert.AreEqual(GameMode.Standard, _gameManager.CurrentMode);
@@ -295,6 +298,7 @@ namespace Shredsquatch.Tests.PlayMode
             PlayerPrefs.SetInt(ToyHints.BearSeenKey, 1);
 
             yield return Tap(_keyboard.enterKey);
+            yield return CountedIn();
             Assert.AreEqual(GameState.Playing, _gameManager.CurrentState);
             Assert.AreNotEqual("NEW BEST!", Words(HudLayout.Best, "HUD Canvas"));
             FieldInfo known = typeof(TutorialPrompts).GetField("_bearHintSeen", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -389,6 +393,12 @@ namespace Shredsquatch.Tests.PlayMode
         #endregion
 
         #region Reading and pressing
+
+        private IEnumerator CountedIn()
+        {
+            float until = Time.realtimeSinceStartup + 20f;
+            while (_menus.IsCountingIn && Time.realtimeSinceStartup < until) yield return null;
+        }
 
         private IEnumerator Tap(ButtonControl key)
         {
