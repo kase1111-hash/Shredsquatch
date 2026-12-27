@@ -29,16 +29,20 @@ namespace Shredsquatch.Terrain
         public const int FirstSlot = 1, LastSlot = 7;
 
         /// <summary>A canyon's strip and a mine shaft's (m): the way in, the ride and the way out.</summary>
-        public const double CanyonLength = 560, CanyonHalf = 36, ShaftLength = 330, ShaftStripHalf = 16;
+        public const double CanyonLength = 560, CanyonHalf = 36, ShaftLength = 330, ShaftStripHalf = 56;
 
         /// <summary>
-        /// Inside a mine shaft's strip, the box that everything solid of it stands in, its hillock (MineShaftShape): from so far down
-        /// the strip to so far, and this far to either side of the middle (m). What comes before is its approach, what comes after its run-out.
+        /// Inside a mine shaft's strip, the box that everything solid of it stands in: from so far down the strip to so far, and this
+        /// far to either side of the middle at most (m); the mountain's own outline is MineMountain.Of. What comes before is its
+        /// approach, what comes after its run-out.
         /// </summary>
-        public const double ShaftFrom = MineShaftShape.From, ShaftTo = MineShaftShape.To, ShaftHalf = MineShaftShape.Foot;
+        public const double ShaftFrom = MineShaftShape.From, ShaftTo = MineShaftShape.To, ShaftHalf = MineMountain.HalfWidth;
 
-        /// <summary>The middle line lies no further than this from its lane's (m): the strip and the fades beside it stay off the runs either side.</summary>
-        public const double MostOffset = 16;
+        /// <summary>
+        /// A canyon's middle line lies no further than this from its lane's, and a mine shaft's no further than ShaftOffset (m): the
+        /// strip and the fades beside it stay off the runs either side.
+        /// </summary>
+        public const double MostOffset = 16, ShaftOffset = 8;
 
         /// <summary>Snow kept free above a strip and below it (m).</summary>
         public const double RoomAbove = 24, RoomBelow = 40;
@@ -168,7 +172,7 @@ namespace Shredsquatch.Terrain
             ride.Slot = slot;
             ride.Length = isCanyon ? CanyonLength : ShaftLength;
             ride.HalfWidth = isCanyon ? CanyonHalf : ShaftStripHalf;
-            ride.X = lane * LanePitch + OnGrid((2 * TerrainFeatures.U01(seed, lane, slot, SaltBigRidePlace) - 1) * MostOffset);
+            ride.X = lane * LanePitch + OnGrid((2 * TerrainFeatures.U01(seed, lane, slot, SaltBigRidePlace) - 1) * (isCanyon ? MostOffset : ShaftOffset));
             ride.Z = Math.Min(OnGrid(from + TerrainFeatures.U01(seed, ~lane, slot, SaltBigRidePlace) * (to - ride.Length - from) + 0.5 * Cell), to - ride.Length);
             ride.Z = Math.Floor(ride.Z / Cell) * Cell;
             ride.Side = TerrainFeatures.U01(seed, lane, slot, SaltBigRideSide) < 0.5 ? -1 : 1;
@@ -228,7 +232,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True when the ground a drop or a cliff needs, from its run-up to the end of its run-out with the landing fanning out at 45
-        /// degrees, meets a strip: it is left out then, for a rider who flies off it would come down in a canyon or on a mine shaft's roof.
+        /// degrees, meets a strip: it is left out then, for a rider who flies off it would come down in a canyon or on the mountain over a mine shaft.
         /// </summary>
         public static bool MeetsDrop(int seed, TerrainFeatureSettings s, in DropFeature d)
         {
@@ -251,7 +255,7 @@ namespace Shredsquatch.Terrain
 
         #region What stands there
 
-        /// <summary>True within margin of a mine shaft's timbers and walls, or between them (at most 40): boulders break there, and nobody is stood up beside the rails from outside.</summary>
+        /// <summary>True within margin of the mountain over a mine shaft, or in its gorges and its tunnel (at most 40): boulders break there, and nobody is stood up beside the rails from outside.</summary>
         public static bool BlocksStone(int seed, TerrainFeatureSettings s, double x, double z, double margin)
         {
             margin = Math.Max(0, Math.Min(40, margin));
@@ -276,12 +280,13 @@ namespace Shredsquatch.Terrain
 
         private static bool InBox(in BigRide r, double x, double z, double margin)
         {
+            if (r.Kind == BigRideKind.MineShaft) return MineMountain.Of(in r).Covers(x, z, margin);
             Box(in r, out double half, out double top, out double bottom);
             return Math.Abs(r.U(x)) < half + margin && z > top - margin && z < bottom + margin;
         }
 
-        /// <summary>Room left round a rider who is stood up beside a shaft (m).</summary>
-        public const double RiderRoom = 1.8;
+        /// <summary>Room left round a rider who is stood up in a canyon, and beside the mountain over a shaft (m).</summary>
+        public const double RiderRoom = 1.8, ShaftRoom = 2.2;
 
         /// <summary>
         /// The x nearest to x at z where a rider may be stood up on the open snow, for OpenSnow and SnowAhead to look round first: beside a
@@ -289,20 +294,20 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public static double NearestOpenX(int seed, TerrainFeatureSettings s, double x, double z)
         {
-            if (!TryNear(seed, s, x, z, RiderRoom, out BigRide r)) return x;
+            if (!TryNear(seed, s, x, z, ShaftRoom, out BigRide r)) return x;
             if (r.Kind == BigRideKind.Canyon) return CanyonLayout.NearestFloorX(seed, s, x, z, RiderRoom);
-            if (!InBox(in r, x, z, RiderRoom)) return x;
-            return r.X + (x < r.X ? -1 : 1) * (ShaftHalf + RiderRoom + 0.5);
+            if (!InBox(in r, x, z, ShaftRoom)) return x;
+            return r.X + (x < r.X ? -1 : 1) * (MineMountain.HalfAt(Math.Max(MineMountain.From, Math.Min(MineMountain.To, r.V(z)))) + 1.3 * ShaftRoom + 0.5);
         }
 
         // How far ahead TryWayRound looks, how much room it leaves and how close a line may pass (m)
-        private const double LookAhead = 90, WayClear = 3, Brush = 1.5;
+        private const double LookAhead = 90, WayClear = 3, Brush = 1.5, FlankAhead = 24;
 
         /// <summary>
         /// Something runs from (fromX, fromZ) for (toX, toZ), down the hill, and a mine shaft stands on the straight line: true with the
-        /// place to run for first, just clear of the shaft's upper corner and then of its lower end. For somebody inside the shaft
-        /// it makes for the mouth from above, and beside it keeps level with them. canyons: go round the canyons too (those who ride by a line of their own; what hunts
-        /// a rider follows them down). False when the way is free, and up the hill.
+        /// place to run for first, just clear of the mountain over the shaft, a stretch along its flank at a time and then past its
+        /// lower end. For somebody inside the shaft it makes for the mouth from above, and beside it keeps level with them. canyons: go
+        /// round the canyons too (those who ride by a line of their own; what hunts a rider follows them down). False when the way is free, and up the hill.
         /// </summary>
         public static bool TryWayRound(int seed, TerrainFeatureSettings s, double fromX, double fromZ, double toX, double toZ, bool canyons, out double x, out double z)
         {
@@ -329,18 +334,9 @@ namespace Shredsquatch.Terrain
         {
             x = toX;
             z = toZ;
+            if (r.Kind == BigRideKind.MineShaft) return RoundShaft(in r, fromX, fromZ, toX, toZ, endZ, out x, out z);
             Box(in r, out double half, out double top, out double bottom);
             bool above = fromZ < top - 1;
-            if (r.Kind == BigRideKind.MineShaft && InBox(in r, toX, toZ, 0))
-            {
-                if (above)
-                {
-                    x = r.X;
-                    z = top;
-                }
-                else x = r.X + (fromX < r.X ? -1 : 1) * (half + WayClear);
-                return true;
-            }
 
             // Where the line is over the box's length, and whether it is inside it then
             if (fromZ >= bottom || endZ <= top) return false;
@@ -350,6 +346,47 @@ namespace Shredsquatch.Terrain
 
             x = r.X + ((above ? a : r.U(fromX)) < 0 ? -1 : 1) * (half + WayClear);
             z = above ? top : bottom + WayClear;
+            return true;
+        }
+
+        // Round the mountain by its own outline, which is hardly wider than the gorge at its upper end
+        private static bool RoundShaft(in BigRide r, double fromX, double fromZ, double toX, double toZ, double endZ, out double x, out double z)
+        {
+            x = toX;
+            z = toZ;
+            Crag rock = MineMountain.Of(in r);
+            double top = rock.Z, bottom = rock.Z + rock.Length;
+            bool above = fromZ < top - 1;
+            if (InBox(in r, toX, toZ, 0))
+            {
+                // In at its mouth after them, or level with them beside it
+                if (above)
+                {
+                    x = r.X;
+                    z = top;
+                }
+                else x = r.X + (fromX < r.X ? -1 : 1) * (Math.Max(rock.HalfWidthAt(Math.Max(0, fromZ - top)), rock.HalfWidthAt(toZ - top)) + WayClear);
+                return true;
+            }
+
+            double slant = (toX - fromX) / (toZ - fromZ), met = Math.Max(fromZ, top);
+            bool meets = false;
+            for (; met <= Math.Min(endZ, bottom) && !meets; met += 4) meets = Math.Abs(fromX + slant * (met - fromZ) - r.X) < rock.HalfWidthAt(met - top) + Brush;
+            if (!meets) return false;
+
+            // Along its flank, as far ahead as it opens out by then
+            int side = (above ? fromX + slant * (top - fromZ) : fromX) < r.X ? -1 : 1;
+            double shoulder = top + rock.Shoulder, hip = top + rock.Hip;
+            if (fromZ < hip - 0.5)
+            {
+                z = fromZ < shoulder - 1 ? Math.Min(Math.Max(fromZ, top) + FlankAhead, shoulder) : hip;
+                x = r.X + side * (rock.HalfWidthAt(z - top) + WayClear);
+            }
+            else
+            {
+                x = r.X + side * (rock.Stern + WayClear);
+                z = bottom + WayClear;
+            }
             return true;
         }
 

@@ -11,7 +11,7 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// A mine shaft (MineShaft, MineShaftShape, MineShaftArt): narrow and high enough for a rider, two rails right through it, walls that
-    /// hurt, zones under its roof only, a hillock that can be ridden over, and models that stay out of the way.
+    /// hurt, zones under its roof only, and models that stay out of the way, its mountain's too (MineMountainTests has the rest of that).
     /// </summary>
     [TestFixture]
     public class MineShaftTests
@@ -44,7 +44,7 @@ namespace Shredsquatch.Tests.Editor
         {
             Assert.Greater(MineShaftShape.From, 0);
             Assert.Less(MineShaftShape.To, BigRideLayout.ShaftLength);
-            Assert.LessOrEqual(MineShaftShape.Foot, BigRideLayout.ShaftStripHalf);
+            Assert.LessOrEqual(MineMountain.HalfWidth, BigRideLayout.ShaftStripHalf);
             Assert.GreaterOrEqual(MineShaftShape.RailFrom, MineShaftShape.From);
             Assert.Less(MineShaftShape.RailFrom, MineShaftShape.Portal - 8, "ridden onto in the open");
             Assert.Greater(MineShaftShape.RailTo, MineShaftShape.Exit + 8, "and off in the open");
@@ -216,6 +216,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (MineShaft shaft in Shafts())
             {
                 List<MineBox> boxes = Solids(shaft);
+                List<Vec3> rock = MineMountainArt.Body("mountain", in shaft.Ride, shaft).Solid;
                 for (double v = 0; v < BigRideLayout.ShaftLength; v += 0.8)
                 {
                     if (v > MineShaftShape.Portal && v < MineShaftShape.Exit) continue;
@@ -223,64 +224,21 @@ namespace Shredsquatch.Tests.Editor
                     for (double u = -free; u <= free; u += 0.5)
                     {
                         for (double over = 0.1; over < 2.4; over += 0.7) Assert.IsFalse(boxes.Any(b => Inside(in b, shaft.At(u, shaft.Snow(u, v) + over, v), 0.05)), $"something stands at {u}, {v}");
+                        Vec3 at = shaft.At(u, 0, v);
+                        Assert.Greater(MineMountainTests.Lowest(rock, at.X, at.Z, shaft.Snow(u, v)) - shaft.Snow(u, v), 4.5, $"the mountain hangs over it at {u}, {v}");
                     }
                 }
             }
         }
 
-        #endregion
-
-        #region The hillock
-
         [Test]
-        public void TheHillock_CanBeRiddenOver_FromAnySide()
+        public void ThePortals_AreTimberedUpOverTheRoof()
         {
-            const double most = 0.9;     // the steepest it stands over its own snow (about 42 degrees), at its sides
-            for (double v = MineShaftShape.From; v < MineShaftShape.To; v += 0.5)
-            {
-                for (double u = 0; u < MineShaftShape.Foot + 1; u += 0.25)
-                {
-                    if (MineShaftShape.Open(u, v)) continue;
-                    double here = MineShaftShape.Cover(u, v);
-                    Assert.That(here, Is.InRange(0.0, MineShaftShape.Height));
-                    Assert.Less(Math.Abs(MineShaftShape.Cover(u + 0.1, v) - here) / 0.1, most, $"across at {u}, {v}");
-                    Assert.Less(Math.Abs(MineShaftShape.Cover(u, v + 0.1) - here) / 0.1, 0.35, $"along at {u}, {v}");
-                }
-            }
-
             foreach (MineShaft shaft in Shafts())
             {
                 for (double v = MineShaftShape.Portal; v <= MineShaftShape.Exit; v += 1)
                 {
-                    for (double u = -2.8; u <= 2.8; u += 0.7) Assert.Greater(shaft.Mound(u, v), shaft.Roof(v) + 0.4, $"the roof stands out of the snow at {u}, {v}");
-                }
-            }
-        }
-
-        [Test]
-        public void ItsSkin_FacesUp_AndHasNoCrackBetweenItsParts()
-        {
-            foreach (MineShaft shaft in Shafts())
-            {
-                var before = new List<Vec3>();
-                for (int part = 0; part < MineShaft.Parts; part++)
-                {
-                    var skin = new List<Vec3>();
-                    shaft.AddMound(part, skin);
-                    Assert.AreEqual(0, skin.Count % 3);
-                    Assert.Greater(skin.Count, 100);
-                    for (int i = 0; i < skin.Count; i += 3) Assert.Greater(Vec3.Cross(skin[i + 1] - skin[i], skin[i + 2] - skin[i]).Y, 0f, "a face to stand on");
-
-                    // Along the seam the two have the same points, but for the one over the tunnel's middle
-                    if (part > 0)
-                    {
-                        MineShaft.PartOf(part, out _, out double from, out _);
-                        List<Vec3> Seam(List<Vec3> points) => points.Where(p => { Local(shaft, p, out double u, out double v); return Math.Abs(v - from) < 0.01 && Math.Abs(u) > 0.1; }).ToList();
-                        List<Vec3> mine = Seam(skin), theirs = Seam(before);
-                        Assert.Greater(theirs.Count, 10);
-                        foreach (Vec3 p in theirs) Assert.IsTrue(mine.Any(q => (p - q).Length < 1e-3f), "a crack");
-                    }
-                    before = skin;
+                    for (double u = -2.8; u <= 2.8; u += 0.7) Assert.Greater(shaft.Mound(u, v), shaft.Roof(v) + 0.4, $"the roof stands out of what is over it at {u}, {v}");
                 }
             }
         }
@@ -339,6 +297,9 @@ namespace Shredsquatch.Tests.Editor
                 ArtModel inner = MineShaftArt.Inner(shaft, part, light);
                 if (inner != null) yield return inner;
             }
+            RockFaceArt.Built mountain = MineMountainArt.Body("mountain", in shaft.Ride, shaft);
+            MineMountainArt.Look(mountain, in shaft.Ride, shaft, light);
+            yield return mountain.Model;
         }
 
         [Test]
@@ -351,10 +312,9 @@ namespace Shredsquatch.Tests.Editor
                 {
                     MineShaft.PartOf(part, out MineShaftPart kind, out _, out _);
                     ArtModel outer = MineShaftArt.Outer(shaft, part, false), inner = MineShaftArt.Inner(shaft, part, false);
-                    Assert.That(outer.TriangleCount, Is.InRange(300, MineShaftArt.MostOuter));
+                    Assert.That(outer.TriangleCount, Is.InRange(60, MineShaftArt.MostOuter), "a middle part has only its lining: the mountain is a model by itself");
                     Assert.LessOrEqual(outer.Parts.Count, 12, "a draw call each");
                     Assert.LessOrEqual(MineShaftArt.Outer(shaft, part, true).TriangleCount, outer.TriangleCount);
-                    Assert.IsTrue(outer.Parts.Any(p => p.Name == GroundScatter.SnowPart));
 
                     Assert.AreEqual(kind == MineShaftPart.Tunnel, inner != null);
                     if (inner == null) continue;

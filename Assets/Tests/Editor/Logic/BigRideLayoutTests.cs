@@ -178,18 +178,20 @@ namespace Shredsquatch.Tests.Editor
         public void AShaft_IsSolid_AndACanyonOpenGround()
         {
             BigRide shaft = All(42).First(r => r.Kind == BigRideKind.MineShaft), canyon = All(42).First(r => r.Kind == BigRideKind.Canyon);
-            double inside = shaft.Z + 0.5 * (BigRideLayout.ShaftFrom + BigRideLayout.ShaftTo);
+            double inside = shaft.Z + 230, half = MineMountain.HalfAt(230);     // where the mountain over it is at its widest
+            Assert.AreEqual(BigRideLayout.ShaftHalf, half);
             Assert.IsTrue(BigRideLayout.BlocksStone(42, On, shaft.X, inside, 0));
-            Assert.IsTrue(BigRideLayout.BlocksStone(42, On, shaft.X + BigRideLayout.ShaftHalf + 2, inside, 3));
-            Assert.IsFalse(BigRideLayout.BlocksStone(42, On, shaft.X + BigRideLayout.ShaftHalf + 4, inside, 3));
+            Assert.IsTrue(BigRideLayout.BlocksStone(42, On, shaft.X + half + 2, inside, 3));
+            Assert.IsFalse(BigRideLayout.BlocksStone(42, On, shaft.X + half + 4, inside, 3));
+            Assert.IsFalse(BigRideLayout.BlocksStone(42, On, shaft.X + half - 4, shaft.Z + 80, 3), "open snow beside its upper end, which is narrow");
             Assert.IsFalse(BigRideLayout.BlocksStone(42, On, shaft.X, shaft.Z + 10, 1), "its approach is snow");
             Assert.IsFalse(BigRideLayout.BlocksStone(42, On, canyon.X, canyon.Z + 200, 3), "boulders roll through a canyon");
             Assert.IsTrue(BigRideLayout.Blocks(42, On, canyon.X, canyon.Z + 200, 0) && BigRideLayout.Blocks(42, On, shaft.X, inside, 0));
 
-            foreach (double off in new[] { -8.0, -3, 0, 3, 8 })
+            foreach (double off in new[] { -40.0, -20, -8, -3, 0, 3, 8, 20, 40 })
             {
                 double open = BigRideLayout.NearestOpenX(42, On, shaft.X + off, inside);
-                Assert.IsFalse(BigRideLayout.BlocksStone(42, On, open, inside, BigRideLayout.RiderRoom), $"beside it, from {off}");
+                Assert.IsFalse(BigRideLayout.BlocksStone(42, On, open, inside, BigRideLayout.ShaftRoom), $"beside it, from {off}");
                 Assert.Less(Math.Abs(open - shaft.X), BigRideLayout.ShaftStripHalf);
             }
             double floor = BigRideLayout.NearestOpenX(42, On, canyon.X + 5, canyon.Z + 200);
@@ -207,9 +209,9 @@ namespace Shredsquatch.Tests.Editor
                 foreach (BigRide r in All(seed).Where(r => r.Kind == BigRideKind.MineShaft))
                 {
                     double top = r.Z + BigRideLayout.ShaftFrom, bottom = r.Z + BigRideLayout.ShaftTo;
-                    foreach (double from in new[] { -20.0, -5, 0, 5, 20 })
+                    foreach (double from in new[] { -60.0, -20, -5, 0, 5, 20, 60 })
                     {
-                        foreach (double to in new[] { -20.0, 0, 20 })
+                        foreach (double to in new[] { -60.0, -20, 0, 20, 60 })
                         {
                             // From above it to somebody below it, a stride at a time
                             double x = r.X + from, z = top - 60;
@@ -230,7 +232,7 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(r.X, mouthX);
                     Assert.AreEqual(top, mouthZ);
                     Assert.IsTrue(BigRideLayout.TryWayRound(seed, On, r.X + 30, top + 20, r.X, top + 50, false, out mouthX, out _));
-                    Assert.Greater(mouthX, r.X + BigRideLayout.ShaftHalf);
+                    Assert.Greater(mouthX, r.X + MineMountain.HalfAt(74), "level with them, clear of the rock there");
                 }
 
                 foreach (BigRide r in All(seed).Where(r => r.Kind == BigRideKind.Canyon))
