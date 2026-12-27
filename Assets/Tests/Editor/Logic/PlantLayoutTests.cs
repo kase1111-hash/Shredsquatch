@@ -213,6 +213,30 @@ namespace Shredsquatch.Tests.Editor
 
         // Only a bank is open to plants and not to the rest: everything reserved for another reason stays so
         [Test]
+        public void Hoarfrost_IsOnTheLakesPlants_AndOnNoOthers()
+        {
+            foreach (int seed in Seeds)
+            {
+                int frosted = 0, bare = 0;
+                for (int cz = Row(CourseSection.Lake, 0) - 2; cz <= Row(CourseSection.Lake, 1) + 2; cz++)
+                {
+                    for (int cx = -1; cx <= 1; cx++)
+                    {
+                        foreach (PlantLayout.Plant p in Plan(seed, cx, cz))
+                        {
+                            Assert.AreEqual(CourseMap.SectionAt(p.Z) == CourseSection.Lake, p.Frosted, $"{p.Kind} at {p.X:F0}, {p.Z:F0}");
+                            if (p.Frosted) frosted++;
+                            else bare++;
+                        }
+                    }
+                }
+                Assert.Greater(frosted, 20, "seed " + seed);
+                Assert.Greater(bare, 0, "seed " + seed);
+                foreach (PlantLayout.Plant p in Plan(seed, 0, 5)) Assert.IsFalse(p.Frosted);
+            }
+        }
+
+        [Test]
         public void Reserved_IsTheMountainsOwn_ApartFromTheBanks()
         {
             var random = new Random(5);

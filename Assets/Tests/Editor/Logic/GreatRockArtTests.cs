@@ -58,7 +58,9 @@ namespace Shredsquatch.Tests.Editor
                 int parts = 0;
                 foreach (ArtPart part in light.Model.Parts) if (part.Vertices.Count > 0) parts++;
                 Assert.That(parts, Is.EqualTo(2), r.Kind.ToString());
-                Assert.That(full.Model.Parts.Count, Is.LessThanOrEqualTo(4), r.Kind.ToString());
+
+                // The Narrows have the dark of their cuts and their moat besides
+                Assert.That(full.Model.Parts.Count, Is.LessThanOrEqualTo(r.Kind == GreatRockKind.Narrows ? 5 : 4), r.Kind.ToString());
                 Assert.That(full.Cap.Count > 0, Is.EqualTo(GreatRock.IsRidden(r.Kind)), r.Kind.ToString());
                 int solid = 0;
                 foreach (List<Vec3> body in Solids(full)) solid += body.Count / 3;
@@ -151,6 +153,118 @@ namespace Shredsquatch.Tests.Editor
                 }
                 TestContext.WriteLine("Lowest over the middle of a " + kind + ": " + lowest.ToString("F1") + " m");
                 Assert.That(lowest, Is.GreaterThan(10), kind + ": a rider in the air has room");
+            }
+        }
+
+        // How far from the middle of the canyon the wall on the right is met, at height y and u metres down, or NaN
+        private static double Wall(RockFaceArt.Built built, double y, double u)
+        {
+            double nearest = double.NaN;
+            foreach (ArtPart part in built.Model.Parts)
+            {
+                if (part.Name == GroundScatter.SnowPart) continue;
+                List<Vec3> v = part.Vertices;
+                for (int i = 0; i < v.Count; i += 3)
+                {
+                    Vec3 a = v[i], b = v[i + 1], c = v[i + 2];
+                    if (Math.Max(a.X, Math.Max(b.X, c.X)) < 0) continue;
+                    double area = (b.Z - a.Z) * (double)(c.Y - a.Y) - (c.Z - a.Z) * (double)(b.Y - a.Y);
+                    if (Math.Abs(area) < 1e-9) continue;
+                    double s = ((u - a.Z) * (c.Y - a.Y) - (c.Z - a.Z) * (y - a.Y)) / area, t = ((b.Z - a.Z) * (y - a.Y) - (u - a.Z) * (b.Y - a.Y)) / area;
+                    if (s < 0 || t < 0 || s + t > 1) continue;
+
+                    // Only what is seen from the canyon
+                    if (Vec3.Cross(b - a, c - a).X >= 0) continue;
+                    double x = a.X + s * (b.X - a.X) + t * (c.X - a.X);
+                    if (x > 0 && !(x >= nearest)) nearest = x;
+                }
+            }
+            return nearest;
+        }
+
+        [Test]
+        public void TheNarrowsRightWall_HasItsChimney_ItsBook_ItsCrack_AndItsMoat()
+        {
+            int seen = 0;
+            foreach (var (r, scene) in Some(4))
+            {
+                if (r.Kind != GreatRockKind.Narrows) continue;
+                seen++;
+                Crag c = r.Shape;
+                Func<double, double, double> snow = Snow(in c, scene);
+                foreach (bool light in new[] { false, true })
+                {
+                    RockFaceArt.Built built = Build(in r, scene, light);
+                    foreach (GreatRockNarrowsArt.Cut cut in GreatRockNarrowsArt.Cuts)
+                    {
+                        double at = cut.At * c.Length;
+                        foreach (double up in new[] { 2.0, 5.0, 11.0 })
+                        {
+                            string where = cut.Kind + " " + up + " m up" + (light ? ", light" : "");
+                            double y = snow(c.X + c.LegOffset - c.HalfWidth, c.Z + at) + up;
+                            double above = Wall(built, y, at - cut.Half - 0.05), below = Wall(built, y, at + cut.Half + 0.05), inside = Wall(built, y, at + 0.02);
+                            if (up > 9)
+                            {
+                                // Where the walls lean the layers stand far in and out, and a ledge may end at the cut
+                                Assert.That(inside - Math.Min(above, below), Is.GreaterThan(0.35 * cut.Deep), where + ": it goes on up there");
+                                continue;
+                            }
+                            Assert.That(above, Is.EqualTo(below).Within(0.6), where + ": the same layers at both of its edges");
+                            double deep = inside - 0.5 * (above + below);
+                            Assert.That(deep, Is.InRange(cut.Deep - 0.95, cut.Deep + 0.65), where + ": how deep it is");
+                            double wide = 0;
+                            for (double u = at - cut.Half - 0.4; u < at + cut.Half + 0.4; u += 0.02) if (Wall(built, y, u) > 0.5 * (above + below) + 0.5 * deep) wide += 0.02;
+                            Assert.That(wide, Is.EqualTo(cut.Kind == GreatRockNarrowsArt.CutKind.Book ? cut.Half : 2 * cut.Half).Within(cut.Kind == GreatRockNarrowsArt.CutKind.Book ? 0.9 : 0.12), where + ": how wide it is half way in");
+                        }
+                    }
+
+                    // The moat: snow at its rim, a floor close over the ground behind that, and the rock hollowed out above it; the drift against the other wall runs on
+                    double middle = 0.5 * (GreatRockNarrowsArt.MoatFrom + GreatRockNarrowsArt.MoatTo) * c.Length;
+                    for (double u = middle - 4; u <= middle + 4; u += 2)
+                    {
+                        double edge = c.LegOffset - c.HalfWidthAt(u);
+                        double Over(double x)
+                        {
+                            double top = double.NaN;
+                            foreach (ArtPart part in built.Model.Parts)
+                            {
+                                if (part.Name.EndsWith("Crystal")) continue;
+                                var low = new List<Vec3>();
+                                for (int i = 0; i < part.Vertices.Count; i += 3)
+                                {
+                                    if (Math.Max(part.Vertices[i].Y, Math.Max(part.Vertices[i + 1].Y, part.Vertices[i + 2].Y)) < snow(c.X + x, c.Z + u) + 3) low.AddRange(part.Vertices.GetRange(i, 3));
+                                }
+                                double y = CliffScene.Top(low, x, u) - snow(c.X + x, c.Z + u);
+                                if (!(y <= top)) top = double.IsNaN(y) ? top : y;
+                            }
+                            return top;
+                        }
+                        Assert.That(Over(edge + 0.42), Is.InRange(0.3, 0.7), "the rim");
+                        Assert.That(Over(edge + 1.1), Is.InRange(0.03, 0.29), "the floor");
+                        Assert.That(Wall(built, snow(c.X + edge, c.Z + u) + 1.6, u), Is.GreaterThan(edge + 1.7), "the rock stands back over it");
+                    }
+                }
+            }
+            Assert.That(seen, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void NoCrystal_StandsInACut_OrInTheMoat()
+        {
+            foreach (var (r, scene) in Some(4))
+            {
+                if (r.Kind != GreatRockKind.Narrows) continue;
+                double length = r.Shape.Length;
+                foreach (ArtPart part in Build(in r, scene).Model.Parts)
+                {
+                    if (part.Name != "GreatCrystal") continue;
+                    foreach (Vec3 v in part.Vertices)
+                    {
+                        if (v.X < 0) continue;
+                        foreach (GreatRockNarrowsArt.Cut cut in GreatRockNarrowsArt.Cuts) Assert.That(Math.Abs(v.Z - cut.At * length), Is.GreaterThan(cut.Half + 1), cut.Kind.ToString());
+                        Assert.That(v.Z, Is.Not.InRange(GreatRockNarrowsArt.MoatFrom * length, GreatRockNarrowsArt.MoatTo * length));
+                    }
+                }
             }
         }
 

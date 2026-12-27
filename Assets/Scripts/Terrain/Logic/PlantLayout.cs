@@ -115,6 +115,9 @@ namespace Shredsquatch.Terrain
             /// <summary>Higher first: which plants a chunk keeps when it has more than it can draw. Solid ones are always kept, a patch's rim goes first.</summary>
             public float Keep;
 
+            /// <summary>On a lake's bank, where feathers of frost grow on every twig (PlantArt.Frosted). It follows from the place alone.</summary>
+            public bool Frosted;
+
             /// <summary>How tall it stands (m).</summary>
             public float Height => PlantLayout.Height(Kind, Variant) * Scale;
 
@@ -315,6 +318,7 @@ namespace Shredsquatch.Terrain
                     X = x + spread * out01 * Math.Cos(a),
                     Z = z + spread * out01 * Math.Sin(a),
                     Kind = mixed && n > 0 && (place >> 16 & 0xFF) < 90 ? habit.Friend : main,
+                    Frosted = section == CourseSection.Lake,
                     Scale = ScaleMin + (ScaleMax - ScaleMin) * ((look & 0xFF) / 255f)
                 };
                 Dress(ref plant, look);

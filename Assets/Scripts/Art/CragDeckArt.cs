@@ -36,8 +36,8 @@ namespace Shredsquatch.Art
             public double A, U, OutA, OutU, Top, Foot, Base;
             public int Key;
 
-            /// <summary>For the caller's own use: 1 on a side that bulges.</summary>
-            public double Bulge;
+            /// <summary>For the caller's own use: 1 on a side that bulges; and 1 where the rock's foot is eaten away behind a gap in the snow.</summary>
+            public double Bulge, Under;
         }
 
         #region The deck
@@ -62,14 +62,17 @@ namespace Shredsquatch.Art
 
         /// <summary>
         /// Adds the deck: to be ridden to cap, and to be seen to the frame's parts, of snow but for its rim, which is of stone. Either is left out where
-        /// cap or the parts are null.
+        /// cap or the parts are null. From iceFrom to iceTo metres down its first stretch, between the rims, it is ridden to ice instead, and has no snow on it:
+        /// the stone shows there, for whoever asks to lay ice over (icePart in its place, if it is not null).
         /// </summary>
-        public static void AddDeck(CragFrame w, CragDeck deck, List<Vec3> cap, int stone)
+        public static void AddDeck(CragFrame w, CragDeck deck, List<Vec3> cap, int stone, List<Vec3> ice = null, double iceFrom = 0, double iceTo = 0, ArtPart icePart = null)
         {
             ArtPart bare = w.Parts?[stone], white = w.Parts?[Snow];
             for (int k = 0; k < deck.Flights.Count; k++)
             {
                 List<double> rows = Rows(w, deck, k);
+                bool icy = k == 0 && ice != null && iceTo > iceFrom;
+                if (icy) CutRows(rows, iceFrom, iceTo);
                 double strip = deck.Flights[k].To - Strip - 0.01;
                 for (int r = 0; r + 1 < rows.Count; r++)
                 {
@@ -80,8 +83,14 @@ namespace Shredsquatch.Art
                     {
                         Vec3 a = Top(w, deck, k, c, u0), b = Top(w, deck, k, c + 1, u0), d = Top(w, deck, k, c, u1), e = Top(w, deck, k, c + 1, u1);
                         ArtPart of = rim && (c == 0 || c == 3) ? bare : part;
-                        Both(of, cap, a, d, b);
-                        Both(of, cap, b, d, e);
+                        List<Vec3> ridden = cap;
+                        if (icy && (c == 1 || c == 2) && u0 > iceFrom - 0.01 && u1 < iceTo + 0.01)
+                        {
+                            of = icePart ?? bare;
+                            ridden = ice;
+                        }
+                        Both(of, ridden, a, d, b);
+                        Both(of, ridden, b, d, e);
                     }
 
                     // The skirt: down both sides
@@ -92,6 +101,15 @@ namespace Shredsquatch.Art
                 for (int c = 0; c < 2; c++) Hang(bare, cap, Top(w, deck, k, 4 - 2 * c, to), Top(w, deck, k, 2 - 2 * c, to));
                 if (k > 0) for (int c = 0; c < 2; c++) Hang(white, cap, Top(w, deck, k, 2 * c, from), Top(w, deck, k, 2 * c + 2, from));
             }
+        }
+
+        // A row at each end of the ice, in place of any that all but stands there
+        private static void CutRows(List<double> rows, double from, double to)
+        {
+            rows.RemoveAll(u => Math.Abs(u - from) < 0.4 || Math.Abs(u - to) < 0.4);
+            rows.Add(from);
+            rows.Add(to);
+            rows.Sort();
         }
 
         // Column c of 0 to 4: an edge, the inside of its rim, the middle, and so to the other edge
@@ -200,15 +218,7 @@ namespace Shredsquatch.Art
             var next = new Vec3[2 * layers + 1];
             for (int n = 0; n < round.Count; n++)
             {
-                Station s = round[n];
-                double wave = 0.5 * (U(w, 90, s.Key, CragArt.SaltCragBed) - 0.5);
-                next[0] = Out(w, s, tuck ? 0.03 : inset(s, 0), s.Top);
-                for (int l = 0; l < layers; l++)
-                {
-                    double deep = inset(s, l);
-                    next[2 * l + 1] = Out(w, s, deep, l == 0 ? s.Top : Clamp(s, s.Base - depths[l] + wave));
-                    next[2 * l + 2] = Out(w, s, deep, Clamp(s, s.Base - depths[l + 1] + wave));
-                }
+                Profile(w, round[n], depths, inset, tuck, next);
                 if (n > 0)
                 {
                     for (int l = 0; l < 2 * layers; l++)
@@ -224,9 +234,22 @@ namespace Shredsquatch.Art
             }
         }
 
+        /// <summary>The curtain's edge at one station, from its top down: two points to every layer, 2 * layers + 1 in all, into points.</summary>
+        public static void Profile(CragFrame w, in Station s, double[] depths, Func<Station, int, double> inset, bool tuck, Vec3[] points)
+        {
+            double wave = 0.5 * (U(w, 90, s.Key, CragArt.SaltCragBed) - 0.5);
+            points[0] = Out(w, s, tuck ? 0.03 : inset(s, 0), s.Top);
+            for (int l = 0; l + 1 < depths.Length; l++)
+            {
+                double deep = inset(s, l);
+                points[2 * l + 1] = Out(w, s, deep, l == 0 ? s.Top : Clamp(s, s.Base - depths[l] + wave));
+                points[2 * l + 2] = Out(w, s, deep, Clamp(s, s.Base - depths[l + 1] + wave));
+            }
+        }
+
         private static double Clamp(in Station s, double y) => Math.Max(s.Foot, Math.Min(s.Top, y));
 
-        private static Vec3 Out(CragFrame w, in Station s, double inset, double y) => At(w, s.A - s.OutA * inset, y, s.U - s.OutU * inset);
+        public static Vec3 Out(CragFrame w, in Station s, double inset, double y) => At(w, s.A - s.OutA * inset, y, s.U - s.OutU * inset);
 
         #endregion
 
