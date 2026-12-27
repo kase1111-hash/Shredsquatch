@@ -31,6 +31,7 @@ namespace Shredsquatch.Player
         private InputAction _aimAction;
         private InputAction _crosshairAction;
         private InputAction _viewAction;
+        private InputAction _lookBackAction;     // B, left stick click: held, the view looks back up the slope
         private InputAction _tuckButtonAction;   // X (west) held tucks
         private InputAction _moveStickAction;    // the left stick as one vector: tuck forward, brake back (ControlRules.StickHold)
         private InputAction _bumperLeftAction;   // Q, LB: deep carve on the snow, rodeo in the air
@@ -191,6 +192,12 @@ namespace Shredsquatch.Player
         /// <summary>The view key (V, gamepad Select) went down this frame.</summary>
         public bool ViewToggled { get; private set; }
 
+        /// <summary>
+        /// The look back up the slope (B, left stick click) is held on a ride. False on a menu and on the touch
+        /// controls; one held from before the ride went on must be let go first.
+        /// </summary>
+        public bool LookBackHeld { get; private set; }
+
         // Menu
         public bool PausePressed { get; private set; }
 
@@ -201,6 +208,7 @@ namespace Shredsquatch.Player
         private bool _throwWasPressed;
         private bool _crosshairWasPressed;
         private bool _viewWasPressed;
+        private bool _lookBackStale;    // held since a menu was up
 
         // What the on-screen touch controls asked for this frame, if they are in use
         private TouchCommands _touch;
@@ -248,6 +256,7 @@ namespace Shredsquatch.Player
                     _aimAction = gameplay.FindAction("Aim");
                     _crosshairAction = gameplay.FindAction("Crosshair");
                     _viewAction = gameplay.FindAction("View");
+                    _lookBackAction = gameplay.FindAction("LookBack");
                     _tuckButtonAction = gameplay.FindAction("TuckButton");
                     _moveStickAction = gameplay.FindAction("MoveStick");
                     _bumperLeftAction = gameplay.FindAction("BumperLeft");
@@ -369,6 +378,11 @@ namespace Shredsquatch.Player
             _viewAction = new InputAction("View", InputActionType.Button);
             _viewAction.AddBinding("<Keyboard>/v");
             _viewAction.AddBinding("<Gamepad>/select");
+
+            // Look back up the slope (held): B, left-stick click
+            _lookBackAction = new InputAction("LookBack", InputActionType.Button);
+            _lookBackAction.AddBinding("<Keyboard>/b");
+            _lookBackAction.AddBinding("<Gamepad>/leftStickPress");
         }
 
         private void OnEnable()
@@ -388,6 +402,7 @@ namespace Shredsquatch.Player
             _aimAction?.Enable();
             _crosshairAction?.Enable();
             _viewAction?.Enable();
+            _lookBackAction?.Enable();
             _tuckButtonAction?.Enable();
             _moveStickAction?.Enable();
             _bumperLeftAction?.Enable();
@@ -412,6 +427,7 @@ namespace Shredsquatch.Player
             _aimAction?.Disable();
             _crosshairAction?.Disable();
             _viewAction?.Disable();
+            _lookBackAction?.Disable();
             _tuckButtonAction?.Disable();
             _moveStickAction?.Disable();
             _bumperLeftAction?.Disable();
@@ -423,6 +439,8 @@ namespace Shredsquatch.Player
             _pull.Reset();
             _pullPeak = 0f;
             _stickForward = _stickBack = false;
+            LookBackHeld = false;
+            _lookBackStale = true;
 
             // A press seen just before the player was switched off is not news when it comes back
             ClearPresses();
@@ -463,6 +481,7 @@ namespace Shredsquatch.Player
                 _aimAction?.Dispose();
                 _crosshairAction?.Dispose();
                 _viewAction?.Dispose();
+                _lookBackAction?.Dispose();
                 _tuckButtonAction?.Dispose();
                 _moveStickAction?.Dispose();
                 _bumperLeftAction?.Dispose();
@@ -655,6 +674,16 @@ namespace Shredsquatch.Player
             AimHeld = IsHeld(_aimAction);
             CrosshairToggled = _crosshairWasPressed;
             ViewToggled = _viewWasPressed;
+            ReadLookBack();
+        }
+
+        private void ReadLookBack()
+        {
+            bool held = !ControlScheme.Touch && IsHeld(_lookBackAction);
+            GameManager game = GameManager.Instance;
+            bool riding = game == null || game.CurrentState == GameState.Playing;
+            _lookBackStale = held && (_lookBackStale || !riding);
+            LookBackHeld = held && !_lookBackStale;
         }
 
         /// <summary>
