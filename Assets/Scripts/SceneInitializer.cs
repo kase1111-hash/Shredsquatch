@@ -564,7 +564,11 @@ namespace Shredsquatch.Core
             springs.SetTerrain(_terrainGenerator);
 
             // Smooth edges for the player's camera
-            if (_viewSurface != null) _viewSurface.SetCamera(_playerInstance.GetComponentInChildren<Camera>());
+            Camera eye = _playerInstance.GetComponentInChildren<Camera>();
+            if (_viewSurface != null) _viewSurface.SetCamera(eye);
+
+            // And depth that holds far from the world's origin
+            if (eye != null && eye.GetComponent<Rendering.SteadyDepth>() == null) eye.gameObject.AddComponent<Rendering.SteadyDepth>();
 
             // Wire GameFeedback to player components
             if (GameFeedback.Instance != null)
