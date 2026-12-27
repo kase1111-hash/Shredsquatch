@@ -133,7 +133,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (string words in new[]
             {
-                SummitArt.WarmingWords, SummitArt.PatrolWords, SummitArt.SchoolWords, SummitArt.LiftWords, SummitArt.GreenWords, SummitArt.BlueWords, SummitArt.BlackWords
+                SummitArt.WarmingWords, SummitArt.PatrolWords, SummitArt.SchoolWords, SummitArt.RentalWords, SummitArt.MapWords, SummitArt.LiftWords, SummitArt.GreenWords, SummitArt.BlueWords, SummitArt.BlackWords
             }) Assert.IsTrue(PropArt.CanWrite(words), words);
 
             // The boards: what lies under a letter, and how far behind it. A letter that is nearer than DecalLift to its board flickers from afar

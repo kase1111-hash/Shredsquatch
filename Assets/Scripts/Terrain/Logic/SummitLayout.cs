@@ -10,7 +10,13 @@ namespace Shredsquatch.Terrain
         PatrolHut, SchoolHut,
         FingerPost, SkiRack, Bench, Flag,
         /// <summary>The ski patrol's sled, leaning on their hut.</summary>
-        Sled
+        Sled,
+        /// <summary>Where skis are lent out.</summary>
+        RentalHut,
+        /// <summary>A board with the runs drawn on it.</summary>
+        TrailMap,
+        /// <summary>Some who stand about and talk, and those in line for the lift between two ropes: part of it all, they never move.</summary>
+        Crowd, LiftQueue
     }
 
     /// <summary>One of those things: its middle on the course, half its sizes, and whether it is something to run into (m).</summary>
@@ -80,7 +86,17 @@ namespace Shredsquatch.Terrain
             new SummitPlace(SummitThing.Flag, 13, 70, 0.05, 0.05, false),
             new SummitPlace(SummitThing.Flag, -13, 104, 0.05, 0.05, false),
             new SummitPlace(SummitThing.Flag, 13, 104, 0.05, 0.05, false),
-            new SummitPlace(SummitThing.Sled, -23.9, 73.65, 0.35, 0.2, false)
+            new SummitPlace(SummitThing.Sled, -23.9, 73.65, 0.35, 0.2, false),
+            new SummitPlace(SummitThing.RentalHut, 24.5, 22, 3.5, 3.5),
+            new SummitPlace(SummitThing.TrailMap, -17.4, 18.4, 1, 0.15),
+            new SummitPlace(SummitThing.LiftQueue, 30, 41, 0.95, 2.9),
+            new SummitPlace(SummitThing.Crowd, -21.6, 21.4, 1, 0.9),
+            new SummitPlace(SummitThing.Crowd, 17.8, 21, 1, 0.9),
+            new SummitPlace(SummitThing.Crowd, -25.5, 28.6, 1, 0.9),
+            new SummitPlace(SummitThing.Crowd, 18, 44, 1, 0.9),
+            new SummitPlace(SummitThing.Crowd, -17.6, 66, 1, 0.9),
+            new SummitPlace(SummitThing.Crowd, 20.6, 81, 1, 0.9),
+            new SummitPlace(SummitThing.SkiRack, 19.4, 26.8, 0.3, 1.1)
         };
 
         // LiftDirector knows a line again by its instance, so there is only the one

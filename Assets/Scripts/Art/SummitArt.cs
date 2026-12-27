@@ -12,10 +12,10 @@ namespace Shredsquatch.Art
     public static class SummitArt
     {
         /// <summary>The most triangles of it all, the most on phones, and the most paints (each is one draw).</summary>
-        public const int MostTriangles = 6000, MostTrianglesLight = 4500, MostParts = 9;
+        public const int MostTriangles = 13000, MostTrianglesLight = 7500, MostParts = 9;
 
         /// <summary>The words on the boards.</summary>
-        public const string WarmingWords = "WARMING HUT", PatrolWords = "SKI PATROL", SchoolWords = "SKI SCHOOL", LiftWords = "SUMMIT LIFT",
+        public const string WarmingWords = "WARMING HUT", PatrolWords = "SKI PATROL", SchoolWords = "SKI SCHOOL", LiftWords = "SUMMIT LIFT", RentalWords = "SKI RENTAL", MapWords = "TRAIL MAP",
             GreenWords = "SNOWBALL ALLEY", BlueWords = "MARMOT MILE", BlackWords = "BIG GRIN";
 
         public const string WoodPart = "SummitWood", SlatePart = "SummitSlate", RedPart = "SummitRed", BluePart = "SummitBlue", YellowPart = "SummitYellow",
@@ -91,7 +91,7 @@ namespace Shredsquatch.Art
         {
             if (snow == null) throw new ArgumentNullException(nameof(snow));
             var site = new Site { B = new ModelBuilder("Summit", true), Built = new Built(), OriginX = originX, OriginZ = originZ, Snow = snow, Light = light };
-            int flags = 0, racks = 0;
+            int flags = 0, racks = 0, crowds = 0;
             foreach (SummitPlace place in SummitLayout.Places)
             {
                 switch (place.Thing)
@@ -105,6 +105,10 @@ namespace Shredsquatch.Art
                     case SummitThing.Bench: AddBench(site, in place); break;
                     case SummitThing.Flag: AddFlag(site, in place, flags++); break;
                     case SummitThing.Sled: AddSled(site, in place); break;
+                    case SummitThing.RentalHut: AddRentalHut(site, in place); break;
+                    case SummitThing.TrailMap: AddTrailMap(site, in place); break;
+                    case SummitThing.Crowd: AddCrowd(site, in place, crowds++); break;
+                    case SummitThing.LiftQueue: AddLiftQueue(site, in place); break;
                 }
             }
             site.Built.Model = site.B.Build();
@@ -341,6 +345,35 @@ namespace Shredsquatch.Art
             b.Pop();
         }
 
+        private static void AddRentalHut(Site site, in SummitPlace place)
+        {
+            ModelBuilder b = site.B;
+            site.Under(place.X, place.Z, place.HalfX, place.HalfZ, out float low, out float high);
+            Hut(site, in place, 2.8f, 4.6f, TealPart, YellowPart, high + FloorLift, low);
+
+            OnUphillWall(b, in place);
+            b.Push().Translate(0f, 2.42f, 0f);
+            AddBoard(b, RentalWords, 0.12f, YellowPart);
+            b.Pop();
+            AddDoor(b, -2.1f, YellowPart, WhitePart);
+            AddWindow(b, 1.0f, 1.4f, 2.6f, 0.9f, YellowPart);
+
+            // What is lent out, against the wall under the window
+            int boards = site.Light ? 3 : 6;
+            for (int i = 0; i < boards; i++)
+            {
+                Use(b, SkiPaints[(i + 1) % SkiPaints.Length] == TealPart ? RedPart : SkiPaints[(i + 1) % SkiPaints.Length]);
+                b.Push().Translate(-0.4f + i * (site.Light ? 1.1f : 0.52f), 0.42f, -0.24f).RotateX(12f).Box(0.24f, 1.1f, 0.04f).Pop();
+            }
+            b.Pop();
+
+            OnBeltWall(b, in place);
+            AddWindow(b, 1.4f, 1.4f, 1.3f, 0.9f, YellowPart);
+            AddWindow(b, -1.4f, 1.4f, 1.3f, 0.9f, YellowPart);
+            b.Pop();
+            b.Pop();
+        }
+
         private static void AddSled(Site site, in SummitPlace place)
         {
             ModelBuilder b = site.B;
@@ -464,7 +497,149 @@ namespace Shredsquatch.Art
 
         #endregion
 
+        #region Those who stand about
+
+        // One place of a crowd: where in it, and which way they look (degrees, 0 down the hill)
+        private static readonly (float X, float Z, float Yaw)[] Ring = { (-0.55f, -0.35f, 62f), (0.58f, -0.45f, -50f), (0.45f, 0.5f, -140f), (-0.5f, 0.55f, 135f) };
+
+        private static void AddCrowd(Site site, in SummitPlace place, int n)
+        {
+            site.Under(place.X, place.Z, place.HalfX, place.HalfZ, out float low, out float high);
+            site.Solid(place.X, place.Z, (float)place.HalfX, (float)place.HalfZ, low - Buried, high + 1.5f);
+            int many = site.Light ? 2 : 3 + (n & 1);
+            for (int i = 0; i < many; i++)
+            {
+                (float x, float z, float yaw) = Ring[(i * (site.Light ? 2 : 1) + n) % Ring.Length];
+                AddStander(site, place.X + x, place.Z + z, yaw, n * 3 + i, (i + n) % 3);
+            }
+        }
+
+        // Two by two between two ropes, their skis on, waiting for a chair
+        private static void AddLiftQueue(Site site, in SummitPlace place)
+        {
+            ModelBuilder b = site.B;
+            float halfX = (float)place.HalfX, halfZ = (float)place.HalfZ;
+            site.Under(place.X, place.Z, halfX, halfZ, out float low, out float high);
+            site.Solid(place.X, place.Z, halfX, halfZ, low - Buried, high + 1.3f);
+            int rows = site.Light ? 2 : 4;
+            for (int i = 0; i < 2 * rows; i++)
+            {
+                AddStander(site, place.X + ((i & 1) == 0 ? -0.42f : 0.42f), place.Z + halfZ - 0.8f - (i / 2) * 1.4f, 0f, i + 5, 3);
+            }
+
+            // Three posts a side, and the rope from one to the next
+            for (int side = -1; side <= 1; side += 2)
+            {
+                double x = place.X + side * (halfX - 0.03);
+                for (int k = 0; k < 3; k++)
+                {
+                    double z = place.Z + (k - 1) * (halfZ - 0.05);
+                    float y = (float)site.Snow(x, z);
+                    site.At(x, y, z);
+                    Use(b, SlatePart);
+                    Box(b, 0f, 0.35f, 0f, 0.07f, 1.3f, 0.07f);
+                    b.Pop();
+                    if (k == 2) continue;
+                    double on = z + halfZ - 0.05;
+                    float dy = (float)site.Snow(x, on) - y, dz = (float)(on - z);
+                    site.At(x, y + 0.92f, z);
+                    Use(b, YellowPart);
+                    b.Tube(Vec3.Zero, new Vec3(0f, 0.5f * dy - 0.12f, 0.5f * dz), 0.025f, 0.025f, 4, false, false);
+                    b.Tube(new Vec3(0f, 0.5f * dy - 0.12f, 0.5f * dz), new Vec3(0f, dy, dz), 0.025f, 0.025f, 4, false, false);
+                    b.Pop();
+                }
+            }
+        }
+
+        // Somebody on their feet, looking down the hill at yaw 0. gear: 0 none, 1 a board under the arm, 2 skis on the shoulder, 3 skis on the feet
+        private static void AddStander(Site site, double x, double z, float yaw, int n, int gear)
+        {
+            ModelBuilder b = site.B;
+            float tall = 0.88f + 0.06f * (n * 5 % 4);
+            site.At(x, (float)site.Snow(x, z), z);
+            b.Push().RotateY(yaw).Scale(tall, tall, tall);
+
+            string coat = Coats[n % Coats.Length], other = Hats[(n / 2) % Hats.Length] == coat ? WhitePart : Hats[(n / 2) % Hats.Length];
+            Use(b, SlatePart);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Box(b, side * 0.12f, 0.40f, 0f, 0.17f, 0.86f, 0.19f);
+                Box(b, side * 0.12f, 0.02f, 0.05f, 0.19f, 0.22f, 0.34f);
+            }
+            Use(b, coat);
+            b.Push().Translate(0f, 0.76f, 0f).TaperedBox(0.50f, 0.32f, 0.66f, 0.42f, 0.25f).Pop();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Tube(new Vec3(side * 0.25f, 1.34f, 0f), new Vec3(side * 0.31f, 0.98f, side > 0 || gear == 0 ? 0.20f : 0.06f), 0.085f, 0.07f, site.Light ? 4 : 5, false, true);
+            }
+            Use(b, WoodPart).Plain(true);
+            b.Push().Translate(0f, 1.56f, 0.01f).Ball(0.15f, site.Light ? 0 : 1).Pop();
+            b.Plain(false);
+            Use(b, other);
+            b.Push().Translate(0f, 1.61f, -0.01f).Cone(0.17f, 0.09f, 0.19f, site.Light ? 5 : 7).Pop();
+            Box(b, 0f, 1.41f, 0f, 0.27f, 0.09f, 0.26f);
+            Use(b, SlatePart);
+            Box(b, 0f, 1.58f, 0.13f, 0.22f, 0.07f, 0.07f);
+
+            Use(b, SkiPaints[(n + 1) % SkiPaints.Length]);
+            if (gear == 1) b.Push().Translate(-0.40f, 0.86f, 0.02f).RotateX(8f).Box(0.05f, 1.42f, 0.26f).Pop();
+            else if (gear == 2)
+            {
+                for (int k = 0; k < 2; k++) b.Push().Translate(-0.24f + 0.1f * k, 1.50f, -0.15f).RotateX(-62f).Box(0.08f, 1.6f, 0.035f).Pop();
+            }
+            else if (gear == 3)
+            {
+                for (int side = -1; side <= 1; side += 2) Box(b, side * 0.12f, 0.02f, 0.05f, 0.09f, 0.04f, 1.3f);
+            }
+            b.Pop();
+            b.Pop();
+        }
+
+        #endregion
+
         #region Clutter
+
+        // A board on two posts with the mountain on it, and three ways down it in their colours
+        private static void AddTrailMap(Site site, in SummitPlace place)
+        {
+            ModelBuilder b = site.B;
+            float snow = Stand(site, in place), halfX = (float)place.HalfX;
+            site.Solid(place.X, place.Z, halfX, (float)place.HalfZ, snow - Buried, snow + 2.6f);
+            site.At(place.X, snow, place.Z);
+            Use(b, WoodPart);
+            for (int side = -1; side <= 1; side += 2) Box(b, side * (halfX - 0.07f), 0.5f * (2.6f - Buried), 0f, 0.14f, 2.6f + Buried, 0.14f);
+            Box(b, 0f, 2.62f, -0.06f, 2f * halfX, 0.1f, 0.3f);
+            Use(b, BluePart);
+            Box(b, 0f, 1.42f, -0.08f, 2f * halfX - 0.08f, 1.5f, 0.06f);
+            b.Push().Translate(0f, 2.36f, -0.08f + 0.5f * BoardThick - 0.02f);
+            AddBoard(b, MapWords, 0.03f, YellowPart);
+            b.Pop();
+
+            var toward = new Vec3(0f, 0f, -1f);
+            const float face = -0.11f - PropArt.DecalLift;
+            Use(b, WhitePart);
+            b.Triangle(new Vec3(-0.88f, 0.74f, face), new Vec3(0.62f, 0.74f, face), new Vec3(-0.16f, 2.08f, face), toward);
+            b.Triangle(new Vec3(0.1f, 0.74f, face), new Vec3(0.88f, 0.74f, face), new Vec3(0.52f, 1.66f, face), toward);
+            Run(b, RedPart, face, -0.17f, 1.86f, -0.30f, 1.42f, -0.12f, 1.12f, -0.42f, 0.82f);
+            Run(b, TealPart, face, -0.13f, 1.86f, 0.04f, 1.50f, -0.02f, 1.18f, 0.26f, 0.82f);
+            Run(b, BluePart, face, 0.52f, 1.48f, 0.44f, 1.22f, 0.60f, 1.02f, 0.52f, 0.82f);
+            b.Pop();
+        }
+
+        // A way down on the map: a stripe through four points
+        private static void Run(ModelBuilder b, string paint, float face, params float[] at)
+        {
+            const float half = 0.028f, z = PropArt.DecalLift;
+            var toward = new Vec3(0f, 0f, -1f);
+            Use(b, paint);
+            for (int i = 0; i + 3 < at.Length; i += 2)
+            {
+                Vec3 a = new Vec3(at[i] - half, at[i + 1], face - z), c = new Vec3(at[i] + half, at[i + 1], face - z);
+                Vec3 d = new Vec3(at[i + 2] - half, at[i + 3], face - z), e = new Vec3(at[i + 2] + half, at[i + 3], face - z);
+                b.Triangle(a, c, e, toward);
+                b.Triangle(a, e, d, toward);
+            }
+        }
 
         // How far over the lowest snow under it something stands, so that no foot hangs in the air
         private static float Stand(Site site, in SummitPlace place)
@@ -527,7 +702,8 @@ namespace Shredsquatch.Art
         {
             ModelBuilder b = site.B;
             float snow = Stand(site, in place), half = (float)place.HalfZ, side = place.X < 0 ? 1f : -1f;
-            site.Solid(place.X, place.Z, (float)place.HalfX, half, snow - Buried, snow + 1.4f);
+            site.Under(place.X, place.Z, place.HalfX, half, out float low, out _);
+            site.Solid(place.X, place.Z, (float)place.HalfX, half, low - Buried, snow + 1.4f);
             site.At(place.X, snow, place.Z);
             Use(b, WoodPart);
             for (int end = -1; end <= 1; end += 2) Box(b, 0f, 0.3f, end * (half - 0.05f), 0.1f, 1.6f, 0.1f);
