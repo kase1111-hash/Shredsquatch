@@ -126,6 +126,8 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual("Fence Rail", _noted[0].Name);
             Assert.AreEqual(_grindPoints, _noted[0].Points);
             Assert.IsTrue(_noted[0].IsTrick);
+            Assert.AreEqual(1, _noted[0].ComboCount, "a link of the combo");
+            Assert.IsFalse(_grind.LastWasTransfer);
 
             yield return Frames(60);
             foreach (BoxCollider deck in _line.DeckColliders) Assert.IsFalse(deck.enabled, deck.name + " closes behind the rider");
@@ -250,6 +252,50 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(name, tricks.Last.Name);
         }
 
+        /// <summary>From one line to another by a jump: the second pays twice, and the combo waits all the way along it.</summary>
+        [UnityTest]
+        public IEnumerator FromOneLineToAnother_PaysTwice_AndTheComboHolds()
+        {
+            SlopeWithFence(false, 1f, 45f);
+            GrindSurface first = _line;
+            GrindSurface second = Fence(4f, false, 1f, 45f);
+            float z = LineZ + Ramp + 1.5f;
+            Rider(new Vector3(0f, -Grade * z + Top + 2f, z));
+            yield return SetOff();
+            var tricks = _rider.GetComponent<TrickController>();
+            int ended = 0;
+            tricks.OnComboEnded += count => ended++;
+            _physics.ApplyBoost(9f);
+            yield return Until(() => _grind.IsLineGrinding, 1f);
+            Assert.AreSame(first, _grind.CurrentSurface);
+            float from = _rider.transform.position.z;
+            yield return Until(() => _rider.transform.position.z > from + 14f, 3f);
+            Assert.IsTrue(_grind.IsLineGrinding, "still on it");
+
+            Press(Keyboard.current.spaceKey);
+            yield return Frames(6);
+            Release(Keyboard.current.spaceKey);
+            yield return Until(() => !_grind.IsGrinding && !_physics.IsGrounded, 1f);
+            Assert.IsFalse(_grind.IsGrinding, "hopped off");
+            _rider.transform.position += new Vector3(4f, 0.3f, 0f);
+            Physics.SyncTransforms();
+            yield return Until(() => _grind.IsLineGrinding, 2f);
+            Assert.IsTrue(_grind.IsLineGrinding, "down onto the other line");
+            Assert.AreSame(second, _grind.CurrentSurface);
+            Assert.AreEqual(1, _grindsPaid, "the first is paid now");
+            Assert.IsFalse(_grind.LastWasTransfer);
+            Assert.AreEqual(1, tricks.ComboCount);
+
+            yield return Until(() => !_grind.IsLineGrinding, 0.9f + ComboRules.ChainWindow);
+            Assert.AreEqual(1, tricks.ComboCount, "the combo waits on a rail");
+            Assert.AreEqual(0, ended);
+            yield return Until(() => _grindsPaid > 1, 6f);
+            Assert.AreEqual(2, _grindsPaid);
+            Assert.IsTrue(_grind.LastWasTransfer);
+            Assert.AreEqual("Rail to Rail", _noted[1].Name);
+            Assert.AreEqual(Constants.Score.RailTransferMultiplier, _noted[1].Multiplier, 1e-3f, "one kind of rail twice adds no link: x1, and twice for the transfer");
+        }
+
         #region The arena and the rider
 
         /// <summary>
@@ -257,7 +303,7 @@ namespace Shredsquatch.Tests.PlayMode
         /// LineZ: a ramp from 0.05 m over the snow to the line Top (plus lift) up, then Length on down
         /// the slope's pitch.
         /// </summary>
-        private void SlopeWithFence(bool high, float lift)
+        private void SlopeWithFence(bool high, float lift, float length = Length)
         {
             GameObject slope = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _made.Add(slope);
@@ -268,18 +314,23 @@ namespace Shredsquatch.Tests.PlayMode
             slope.transform.position = tilt * new Vector3(0f, -0.5f, 100f);
             slope.transform.localScale = new Vector3(40f, 1f, 400f);
 
+            _line = Fence(0f, high, lift, length);
+        }
+
+        private GrindSurface Fence(float x, bool high, float lift, float length)
+        {
             var parent = new GameObject("Lines");
             _made.Add(parent);
-            float z0 = LineZ, z1 = LineZ + Ramp, z2 = LineZ + Ramp + Length;
-            _line = GrindLineBuilder.Build(parent.transform, new GrindLineSpec
+            float z0 = LineZ, z1 = LineZ + Ramp, z2 = LineZ + Ramp + length;
+            return GrindLineBuilder.Build(parent.transform, new GrindLineSpec
             {
                 Kind = high ? RailType.Cable : RailType.FenceRail,
                 High = high,
                 Points = new[]
                 {
-                    new Vector3(0f, -Grade * z0 + 0.05f + lift, z0),
-                    new Vector3(0f, -Grade * z1 + Top + lift, z1),
-                    new Vector3(0f, -Grade * z2 + Top + lift, z2)
+                    new Vector3(x, -Grade * z0 + 0.05f + lift, z0),
+                    new Vector3(x, -Grade * z1 + Top + lift, z1),
+                    new Vector3(x, -Grade * z2 + Top + lift, z2)
                 }
             });
         }

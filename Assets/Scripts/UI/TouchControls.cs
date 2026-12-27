@@ -160,7 +160,7 @@ namespace Shredsquatch.UI
             bool pellets = thrower != null && thrower.UsesPellets;
 
             // Going off forgets every finger, so nothing held carries over into a menu
-            _pad.SetContext(active, airborne, pellets);
+            _pad.SetContext(active, airborne, pellets, _tricks != null && _tricks.JumpWasLetGo);
             FeedPad();
             // While a deep carve is on, the stick out at the far rim is steering out of it
             bool deepCarving = _physics != null && _physics.DeepCarving;

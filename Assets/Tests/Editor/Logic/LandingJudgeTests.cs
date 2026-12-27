@@ -48,6 +48,45 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ACrash_SaysWhatWasWrong()
+        {
+            void Is_(BailReason expected, float yaw, float pitch)
+            {
+                LandingResult r = LandingJudge.Judge(yaw, pitch, true, false, true);
+                Assert.That(r.Grade, Is.EqualTo(LandingGrade.Crash), yaw + " / " + pitch);
+                Assert.That(r.Bail, Is.EqualTo(expected), yaw + " / " + pitch);
+            }
+
+            foreach (float way in new[] { 1f, -1f })     // front and back, right and left
+            {
+                Is_(BailReason.UpsideDown, 0f, way * 180f);
+                Is_(BailReason.UpsideDown, 0f, way * 235f);
+                Is_(BailReason.UpsideDown, 0f, way * 540f);
+                Is_(BailReason.UnderTurned, 0f, way * 300f);
+                Is_(BailReason.UnderTurned, 0f, way * 60f);     // hardly begun
+                Is_(BailReason.UnderTurned, 0f, way * 660f);    // the second one
+                Is_(BailReason.OverTurned, 0f, way * 420f);
+                Is_(BailReason.OverTurned, 0f, way * 800f);
+                Is_(BailReason.SpinShort, way * 125f, 0f);
+                Is_(BailReason.SpinShort, way * 300f, 0f);
+                Is_(BailReason.OverSpun, way * 235f, 0f);
+                Is_(BailReason.OverSpun, way * 410f, 0f);
+                Is_(BailReason.Sideways, way * 90f, 0f);
+                Is_(BailReason.Sideways, way * 270f, 0f);
+                Is_(BailReason.Sideways, way * 60f, 0f);        // no spin to speak of
+                Is_(BailReason.UnderTurned, way * 230f, 300f);  // the worse of the two
+                Is_(BailReason.OverSpun, way * 240f, 310f);
+            }
+
+            // Only a crash has one
+            Assert.That(LandingJudge.Judge(30f, 0f, true, false, true).Bail, Is.EqualTo(BailReason.None));
+            Assert.That(LandingJudge.Judge(90f, 180f, true, false, true, true).Bail, Is.EqualTo(BailReason.None), "Easy");
+            Assert.That(LandingJudge.Judge(90f, 180f, true, true, true).Bail, Is.EqualTo(BailReason.None), "onto a box");
+            Assert.That(LandingJudge.Reason(float.NaN, 0f, true), Is.EqualTo(BailReason.Sideways));
+            Assert.That(LandingJudge.Reason(0f, float.NaN, true), Is.EqualTo(BailReason.UpsideDown));
+        }
+
+        [Test]
         public void AHop_IsJudgedOnItsTiltOnly_AndAGrindNotAtAll()
         {
             var hop = LandingJudge.Judge(50f, 0f, false, false, false);

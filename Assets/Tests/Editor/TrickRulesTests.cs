@@ -31,6 +31,16 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void SpinPoints_AreTrickPays()
+        {
+            Assert.That(TrickPay.SpinPoints(0), Is.EqualTo(0));
+            for (int tier = 1; tier <= SpinRules.TopTier; tier++)
+            {
+                Assert.That(TrickDatabase.GetDefinition(SpinsByTier[tier - 1]).BasePoints, Is.EqualTo(TrickPay.SpinPoints(tier)), "tier " + tier);
+            }
+        }
+
+        [Test]
         public void FreeGrabAir_IsTheGrabsMinAirtime()
         {
             Assert.That(TrickDatabase.Grabs.Length, Is.GreaterThan(0));

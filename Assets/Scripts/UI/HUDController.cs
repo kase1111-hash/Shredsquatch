@@ -192,6 +192,8 @@ namespace Shredsquatch.UI
         private bool _hasPendingGrade;
         private LandingGrade _pendingGrade;
         private bool _pendingSmooth;
+        private bool _pendingAgain;
+        private BailReason _pendingBail;
         private int _pendingGradeFrame = -1;
         private int _pendingGradePoints;
 
@@ -906,7 +908,7 @@ namespace Shredsquatch.UI
             if (_hasPendingGrade && _pendingGradeFrame == _popupFrame)
             {
                 _hasPendingGrade = false;
-                ShowGrade(_pendingGrade, _pendingSmooth);
+                ShowGrade(_pendingGrade, _pendingSmooth, _pendingAgain);
             }
 
             AnimateTrickPopup();
@@ -944,41 +946,43 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// How the landing went (TrickController.OnLanded): a stomp, a smooth trick or a sketchy landing is written
-        /// on the popup of the trick it paid, which comes in the same frame, before or after this.
+        /// How the landing went (TrickController.OnLanded): a stomp, a smooth trick, a sketchy landing or a trick
+        /// marked down is written on the popup of the trick it paid, which comes in the same frame, before or after this.
         /// A sketchy landing or a bail with no popup gets its own callout.
         /// </summary>
         private void HandleLanded(LandingResult result)
         {
             if (_view == null) return;
             LandingGrade grade = result.Grade;
-            if (grade == LandingGrade.Clean && !result.Smooth) return;
+            if (grade == LandingGrade.Clean && !result.Smooth && !result.MarkedDown) return;
 
+            _pendingBail = result.Bail;
             if (_popupFrame == Time.frameCount)
             {
-                ShowGrade(grade, result.Smooth);
+                ShowGrade(grade, result.Smooth, result.MarkedDown);
                 return;
             }
 
             _hasPendingGrade = true;
             _pendingGrade = grade;
             _pendingSmooth = result.Smooth;
+            _pendingAgain = result.MarkedDown;
             _pendingGradeFrame = Time.frameCount;
             _pendingGradePoints = result.Points;
         }
 
-        /// <summary>Write the grade on the trick popup that is up: "+1,234  STOMPED!" in gold, "SKETCHY" in amber, a clean "SMOOTH" in ice blue.</summary>
-        private void ShowGrade(LandingGrade grade, bool smooth)
+        /// <summary>Write the grade on the trick popup that is up: "+1,234  STOMPED!" in gold, "SKETCHY" in amber, a clean "SMOOTH" in ice blue, a clean "AGAIN" dim.</summary>
+        private void ShowGrade(LandingGrade grade, bool smooth, bool again)
         {
             if (grade == LandingGrade.Crash)
             {
-                ShowCallout(LandingText.Bail, 0, DangerColor);
+                ShowBail(_pendingBail);
                 return;
             }
 
-            _view.SetText(HudLayout.TrickPoints, LandingText.Points(_popupPoints, grade, smooth));
+            _view.SetText(HudLayout.TrickPoints, LandingText.Points(_popupPoints, grade, smooth, again));
             _view.SetTextColor(HudLayout.TrickPoints, grade == LandingGrade.Stomp ? RewardColor
-                : grade == LandingGrade.Sketchy ? WarningColor : IceColor);
+                : grade == LandingGrade.Sketchy ? WarningColor : again ? DimColor : IceColor);
             _view.SetActive(HudLayout.TrickPoints, true);
         }
 
@@ -997,9 +1001,21 @@ namespace Shredsquatch.UI
                     ShowCallout(LandingText.Sketchy, 0, WarningColor);
                     break;
                 case LandingGrade.Crash:
-                    ShowCallout(LandingText.Bail, 0, DangerColor);
+                    ShowBail(_pendingBail);
                     break;
             }
+        }
+
+        // "BAIL", and under it what went wrong
+        private void ShowBail(BailReason reason)
+        {
+            ShowCallout(LandingText.Bail, 0, DangerColor);
+            _trickTimer = LandingText.BailSeconds;
+            string why = LandingText.Reason(reason);
+            if (why == null) return;
+            _view.SetText(HudLayout.TrickPoints, why);
+            _view.SetTextColor(HudLayout.TrickPoints, WhiteColor);
+            _view.SetActive(HudLayout.TrickPoints, true);
         }
 
         private void HandlePerfectPop(int points)
@@ -1037,9 +1053,13 @@ namespace Shredsquatch.UI
         private void ShowGrindScore(int points)
         {
             // Rail grinds and box slides score outside TrickController, so pop them up here
-            if (points > 0)
+            if (points <= 0) return;
+            bool transfer = _railController != null && _railController.LastWasTransfer;
+            ShowTrick(transfer ? LandingText.RailToRail : _lastGrindName, points);
+            if (_railController != null && _railController.LastWasMarkedDown)
             {
-                ShowTrick(_lastGrindName, points);
+                _view.SetText(HudLayout.TrickPoints, LandingText.Points(points, LandingGrade.Clean, false, true));
+                _view.SetTextColor(HudLayout.TrickPoints, DimColor);
             }
         }
 

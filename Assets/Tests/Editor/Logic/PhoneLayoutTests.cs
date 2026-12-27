@@ -1464,6 +1464,7 @@ namespace Shredsquatch.Tests.Editor
             // line, and the longest achievement's name as the menus know it (the pop-up's rows)
             CollectionAssert.Contains(TouchText.Prompts, WidestTouchPrompt + "\nPull the stick down to brake");
             Assert.AreEqual(PhoneWidest[HudLayout.TrickPoints].Text, LandingText.Points(1234567, Shredsquatch.Tricks.LandingGrade.Stomp, true));
+            Assert.Less(LandingText.Again.Length, LandingText.Smooth.Length, "and AGAIN stands in SMOOTH's place");
             Assert.AreEqual("10 coins: double trick points for the rest of the run", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins));
             (string Text, float Em)[] achievement = PhoneLines[HudLayout.ToastText];
             Assert.AreEqual(LongestAchievementName, achievement[0].Text + " " + achievement[1].Text);

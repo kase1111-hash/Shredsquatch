@@ -40,6 +40,7 @@ namespace Shredsquatch.Tricks
         private float _lineAhead;            // metres of the line still ahead where the grind began
         private CrashHandler _crash;
         private int _grindScore;
+        private int _farScore;               // the part of _grindScore the combo does not multiply (GrindPay)
         private float _entryRotation;        // For spin-on bonus
         private bool _isHoldingGrab;
         private Transform _currentRail;
@@ -79,6 +80,14 @@ namespace Shredsquatch.Tricks
         private int _caughtGroup;            // the pair of rails (LineGroup) the catches are counted for...
         private int _caught;                 // ...how many there have been...
         private float _sinceCaught;          // ...and the seconds ridden since the last
+
+        // From one rail to another (GrindPay.IsTransfer): how this grind is being left, and what the last one left was
+        private float _jumpedOffAt = -1f;    // when the rider jumped off it; under 0 when they have not
+        private Transform _leftRail;         // the rail the last grind was jumped off, null when it ended another way
+        private GrindSurface _leftLine;
+        private float _leftAt;
+        private bool _snowSinceJump;         // the board has been down on the snow since the jump
+        private bool _isTransfer;            // the grind now on is one
 
         private string _grindName;           // what is ridden, for TrickController.Last
 
@@ -131,6 +140,12 @@ namespace Shredsquatch.Tricks
         /// without its bonuses or any multiplier; 0 for anything shorter. Set before OnGrindFail.
         /// </summary>
         public int LastFailPoints { get; private set; }
+
+        /// <summary>The last completed grind was jumped to from another rail, and paid twice. Set before OnGrindComplete.</summary>
+        public bool LastWasTransfer { get; private set; }
+
+        /// <summary>The last completed grind was marked down as the same move again (ComboRules.RepeatFactor). Set before OnGrindComplete.</summary>
+        public bool LastWasMarkedDown { get; private set; }
 
         // Events
         public event System.Action<int> OnGrindComplete;         // points
@@ -242,6 +257,7 @@ namespace Shredsquatch.Tricks
             }
 
             UpdateHeldHop();
+            WatchForSnow();
             if (_physics != null && _physics.CurrentGrindSurface == null) _yawBefore = transform.eulerAngles.y;
             UpdateBoxContact();
             if (!_isGrinding) return;
@@ -262,12 +278,21 @@ namespace Shredsquatch.Tricks
             // A held hop that ends on something else pays out first
             if (_hopHeld) ResolveHeldHop();
 
+            bool sameLine = line != null && _leftLine != null
+                ? line == _leftLine || line.CarriesOnTo(_leftLine) || _leftLine.CarriesOnTo(line)
+                : rail == _leftRail;
+            _isTransfer = GrindPay.IsTransfer(_leftRail != null, sameLine, Time.time - _leftAt, _snowSinceJump);
+            _leftRail = null;
+            _leftLine = null;
+            _jumpedOffAt = -1f;
+
             _isGrinding = true;
             _currentRail = rail;
             _currentRailType = type;
             _grindDuration = 0f;
             _grindDistance = 0f;
             _grindScore = 0;
+            _farScore = 0;
             StartBalance(type, line, entryRotation);
             _entryRotation = entryRotation;
             _railProgress = 0f;
@@ -338,6 +363,7 @@ namespace Shredsquatch.Tricks
                     {
                         _hopHeld = false;
                         _isGrinding = true;
+                        _jumpedOffAt = -1f;
                         _kinkLine = null;
                         _aheadLine = null;
                         if (!_crossing) _tilt.Landed();
@@ -440,6 +466,21 @@ namespace Shredsquatch.Tricks
             }
         }
 
+        /// <summary>The board back on the snow after a jump off a rail (not in the very moment of the jump).</summary>
+        private void WatchForSnow()
+        {
+            if (_snowSinceJump || _isGrinding || _physics == null) return;
+            float jumped = _jumpedOffAt >= 0f ? _jumpedOffAt : _leftAt;
+            if (Time.time - jumped > 0.1f && _physics.IsGrounded && _physics.CurrentGrindSurface == null) _snowSinceJump = true;
+        }
+
+        // The rider has jumped off what they are grinding
+        private void NoteJumpOff()
+        {
+            _jumpedOffAt = Time.time;
+            _snowSinceJump = false;
+        }
+
         /// <summary>Pay a held hop as a jump off the line.</summary>
         private void ResolveHeldHop()
         {
@@ -486,6 +527,7 @@ namespace Shredsquatch.Tricks
             if (_lineCap > 0) wholePoints = Mathf.Min(wholePoints, _lineCap - _lineEarned);
             _lineEarned += wholePoints;
             _grindScore += wholePoints;
+            if (_grindDistance > GrindPay.ComboMetres) _farScore += wholePoints;
 
             // Check for grab while grinding (the bonus pays once per grind)
             if (_input.GrabInput > 0)
@@ -794,6 +836,8 @@ namespace Shredsquatch.Tricks
             // Jump off rail
             if (_input.JumpPressed)
             {
+                NoteJumpOff();
+
                 // Check if ollie at end for bonus
                 bool perfectDismount = _railProgress >= PerfectDismountProgress;
 
@@ -809,6 +853,7 @@ namespace Shredsquatch.Tricks
         private void HandleJump(float estimatedAirTime)
         {
             if (!_isGrinding) return;
+            NoteJumpOff();
 
             if (_isBoxGrind)
             {
@@ -886,7 +931,9 @@ namespace Shredsquatch.Tricks
             if (IsLineGrinding && !_boxSurface.High && _boxSurface.Next == null
                 && GrindLineRules.WholeRail(_lineAhead, _boxSurface.GroupLength, _railProgress))
             {
-                _grindScore += GrindLineRules.WholeRailBonus(_boxSurface.GroupLength);
+                int whole = GrindLineRules.WholeRailBonus(_boxSurface.GroupLength);
+                _grindScore += whole;
+                _farScore += whole;
                 _grindName = "Whole Rail";
                 OnWholeRail?.Invoke(_boxSurface.GroupLength);
             }
@@ -924,21 +971,28 @@ namespace Shredsquatch.Tricks
                     _physics.ApplyJumpForce(_ollieForce);
                 }
 
+                // A link of the combo like any trick, but for a short one; twice for one jumped to from another rail
+                GrindLink link = _trickController != null
+                    ? _trickController.LinkGrind(_currentRailType, _grindDistance)
+                    : new GrindLink { Combo = 1f, Repeat = 1f };
+                LastWasTransfer = _isTransfer;
+                LastWasMarkedDown = link.Repeat < 1f;
+                if (_isTransfer) _grindName = "Rail to Rail";
+
                 // The Golden Board and the coin bonus double grind points like any other trick
                 float multiplier = _powerups != null ? _powerups.TrickMultiplier : 1f;
                 if (GameManager.Instance != null) multiplier *= GameManager.Instance.CurrentRun.CoinTrickMultiplier;
-                if (multiplier != 1f)
-                {
-                    _grindScore = Mathf.RoundToInt(_grindScore * multiplier);
-                }
+                if (_isTransfer) multiplier *= Constants.Score.RailTransferMultiplier;
+                _grindScore = GrindPay.Points(_grindScore - _farScore, _farScore, link.Combo, multiplier * link.Repeat);
+                NoteLeft(line);
 
                 OnGrindComplete?.Invoke(_grindScore);
                 OnGrindDistanceComplete?.Invoke(_grindDistance);
                 GameManager.Instance?.LiveRun?.RecordGrind(_grindDistance);
 
                 // Add to game score
-                GameManager.Instance?.AddTrickScore(_grindScore, 1, ScoreSource.Grind);
-                NoteTrick(_grindName, _grindScore, multiplier);
+                GameManager.Instance?.AddTrickScore(_grindScore, Mathf.Max(1, link.Count), ScoreSource.Grind);
+                NoteTrick(_grindName, _grindScore, multiplier * link.Combo, link.Count, link.Repeat);
             }
             else
             {
@@ -964,6 +1018,8 @@ namespace Shredsquatch.Tricks
 
             _currentRail = null;
             _grindScore = 0;
+            _farScore = 0;
+            _jumpedOffAt = -1f;
             _isBoxGrind = false;
             _boxSurface = null;
             _scoreRemainder = 0f;
@@ -971,14 +1027,23 @@ namespace Shredsquatch.Tricks
             _lineEarned = 0;
         }
 
+        // Paid: the next rail may be a transfer from this one, if it was jumped off
+        private void NoteLeft(GrindSurface line)
+        {
+            if (_jumpedOffAt < 0f) return;
+            _leftRail = _currentRail;
+            _leftLine = _isBoxGrind ? line : null;
+            _leftAt = _jumpedOffAt;
+        }
+
         // Paid and in the run's score: the last trick now (TrickController.Last), unless this is a hop off a line paid
         // late and what was done off it has been landed since
-        private void NoteTrick(string what, int points, float multiplier)
+        private void NoteTrick(string what, int points, float multiplier, int comboCount = 0, float repeat = 1f)
         {
             if (_trickController == null) return;
             LastTrick last = _trickController.Last;
             if (_payingHop && last.Serial > _hopNoted && (last.Kind == LastTrickKind.Air || last.Kind == LastTrickKind.Bail)) return;
-            _trickController.NoteGrind(what, points, multiplier);
+            _trickController.NoteGrind(what, points, multiplier, comboCount, repeat);
         }
 
         /// <summary>
@@ -998,6 +1063,8 @@ namespace Shredsquatch.Tricks
             }
             ClearGrind();
             _caughtGroup = 0;
+            _leftRail = null;
+            _leftLine = null;
         }
 
         /// <summary>Forget the grind: no score and no events.</summary>
@@ -1011,6 +1078,8 @@ namespace Shredsquatch.Tricks
             _boxSurface = null;
             _currentRail = null;
             _grindScore = 0;
+            _farScore = 0;
+            _jumpedOffAt = -1f;
             _scoreRemainder = 0f;
             _isHoldingGrab = false;
             _lineCap = 0;

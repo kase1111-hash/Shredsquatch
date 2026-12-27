@@ -128,6 +128,26 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator AFlipPushedWhileThePopWaits_StartsAtTheLip()
+        {
+            KickerOnSlope(ParkPiece.KickerMedium);
+            Rider(new Vector3(0f, 0.05f, 0f));
+            yield return SetOff();
+            var tricks = _rider.GetComponent<TrickController>();
+            _physics.ApplyBoost(14f);
+
+            yield return Until(() => _jump.InTakeoffZone && !_jump.InPerfectWindow && _jump.TakeoffTimeToLip < TakeoffRules.Window, 10f);
+            yield return Tap();
+            Assert.IsTrue(_jump.TakeoffArmed, "a release in the zone arms the pop");
+            Press(_keyboard.wKey, queueEventOnly: true);
+            yield return Until(() => _jumps > 0, 2f);
+            Assert.AreEqual(1, _jumps);
+            yield return Frames(3);
+            Assert.IsTrue(tricks.IsFlipping, "W pushed after the jump was let go is meant for the air");
+            Release(_keyboard.wKey, queueEventOnly: true);
+        }
+
+        [UnityTest]
         public IEnumerator AReleaseInTheLastMoment_IsAPerfectPop()
         {
             Vector3 lip = KickerOnSlope(ParkPiece.KickerMedium);

@@ -28,10 +28,12 @@ namespace Shredsquatch.Tricks
         /// <summary>The part of Points that was for turning smoothly (StyleMeter); 0 when it was not.</summary>
         public int SmoothPoints;
         public LandingGrade Grade;
-        /// <summary>Combo, Golden Board and coins together, as paid.</summary>
+        /// <summary>Combo, Golden Board and coins together, as paid; for a grind the transfer too.</summary>
         public float Multiplier;
-        /// <summary>The combo as it stands with this one; 0 for a grind, which is no link.</summary>
+        /// <summary>The combo as it stands with this one; 0 for a grind too short to be a link.</summary>
         public int ComboCount;
+        /// <summary>The share it was paid of, as a move done over and over (ComboRules.RepeatFactor): 1 in full. 0 when nothing was paid.</summary>
+        public float Repeat;
         /// <summary>Seconds; 0 for a grind.</summary>
         public float AirTime;
 
@@ -39,6 +41,8 @@ namespace Shredsquatch.Tricks
         public bool Turned;
 
         public bool Smooth => SmoothPoints > 0;
+        /// <summary>Marked down for being the same move again.</summary>
+        public bool MarkedDown => Repeat > 0f && Repeat < 1f;
         /// <summary>It takes the place of the trick before it: a hop between two tricks does not.</summary>
         public bool IsTrick => Points > 0 && (Kind == LastTrickKind.Air || Kind == LastTrickKind.Grind);
     }

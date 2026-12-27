@@ -3,7 +3,8 @@ namespace Shredsquatch.Tricks
     /// <summary>
     /// The take-off guard for flips and rodeos (the steer's pattern): a direction already held as the
     /// air begins (forward held to tuck, back to brake, a bumper held to carve) does nothing until let go
-    /// (the stick back inside Release, the bumper up) and pushed again.
+    /// (the stick back inside Release, the bumper up) and pushed again. One pushed for the jump itself is let
+    /// through (TakeoffPresses.Free).
     /// </summary>
     public struct FlipGuard
     {
