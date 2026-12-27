@@ -111,10 +111,11 @@ namespace Shredsquatch.Modes
             _bodies.Clear();
             SetDifficulty();
             if (_sim != null) _sim.Reset();
-            if (FallsIn(GameManager.Instance)) _bodies.Warm();
+            // (from Hard on there may be two of a shape about: more groups, and some off two walls)
+            if (FallsIn(GameManager.Instance)) _bodies.Warm(Difficulties.IsHardOrMore(GameManager.Instance.CurrentDifficulty) ? 2 : 1);
         }
 
-        // Fewer rocks to a group on Easy, more from Hard on
+        // Fewer rocks to a group on Easy; from Hard on more of them, sooner, and off both walls
         private void SetDifficulty()
         {
             if (_sim != null && GameManager.Instance != null) _sim.SetDifficulty(GameManager.Instance.CurrentDifficulty);
@@ -280,8 +281,9 @@ namespace Shredsquatch.Modes
             }
         }
 
-        // A mouth is never where the rocks are: whoever gets there is out of their way
-        private bool OnAHood(float x, float z) => SnowTunnelLayout.On(_terrain.Features) && SnowTunnelThrough.StopsRock(_terrain.Seed, x, CourseOrigin.CourseZ(z));
+        // A mouth is never where the rocks are: whoever gets there is out of their way. The bank of a jump gap's landing breaks them too
+        private bool OnAHood(float x, float z) => SnowTunnelLayout.On(_terrain.Features) && SnowTunnelThrough.StopsRock(_terrain.Seed, x, CourseOrigin.CourseZ(z))
+            || JumpGapLips.StopsRock(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
 
         private bool OnSolidRock(Vector3 at, float radius)
         {

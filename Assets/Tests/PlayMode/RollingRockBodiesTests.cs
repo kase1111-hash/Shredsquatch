@@ -46,6 +46,25 @@ namespace Shredsquatch.Tests.PlayMode
             return _bodies.Put(id, variant, radius, 1f, x, z, 0f, 12f, fall, true, 3f, Vector3.up, 0f, 1f / 60f);
         }
 
+        [Test]
+        public void Warm_MakesAsManyAsAsked()
+        {
+            _bodies.Warm(2);
+            Assert.AreEqual(4 * RollingRockArt.Variants, _owner.transform.childCount, "two of each shape and size");
+            Assert.AreEqual(0, Shown(), "put away");
+            _bodies.Warm(2);
+            _bodies.Warm();
+            Assert.AreEqual(4 * RollingRockArt.Variants, _owner.transform.childCount, "no more than there are");
+
+            // Two rocks of one shape find a body each
+            _bodies.Begin();
+            Put(1, 2, 2f, 0f, 0f);
+            Put(2, 2, 2f, 9f, 0f);
+            _bodies.End(Vector3.zero, 1f / 60f);
+            Assert.AreEqual(4 * RollingRockArt.Variants, _owner.transform.childCount);
+            Assert.AreEqual(2, Shown());
+        }
+
         [UnityTest]
         public IEnumerator RocksComeAndGo_AndTheirBodiesAreUsedAgain()
         {
