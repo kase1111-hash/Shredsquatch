@@ -135,12 +135,7 @@ namespace Shredsquatch.UI
         {
             if (Touchscreen.current != null)
             {
-                // Held on to while the menus are there: a test's fixture can switch it off behind us
-                if (!_holdsTouch || !EnhancedTouchSupport.enabled)
-                {
-                    EnhancedTouchSupport.Enable();
-                    _holdsTouch = true;
-                }
+                HoldTouch();
                 var touches = ETouch.activeTouches;
                 for (int i = 0; i < touches.Count; i++)
                 {
@@ -157,6 +152,14 @@ namespace Shredsquatch.UI
             }
 #endif
             return SequencePress.None;
+        }
+
+        // Held on to while the menus are there: a test's fixture can switch it off behind us
+        private void HoldTouch()
+        {
+            if (_holdsTouch && EnhancedTouchSupport.enabled) return;
+            EnhancedTouchSupport.Enable();
+            _holdsTouch = true;
         }
 
         private void LetTouchGo()

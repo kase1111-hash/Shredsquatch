@@ -54,7 +54,8 @@ namespace Shredsquatch.UI
             Goggles,
             Gloves,
             Boots,
-            MiniGame
+            MiniGame,
+            Catch
         }
 
         private const int SortingOrder = 20;
@@ -315,6 +316,7 @@ namespace Shredsquatch.UI
             AddScreen(Page.Goggles, PageLayout(Page.Goggles, _format, _phone), MenuLayout.GoggleItems);
             AddScreen(Page.Gloves, PageLayout(Page.Gloves, _format, _phone), MenuLayout.GloveItems);
             AddScreen(Page.Boots, PageLayout(Page.Boots, _format, _phone), MenuLayout.BootsItems);
+            AddScreen(Page.Catch, PageLayout(Page.Catch, _format, _phone), MenuLayout.CatchItems);
             PlaceEndingPages();
 
             KeepOverTitleSize();
@@ -462,6 +464,7 @@ namespace Shredsquatch.UI
                 case Page.Title: return TitleLayout(format, phone);
                 case Page.Pause: return MenuLayout.BuildPause(format, phone);
                 case Page.GameOver: return MenuLayout.BuildGameOver(format, phone);
+                case Page.Catch: return MenuLayout.BuildCatch(format, phone);
                 case Page.Settings: return MenuLayout.BuildSettings(format, phone);
                 case Page.Display: return MenuLayout.BuildDisplay(format, phone);
                 case Page.Receipt: return MenuLayout.BuildReceipt(format, phone);
@@ -499,7 +502,7 @@ namespace Shredsquatch.UI
                     Show(PausedPage());
                     break;
                 case GameState.GameOver:
-                    Show(EndPage());
+                    if (!BeginCatch()) Show(EndPage());
                     break;
                 case GameState.Film:
                     Show(Page.Film);
@@ -1434,6 +1437,7 @@ namespace Shredsquatch.UI
             LoadPicturesOnce();
             UpdateGearSave(dt);
             UpdateEndingPages(dt);
+            UpdateCatchTitle();
 
             Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
@@ -1459,6 +1463,12 @@ namespace Shredsquatch.UI
             if (_screen == Page.None)
             {
                 if (pausePressed && gm.CurrentState == GameState.Playing) PauseRun(gm);
+                return;
+            }
+
+            if (_screen == Page.Catch)
+            {
+                UpdateCatch(keyboard, gamepad, dt);
                 return;
             }
 

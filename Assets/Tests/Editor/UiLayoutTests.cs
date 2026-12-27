@@ -52,7 +52,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildShop(),
                 MenuLayout.BuildTitle(UiFormat.Wide, false, true),
                 MenuLayout.BuildFilm(),
-                MenuLayout.BuildMiniGame()
+                MenuLayout.BuildMiniGame(),
+                MenuLayout.BuildCatch()
             };
         }
 
@@ -607,6 +608,26 @@ namespace Shredsquatch.Tests.Editor
             })
             {
                 Assert.AreEqual(UiKind.Text, over.Find(id).Kind, id);
+            }
+
+            // A catch is seen under the same headline in the same place, and nothing else is over the picture
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            {
+                foreach (bool phone in Versions)
+                {
+                    UiScreen caught = MenuLayout.BuildCatch(format, phone);
+                    Assert.AreEqual(1, caught.Nodes.Count);
+                    UiNode headline = caught.Find(MenuLayout.CatchTitle), shown = MenuLayout.BuildGameOver(format, phone).Find(MenuLayout.OverTitle);
+                    Assert.AreEqual(UiKind.Text, headline.Kind);
+                    Assert.AreEqual(shown.FontSize, headline.FontSize);
+                    float width = format == UiFormat.Wide ? 1920f : 900f, height = format == UiFormat.Wide ? 1080f : 1600f;
+                    UiRect there = UiLayoutSolver.Solve(MenuLayout.BuildGameOver(format, phone), width, height)[MenuLayout.OverTitle];
+                    UiRect here = UiLayoutSolver.Solve(caught, width, height)[MenuLayout.CatchTitle];
+                    Assert.AreEqual(there.X, here.X, 0.01f);
+                    Assert.AreEqual(there.Y, here.Y, 0.01f);
+                    Assert.AreEqual(there.W, here.W, 0.01f);
+                    Assert.AreEqual(there.H, here.H, 0.01f);
+                }
             }
 
             // The results labels and values are two columns of the same lines: GameFlowUI writes
