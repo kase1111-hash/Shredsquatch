@@ -40,6 +40,10 @@ namespace Shredsquatch.Modes
         // How they move (m/s down the slope) and how many groups come off the walls, most often the wall the rider is nearer
         public const float RollMin = 10f, RollMax = 14f, WallShare = 0.4f, NearWallShare = 0.8f;
 
+        // For a slow rider, where the level has the rocks wait for them (RockfallLevel.OfRider): the slowest a group rolls (m/s), and how far ahead it
+        // starts at the least: so far that they meet it within SlowSeconds, but never nearer than AheadSlow (m)
+        public const float RollSlow = 4f, SlowSeconds = 9f, AheadSlow = 60f;
+
         // The rocks of a spill let go of the wall within this long of one another, and take this long over the fall to reach their places (s)
         public const float MaxDelay = 0.35f, Settle = 0.35f;
 
@@ -202,6 +206,9 @@ namespace Shredsquatch.Modes
 
         /// <summary>A run's difficulty (RockfallLevel). Reset keeps it.</summary>
         public void SetDifficulty(Difficulty difficulty) => _level = RockfallLevel.For(difficulty);
+
+        /// <summary>Its rocks roll over the low stones on the gully's floor instead of breaking on them.</summary>
+        public bool RollsOver => _level.Great;
 
         /// <summary>Seconds between groups in a cycle's couloir, before jitter: MaxInterval in the first, MinInterval from the fourth.</summary>
         public static float Interval(int cycle)
@@ -441,6 +448,7 @@ namespace Shredsquatch.Modes
         {
             bool wall = _random.Next() < WallShare;
             float vz = _random.Range(RollMin, RollMax);
+            if (_level.OfRider > 0f) vz = InStep(rider, Math.Min(vz, Math.Max(RollSlow, _level.OfRider * rider.Speed)));
             float aim = _random.Range(-AimSpread, AimSpread);
             float side = _random.Next() < 0.5f ? -1f : 1f;
             bool nearWall = _random.Next() < NearWallShare;
@@ -453,7 +461,7 @@ namespace Shredsquatch.Modes
 
             // How far ahead, for the rider's speed now
             float closing = Math.Max(MinClosing, rider.Speed - vz);
-            float ahead = Clamp(closing * WarningSeconds, AheadMin, AheadMax);
+            float least = Least(closing), ahead = Clamp(closing * WarningSeconds, least, AheadMax);
             float half = 0.5f * RockfallFormation.Depth(count) + RockfallFormation.JostleZ;
             if (!FloorAt(gully, rider.Z + ahead + half + OriginZ, out CouloirGully floor)) return false;
 
@@ -473,7 +481,7 @@ namespace Shredsquatch.Modes
                 wall = drop >= LowWall;
             }
             // All of a spill is down before the rider gets there
-            if (wall) ahead = Math.Max(WallAheadMin, closing * (FallTime(drop) + MaxDelay) + DownBefore);
+            if (wall) ahead = Math.Max(Math.Min(WallAheadMin, least), closing * (FallTime(drop) + MaxDelay) + DownBefore);
             if (_level.Apart > 0f && MeetsWithAnother(rider, vz, ahead, 2f * half)) return false;
             if (both) return SpawnBoth(gully, floor, count, vz, riderZ + ahead + half, left, right, side, target);
 
@@ -596,6 +604,24 @@ namespace Shredsquatch.Modes
                 _boulders.Add(b);
                 _spawned.Add(b.Id);
             }
+        }
+
+        // The nearest a rolling group starts to a rider who closes on it this fast (m)
+        private float Least(float closing) => _level.OfRider > 0f ? Clamp(closing * SlowSeconds, AheadSlow, AheadMin) : AheadMin;
+
+        // The speed for a new group that never brings it into another: no faster than one further down than it starts, no slower than one nearer, or one that a rider who
+        // has fallen will be passed by
+        private float InStep(in AvalancheRider rider, float vz)
+        {
+            float closing = Math.Max(MinClosing, rider.Speed - vz), ahead = Clamp(closing * WarningSeconds, Least(closing), AheadMax);
+            float slowest = 0f, fastest = float.MaxValue;
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                float gap = GapTo(_groups[i], rider);
+                if (gap > ahead) fastest = Math.Min(fastest, _groups[i].VZ);
+                else if (gap > 0f || _groups[i].VZ > rider.Speed) slowest = Math.Max(slowest, _groups[i].VZ);
+            }
+            return Math.Min(Math.Max(vz, slowest), fastest);
         }
 
         // Whether a group that starts ahead metres down, deep metres long, would lie on another, or the rider meet it within the level's Apart of

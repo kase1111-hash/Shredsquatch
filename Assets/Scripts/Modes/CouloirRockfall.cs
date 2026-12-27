@@ -38,6 +38,7 @@ namespace Shredsquatch.Modes
         private RockfallSim _sim;
         private RollingRockBodies _bodies;
         private readonly IndoorHold _sheltered = new IndoorHold(1f);
+        private const float StepShare = 0.5f;
         private readonly Collider[] _solids = new Collider[8];
         private float _lastImpact = -10f;
         private bool _oddTurn;
@@ -273,7 +274,7 @@ namespace Shredsquatch.Modes
             {
                 RockfallBoulder b = boulders[i];
                 if ((b.Id & 1) == 0 == _oddTurn || !b.Landed || b.Age < RollingRockBodies.GrowTime) continue;
-                if (!_bodies.TryGet(b.Id, out Vector3 at) || !(OnAHood(b.X, b.Z, b.Radius * SolidShare) || OnSolidRock(at, b.Radius * SolidShare))) continue;
+                if (!_bodies.TryGet(b.Id, out Vector3 at) || !(OnAHood(b.X, b.Z, b.Radius * SolidShare) || OnSolidRock(at, b.Radius))) continue;
 
                 _bodies.Burst(b.Id, BrokenChips, BrokenPuffs);
                 PlayImpact(at, b.Radius, riderPosition);
@@ -285,15 +286,19 @@ namespace Shredsquatch.Modes
         private bool OnAHood(float x, float z, float radius) => SnowTunnelLayout.On(_terrain.Features) && SnowTunnelThrough.StopsRock(_terrain.Seed, x, CourseOrigin.CourseZ(z))
             || JumpGapLips.StopsRock(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), radius);
 
+        // From Hard on a rock rolls right over whatever is stands no higher over the snow than StepShare of its radius
         private bool OnSolidRock(Vector3 at, float radius)
         {
-            int count = Physics.OverlapSphereNonAlloc(at, radius, _solids, _solidMask, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapSphereNonAlloc(at, radius * SolidShare, _solids, _solidMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
-                if (_solids[i] != null && _solids[i].CompareTag("Rock")) return true;
+                if (_solids[i] != null && _solids[i].CompareTag("Rock") && !(_sim.RollsOver && StandsNoHigher(_solids[i].bounds, StepShare * radius))) return true;
             }
             return false;
         }
+
+        private bool StandsNoHigher(in Bounds stone, float step) =>
+            _terrain.TryGetSurfaceHeight(stone.center.x, stone.center.z, out float snow) && stone.max.y - snow <= step;
 
         /// <summary>
         /// Every rock's body where the sim has the rock, on the snow there; splinters and a thump from those that

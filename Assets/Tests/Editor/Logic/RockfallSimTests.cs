@@ -832,6 +832,35 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(groups, 100);
         }
 
+        // From Hard on the couloir is no easier for one who dawdles: they catch up with the rocks too, with time to see them, and before the rocks are gone
+        [Test]
+        public void FromHardOn_ASlowRiderMeetsTheRocksToo([Values(Difficulty.Hard, Difficulty.Extreme)] Difficulty difficulty, [Values(9f, 14f, 20f, 25f, 35f)] float speed)
+        {
+            int groups = 0, met = 0;
+            for (int seed = 0; seed < 30; seed++)
+            {
+                RockfallSim sim = Sim(seed, difficulty);
+                var born = new Dictionary<int, float>();
+                var over = new HashSet<int>();
+                double start = CourseMap.SectionStart(CourseSection.Couloir, 0), z = start + 100;
+                for (float time = 0f; z < start + CourseMap.CouloirLength - RockfallSim.StopBefore; time += Dt, z += speed * Dt)
+                {
+                    double x = CourseMap.GullyCentreX(CourseSeed, 0, 0, z), next = CourseMap.GullyCentreX(CourseSeed, 0, 0, z + speed * Dt);
+                    sim.Step(Dt, new AvalancheRider { X = (float)x, Z = (float)(z - sim.OriginZ), Speed = speed, LateralSpeed = (float)((next - x) / Dt), Vulnerable = false });
+                    foreach (int id in sim.SpawnedGroups) born[id] = time;
+                    foreach (RockfallBoulder b in sim.Boulders)
+                    {
+                        if (!b.Resolved || !over.Add(b.GroupId)) continue;
+                        Assert.GreaterOrEqual(time - born[b.GroupId], 3f, $"seed {seed}: seen in time");
+                    }
+                }
+                groups += born.Count;
+                met += over.Count;
+            }
+            Assert.Greater(met, 0.7 * groups, "the most of them");
+            Assert.GreaterOrEqual(met, 4 * 30, "four in a couloir");
+        }
+
         [Test]
         public void ARiderWhoNeverLooks_IsHitAboutHalfTheTime()
         {

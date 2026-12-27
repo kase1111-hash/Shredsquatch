@@ -234,6 +234,64 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.Less((still.max - moved.max).magnitude, 0.2f, "its highest corner");
         }
 
+        /// <summary>A kept run goes on in the middle of the couloir, where every chunk's rock is still to be built at once.</summary>
+        [UnityTest]
+        public IEnumerator Couloir_TheRidersOwnGullyComesFirst_AndACorniceWaitsForItsWall()
+        {
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            double couloir = CourseMap.SectionStart(CourseSection.Couloir, 0), z = couloir + 300;
+            int row = (int)System.Math.Floor(z / 256.0 + 0.5), column = -1, index = -1;
+            float x = float.NaN;
+            for (float at = -300f; at < 300f && index < 0; at += 4f)
+            {
+                if (!CourseMap.TryGetGully(Seed, at, z, out CouloirGully gully) || Mathf.Abs((float)gully.CentreX - at) > 2f) continue;
+                index = gully.Index;
+                x = at;
+                column = Mathf.FloorToInt(at / 256f + 0.5f);
+            }
+            Assert.GreaterOrEqual(index, 0, "a gully there");
+
+            var rider = new GameObject("Rider");
+            rider.transform.position = new Vector3(x, 0f, (float)z);
+            typeof(TerrainGenerator).GetField("_player", Private).SetValue(_terrain, rider.transform);
+
+            // The furthest chunks first, so theirs is the oldest work
+            for (int r = row + 2; r >= row - 1; r--)
+            {
+                for (int c = column - 1; c <= column + 1; c++) Generate(c, r);
+            }
+
+            MethodInfo rock = typeof(TerrainGenerator).GetMethod("Couloir_Continue", Private), terms = typeof(TerrainGenerator).GetMethod("MountainTerms_Continue", Private);
+            for (int frame = 0; frame < 9; frame++)
+            {
+                rock.Invoke(_terrain, null);
+                terms.Invoke(_terrain, null);
+            }
+            CouloirSight[] built = Object.FindObjectsByType<CouloirSight>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Assert.AreEqual(1, built.Length, "nine frames, one gully");
+            Assert.AreEqual(index, typeof(CouloirSight).GetField("_gully", Private).GetValue(built[0]), "the gully the rider is in");
+            Assert.AreEqual(row, built[0].GetComponentInParent<TerrainChunk>().ChunkCoord.y, "the part of it the rider is in");
+
+            // Every cornice there is hangs in a chunk whose walls all stand, and in the end there is one
+            var waiting = typeof(TerrainGenerator).GetMethod("Couloir_IsWaiting", Private);
+            int cornices = 0;
+            for (int frame = 0; frame < 400; frame++)
+            {
+                bool more = (bool)rock.Invoke(_terrain, null);
+                terms.Invoke(_terrain, null);
+                cornices = 0;
+                foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None))
+                {
+                    if (chunk.transform.Find("Cornice") == null) continue;
+                    cornices++;
+                    Assert.IsFalse((bool)waiting.Invoke(_terrain, new object[] { chunk }), "a cornice in the air at " + chunk.ChunkCoord);
+                }
+                if (!more && frame > 200) break;
+            }
+            Assert.Greater(cornices, 0, "cornices over the walls");
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator Couloir_ChunkGetsItsRock()
         {
@@ -363,6 +421,56 @@ namespace Shredsquatch.Tests.PlayMode
 
             Assert.IsTrue(warned, "a boulder coming down the rider's line lights both sides");
             Assert.IsTrue(down, $"the boulder should knock the rider down (rider at {rider.transform.position})");
+        }
+
+        /// <summary>A stone knee-high to a great rock stops it on Normal; from Hard on it rolls over that, but not over one that stands as high as its middle.</summary>
+        [UnityTest]
+        public IEnumerator Rockfall_OnHard_AGreatRockRollsOverALowStone([Values(Difficulty.Normal, Difficulty.Hard)] Difficulty difficulty, [Values(0.9f, 2.4f)] float height)
+        {
+            var gameManager = new GameObject("GameManager").AddComponent<GameManager>();
+            CouloirRockfall rockfall = new GameObject("GameModes").AddComponent<CouloirRockfall>();
+            yield return null;
+            var rider = new GameObject("Player");
+            rider.AddComponent<PlayerInput>();
+            rider.AddComponent<SnowboardPhysics>().enabled = false;
+            gameManager.SetPlayerReference(rider.transform);
+            rockfall.SetPlayer(rider);
+            gameManager.StartRun(GameMode.Standard, difficulty);
+
+            // Before the couloir's own rocks start, with real snow under it
+            double start = CourseMap.SectionStart(CourseSection.Couloir, 0);
+            float z = (float)start + 60f, x = (float)CourseMap.GullyCentreX(Seed, 0, 0, z);
+            int column = Mathf.FloorToInt(x / 256f + 0.5f);
+            for (int row = -1; row <= 1; row++) Generate(column, RowOf(CourseSection.Couloir) + row);
+            Assert.IsTrue(_terrain.TryGetSurfaceHeight(x, z, out float under));
+            rider.transform.position = new Vector3(x + 15f, under, z);
+            yield return null;
+            Assert.IsNotNull(rockfall.Sim);
+
+            float at = z + 30f, on = (float)CourseMap.GullyCentreX(Seed, 0, 0, at);
+            Assert.IsTrue(_terrain.TryGetSurfaceHeight(on, at, out float snow));
+            GameObject stone = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            stone.name = "Stone";
+            stone.tag = "Rock";
+            stone.layer = LayerMask.NameToLayer("Obstacles");
+            stone.transform.position = new Vector3(on, snow + height - 2f, at);
+            stone.transform.localScale = new Vector3(4f, 4f, 2f);
+            Physics.SyncTransforms();
+
+            int id = rockfall.Sim.Launch(x, z, 0f, 12f, 2.4f);
+            bool passed = false, there = true;
+            for (float waited = 0f; waited < 8f && there && !passed; waited += Time.deltaTime)
+            {
+                yield return null;
+                there = false;
+                foreach (RockfallBoulder rock in rockfall.Sim.Boulders)
+                {
+                    if (rock.Id != id) continue;
+                    there = true;
+                    passed = rock.Z > at + 6f;
+                }
+            }
+            Assert.AreEqual(difficulty == Difficulty.Hard && height < 1f, passed, passed ? "it rolled on" : "it broke");
         }
 
         private static GameObject Node(string id)

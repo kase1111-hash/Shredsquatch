@@ -68,8 +68,13 @@ namespace Shredsquatch.Terrain
             ArtModel model = null;
             try
             {
-                MountainTermWork work = _mountainTermWork[0];
-                _mountainTermWork.RemoveAt(0);
+                // A cornice waits for the wall it hangs from
+                int next = 0;
+                while (next < _mountainTermWork.Count && _mountainTermWork[next].Cornice && Couloir_IsWaiting(_mountainTermWork[next].Chunk)) next++;
+                if (next == _mountainTermWork.Count) return;
+
+                MountainTermWork work = _mountainTermWork[next];
+                _mountainTermWork.RemoveAt(next);
                 TerrainChunk chunk = work.Chunk;
                 if (chunk == null) return;
 

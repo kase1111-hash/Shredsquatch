@@ -88,7 +88,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Hard far more rock comes down in the couloir: groups twice as often, two
   more rocks to a group, a leading rock of up to 2.6 m in radius, and one group
   in four off both walls at once with a way down the middle. One warning is over
-  before the next one begins. Easy and Normal are as they were (`RockfallLevel`)
+  before the next one begins. A slow rider meets as many as a fast one, and a
+  great rock rolls over the low stones on the gully's floor instead of breaking
+  on them. Easy and Normal are as they were (`RockfallLevel`)
 - A run kept from before this version is counted instead of offered to ride on,
   as the mountain has changed under it. Records, coins and gear stay
 - The couloir's snow tunnels go through the rock into the next gully. A hood of

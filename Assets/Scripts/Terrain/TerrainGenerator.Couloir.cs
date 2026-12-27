@@ -56,6 +56,7 @@ namespace Shredsquatch.Terrain
                 while (_couloirWork.Count > 0 && _couloirWork[0].Chunk == null) _couloirWork.RemoveAt(0);
                 if (_couloirWork.Count == 0) return false;
 
+                if (_couloirWork[0].Built == null) Couloir_NearestFirst();
                 CouloirWork work = _couloirWork[0];
                 if (work.Faces < 2 * CouloirFaces.Tiers)
                 {
@@ -90,6 +91,39 @@ namespace Shredsquatch.Terrain
                 Debug.LogWarning("[TerrainGenerator] The couloir's rock switched off: " + ex.Message);
                 return false;
             }
+        }
+
+        // Before a gully is begun: the one nearest the rider goes first. A kept run goes on in the middle of the couloir, with all of its gullies waiting.
+        private void Couloir_NearestFirst()
+        {
+            if (_player == null || _couloirWork.Count < 2) return;
+
+            double x = _player.position.x, z = CourseOrigin.CourseZ(_player.position.z);
+            int first = 0;
+            double least = double.MaxValue;
+            for (int i = 0; i < _couloirWork.Count; i++)
+            {
+                TerrainChunk chunk = _couloirWork[i].Chunk;
+                if (chunk == null) continue;
+
+                double row = chunk.ChunkCoord.y * (double)_chunkSize, half = _chunkSize * 0.5, at = Math.Clamp(z, row - half, row + half);
+                double centre = CourseMap.GullyCentreX(_seed, _couloirWork[i].Cycle, _couloirWork[i].Gully, at);
+                double away = (centre - x) * (centre - x) + (at - z) * (at - z);
+                if (away >= least) continue;
+                least = away;
+                first = i;
+            }
+            (_couloirWork[0], _couloirWork[first]) = (_couloirWork[first], _couloirWork[0]);
+        }
+
+        // Whether some of a chunk's walls are still to be built
+        private bool Couloir_IsWaiting(TerrainChunk chunk)
+        {
+            for (int i = 0; i < _couloirWork.Count; i++)
+            {
+                if (_couloirWork[i].Chunk == chunk) return true;
+            }
+            return false;
         }
 
         // The next of the gully's six faces: the left wall's from the floor up, then the right one's
