@@ -64,7 +64,8 @@ namespace Shredsquatch.Npc
         private PersonMoment _moment;
         private float _askUntil;
         private float _lastLine = NpcLineGate.Never;
-        private float _spokeAt = NpcLineGate.Never;     // kept from one person to the next
+        private float _spokeAt = NpcLineGate.Never;     // kept from one person to the next, with how long those words stay up
+        private float _spokeFor = BubbleSeconds;
 
         public bool IsActive => _active;
 
@@ -80,7 +81,10 @@ namespace Shredsquatch.Npc
         internal bool HasToGetUp => _active && (_mind.IsDown || (_asking && _moment == PersonMoment.Up));
 
         /// <summary>Their speech bubble is still up: it belongs to this body, whoever it is by now.</summary>
-        internal bool IsTalking(float now) => now - _spokeAt < BubbleSeconds;
+        internal bool IsTalking(float now) => now - _spokeAt < _spokeFor;
+
+        /// <summary>Every bubble has been taken down (a run starts or is over): this body is free for whoever comes.</summary>
+        internal void Hush() => _spokeAt = NpcLineGate.Never;
 
         public Vector3 Velocity => _active ? new Vector3(_mind.VX, 0f, _mind.VZ) : Vector3.zero;
 
@@ -261,6 +265,8 @@ namespace Shredsquatch.Npc
                 Ask(PersonMoment.Up, now, UpPatience);
             }
 
+            if (_mind.Spot.Advice > 0) GiveTip(now);
+
             // Somebody comes by: once each time they are met
             bool hiker = _mind.Spot.Hiker;
             if (_greeted || !_mind.AtEase || _riderDistance > (hiker ? HikerWaveRange : WaveRange) || _riderDz > 2f || _director.Quiet) return;
@@ -280,6 +286,8 @@ namespace Shredsquatch.Npc
                 _gestureSide = _mind.Next01() < 0.5f ? -1f : 1f;
                 Gesture(NpcGesture.Wave, 2.2f, now);
             }
+            // At the top of the mountain the talking is left to those who have a tip
+            if (spot.Summit) return;
             if (_mind.Next01() < (keen ? 0.75f : 0.45f)) Ask(PersonMoment.Hello, now);
         }
 
@@ -354,11 +362,28 @@ namespace Shredsquatch.Npc
 
             _asking = false;
             string line = _director.PickLine(PersonLines.SpeakerOf(_mind.Spot), _moment);
-            if (string.IsNullOrEmpty(line)) return;
-            gate.Spoke(now);
+            if (!string.IsNullOrEmpty(line)) Speak(line, ToShoutMood(PersonLines.Mood(_moment)), BubbleSeconds, now);
+        }
+
+        private void Speak(string line, ShoutMood mood, float seconds, float now)
+        {
+            _director.Gate.Spoke(now);
             _lastLine = _spokeAt = now;
-            var shout = new ShoutInfo(transform, line, ToShoutMood(PersonLines.Mood(_moment)), _tint, BubbleHeight * _size, BubbleSeconds);
+            _spokeFor = seconds;
+            var shout = new ShoutInfo(transform, line, mood, _tint, BubbleHeight * _size, seconds);
             _director.Say(shout, transform.position + Vector3.up * (1.5f * _size), PersonLooks.Get(_mind.Spot.Look).Voice);
+        }
+
+        // Somebody at the top of the mountain with something to tell a rider who sets off: with a wave, when it is their turn (AdviceClock)
+        private void GiveTip(float now)
+        {
+            if (!_mind.AtEase || !_director.Gate.IsOpen(now, _lastLine)) return;
+            string tip = _director.TipOf(_mind.Spot, -_riderDz, now);
+            if (tip == null) return;
+            _director.TipSaid(_mind.Spot, now);
+            _gestureSide = Vector3.Dot(_director.RiderPosition - transform.position, transform.right) < 0f ? -1f : 1f;
+            Gesture(NpcGesture.Wave, 2.2f, now);
+            Speak(tip, ShoutMood.Chatter, AdviceClock.Seconds, now);
         }
 
         private static ShoutMood ToShoutMood(NpcMood mood)

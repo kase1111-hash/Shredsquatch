@@ -162,7 +162,12 @@ namespace Shredsquatch.Npc
             new Look(PersonShape.Elf, PersonCast.Town, 0.82f, 3, 0x1FA34A, 0xD8202A, 0xE8303A, 0xFFD23C, 0xFFFFFF, 0xE8303A, Fair, Auburn),
             new Look(PersonShape.Elf, PersonCast.Town, 0.8f, 4, 0xE23440, 0x1C8A40, 0x2FBF5B, 0xFFD23C, 0xFFFFFF, 0x2FBF5B, Brown, Black),
             new Look(PersonShape.Elf, PersonCast.Town, 0.84f, 1, 0x7B45D8, 0xFFB62E, 0xFFC93C, 0xFFFFFF, 0xFFC93C, 0xFFC93C, Tan, Chestnut),
-            new Look(PersonShape.Elf, PersonCast.Town, 0.81f, 7, 0x2F9FE8, 0xF4F4FF, 0xFF6FA8, 0xFFFFFF, 0xFF6FA8, 0xFF6FA8, Pale, Blond)
+            new Look(PersonShape.Elf, PersonCast.Town, 0.81f, 7, 0x2F9FE8, 0xF4F4FF, 0xFF6FA8, 0xFFFFFF, 0xFF6FA8, 0xFF6FA8, Pale, Blond),
+
+            // At work at the top of the mountain (SummitPeopleLayout): the lift attendant, the ski patroller and the ski teacher
+            new Look(PersonShape.Puffy, PersonCast.Lodge, 1.02f, 2, 0xFF6A14, 0x26344A, 0x1FC2B4, 0xFFFFFF, 0x1FC2B4, 0x2B2F3C, Tan, Chestnut),
+            new Look(PersonShape.Puffy, PersonCast.Lodge, 1.04f, 6, 0xD8202A, 0x24262E, 0xFFFFFF, 0xFFFFFF, 0x24262E, 0x24262E, Deep, Black),
+            new Look(PersonShape.Puffy, PersonCast.Lodge, 0.98f, 1, 0x2A6BD8, 0x2A3350, 0xFFD23C, 0xFFFFFF, 0xFFD23C, 0x3A3140, Fair, Blond)
         };
 
         public static int Count => Table.Length;
@@ -183,6 +188,9 @@ namespace Shredsquatch.Npc
         public const int Santa = FirstSoaker + Soakers;
 
         private const int ElfFrom = Santa + 1, ElfTo = ElfFrom + 4;
+
+        /// <summary>The lift attendant, the ski patroller and the ski teacher at the start: never picked, asked for by name.</summary>
+        public const int LiftAttendant = ElfTo, SkiPatroller = ElfTo + 1, SkiTeacher = ElfTo + 2;
 
         /// <summary>Santa and his elves stand among thousands of bulbs at full night: this share of their colours shines, as everything's does there (LightShowPalette).</summary>
         public const float LampLit = 0.3f;

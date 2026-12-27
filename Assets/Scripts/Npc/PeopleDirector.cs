@@ -21,7 +21,8 @@ namespace Shredsquatch.Npc
     /// the riders' line gate, so the slope and the street never talk over each other. A fault takes them all
     /// away with one warning. Nothing allocated a frame. The hiker in red and white stripes (HikerLayout) is one of
     /// them, on the open mountain too: he is given a body before anybody else, on a phone as well, and is
-    /// found once a place a run (HikerEvents).
+    /// found once a place a run (HikerEvents). Those at the top of the mountain (SummitPeopleLayout) are about behind the title
+    /// too, without a word; when a run sets off, three of them have a tip for the rider (LiftAdvice), one after the other.
     /// </summary>
     public sealed class PeopleDirector : MonoBehaviour
     {
@@ -31,8 +32,11 @@ namespace Shredsquatch.Npc
         // Who gets a body is settled this often, not every frame (s)
         private const float SettleSeconds = 0.2f;
 
-        // The hiker waits this far ahead of everybody else in the queue for a body (m of score)
+        // The hiker, and whoever has something to tell a rider who sets off, wait this far ahead of everybody else in the queue for a body (m of score)
         private const float HikerFirst = 1000f;
+
+        // A run that is taken up further down than this has set off long ago: no tips (course z)
+        private const double SetsOffAbove = 40;
 
         private const float CheerRange = 40f, StreetReach = 45f;
         private const int HighQuality = 2;
@@ -60,6 +64,10 @@ namespace Shredsquatch.Npc
         private Func<double, double, double> _cover;
         private double _askedX, _askedZ;
         private int _askedSeed;
+        private readonly AdviceClock _advice = new AdviceClock();
+        private AdviceNeeds _adviceNeeds;
+        private int _adviceRun = -1;
+        private bool _setsOff;
         private bool _asked, _fresh;
         private float _nextSettle;
         private int _warmed;
@@ -202,16 +210,22 @@ namespace Shredsquatch.Npc
             Unsubscribe();
             _manager = manager;
             if (_manager == null) return;
-            _manager.OnRunStarted += HandleRun;
+            _manager.OnRunStarted += HandleRunStarted;
             _manager.OnReturnedToMenu += HandleRun;
         }
 
         private void Unsubscribe()
         {
             if (_manager == null) return;
-            _manager.OnRunStarted -= HandleRun;
+            _manager.OnRunStarted -= HandleRunStarted;
             _manager.OnReturnedToMenu -= HandleRun;
             _manager = null;
+        }
+
+        private void HandleRunStarted()
+        {
+            HandleRun();
+            _setsOff = true;
         }
 
         // A run begins or is over and done with: an empty street
@@ -220,12 +234,15 @@ namespace Shredsquatch.Npc
             for (int i = 0; i < _people.Count; i++)
             {
                 if (_people[i].IsActive) _people[i].Leave();
+                _people[i].Hush();
             }
             _spots.Clear();
             _tagged.Clear();
             _asked = false;
             _hasRider = false;
             _nextSettle = 0f;
+            _advice.Stop();
+            _setsOff = false;
             _ownGate.Reset();
             ResetLines();
         }
@@ -234,6 +251,42 @@ namespace Shredsquatch.Npc
         {
             for (int i = 0; i < _lastLine.Length; i++) _lastLine[i] = -1;
         }
+
+        // The first moment of a run, once the rider stands where it begins: what is true of it, and whose tips it hears
+        private void SetOff(double z, float now)
+        {
+            _setsOff = false;
+            if (z > SetsOffAbove || !SummitLayout.Enabled(_terrain.Features)) return;
+
+            // A run cut short at once is not counted, but the next one still hears something new
+            PlayerProgress progress = _manager.Progress;
+            _adviceRun = Math.Max(progress != null ? progress.TotalRuns : 0, _adviceRun + 1);
+            _adviceNeeds = NeedsOf(_manager.CurrentMode, _manager.CurrentDifficulty, progress);
+            _advice.Start(now);
+        }
+
+        private static AdviceNeeds NeedsOf(GameMode mode, Difficulty difficulty, PlayerProgress progress)
+        {
+            AdviceNeeds met = AdviceNeeds.Always;
+            if (GameModes.HasSasquatch(mode, difficulty)) met |= AdviceNeeds.Chase;
+            if (mode != GameMode.Avalanche) met |= AdviceNeeds.Moose;
+            if (mode != GameMode.Rescue) met |= AdviceNeeds.NoSled;
+            if (progress == null || !progress.SnowBikeUnlocked) met |= AdviceNeeds.NoBike;
+            if (!Cosmetics.RiderSkin(Cosmetics.Resolve(GameSettings.RiderSkin, progress != null ? progress.BestDistance : 0f)).ShootsPellets) met |= AdviceNeeds.Snowballs;
+            return met;
+        }
+
+        /// <summary>
+        /// What this one has to tell the rider now, in the words of the controls in use; null when it is not their turn, not
+        /// their run, or not yet. ahead: how far uphill of them the rider is (m). TipSaid once it is out.
+        /// </summary>
+        internal string TipOf(in PersonSpot spot, float ahead, float now)
+        {
+            if (_quiet || spot.Advice == 0 || !_advice.IsDue(spot.Advice, ahead, now) || AdviceClock.VoiceOf(spot.Advice, _adviceRun) != spot.Voice) return null;
+            return LiftAdvice.Get(spot.Voice, _adviceNeeds, AdviceClock.TurnOf(spot.Voice, _adviceRun), ControlScheme.Touch);
+        }
+
+        internal void TipSaid(in PersonSpot spot, float now) => _advice.Said(spot.Advice, now);
 
         private void HandleTrickCompleted(string trick, int points)
         {
@@ -306,13 +359,16 @@ namespace Shredsquatch.Npc
             bool playing = state == GameState.Playing;
             double z = CourseOrigin.CourseZ(_rider.position.z);
             if (_warmed < PersonLooks.ShapeCount + PersonRules.Pool && NpcSpawnRules.CanWarmUp(playing, (float)z)) WarmUp();
-            if (!playing && state != GameState.GameOver) return;
+            // Behind the title the top of the mountain is as busy as ever
+            bool title = state == GameState.MainMenu && z < SummitLayout.To && SummitLayout.Enabled(_terrain.Features);
+            if (!playing && !title && state != GameState.GameOver) return;
             _quiet = !playing;
 
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             if (dt <= 0f) return;
             float now = Time.time;
             FollowRider(dt);
+            if (_setsOff && playing) SetOff(z, now);
 
             double x = _riderPosition.x;
             if (!_asked || _askedSeed != _terrain.Seed || Math.Abs(z - _askedZ) > AskDown || Math.Abs(x - _askedX) > AskAcross) AskAround(x, z);
@@ -359,17 +415,23 @@ namespace Shredsquatch.Npc
             _spots.Clear();
 
             TerrainFeatureSettings features = _terrain.Features;
-            if (features == null || !features.Enabled || !features.Sections) return;
+            if (features == null || !features.Enabled) return;
 
             const double across = PersonRules.Across + AskAcross;
             double from = z - PersonRules.Behind - AskDown, to = z + PersonRules.Ahead + AskDown;
+
+            // Those at the top of the mountain, which has no sections yet
+            if (SummitLayout.Reaches(from, to)) SummitPeopleLayout.PeopleInRect(_askedSeed, features, x - across, from, x + across, to, _light, _spots);
+            if (!features.Sections) return;
+
+            int street = _spots.Count;
             // Those who stroll are planned from the uphill end of their way
             TownPeopleLayout.SpotsInRect(_askedSeed, x - across, from - StreetReach, x + across, to, _spots);
             if (_light)
             {
                 // Half of the street's places, whole pairs at a time, rather than all of them half as far
-                int kept = 0;
-                for (int i = 0; i < _spots.Count; i++)
+                int kept = street;
+                for (int i = street; i < _spots.Count; i++)
                 {
                     if (PersonRules.KeptWhenLight(_spots[i].Key)) _spots[kept++] = _spots[i];
                 }
@@ -426,7 +488,7 @@ namespace Shredsquatch.Npc
                     person.Leave();
                     free++;
                 }
-                else if (score > worstScore && !person.IsTalking(Time.time) && !person.Spot.Hiker)
+                else if (score > worstScore && !person.IsTalking(Time.time) && !MustNotBeMissing(person.Spot))
                 {
                     worstScore = score;
                     worst = person;
@@ -465,8 +527,7 @@ namespace Shredsquatch.Npc
             {
                 PersonSpot spot = _spots[i];
                 float dx = (float)(spot.X - x), dz = (float)(spot.Z - z), s = PersonRules.Score(dx, dz);
-                // One in a crowd, and the only one of all of them who must not be missing
-                if (spot.Hiker) s -= HikerFirst;
+                if (MustNotBeMissing(spot)) s -= HikerFirst;
                 if (s >= score) continue;
                 // Nobody comes out of nowhere near the rider, unless the rider has
                 if (!_fresh && PersonRules.Sudden(dx, dz, spot.Activity == PersonActivity.Walk ? (float)(spot.WalkToZ - z) : dz)) continue;
@@ -476,6 +537,9 @@ namespace Shredsquatch.Npc
             }
             return best;
         }
+
+        // The hiker, one in a crowd, and those the rider is to have a tip from
+        private static bool MustNotBeMissing(in PersonSpot spot) => spot.Hiker || spot.Advice > 0;
 
         private bool IsOut(int key)
         {

@@ -186,6 +186,14 @@ namespace Shredsquatch.Terrain
                 Dictionary<long, LiftLine> memo = MemoFor(key);
                 double reach = FarLineOffset + ChairReach;
 
+                // The lift at the start. It is not in IsReserved or BlocksPark here: SummitLayout keeps its ground
+                LiftLine summit = SummitLayout.Reaches(minZ, maxZ) ? SummitLayout.Lift(s) : null;
+                if (summit != null && Meets(summit, minX, minZ, maxX, maxZ))
+                {
+                    into.Add(summit);
+                    added++;
+                }
+
                 // Chairlifts: each piece's line once, by walking a track's segments in order
                 if (s.Runs)
                 {

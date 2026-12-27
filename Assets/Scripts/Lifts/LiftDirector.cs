@@ -21,7 +21,8 @@ namespace Shredsquatch.Lifts
     /// The chairs and cabins are a small pool placed each frame in closed form along the loop, the
     /// nearest first. A chair or cabin meeting a rider on its cable knocks them off, unless they
     /// hopped it. Hops and knock-offs are reported on LiftEvents; hop points are paid through
-    /// GameManager.AddBonusScore. Nothing is allocated per frame.
+    /// GameManager.AddBonusScore. Nothing is allocated per frame. The lift at the start (SummitLayout) stands
+    /// at once instead, has its name on its top station, and two people sit on every other of its chairs.
     /// </summary>
     public sealed class LiftDirector : MonoBehaviour
     {
@@ -42,6 +43,10 @@ namespace Shredsquatch.Lifts
 
         // Pieces built a frame, and how far the towers are drawn
         private const int PiecesPerFrame = 2, PiecesPerFrameLight = 1;
+
+        // The lift at the start is built in one go while the rider is above this (course z): the title and a
+        // run's first moments look right at it
+        private const float SummitAtOnce = 60f;
         private const float TowerShow = 450f, TowerShowLight = 300f;
 
         // The carriers: pool sizes and how far from the rider they are shown
@@ -71,6 +76,9 @@ namespace Shredsquatch.Lifts
 
         /// <summary>The names of the roofs' colliders: a station's wheel housing, its hut, a gondola cabin.</summary>
         public const string HousingRoofName = "HousingRoof", HutRoofName = "HutRoof", CabinRoofName = "CabinRoof";
+
+        /// <summary>The names of the board on the lift at the start, and of two people on a chair.</summary>
+        public const string SummitBoardName = "SummitLiftBoard", PairName = "ChairPair";
 
         // Hop and knock: the feet must be this far over the grip to clear it; the rider must be
         // this near the cable across; a line left this long ago still counts; one carrier pays once
@@ -119,6 +127,7 @@ namespace Shredsquatch.Lifts
 
         // The carriers
         private readonly List<Transform> _chairs = new List<Transform>();
+        private readonly List<GameObject> _pairs = new List<GameObject>();     // a chair's two people, once it has had any
         private readonly List<Transform> _cabins = new List<Transform>();
         private readonly List<Renderer> _cabinBodies = new List<Renderer>();
         private readonly List<Collider> _cabinRoofs = new List<Collider>();
@@ -172,6 +181,7 @@ namespace Shredsquatch.Lifts
             public Runtime Runtime;
             public Vector3 Position;
             public bool Up;
+            public bool Pair;
         }
 
         // With domain reload off in the editor, statics outlive the objects they point at
@@ -588,7 +598,7 @@ namespace Shredsquatch.Lifts
                 }
                 if (best == null) return;
 
-                if (Step(best)) budget--;
+                if (Step(best)) budget -= best.Line.IsSummit && riderZ < SummitAtOnce ? 0 : 1;
                 else best.TriedFrame = _frameStamp;    // its snow is not there yet: try again next frame
             }
         }
@@ -720,6 +730,15 @@ namespace Shredsquatch.Lifts
             hut.center = new Vector3(hutX, HutTop * 0.5f, 0f);
             hut.size = new Vector3(2.8f, HutTop, 3f);
             solid.AddComponent<RidableTop>();
+
+            if (i == 0 && line.IsSummit)
+            {
+                // Its name, on the housing's face up the hill, whichever way the station is turned
+                var board = new GameObject(SummitBoardName);
+                board.transform.SetParent(holder.transform, false);
+                board.transform.SetPositionAndRotation(foot + new Vector3(0f, rounded + housing * 0.5f - 0.1f, -0.5f * depth + 0.02f), Quaternion.identity);
+                NoShadows(ArtMeshFactory.AttachModel(SummitBoardName, SummitArt.LiftBoard, board.transform, template));
+            }
 
             // What is ridden: the snow on the hut and on the housing, as LiftArt.Terminal draws them
             AddRoof(HutRoofName, holder.transform, new Vector3(hutX, HutRoof, 0f), new Vector2(3.1f, 3.3f));
@@ -936,7 +955,7 @@ namespace Shredsquatch.Lifts
 
                     float x = (float)(up ? line.UpCableX : line.DownCableX);
                     Vector3 position = OnCourse(x, y, z);
-                    _candidates[count] = new Candidate { Runtime = runtime, Position = position, Up = up };
+                    _candidates[count] = new Candidate { Runtime = runtime, Position = position, Up = up, Pair = line.IsSummit && (k & 1) == 0 };
                     _candidateKey[count] = (position - rider).sqrMagnitude;
                     _candidateIndex[count] = count;
                     count++;
@@ -967,6 +986,7 @@ namespace Shredsquatch.Lifts
                     if (chairs >= chairPool) continue;
                     Transform chair = Chair(chairs, light);
                     chair.SetPositionAndRotation(candidate.Position - new Vector3(0f, ChairGrip, 0f), facing);
+                    SeatPair(chairs, chair, candidate.Pair, light);
                     if (!chair.gameObject.activeSelf) chair.gameObject.SetActive(true);
                     chairs++;
                 }
@@ -995,7 +1015,24 @@ namespace Shredsquatch.Lifts
             NoShadows(art);
             chair.SetActive(false);
             _chairs.Add(chair.transform);
+            _pairs.Add(null);
             return chair.transform;
+        }
+
+        // The pool deals its chairs anew every frame: whether somebody sits on this one goes with the carrier it is now
+        private void SeatPair(int index, Transform chair, bool seated, bool light)
+        {
+            GameObject pair = _pairs[index];
+            if (pair == null)
+            {
+                if (!seated) return;
+                pair = new GameObject(PairName);
+                pair.transform.SetParent(chair, false);
+                NoShadows(ArtMeshFactory.AttachModel(light ? "LiftPairLight" : "LiftPair",
+                    light ? (Func<ArtModel>)(() => SummitArt.Pair(true)) : () => SummitArt.Pair(false), pair.transform, Plain()));
+                _pairs[index] = pair;
+            }
+            if (pair.activeSelf != seated) pair.SetActive(seated);
         }
 
         private Transform Cabin(int index, bool light)

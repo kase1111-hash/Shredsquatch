@@ -60,6 +60,13 @@ namespace Shredsquatch.Npc
         /// <summary>They stand at a ski jump to watch: their words are about that (PersonLines.JumpGuests).</summary>
         public bool SkiJump;
 
+        /// <summary>They are at the busy top of the mountain (SummitPeopleLayout): they wave, and leave the talking to those with advice.</summary>
+        public bool Summit;
+
+        /// <summary>1, 2 or 3: whose turn it is to have something to tell a rider who sets off (AdviceClock), and in whose words. 0: nothing.</summary>
+        public byte Advice;
+        public AdviceVoice Voice;
+
         public int Key;
 
         /// <summary>Clear ground beside them, toward -x and toward +x (m): how far they may hop out of the way.</summary>
