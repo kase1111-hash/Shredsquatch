@@ -14,7 +14,7 @@ namespace Shredsquatch.Modes
 {
     /// <summary>
     /// The jump gaps (JumpGapLayout): marks the take-offs near the rider with a few quiet stars (JumpGapSparkle, one mesh, one draw), follows
-    /// the rider over them (JumpGapWatch), and pays for one that is cleared and tells of it (RideNews). A miss costs nothing and says nothing.
+    /// the rider over them (JumpGapWatch), and pays for one that is cleared, more for who comes down on what stands past it, and tells of it (RideNews). A miss costs nothing and says nothing.
     /// On "GameModes", in every mode; on the title's slope it only marks. A fault costs the gaps, never the run.
     /// </summary>
     [DefaultExecutionOrder(950)]   // after the rider has moved and the camera is placed: the stars face it
@@ -243,11 +243,12 @@ namespace Shredsquatch.Modes
                 Blocked = _physics == null || _physics.MovementLocked || _physics.InCrevasse,
                 Delta = Time.deltaTime
             };
-            if (!_watch.Step(in step, _places, _count, _manager.CurrentDifficulty, out JumpGap cleared)) return;
+            if (!_watch.Step(in step, _places, _count, _manager.CurrentDifficulty, out JumpGap cleared, out bool landedOn)) return;
 
-            int points = cleared.Points;
+            // One payment, landed on what stands there or not
+            int points = cleared.Points + (landedOn ? cleared.LandingBonus : 0);
             _manager.AddBonusScore(points, ScoreSource.JumpGap);
-            RideNews.Raise(new RideNote(RideNoteKind.GapCleared, cleared.Name, points));
+            RideNews.Raise(new RideNote(RideNoteKind.GapCleared, JumpGapRules.Line(in cleared, landedOn), points));
             if (AudioManager.Instance != null) AudioManager.Instance.Play(SoundId.GapCleared, ClearedVolume);
         }
 

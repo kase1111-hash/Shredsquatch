@@ -52,8 +52,14 @@ namespace Shredsquatch.Terrain
 
         public JumpGapLook Look;
 
+        /// <summary>What was built past it to come down on; nothing where the take-off was only found.</summary>
+        public JumpGapLanding Landing;
+
         /// <summary>What clearing it pays.</summary>
         public int Points => JumpGapRules.PointsFor(Length);
+
+        /// <summary>What coming down on its landing and staying on it pays on top.</summary>
+        public int LandingBonus => Landing.Exists ? Points / 2 : 0;
 
         /// <summary>The same for the same place whoever asks, and never 0.</summary>
         public long Key => 1 + ((long)Math.Round(Z) & 0xffffffffL) * 2097152L + ((long)Math.Round(X) & 0x1fffffL);

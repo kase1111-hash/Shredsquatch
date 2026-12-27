@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Shredsquatch.Core;
 
@@ -31,7 +32,8 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// Follows one rider over the jump gaps: remembers where the board last touched something, and when it comes down again looks whether that
     /// was a gap's take-off and this is past its far edge. It pays after a moment, once it is known that the landing held, and every gap once
-    /// a run. A miss is no news. No engine, and nothing allocated but for a gap that is cleared.
+    /// a run. Who came down on what stands there (JumpGapLanding) is watched until they have stayed on it for long enough, or are off it: one
+    /// payment tells of both, and a fall by then takes only the extra. A miss is no news. No engine, and nothing allocated but for a gap that is cleared.
     /// </summary>
     public sealed class JumpGapWatch
     {
@@ -45,6 +47,14 @@ namespace Shredsquatch.Terrain
         private bool _waiting;
         private JumpGap _landed;
 
+        // On the landing of the gap that waits for its pay: where along it the board came down, how far it has got, how long it has been off it; and made it
+        private bool _onIt, _made;
+        private double _downAt, _rode;
+        private float _off;
+
+        // A gap that had held when the rider fell: it is paid by the next step
+        private bool _owed;
+
         /// <summary>The gaps cleared since the run began.</summary>
         public int Count => _cleared.Count;
 
@@ -56,26 +66,31 @@ namespace Shredsquatch.Terrain
         {
             _cleared.Clear();
             Cancel();
+            _owed = false;
         }
 
-        /// <summary>The rider fell, or is somewhere else now: whatever was under way is off.</summary>
+        /// <summary>The rider fell, or is somewhere else now: whatever was under way is off, but for the pay of a landing that had held.</summary>
         public void Cancel()
         {
-            _known = _inAir = _waiting = false;
+            _owed |= _waiting && _hold <= 0f;
+            _known = _inAir = _waiting = _onIt = false;
         }
 
         /// <summary>The scene was moved by so much up.</summary>
         public void Shift(float up) => _fromY += up;
 
-        /// <summary>One frame. True when a gap is cleared now, for good: which one.</summary>
-        public bool Step(in JumpGapStep step, JumpGapPlace[] places, int count, Difficulty difficulty, out JumpGap cleared)
+        /// <summary>One frame. True when a gap is cleared now, for good: which one, and whether the rider came down on its landing and stayed on it.</summary>
+        public bool Step(in JumpGapStep step, JumpGapPlace[] places, int count, Difficulty difficulty, out JumpGap cleared, out bool landedOn)
         {
             cleared = default;
-            if (step.Blocked)
+            landedOn = false;
+            if (step.Blocked) Cancel();
+            if (_owed)
             {
-                Cancel();
-                return false;
+                _owed = false;
+                return Pay(out cleared);
             }
+            if (step.Blocked) return false;
 
             if (step.OnGround || step.OnRail)
             {
@@ -110,11 +125,33 @@ namespace Shredsquatch.Terrain
 
             if (!_waiting) return false;
             _hold -= step.Delta;
-            if (_hold > 0f) return false;
-            _waiting = false;
-            if (!_cleared.Add(_landed.Key)) return false;
-            cleared = _landed;
+            if (_onIt && !_made) Stay(in step, difficulty);
+            if (_hold > 0f || _onIt && !_made) return false;
+            _waiting = _onIt = false;
+            if (!Pay(out cleared)) return false;
+            landedOn = _made;
             return true;
+        }
+
+        private bool Pay(out JumpGap cleared)
+        {
+            bool first = _cleared.Add(_landed.Key);
+            cleared = first ? _landed : default;
+            return first;
+        }
+
+        // On the landing, for as long as the difficulty asks
+        private void Stay(in JumpGapStep step, Difficulty difficulty)
+        {
+            if ((step.OnGround || step.OnRail) && JumpGapRules.OnLanding(in _landed, step.X, step.Z, step.OnRail, difficulty))
+            {
+                _rode = Math.Max(_rode, _landed.Along(step.X, step.Z) - _downAt);
+                _off = 0f;
+                _made = _rode >= JumpGapRules.LandingRide(difficulty);
+                return;
+            }
+            _off += step.Delta;
+            if (_off > JumpGapRules.OffFor) _onIt = false;
         }
 
         // The first touch after a flight
@@ -135,6 +172,12 @@ namespace Shredsquatch.Terrain
                 _landed = place.Gap;
                 _hold = JumpGapRules.Hold;
                 _waiting = true;
+                // Over its rail it may still be about to grind: Stay finds out
+                _onIt = JumpGapRules.OnLanding(in _landed, step.X, step.Z, true, difficulty);
+                _made = false;
+                _downAt = _landed.Along(step.X, step.Z);
+                _rode = 0;
+                _off = 0f;
             }
         }
     }

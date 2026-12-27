@@ -168,5 +168,107 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(1.3f + JumpGapArt.Over, highest, 0.01f);
             }
         }
+
+        // ------------------------------------------------------------------ what stands past them
+
+        // The biggest of each kind: a rail, a high house, a long deck and a block with its rail
+        private static JumpGapLip With(JumpGapLook look, JumpGapLandingKind kind)
+        {
+            JumpGapLip lip = Lip(look);
+            bool rail = kind == JumpGapLandingKind.Rail, house = kind == JumpGapLandingKind.House, block = kind == JumpGapLandingKind.Block;
+            lip.Landing = new JumpGapLanding
+            {
+                Kind = kind, Near = 20, Far = house ? 36 : 42, Half = rail ? 0.4 : house ? 2.2 : 1.8, Bank = rail ? 0 : house ? 7.5 : 4,
+                NearTop = house ? 3.4 : 1.2, FarTop = house ? 3.4 : block || rail ? 0.6 : 1.2, TopEnd = house ? 36 : block ? 30 : 42, WaySide = 1
+            };
+            return lip;
+        }
+
+        // Even snow, and snow with waves in it as big as the mountain's
+        private static readonly Func<double, double, float>[] Snows = { Ground, (x, z) => Ground(x, z) + 0.3f * (float)Math.Sin(x / 5) * (float)Math.Cos(z / 7) };
+
+        private static IEnumerable<(JumpGapLip Lip, Func<double, double, float> Snow, string Where)> Landings()
+        {
+            foreach (JumpGapLook look in Built)
+                foreach (JumpGapLandingKind kind in new[] { JumpGapLandingKind.Rail, JumpGapLandingKind.House, JumpGapLandingKind.Deck, JumpGapLandingKind.Block })
+                    for (int i = 0; i < Snows.Length; i++) yield return (With(look, kind), Snows[i], $"{look} {kind}, snow {i}");
+        }
+
+        [Test]
+        public void ARampAndItsLanding_AreSmallTogether()
+        {
+            foreach (var (lip, snow, where) in Landings())
+            {
+                int[] triangles = new int[2];
+                for (int light = 0; light < 2; light++)
+                {
+                    var b = new ModelBuilder("landing");
+                    JumpGapArt.Add(b, in lip, 1000, 5000, snow, light == 1);
+                    JumpGapLandingArt.Body body = JumpGapLandingArt.Plan(in lip, 1000, 5000, snow);
+                    JumpGapLandingArt.Add(b, in lip, in body, light == 1);
+                    foreach (ArtPart part in b.Build().Parts)
+                    {
+                        triangles[light] += part.Vertices.Count / 3;
+                        foreach (Vec3 v in part.Vertices)
+                        {
+                            Assert.IsFalse(float.IsNaN(v.X + v.Y + v.Z), where);
+                            float over = v.Y - snow(1000 + v.X, 5000 + v.Z);
+                            Assert.Less(over, 4.6f, where + " " + part.Name + ": its ornaments are no chimneys");
+                        }
+                    }
+                }
+                Assert.LessOrEqual(triangles[0], 1300, where);
+                Assert.LessOrEqual(triangles[1], 900, where);
+                Assert.Less(triangles[1], triangles[0], where);
+            }
+        }
+
+        // What is ridden is where it is drawn: over the snow from end to end, and its walls end under its edge, so that no board catches on them
+        [Test]
+        public void ItsSolids_FitItsTop()
+        {
+            foreach (var (lip, snow, where) in Landings())
+            {
+                JumpGapLanding l = lip.Landing;
+                JumpGapLandingArt.Body body = JumpGapLandingArt.Plan(in lip, 1000, 5000, snow);
+                for (double along = l.Near + (l.IsSolid ? 0 : JumpGapLanding.RailFoot); along <= l.TopEnd; along += 0.5)
+                {
+                    lip.At(along, 0, out double x, out double z);
+                    Assert.GreaterOrEqual(body.TopY(along) - snow(x, z), JumpGapLandingArt.LeastOver - 0.1f, where + " at " + along);
+                }
+                ArtPart top = JumpGapLandingArt.Top(in body), walls = JumpGapLandingArt.Walls(in body);
+                Assert.AreEqual(l.IsSolid, top != null, where);
+                Assert.AreEqual(l.Kind == JumpGapLandingKind.House || l.Kind == JumpGapLandingKind.Block, walls != null, where);
+                if (walls == null) continue;
+                foreach (Vec3 v in walls.Vertices)
+                {
+                    double along = lip.Along(1000 + v.X, 5000 + v.Z), across = lip.Across(1000 + v.X, 5000 + v.Z);
+                    Assert.LessOrEqual(Math.Abs(across), l.Half + 0.01, where);
+                    Assert.LessOrEqual(v.Y, body.TopY(Math.Min(along, l.TopEnd - 0.001)) - JumpGapLandingArt.WallUnder + 0.02f, where + " at " + along);
+                }
+            }
+        }
+
+        // From the snow up, on down the hill, and never under the snow
+        [Test]
+        public void ItsRail_IsRiddenOntoFromTheSnowOrTheBlock()
+        {
+            var points = new List<Vec3>();
+            var under = new List<float>();
+            foreach (var (lip, snow, where) in Landings())
+            {
+                JumpGapLandingKind kind = lip.Landing.Kind;
+                JumpGapLandingArt.Body body = JumpGapLandingArt.Plan(in lip, 1000, 5000, snow);
+                JumpGapLandingArt.RailLine(in body, points, under);
+                Assert.AreEqual(kind == JumpGapLandingKind.Rail || kind == JumpGapLandingKind.Block, points.Count > 1, where);
+                Assert.AreEqual(points.Count, under.Count);
+                for (int i = 0; i < points.Count; i++)
+                {
+                    Assert.Greater(points[i].Y, under[i], where);
+                    if (i > 0) Assert.Greater(lip.Along(1000 + points[i].X, 5000 + points[i].Z), lip.Along(1000 + points[i - 1].X, 5000 + points[i - 1].Z), where);
+                }
+                if (points.Count > 0) Assert.LessOrEqual(points[0].Y - under[0], 0.15f, where + ": no step up to it");
+            }
+        }
     }
 }

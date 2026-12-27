@@ -7,7 +7,7 @@ namespace Shredsquatch.Art
     /// The small ramps built for jump gaps (JumpGapLip): a wedge of snow that curves up to its lip and runs out softly at its sides, with a lime
     /// band to jump from as on every ramp. What its face is made of and what stands beside it follows the place: striped posts in the light
     /// show, sawn ice on the lake, layers of wind-packed snow in the couloir, stacked logs in the trees and over the cliffs. Two thin poles with a pennant
-    /// show from the lip where the far edge is. Drawn in the chunk's own frame over the snow as it lies; Solid is what the board rides on.
+    /// show from the lip where the far edge is, beside what there is to land on (JumpGapLandingArt). Drawn in the chunk's own frame over the snow as it lies; Solid is what the board rides on.
     /// Engine-free.
     /// </summary>
     public static class JumpGapArt
@@ -26,14 +26,17 @@ namespace Shredsquatch.Art
         /// <summary>The face stands this far back at its foot (m), and the poles at the far edge this far outside the ramp's width, so high.</summary>
         public const float Undercut = 0.35f, PolesBeside = 1.6f, PoleHeight = 2.1f;
 
-        private static readonly ArtColor SnowColor = new ArtColor(0.95f, 0.97f, 1f), PackedColor = new ArtColor(0.80f, 0.87f, 0.96f), SeamColor = new ArtColor(0.62f, 0.74f, 0.89f);
-        private static readonly ArtColor IceColor = new ArtColor(0.60f, 0.83f, 0.96f), IceGlow = new ArtColor(0.03f, 0.08f, 0.12f), DeepColor = new ArtColor(0.30f, 0.60f, 0.86f);
-        private static readonly ArtColor BarkColor = new ArtColor(0.36f, 0.25f, 0.18f), CutColor = new ArtColor(0.80f, 0.63f, 0.42f), RingColor = new ArtColor(0.62f, 0.45f, 0.28f);
-        private static readonly ArtColor RedColor = new ArtColor(0.82f, 0.13f, 0.15f), WhiteColor = new ArtColor(0.97f, 0.97f, 0.97f), CaneGlow = new ArtColor(0.10f, 0.05f, 0.05f);
-        private static readonly ArtColor PoleColor = new ArtColor(0.27f, 0.30f, 0.36f), ClothColor = new ArtColor(0.12f, 0.30f, 0.62f), ClothGlow = new ArtColor(0.02f, 0.05f, 0.12f);
+        /// <summary>And no nearer than this to the side of a landing (m).</summary>
+        public const float PolesOff = 0.7f;
 
-        // The ramp in the chunk's frame: a place t along it (0 foot, 1 lip) and w across its deck (-1 to 1)
-        private readonly struct Frame
+        internal static readonly ArtColor SnowColor = new ArtColor(0.95f, 0.97f, 1f), PackedColor = new ArtColor(0.80f, 0.87f, 0.96f), SeamColor = new ArtColor(0.62f, 0.74f, 0.89f);
+        internal static readonly ArtColor IceColor = new ArtColor(0.60f, 0.83f, 0.96f), IceGlow = new ArtColor(0.03f, 0.08f, 0.12f), DeepColor = new ArtColor(0.30f, 0.60f, 0.86f);
+        internal static readonly ArtColor BarkColor = new ArtColor(0.36f, 0.25f, 0.18f), CutColor = new ArtColor(0.80f, 0.63f, 0.42f), RingColor = new ArtColor(0.62f, 0.45f, 0.28f);
+        internal static readonly ArtColor RedColor = new ArtColor(0.82f, 0.13f, 0.15f), WhiteColor = new ArtColor(0.97f, 0.97f, 0.97f), CaneGlow = new ArtColor(0.10f, 0.05f, 0.05f);
+        internal static readonly ArtColor PoleColor = new ArtColor(0.27f, 0.30f, 0.36f), ClothColor = new ArtColor(0.12f, 0.30f, 0.62f), ClothGlow = new ArtColor(0.02f, 0.05f, 0.12f);
+
+        // The ramp in the chunk's frame: a place t along it (0 foot, 1 lip) and w across its deck (-1 to 1). Its landing is drawn in the same one (JumpGapLandingArt)
+        internal readonly struct Frame
         {
             private readonly JumpGapLip _lip;
             private readonly double _originX, _originZ;
@@ -52,6 +55,20 @@ namespace Shredsquatch.Art
             {
                 _lip.At(along, across, out double x, out double z);
                 return new Vec3((float)(x - _originX), (float)(_ground(x, z) + up), (float)(z - _originZ));
+            }
+
+            /// <summary>The snow's height so far along and across.</summary>
+            public float Snow(double along, double across)
+            {
+                _lip.At(along, across, out double x, out double z);
+                return _ground(x, z);
+            }
+
+            /// <summary>The point so far along and across at a height.</summary>
+            public Vec3 At(double along, double across, double height)
+            {
+                _lip.At(along, across, out double x, out double z);
+                return new Vec3((float)(x - _originX), (float)height, (float)(z - _originZ));
             }
 
             public Vec3 Deck(double t, double w)
@@ -119,7 +136,7 @@ namespace Shredsquatch.Art
             Poles(b, in f, in lip, yaw);
         }
 
-        private static void Snow(ModelBuilder b) => b.Paint(SnowPart, SnowColor, 0.3f);
+        internal static void Snow(ModelBuilder b) => b.Paint(SnowPart, SnowColor, 0.3f);
 
         private static void Deck(ModelBuilder b, in Frame f)
         {
@@ -216,7 +233,7 @@ namespace Shredsquatch.Art
             }
         }
 
-        private static void Cane(ModelBuilder b, int i)
+        internal static void Cane(ModelBuilder b, int i)
         {
             if ((i & 1) == 0) b.Paint("JumpGapRed", RedColor, CaneGlow, 0.6f);
             else b.Paint("JumpGapWhite", WhiteColor, CaneGlow, 0.6f);
@@ -258,7 +275,7 @@ namespace Shredsquatch.Art
             }
         }
 
-        private static void Ice(ModelBuilder b, bool deep) => b.Paint(deep ? "JumpGapDeep" : "JumpGapIce", deep ? DeepColor : IceColor, IceGlow, 0.7f);
+        internal static void Ice(ModelBuilder b, bool deep) => b.Paint(deep ? "JumpGapDeep" : "JumpGapIce", deep ? DeepColor : IceColor, IceGlow, 0.7f);
 
         // ---------------------------------------------------------------- the couloir: a lip of wind
 
@@ -336,16 +353,18 @@ namespace Shredsquatch.Art
 
         // ---------------------------------------------------------------- the far edge
 
-        // Two thin poles, each with a pennant pointing outward. Nothing solid: a board goes through them
+        // Two thin poles, each with a pennant pointing outward, where the far edge is, or beside the near end of what there is to land on. Nothing
+        // solid: a board goes through them
         private static void Poles(ModelBuilder b, in Frame f, in JumpGapLip lip, float yaw)
         {
+            double along = lip.Landing.Exists ? lip.Landing.Near : lip.Gap, beside = Math.Max(lip.HalfWidth + PolesBeside, lip.Landing.Wide + PolesOff);
             for (int side = -1; side <= 1; side += 2)
             {
-                Vec3 foot = f.OnSnow(lip.Gap, side * (lip.HalfWidth + PolesBeside), -0.3);
+                Vec3 foot = f.OnSnow(along, side * beside, -0.3);
                 b.Push().Translate(foot.X, foot.Y, foot.Z).RotateY(yaw);
                 b.Paint("JumpGapPole", PoleColor, 0.3f);
                 b.Tube(Vec3.Zero, new Vec3(0f, PoleHeight + 0.3f, 0f), 0.035f, 0.025f, 4, false, true);
-                b.Paint("JumpGapCloth", ClothColor, ClothGlow, 0.1f);
+                Cloth(b);
                 float top = PoleHeight + 0.24f;
                 Vec3 a = new Vec3(side * 0.03f, top, 0f), c = new Vec3(side * 0.03f, top - 0.42f, 0f), tip = new Vec3(side * 0.72f, top - 0.25f, 0.06f);
                 b.Triangle(a, c, tip, new Vec3(0f, 0f, 1f));
@@ -354,7 +373,9 @@ namespace Shredsquatch.Art
             }
         }
 
-        private static void Quad(ModelBuilder b, Vec3 a, Vec3 c, Vec3 d, Vec3 e, Vec3 outward)
+        internal static void Cloth(ModelBuilder b) => b.Paint("JumpGapCloth", ClothColor, ClothGlow, 0.1f);
+
+        internal static void Quad(ModelBuilder b, Vec3 a, Vec3 c, Vec3 d, Vec3 e, Vec3 outward)
         {
             b.Triangle(a, c, d, outward);
             b.Triangle(a, d, e, outward);

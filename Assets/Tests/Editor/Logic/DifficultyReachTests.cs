@@ -26,7 +26,7 @@ namespace Shredsquatch.Tests.Editor
     public class DifficultyReachTests
     {
         // What differs on Easy alone, by design
-        private static readonly HashSet<string> EasyAlone = new HashSet<string> { "Difficulties.TricksCannotWreck", "GrindTilt.Applies" };
+        private static readonly HashSet<string> EasyAlone = new HashSet<string> { "Difficulties.TricksCannotWreck", "GrindTilt.Applies", "JumpGapRules.LandingReach" };
 
         // What this machine has saved, and no rule: with no run ridden on it, there is nothing for any of them.
         // Where each is kept (GhostTapeStore.KeyFor) is asked like the rest
@@ -56,6 +56,7 @@ namespace Shredsquatch.Tests.Editor
                 ("...and quicker", d => DartsLevel.For(d).Pace),
                 ("a regular who throws closer", d => -DartsLevel.For(d).Spread),
                 ("a gap whose far edge forgives less", d => (float)-JumpGapRules.MetresForgiven(d)),
+                ("a landing past it that asks for a longer ride", d => (float)JumpGapRules.LandingRide(d)),
                 ("a moose that warns shorter", d => -MooseLevel.For(d).WarnSeconds),
                 ("...minds more", d => MooseLevel.For(d).TooClose),
                 ("...charges faster", d => MooseLevel.For(d).ChargeSpeed),

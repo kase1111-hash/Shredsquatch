@@ -106,6 +106,13 @@ namespace Shredsquatch.Sasquatch
                     CourseOrigin.CourseZ(rider.z), IndoorZone.InTunnel(rider), out toX, out toZ);
                 if (!steered && (_terrain == null || !GullyChase.TrySteerCanyon(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z), rider.x,
                     CourseOrigin.CourseZ(rider.z), out toX, out toZ))) return RoundWhatStands(from, rider);
+
+                // Down the middle of the gully stand the landings of its jump gaps
+                if (steered && JumpGapLips.TryWayRound(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z), toX, toZ, out double pastX, out double pastZ))
+                {
+                    toX = pastX;
+                    toZ = pastZ;
+                }
                 return new Vector3((float)toX, from.y, CourseOrigin.WorldZ(toZ));
             }
             return new Vector3(RoundTheLodge(from.x, from.z), from.y, from.z + RoundLookAhead);
@@ -123,7 +130,8 @@ namespace Shredsquatch.Sasquatch
                 && !LakeLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
                 && !LightShowLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
                 && !ResortLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
-                && !TrickParkLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)) return rider;
+                && !TrickParkLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
+                && !JumpGapLips.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)) return rider;
             return new Vector3((float)x, from.y, CourseOrigin.WorldZ(z));
         }
     }
