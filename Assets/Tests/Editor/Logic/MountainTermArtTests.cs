@@ -202,14 +202,20 @@ namespace Shredsquatch.Tests.Editor
                     {
                         var model = new ArtModel { Name = "scree" };
                         MountainTermArt.AddScree(model, seed, in fan, fan.X, fan.Z, snow, light);
-                        int heap = 4 * (int)Math.Round(2 * ScreeLayout.HalfLong / (light ? MountainTermArt.HeapStepLight : MountainTermArt.HeapStep));
+                        int heap = 6 * (int)Math.Round(2 * ScreeLayout.HalfLong / (light ? MountainTermArt.HeapStepLight : MountainTermArt.HeapStep));
                         Assert.AreEqual((light ? MountainTermArt.ScreeStonesLight : MountainTermArt.ScreeStones) * MountainTermArt.ScreeStoneTriangles + heap, model.TriangleCount);
-                        Assert.AreEqual(1, model.Parts.Count);
+                        Assert.AreEqual(2, model.Parts.Count, "the stones, and the gravel of the heap");
                         Sound(model);
 
                         double nearWall = 0, atTheBottom = 0;
                         int near = 0, far = 0;
-                        List<Vec3> v = model.Parts[0].Vertices;
+                        // The heap in its two greys, then the stones in theirs
+                        var skin = new ArtModel { Name = "heap" };
+                        MountainTermArt.AddHeap(skin, seed, in fan, fan.X, fan.Z, snow, light);
+                        Assert.AreEqual(heap, skin.TriangleCount);
+                        var v = new List<Vec3>();
+                        foreach (ArtPart part in skin.Parts) v.AddRange(part.Vertices);
+                        foreach (ArtPart part in model.Parts) v.AddRange(part.Vertices.GetRange(skin.Parts.Find(p => p.Name == part.Name).Vertices.Count, part.Vertices.Count - skin.Parts.Find(p => p.Name == part.Name).Vertices.Count));
 
                         // The heap is over any drift at the wall's foot, and out where a board gets to it is under the snow
                         for (int i = 0; i < 3 * heap; i++)
@@ -218,7 +224,7 @@ namespace Shredsquatch.Tests.Editor
                             double up = v[i].Y - snow(fan.X + v[i].X, course);
                             Assert.LessOrEqual(off, MountainTermArt.HeapOut * 1.07);
                             if (off > 4) Assert.Less(up, 0);
-                            else if (Math.Abs(v[i].Z) < 4) Assert.Greater(up, 0.95, $"{off} m out: over most drifts");
+                            else if (Math.Abs(v[i].Z) < 4) Assert.Greater(up, off > 2.5 ? 0.6 : 0.9, $"{off} m out: over most drifts");
                         }
                         for (int i = 3 * heap; i < v.Count; i += 3 * MountainTermArt.ScreeStoneTriangles)
                         {
@@ -236,13 +242,13 @@ namespace Shredsquatch.Tests.Editor
                             for (int k = i; k < i + 3 * MountainTermArt.ScreeStoneTriangles; k++) over = Math.Max(over, v[k].Y - middle);
                             Assert.That(size, Is.InRange(0.06, 0.47));
                             double o = fan.Side * (ScreeLayout.FootX(seed, 0, fan.Gully, fan.Side, fan.Z + z - Couloir) - (fan.X + x));
-                            Assert.That(over - MountainTermArt.Heap(o, z / ScreeLayout.HalfLong), Is.InRange(-0.12, 0.32), "it lies in the snow or on the heap, and is no rock to stop at");
+                            Assert.That(over - MountainTermArt.Heap(o, z / ScreeLayout.HalfLong), Is.InRange(-0.12, 0.42), "it lies in the snow or on the heap, and is no rock to stop at");
                             Assert.That(o, Is.InRange(0.2, ScreeLayout.Out + 0.1));
                             Assert.LessOrEqual(Math.Abs(z), ScreeLayout.HalfLong);
                             if (o < 3) { nearWall += size; near++; }
                             else if (o > 6) { atTheBottom += size; far++; }
                         }
-                        Assert.Greater(atTheBottom / far, 1.6 * nearWall / near, "the big ones roll furthest");
+                        Assert.Greater(atTheBottom / far, 1.4 * nearWall / near, "the big ones roll furthest");
                     }
                 }
             }
@@ -267,13 +273,13 @@ namespace Shredsquatch.Tests.Editor
                             var one = new ArtModel();
                             MountainTermArt.AddMoraineStones(one, seed, S, cx * Chunk - 128, row + cz * Chunk - 128, cx * Chunk + 128, row + cz * Chunk + 128, cx * Chunk, row + cz * Chunk, snow, light);
                             Assert.LessOrEqual(one.Parts.Count, 2);
-                            Assert.LessOrEqual(one.TriangleCount, light ? 420 : 940);
+                            Assert.LessOrEqual(one.TriangleCount, light ? 1500 : 4500);
                             Sound(one);
                             parts += one.TriangleCount;
                         }
                     }
                     Assert.AreEqual(whole.TriangleCount, parts);
-                    Assert.Greater(whole.TriangleCount, 2 * (light ? 360 : 860));
+                    Assert.Greater(whole.TriangleCount, 2 * (light ? 1350 : 4100));
                     foreach (ArtPart part in whole.Parts)
                     {
                         foreach (Vec3 v in part.Vertices)

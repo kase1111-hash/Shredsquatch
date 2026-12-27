@@ -14,7 +14,7 @@ namespace Shredsquatch.Art
     public static class MountainTermArt
     {
         /// <summary>Part names. The snow is the terrain's own.</summary>
-        public const string SnowPart = GroundScatter.SnowPart, ShadePart = "CorniceShade", StonePart = "LooseStone", BrownPart = "LooseStoneBrown";
+        public const string SnowPart = GroundScatter.SnowPart, ShadePart = "CorniceShade", StonePart = "LooseStone", BrownPart = "LooseStoneBrown", GravelPart = "LooseGravel";
 
         public const int SaltMountainTermStone = 790, SaltMountainTermEdge = 791;
 
@@ -28,26 +28,29 @@ namespace Shredsquatch.Art
         public const double CorniceStep = 4, CorniceStepLight = 8;
 
         /// <summary>Stones on one fan of scree, and how big they are across (m): small at the wall, big at the bottom, where the big ones roll to.</summary>
-        public const int ScreeStones = 70, ScreeStonesLight = 26;
-        public const double SmallestScree = 0.12, BiggestScree = 0.45;
+        public const int ScreeStones = 200, ScreeStonesLight = 46;
+        public const double SmallestScree = 0.22, BiggestScree = 0.45;
 
         /// <summary>
         /// The scree is heaped so high against the wall (m), over any drift there (RockFaceArt.PutFoot). The rock stands out as far as HeapFrom, and from there the
-        /// heap falls away to the snow HeapOut from the foot's line.
+        /// heap falls away, slowly as far as HeapBrow and then faster, to the snow HeapOut from the foot's line.
         /// </summary>
-        public const double HeapHigh = 1.35, HeapFrom = 1.2, HeapOut = 5.2;
+        public const double HeapHigh = 1.4, HeapFrom = 1.2, HeapBrow = 3.0, HeapOut = 5.6;
+
+        // How much of its height it still has at the brow
+        private const double BrowShare = 0.72;
 
         /// <summary>Metres between two rows of the heap's faces along the wall, and on light settings.</summary>
-        public const double HeapStep = 1.5, HeapStepLight = 3;
+        public const double HeapStep = 0.9, HeapStepLight = 2.25;
 
         /// <summary>The moraine has a stone every so many metres across the slope, no bigger than MostStone and within StonesReach of its crest (m).</summary>
-        public const double StoneEvery = 2.8, StoneEveryLight = 6.4, LeastStone = 0.16, MostStone = 0.35, StonesReach = 7;
+        public const double StoneEvery = 0.3, StoneEveryLight = 0.9, LeastStone = 0.16, MostStone = 0.48, StonesReach = 7;
 
-        /// <summary>Triangles of a stone on the scree and of a rounder one on the moraine.</summary>
-        public const int ScreeStoneTriangles = 8, MoraineStoneTriangles = 10;
+        /// <summary>Triangles of a stone on the scree and on the moraine: what is under the snow is not drawn.</summary>
+        public const int ScreeStoneTriangles = 5, MoraineStoneTriangles = 5;
 
         private static readonly ArtColor White = new ArtColor(0.95f, 0.97f, 1.00f), Shade = new ArtColor(0.42f, 0.60f, 0.82f);
-        private static readonly ArtColor Grey = new ArtColor(0.42f, 0.42f, 0.45f), Brown = new ArtColor(0.36f, 0.33f, 0.29f);
+        private static readonly ArtColor Grey = new ArtColor(0.42f, 0.42f, 0.45f), Brown = new ArtColor(0.36f, 0.33f, 0.29f), Gravel = new ArtColor(0.47f, 0.47f, 0.49f);
 
         // The cornice across the wall: how far out over the gully each corner is and how high over the lip (m), at a reach of UsualReach. From behind the lip over the
         // crown to the nose, round its tip and back in under it to the rock. The first lies on the snow behind instead
@@ -59,7 +62,7 @@ namespace Shredsquatch.Art
         {
             for (int i = 0; i < model.Parts.Count; i++) if (model.Parts[i].Name == name) return model.Parts[i];
 
-            ArtColor color = name == SnowPart ? White : name == ShadePart ? Shade : name == BrownPart ? Brown : Grey;
+            ArtColor color = name == SnowPart ? White : name == ShadePart ? Shade : name == BrownPart ? Brown : name == GravelPart ? Gravel : Grey;
             ArtPart part = new ArtPart { Name = name, Color = color, Smoothness = name == SnowPart || name == ShadePart ? 0.3f : 0.1f }.Borrow();
             model.Parts.Add(part);
             return part;
@@ -168,9 +171,9 @@ namespace Shredsquatch.Art
         {
             if (model == null || snow == null) return;
             ArtPart part = Part(model, StonePart);
+            AddHeap(model, seed, in fan, originX, originZ, snow, light);
             double start = CourseMap.SectionStart(CourseSection.Couloir, fan.Cycle);
             int key = unchecked((fan.Cycle * 4096 + fan.Gully) * 8 + (int)((fan.Z - start) / 300)), count = light ? ScreeStonesLight : ScreeStones;
-            AddHeap(part, seed, in fan, start, originX, originZ, snow, light ? HeapStepLight : HeapStep);
             for (int n = 0; n < count; n++)
             {
                 double U(int k) => TerrainFeatures.U01(seed, key, n * 8 + k, SaltMountainTermStone);
@@ -180,39 +183,42 @@ namespace Shredsquatch.Art
                 double z = fan.Z + a * 0.96 * ScreeLayout.HalfLong, off = 0.4 + o * (ScreeLayout.Out - 0.7);
                 double x = ScreeLayout.FootX(seed, fan.Cycle, fan.Gully, fan.Side, z - start) - fan.Side * off;
                 double size = Math.Min(BiggestScree, SmallestScree + (BiggestScree - SmallestScree) * Math.Pow(o, 1.6) * (0.7 + 0.6 * U(2)));
-                Stone(part, x - originX, snow(x, z) + Heap(off, a), z - originZ, size, 0.55, 4, U(3), U(4), U(5));
+                Stone(U(6) < 0.45 ? Part(model, GravelPart) : part, x - originX, snow(x, z) + Heap(off, a) - (off < HeapOut ? 0.06 : 0), z - originZ, size, 0.7, 5, U(3), U(4), U(5));
             }
         }
 
         /// <summary>How high the heap lies over the snow, off metres out from the wall's foot and at a share along of the fan's half length from its middle.</summary>
-        public static double Heap(double off, double along) => HeapHigh * Math.Max(0, 1 - along * along) * Math.Max(0, Math.Min(1, (HeapOut - off) / (HeapOut - HeapFrom)));
+        public static double Heap(double off, double along) => HeapHigh * Math.Max(0, 1 - along * along) * (off <= HeapFrom ? 1 : off <= HeapBrow ? 1 - (1 - BrowShare) * (off - HeapFrom) / (HeapBrow - HeapFrom) : BrowShare * Math.Max(0, (HeapOut - off) / (HeapOut - HeapBrow)));
 
-        // The heap's skin: from in behind the foot of the rock down to the snow, tucked under it at its edge
-        private static void AddHeap(ArtPart part, int seed, in ScreeLayout.Fan fan, double start, double originX, double originZ, Func<double, double, double> snow, double step)
+        /// <summary>
+        /// The heap's skin alone: from in behind the foot of the rock over its brow down to the snow, tucked under it at its edge. Rough, and in two greys by turns, as a
+        /// slope of stones is from afar.
+        /// </summary>
+        public static void AddHeap(ArtModel model, int seed, in ScreeLayout.Fan fan, double originX, double originZ, Func<double, double, double> snow, bool light)
         {
-            Vec3 l0 = default, l1 = default, l2 = default;
-            int rows = (int)Math.Round(2 * ScreeLayout.HalfLong / step);
+            ArtPart dark = Part(model, StonePart), pale = Part(model, GravelPart);
+            double start = CourseMap.SectionStart(CourseSection.Couloir, fan.Cycle), step = light ? HeapStepLight : HeapStep;
+            var last = new Vec3[4];
+            var here = new Vec3[4];
+            int rows = (int)Math.Round(2 * ScreeLayout.HalfLong / step), key = unchecked(((fan.Cycle * 4096 + fan.Gully) * 8 + (int)((fan.Z - start) / 300)) * 64);
             for (int n = 0; n <= rows; n++)
             {
                 double z = fan.Z - ScreeLayout.HalfLong + n * step, along = (z - fan.Z) / ScreeLayout.HalfLong, foot = ScreeLayout.FootX(seed, fan.Cycle, fan.Gully, fan.Side, z - start);
-                double rough = 1 + 0.06 * (n * 5 % 3 - 1);
-                int side = fan.Side;
-                Vec3 At(double off, double up)
+                for (int k = 0; k < 4; k++)
                 {
-                    double x = foot - side * off;
-                    return new Vec3((float)(x - originX), (float)(snow(x, z) + up), (float)(z - originZ));
+                    double U(int of) => TerrainFeatures.U01(seed, key + n, 512 + k * 4 + of, SaltMountainTermStone);
+                    double off = (k == 0 ? 0 : k == 1 ? HeapFrom : k == 2 ? HeapBrow : HeapOut) * (1 + 0.1 * (U(0) - 0.5)), x = foot - fan.Side * off;
+                    double up = k == 3 ? -0.1 : Heap(k == 2 ? HeapBrow : 0, along) * (1 + 0.16 * (U(1) - 0.5)) - 0.1;
+                    here[k] = new Vec3((float)(x - originX), (float)(snow(x, z) + up), (float)(z - originZ));
                 }
-                Vec3 a = At(0, Heap(0, along) - 0.1), b = At(HeapFrom * rough, Heap(0, along) - 0.1), c = At(HeapOut * rough, -0.1);
-                if (n > 0)
+                for (int k = 0; n > 0 && k < 3; k++)
                 {
-                    Face(part, l0, a, l1, Vec3.Up);
-                    Face(part, a, b, l1, Vec3.Up);
-                    Face(part, l1, b, l2, Vec3.Up);
-                    Face(part, b, c, l2, Vec3.Up);
+                    Face(TerrainFeatures.U01(seed, key + n, 640 + k, SaltMountainTermStone) < 0.3 ? dark : pale, last[k], here[k], last[k + 1], Vec3.Up);
+                    Face(TerrainFeatures.U01(seed, key + n, 648 + k, SaltMountainTermStone) < 0.3 ? dark : pale, here[k], here[k + 1], last[k + 1], Vec3.Up);
                 }
-                l0 = a;
-                l1 = b;
-                l2 = c;
+                Vec3[] swap = last;
+                last = here;
+                here = swap;
             }
         }
 
@@ -231,21 +237,20 @@ namespace Shredsquatch.Art
                     double x = (n + U(0)) * every, spread = 2 * U(1) - 1;
 
                     // Most of them along the crest
-                    double z = MoraineLayout.Crest(seed, band, x) + StonesReach * spread * Math.Abs(spread);
+                    double z = MoraineLayout.Crest(seed, band, x) + StonesReach * spread * Math.Sqrt(Math.Abs(spread));
                     if (x < minX || x >= maxX || z < minZ || z >= maxZ) continue;
-                    double size = LeastStone + (MostStone - LeastStone) * U(2) * U(2);
+                    double size = LeastStone + (MostStone - LeastStone) * Math.Pow(U(2), 1.4);
                     Stone(Part(model, U(6) < 0.45 ? BrownPart : StonePart), x - originX, snow(x, z), z - originZ, size, 0.7, 5, U(3), U(4), U(5));
                 }
             }
         }
 
-        // A stone half sunk in the snow: a ring of corners, one over it and one under it. size is how wide it is across (m), tall its height as a share of that
+        // A stone half sunk in the snow: a ring of corners at the snow or a little under it, and one over it. size is how wide it is across (m), tall its height as a share of that
         private static void Stone(ArtPart part, double x, double y, double z, double size, double tall, int sides, double turn, double lean, double wide)
         {
             float r = (float)(0.5 * size), high = (float)(size * tall), narrow = (float)(0.68 + 0.32 * wide);
-            var middle = new Vec3((float)x, (float)y + 0.12f * high, (float)z);
-            var top = middle + new Vec3((float)(lean - 0.5) * r, 0.6f * high, (float)(wide - 0.5) * r);
-            Vec3 bottom = middle - new Vec3(0f, 0.7f * high, 0f);
+            var middle = new Vec3((float)x, (float)y - 0.14f * high, (float)z);
+            var top = middle + new Vec3((float)(lean - 0.5) * r, 0.86f * high, (float)(wide - 0.5) * r);
             Vec3 Corner(int k)
             {
                 double angle = 2 * Math.PI * (k % sides + turn) / sides;
@@ -255,9 +260,7 @@ namespace Shredsquatch.Art
             for (int k = 0; k < sides; k++)
             {
                 Vec3 a = Corner(k), b = Corner(k + 1);
-                Vec3 outward = (a + b) * 0.5f - middle;
-                Face(part, a, b, top, outward + Vec3.Up * 0.01f);
-                Face(part, a, b, bottom, outward - Vec3.Up * 0.01f);
+                Face(part, a, b, top, (a + b) * 0.5f - middle + Vec3.Up * 0.01f);
             }
         }
 

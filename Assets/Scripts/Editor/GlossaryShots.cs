@@ -71,23 +71,23 @@ namespace Shredsquatch.Editor
         private static readonly Shot[] Shots =
         {
             new Shot(MountainTerm.Arete, 3224, -30f, new Vector3(0f, 86f, 0f), new Vector3(34f, 54f, 62f), 45f, 4f),
-            new Shot(MountainTerm.Bergschrund, 10292, 42f, new Vector3(0f, 3.5f, 0f), new Vector3(0f, 5f, -24f), 60f, 4f),
+            new Shot(MountainTerm.Bergschrund, 10264, 42f, new Vector3(-12f, 3.5f, 9f), new Vector3(6f, -0.5f, -1f), 60f, 4f),
             new Shot(MountainTerm.Chimney, 2016, 322.8f, new Vector3(0f, 2f, 0f), new Vector3(11f, 5.4f, 10.4f), 60f, 4f),
             new Shot(MountainTerm.Col, 3311, -146f, new Vector3(0f, 14f, 0f), new Vector3(150f, 47f, 3f), 40f, 4f),
-            new Shot(MountainTerm.Cornice, 17500, -6f, new Vector3(0f, 2f, 0f), new Vector3(-27f, -10f, 68f), 45f, 4f),
+            new Shot(MountainTerm.Cornice, 17660, -36f, new Vector3(0f, 2f, 0f), new Vector3(-7f, 25f, -40f), 50f, 4f),
             new Shot(MountainTerm.Couloir, 17480, -38f, new Vector3(0f, 3f, 0f), new Vector3(28f, -46f, 120f), 60f, 4f),
             new Shot(MountainTerm.Crevasse, 10545, 50f, new Vector3(0f, 4f, 0f), new Vector3(0f, -7f, 15f), 60f, 4f),
             new Shot(MountainTerm.Dihedral, 2034, 322f, new Vector3(0f, 2f, 0f), new Vector3(12f, 4f, 11f), 60f, 4f),
-            new Shot(MountainTerm.Hoarfrost, 16046, 13f, new Vector3(0f, 1.2f, 0f), new Vector3(0f, 0.3f, 6f), 45f, 0.5f),
+            new Shot(MountainTerm.Hoarfrost, 16054, -139.5f, new Vector3(0.6f, 1.3f, -3.2f), new Vector3(-0.1f, 0.9f, 0.4f), 40f, 4f),
             new Shot(MountainTerm.Massif, 3136, -166f, new Vector3(0f, 12f, 0f), new Vector3(170f, 3f, 160f), 42f, 4f),
             new Shot(MountainTerm.Moat, 2071, 327f, new Vector3(0f, 2.2f, 0f), new Vector3(6f, -3.4f, 11f), 55f, 4f),
-            new Shot(MountainTerm.Moraine, 11575, -100f, new Vector3(0f, 3f, 0f), new Vector3(0f, 8f, -35f), 55f, 4f),
+            new Shot(MountainTerm.Moraine, 11538.8, -140f, new Vector3(-9f, 3.4f, -6f), new Vector3(3f, 0f, 1f), 50f, 4f),
             new Shot(MountainTerm.ObjectiveHazard, 17660, -36f, new Vector3(0f, 2f, 0f), new Vector3(20f, 20f, -40f), 60f, 4f, RocksInView),
             new Shot(MountainTerm.OffWidth, 2055, 323f, new Vector3(0f, 2f, 0f), new Vector3(11f, 1.6f, 8.5f), 55f, 4f),
-            new Shot(MountainTerm.Scree, 17585, -12f, new Vector3(0f, 2f, 0f), new Vector3(20f, -6f, 13f), 55f, 4f),
+            new Shot(MountainTerm.Scree, 17598, 14.9f, new Vector3(-11f, 6.6f, -7f), new Vector3(-2f, 0.6f, 1f), 50f, 4f),
             new Shot(MountainTerm.Serac, 10712, -51f, new Vector3(0f, 2.5f, 0f), new Vector3(0f, 2f, 20f), 60f, 4f),
             new Shot(MountainTerm.Spur, 3321, -116f, new Vector3(0f, 20f, 0f), new Vector3(100f, 40f, -25f), 50f, 4f),
-            new Shot(MountainTerm.Talus, 12828, 60f, new Vector3(0f, 2.2f, 0f), new Vector3(12f, -2f, 15f), 55f, 4f),
+            new Shot(MountainTerm.Talus, 13029, 34.2f, new Vector3(-12f, 6.2f, -11f), new Vector3(3f, -0.6f, 5f), 55f, 4f),
             new Shot(MountainTerm.Verglas, 1482, -74.6f, new Vector3(0f, 6f, 0f), new Vector3(0f, -2f, 16f), 55f, 4f),
             new Shot(MountainTerm.WindSlab, 3468, 46f, new Vector3(0f, 6f, 0f), new Vector3(-6f, 14f, -47f), 50f, 4f)
         };
@@ -222,7 +222,7 @@ namespace Shredsquatch.Editor
                 int still = 0, last = -1;
                 for (int i = 0; i < LongestWait && still < SettleFrames; i++)
                 {
-                    int now = terrain.GetComponentsInChildren<Transform>(true).Length;
+                    int now = Standing();
                     still = now == last ? still + 1 : 0;
                     last = now;
                     yield return 1;
@@ -248,6 +248,17 @@ namespace Shredsquatch.Editor
                 if (Physics.CheckSphere(eye.transform.position, 0.3f, LayerMask.GetMask("Ground", "Obstacles"), QueryTriggerInteraction.Ignore)) Missed(shot.Term, "the eye touches something");
                 Write(shot.Term, Render(eye));
             }
+        }
+
+        // How many things stand on the mountain. Its chunks are not the generator's children
+        private static int Standing()
+        {
+            int all = 0;
+            foreach (TerrainChunk chunk in UnityEngine.Object.FindObjectsByType<TerrainChunk>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (chunk.gameObject.activeInHierarchy) all += 1 + chunk.GetComponentsInChildren<Transform>(true).Length;
+            }
+            return all;
         }
 
         /// <summary>Falling rocks in front of the eye, for a picture that looks up a gully of the couloir.</summary>
