@@ -76,7 +76,11 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheRows_HoldTheirWordsApart_AndTheHintsFit()
         {
-            var hints = new List<string> { DisplayText.CounterHint, DisplayText.EdgesHint(true), DisplayText.EdgesHint(false) };
+            var hints = new List<string>
+            {
+                DisplayText.CounterHint, DisplayText.EdgesHint(true), DisplayText.EdgesHint(false),
+                DisplayText.ViewHint(true), DisplayText.ViewHint(false), DisplayText.MotionHint(true), DisplayText.MotionHint(false)
+            };
             foreach (int limit in FrameRateRules.Limits)
             foreach (double screen in new[] { 0.0, 59.94, 60.0, 143.98, 165.0, 9999.0 })
             foreach (bool browser in Versions)
@@ -94,12 +98,15 @@ namespace Shredsquatch.Tests.Editor
                     Dictionary<string, UiRect> r = UiLayoutSolver.Solve(page, c.W, c.H);
                     var canvas = new UiRect(0f, 0f, c.W, c.H);
 
-                    foreach (string id in new[] { MenuLayout.DispLimit, MenuLayout.DispEdges, MenuLayout.DispFps })
+                    foreach (string id in MenuLayout.DisplayItems)
                     {
+                        if (id == MenuLayout.DispBack) continue;
                         UiNode row = page.Find(id);
                         UiNode value = page.Find(id + MenuLayout.ValueSuffix);
                         float widest = 0f;
-                        if (id != MenuLayout.DispLimit) widest = BoldWidth(DisplayText.OnOff(false), value.FontSize);
+                        if (id == MenuLayout.DispView) widest = BoldWidth(DisplayText.View(true), value.FontSize);
+                        else if (id == MenuLayout.DispMotion) widest = BoldWidth(DisplayText.Motion(true), value.FontSize);
+                        else if (id != MenuLayout.DispLimit) widest = BoldWidth(DisplayText.OnOff(false), value.FontSize);
                         else foreach (int limit in FrameRateRules.Limits) widest = Math.Max(widest, BoldWidth(DisplayText.Limit(limit), value.FontSize));
                         Assert.LessOrEqual(widest, r[value.Id].W, at);
                         Assert.Less(r[id].X + RowLabelPadding + BoldWidth(row.Text, row.FontSize) + 16f, r[value.Id].Right - widest, at + ": " + id);
@@ -115,9 +122,12 @@ namespace Shredsquatch.Tests.Editor
                     }
 
                     // Title, rows, hint, footer, top to bottom
-                    Assert.GreaterOrEqual(r[MenuLayout.DispTitle].Y, r[MenuLayout.DispLimit].Top, at);
+                    foreach (string id in MenuLayout.DisplayItems)
+                    {
+                        Assert.GreaterOrEqual(r[MenuLayout.DispTitle].Y, r[id].Top, at + ": " + id);
+                        Assert.LessOrEqual(r[MenuLayout.DispHint].Top, r[id].Y, at + ": " + id);
+                    }
                     Assert.LessOrEqual(r[MenuLayout.DispTitle].Top, c.H, at);
-                    Assert.LessOrEqual(r[MenuLayout.DispHint].Top, r[MenuLayout.DispBack].Y, at);
                     Assert.GreaterOrEqual(r[MenuLayout.DispHint].Y, r[MenuLayout.DispNavHint].Top, at);
                 }
             }
@@ -131,6 +141,12 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("ON", DisplayText.Counter(true));
             Assert.AreEqual("OFF", DisplayText.Counter(false));
             Assert.AreEqual("ON", DisplayText.OnOff(true));
+            Assert.AreEqual("<  OWN EYES  >", DisplayText.View(false));
+            Assert.AreEqual("<  BEHIND THE RIDER  >", DisplayText.View(true));
+            Assert.AreEqual("<  FULL  >", DisplayText.Motion(false));
+            Assert.AreEqual("<  CALM  >", DisplayText.Motion(true));
+            Assert.AreEqual(DisplayText.MotionCalmHint, DisplayText.MotionHint(true));
+            Assert.AreEqual(DisplayText.ViewTouchHint, DisplayText.ViewHint(true));
             Assert.AreEqual(DisplayText.EdgesOnHint, DisplayText.EdgesHint(true));
             Assert.AreEqual(DisplayText.EdgesOffHint, DisplayText.EdgesHint(false));
             Assert.AreEqual(DisplayText.DefaultLimitHint, DisplayText.LimitHint(60, 60.0, false));

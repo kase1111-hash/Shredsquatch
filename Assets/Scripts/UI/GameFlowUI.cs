@@ -508,6 +508,7 @@ namespace Shredsquatch.UI
                     Show(Page.Film);
                     break;
                 default:
+                    ReadyViewForRun();
                     Show(Page.None);
                     break;
             }
