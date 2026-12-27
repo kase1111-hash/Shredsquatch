@@ -5,6 +5,7 @@ using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Procedural;
+using Shredsquatch.Rendering;
 
 namespace Shredsquatch.Terrain
 {
@@ -30,6 +31,9 @@ namespace Shredsquatch.Terrain
         private readonly List<TerrainFeatures.TrailCoin> _cragCoins = new List<TerrainFeatures.TrailCoin>();
         private readonly List<CragWork> _cragWork = new List<CragWork>();
         private bool _cragsFailed;
+
+        // One for every world there ever is: a new one each would never be let go
+        private static Material _cragIce;
 
         // One crag on its way and the chunk it belongs to
         private sealed class CragWork
@@ -141,13 +145,36 @@ namespace Shredsquatch.Terrain
                     _cragWork.RemoveAt(0);
                     GroundDetail look = GroundDetail.Build(work.Built.Model, SnowMaterial, PlainMaterial, work.Face.gameObject.layer,
                         LightTreeLine ? CragShowDistanceLight : CragShowDistance, !LightTreeLine);
-                    if (look != null) look.transform.SetParent(work.Face.transform, false);
+                    if (look == null) return;
+                    look.transform.SetParent(work.Face.transform, false);
+
+                    // The ice on a slab is seen through; on light settings it is the wet stone, as solid as the rest
+                    Transform ice = LightTreeLine ? null : look.transform.Find(CragSlabArt.IcePart);
+                    Renderer sheet = ice != null ? ice.GetComponent<Renderer>() : null;
+                    if (sheet == null) return;
+                    sheet.sharedMaterial = Crags_Ice();
+                    sheet.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
             }
             catch (Exception ex)
             {
                 Crags_Fail(ex);
             }
+        }
+
+        // The clear ice of the formations under the ice river's roof (ClearIceMaterial), but thinner and with no glow of its own
+        private Material Crags_Ice()
+        {
+            if (_cragIce != null) return _cragIce;
+
+            _cragIce = new Material(ClearIceMaterial.Glass(PlainMaterial)) { name = CragSlabArt.IcePart };
+            ArtColor color = CragSlabArt.IceColor;
+            var clear = new Color(color.R, color.G, color.B, CragSlabArt.IceAlpha);
+            _cragIce.color = clear;
+            if (_cragIce.HasProperty("_BaseColor")) _cragIce.SetColor("_BaseColor", clear);
+            if (_cragIce.HasProperty("_Smoothness")) _cragIce.SetFloat("_Smoothness", 0.95f);
+            ProceduralRig.SetEmission(_cragIce, Color.black);
+            return _cragIce;
         }
 
         // Drops what was still to do for a chunk that is going away (its finished crags are its own)

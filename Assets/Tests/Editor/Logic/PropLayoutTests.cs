@@ -334,7 +334,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 Assert.GreaterOrEqual(hardSide, ladders * 0.75, "seed " + seed + ": the boards stand out of the way");
-                Assert.AreEqual(31, kinds, "every kind of crevasse is about");
+                Assert.AreEqual(63, kinds, "every kind of crevasse is about");
             }
         }
 

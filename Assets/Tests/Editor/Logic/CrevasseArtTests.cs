@@ -235,7 +235,7 @@ namespace Shredsquatch.Tests.Editor
                     int count = CrevasseArt.BridgeRows(seed, c, rows);
 
                     // None in the short kinds: a bowl's own bridge still stands
-                    if (c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl || c.Piece > 0)
+                    if (c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl || c.Kind == CrevasseKind.Schrund || c.Piece > 0)
                     {
                         Assert.AreEqual(0, count, c.Kind.ToString());
                         continue;
@@ -367,7 +367,7 @@ namespace Shredsquatch.Tests.Editor
                     }
 
                     // What lies across the slope has a row of them above it, close enough to be seen as one
-                    bool wide = c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl;
+                    bool wide = c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl || c.Kind == CrevasseKind.Schrund;
                     Assert.AreEqual(wide, above >= 1, where);
                     if (wide)
                     {
@@ -377,7 +377,7 @@ namespace Shredsquatch.Tests.Editor
                     if (c.Kind == CrevasseKind.Bowl) Assert.GreaterOrEqual(bridge, 5, where + ": the bridge's edge");
                 }
             }
-            Assert.AreEqual(31, kinds, "every kind");
+            Assert.AreEqual(63, kinds, "every kind");
         }
 
         [Test]

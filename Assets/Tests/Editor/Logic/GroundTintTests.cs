@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using Shredsquatch.Terrain;
 
@@ -641,6 +642,42 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             Assert.Greater(empty, 100);
+        }
+
+        [Test]
+        public void TheMoraine_IsGreyerThanTheSnowAboutIt()
+        {
+            var s = new TerrainFeatureSettings();
+            var uv = new float[2 * Resolution * Resolution];
+            foreach (int seed in Seeds)
+            {
+                double crest = MoraineLayout.Crest(seed, 0, 0);
+                int cz = (int)Math.Round(crest / ChunkSize);
+                // Without it that snow is as white as any
+                var none = new TerrainFeatureSettings { Moraine = false };
+                GroundTint.Build(seed, none, 0, cz, ChunkSize, Apron(seed, none, 0, cz), HeightMultiplier, Grove, uv);
+                ForEach(0, cz, (x, z, i) => { if (Math.Abs(z - crest) < 6) Assert.Less(uv[2 * i], GroundTint.U(0.5)); });
+
+                // With it stones show, and all but a few in a hollow, which is bluer, are greyer than earth
+                GroundTint.Build(seed, s, 0, cz, ChunkSize, Apron(seed, s, 0, cz), HeightMultiplier, Grove, uv);
+                int stony = 0, grey = 0;
+                ForEach(0, cz, (x, z, i) =>
+                {
+                    double share = MoraineLayout.Stoniness(seed, s, x, z);
+                    if (share <= 0.5) return;
+                    stony++;
+                    Assert.GreaterOrEqual(uv[2 * i], GroundTint.U(GroundTint.MoraineBare * share) - 1e-6f);
+                    if (uv[2 * i + 1] < GroundTint.PlainV) grey++;
+                });
+                Assert.Greater(stony, 60, "seed " + seed);
+                Assert.Greater(grey, 0.75 * stony);
+            }
+
+            void ForEach(int cx, int cz, Action<double, double, int> what)
+            {
+                int span = Resolution - 1;
+                for (int i = 0; i < Resolution * Resolution; i++) what((cx * span + i % Resolution) * (ChunkSize / span) - 0.5 * ChunkSize, (cz * span + i / Resolution) * (ChunkSize / span) - 0.5 * ChunkSize, i);
+            }
         }
 
         // The chunk's apron height map as TerrainGenerator.GenerateHeightMap makes it (without the

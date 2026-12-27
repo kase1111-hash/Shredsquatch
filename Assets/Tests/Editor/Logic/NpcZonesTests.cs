@@ -84,7 +84,7 @@ namespace Shredsquatch.Tests.Editor
                         Assert.IsFalse(Modes.RescuePlan.MayWaitAt(z), "nor lies waiting for the toboggan: " + c.Kind + " at " + z);
                     }
                 }
-                Assert.AreEqual(31, kinds, "every kind");
+                Assert.AreEqual(63, kinds, "every kind");
                 Assert.Greater(foot, 5);
             }
         }

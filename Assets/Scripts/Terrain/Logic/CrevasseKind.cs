@@ -16,6 +16,9 @@ namespace Shredsquatch.Terrain
         Ladder = 3,
 
         /// <summary>One great hole with a bridge of snow over the middle of it, down the slope: a hole on either side of the bridge.</summary>
-        Bowl = 4
+        Bowl = 4,
+
+        /// <summary>The bergschrund: one long, short-sided hole right across the head of the ice, its upper side the higher one.</summary>
+        Schrund = 5
     }
 }

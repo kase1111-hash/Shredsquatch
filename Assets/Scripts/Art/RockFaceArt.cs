@@ -68,6 +68,9 @@ namespace Shredsquatch.Art
             /// <summary>The rock a rider can hit: fronts, sides, ledges, horns and big rubble.</summary>
             public readonly List<Vec3> Solid = new List<Vec3>();
 
+            /// <summary>Clear ice over the rock, ridden as the cap is but with no grip on it. It lies where the cap has a hole for it.</summary>
+            public readonly List<Vec3> Ice = new List<Vec3>();
+
             /// <summary>Further bodies of rock that stand apart from Solid, each to be a collider of its own (CragArt's pairs).</summary>
             public readonly List<List<Vec3>> MoreSolids = new List<List<Vec3>>();
 

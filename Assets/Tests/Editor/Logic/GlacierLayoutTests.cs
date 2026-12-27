@@ -107,7 +107,7 @@ namespace Shredsquatch.Tests.Editor
 
                     int band = GlacierLayout.BandOf(c.MinZ);
                     Assert.AreEqual(band, GlacierLayout.BandOf(c.MaxZ - 0.01), "one crevasse, one field");
-                    Assert.GreaterOrEqual(c.MinZ, GlacierLayout.FieldStart(band) + GlacierLayout.CrevasseInset, "the head of the field is clear: room to read the signs");
+                    Assert.GreaterOrEqual(c.MinZ, GlacierLayout.FieldStart(band) + (c.Kind == CrevasseKind.Schrund ? GlacierLayout.SchrundInset : GlacierLayout.CrevasseInset), "above the crack at its head a field is whole");
                     Assert.LessOrEqual(c.MaxZ, GlacierLayout.FieldEnd(seed, band) - GlacierLayout.FootInset);
 
                     for (double z = c.MinZ; z <= c.MaxZ; z += 4)
@@ -193,8 +193,8 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Crevasses_FillEveryField_AndNoTwoAreAlike()
         {
-            // Critique 17: at least 24 to every 1024 m of slope in a field, four rows 240 m apart, and the
-            // short holes at its foot
+            // Critique 17: at least 24 to every 1024 m of slope in a field, the crack at its head, four rows 240 m apart, and
+            // the short holes at its foot
             var s = DefaultSettings();
             foreach (int seed in Seeds)
             {
@@ -211,7 +211,7 @@ namespace Shredsquatch.Tests.Editor
                     {
                         rows.Add(c.Row);
                         Assert.AreEqual(band, GlacierLayout.BandOfRow(c.Row));
-                        Assert.GreaterOrEqual(c.MinZ, GlacierLayout.RowTop(c.Row) + 16);
+                        Assert.GreaterOrEqual(c.MinZ, GlacierLayout.RowTop(c.Row) + (c.Kind == CrevasseKind.Schrund ? 0 : 16));
                         Assert.LessOrEqual(c.MaxZ, GlacierLayout.RowTop(c.Row) + 240 - 16);
                         if (c.Kind != CrevasseKind.Slot)
                         {
@@ -231,7 +231,7 @@ namespace Shredsquatch.Tests.Editor
                         Assert.That(c.LipRise, Is.InRange(1.5, 4.0));
                         Assert.AreEqual(1, Math.Abs(c.HighSide));
                     }
-                    Assert.AreEqual(GlacierLayout.RowsPerField + 1, rows.Count, $"seed {seed} band {band}: rows used");
+                    Assert.AreEqual(GlacierLayout.RowsPerField + 2, rows.Count, $"seed {seed} band {band}: rows used");
                     Assert.Greater(wide, slots * 0.45, "many are 16 m across or more");
                     Assert.Greater(wandering, slots * 0.5, "most bend by two quads or more");
                     Assert.That(raised / (double)slots, Is.InRange(0.25, 0.55), "four in ten have a raised lip");

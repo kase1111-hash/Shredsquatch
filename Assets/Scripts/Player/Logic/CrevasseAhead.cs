@@ -84,7 +84,7 @@ namespace Shredsquatch.Player
 
             double endX = x + dirX * range;
             double endZ = z + dirZ * range;
-            if (Math.Max(z, endZ) + SideReach < GlacierLayout.StartZ + GlacierLayout.CrevasseInset) return warning;
+            if (Math.Max(z, endZ) + SideReach < GlacierLayout.StartZ + GlacierLayout.SchrundInset) return warning;
 
             scratch.Clear();
             GlacierLayout.CrevassesInRect(seed, s,

@@ -40,7 +40,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
             }
-            Assert.AreEqual(31, kinds, "every kind");
+            Assert.AreEqual(63, kinds, "every kind");
         }
 
         private static void Fall(int seed, List<Crevasse> near, double x, double z, double velX, double velZ, string what)

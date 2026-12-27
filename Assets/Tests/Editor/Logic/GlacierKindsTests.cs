@@ -18,7 +18,7 @@ namespace Shredsquatch.Tests.Editor
 
         private static readonly TerrainFeatureSettings S = new TerrainFeatureSettings();
 
-        /// <summary>The cells of some fields that are open: the holes of each.</summary>
+        /// <summary>The cells of some fields' grid that are open: the holes of each. The crack along a field's head is SchrundTests'.</summary>
         private static IEnumerable<Crevasse[]> Cells(int seed)
         {
             for (int band = 0; band < Bands; band++)
