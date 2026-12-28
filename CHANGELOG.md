@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Weather: most of a run is clear, and now and then snowfall, fog or a short
+  snowstorm comes over the mountain. Every run has its own (`WeatherRules`)
+- WEATHER and FOG on the display page. WEATHER picks one for the whole run, and
+  FOG sets how thick the fog is at least, in every mode. A snowstorm outside
+  Storm Mode pushes nobody. In fog the game draws only as far as you can see
+- Avalanche Mode on Normal and Hard has a wall of snow that chases you in the
+  Sasquatch's place. Fog, heavy snow, powder and snowballs overtake you as it
+  gets near (`AvalancheFront`, `SnowWall`)
+- Caught by the avalanche, you end up half buried in the snow, and if you wait
+  the ski patrol skis down and starts to dig you out (`AvalancheBurial`)
+- A night sky to look up at: a bright Milky Way, more than three times as many
+  stars, which glimmer slowly, and a moon with a face. It comes up over the
+  hills, drifts across and sets, and it changes from night to night (`SkyMoon`,
+  `SkyMilkyWay`, `SkyStars`), over the lights of a few far villages
+- Small and medium hills in the open ground, from about a metre to six metres
+  high. You ride over them like any other snow (`HillLayout`)
+- Dogsleds on some of the groomed runs: a musher and a team of huskies, down a
+  way marked with orange and blue wands, with points for a close pass or a jump
+  over (`DogTeam`)
 - A MOUNTAIN GUIDE, on the title and in pause: twenty mountain words with a
   picture of each, how to say it, what it is, where to find it on the way down
   and how to stay safe (`GlossaryText`, `GlossaryShots`)
@@ -81,6 +100,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The far mountains have lit and shaded sides, snow and rock, a glow at sunset
+  and mist in their valleys, and the foothills are forests of single trees. The
+  sun goes down behind them and comes up again; it used to fade out above them
+  (`SkyRanges`, `SkyFoothills`)
+- The ice river runs through a thick, dark wood now. Snowy spruces stand on both
+  banks, and the river is the way through. From among the trees, slanted chutes
+  lead back down to the ice (`IceRiverWood`)
+- The giant footprints before the Sasquatch comes lie further apart, and are
+  smaller and softer in the snow (`SignPrints`)
+- Avalanche Mode's line on the title tells what comes after you on the
+  difficulty you picked
 - The mine runs through a real mountain instead of a snow mound: 80 to 90 m of
   jagged rock and snow with many peaks, a gorge at either end of the tunnel and
   the winding tower on a ledge over the way in. It is solid: ride through it or
@@ -141,6 +171,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Characters running round two cabins in a row no longer turn back and forth
+  between them and into a wall (`AFrameLayout`)
 - The signs on the frozen lake no longer flicker. Their words lay too close to
   their boards, and so did the mats' arrows, the shacks' windows, the rink's
   lines, the scoreboard, the slalom banners, the patrol hut's name and the
