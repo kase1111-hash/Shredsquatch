@@ -187,9 +187,11 @@ namespace Shredsquatch.Terrain
         private const float LineMaxYaw = 10f;          // degrees either side of the fall line
         private const float LineMinSeparation = 40f;
         private const int LineAttempts = 4;
-        private const int LinePieceGuard = 24;
+        private const int LinePieceGuard = 48;
         private const float OnboardingFirstEntry = 70f;
         private const float RetryStep = 12f;
+        // Among the hills (HillLayout) even snow comes in shorter stretches, so a line looks for it twice as often
+        private const float HillRetryStep = 6f;
         private const float GapJitter = 8f;
         private const float ChunkEdgeMargin = 4f;
 
@@ -991,7 +993,7 @@ namespace Shredsquatch.Terrain
                 }
                 else
                 {
-                    distance += RetryStep;
+                    distance += !forced && ctx.Settings.Hills ? HillRetryStep : RetryStep;
                 }
             }
 

@@ -399,6 +399,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             features.Sections = on;
             features.Rollers = on;
+            features.Hills = on;     // they keep off the sections' ground, so they come and go with it
         }
 
         // Height of the drawn snow under world (x, z), which must be loaded

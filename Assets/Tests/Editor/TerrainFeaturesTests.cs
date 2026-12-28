@@ -142,11 +142,15 @@ namespace Shredsquatch.Tests.Editor
             // The couloir's walls and the moguls are CourseMap.SectionHeight added to the other
             // features as they are, less what the tunnels through the ridges cut out of them; where the rollers have their full room nothing else changes
             var on = DefaultSettings();
+            on.Hills = false;       // the hills keep off these shapes, so they are others without them: HillLayoutTests
             var off = DefaultSettings();
+            off.Hills = false;
             off.Sections = false;
             var flatOn = DefaultSettings();
+            flatOn.Hills = false;
             flatOn.Rollers = false;
             var flatOff = DefaultSettings();
+            flatOff.Hills = false;
             flatOff.Rollers = false;
             flatOff.Sections = false;
 
@@ -180,8 +184,8 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Rollers_StayOutOfTheSectionsWithTheirOwnGround()
         {
-            // With the rollers the only feature, every section that shapes its own ground holds
-            // its own shapes alone: no roller rides on a wall, a lip, a floor or a bump
+            // With the rollers and the hills the only features, every section that shapes its own ground holds
+            // its own shapes alone: no roller and no hill rides on a wall, a lip, a floor or a bump
             var s = DefaultSettings();
             s.Chutes = false;
             s.Drops = false;
@@ -202,7 +206,7 @@ namespace Shredsquatch.Tests.Editor
                             for (double x = -1500; x <= 1500; x += 29)
                             {
                                 double rest = TerrainFeatures.HeightOffset(seed, s, x, z) + SnowTunnelThrough.CutAt(seed, s, x, z) - CourseMap.SectionHeight(seed, x, z);
-                                if (rest != 0) Assert.Fail($"seed {seed}: {rest} m of roller at ({x}, {z}) in the {section}");
+                                if (rest != 0) Assert.Fail($"seed {seed}: {rest} m of roller or hill at ({x}, {z}) in the {section}");
                                 if (TerrainFeatures.RollerWeight(seed, x, z) > 0.5) fields++;
                             }
                         }

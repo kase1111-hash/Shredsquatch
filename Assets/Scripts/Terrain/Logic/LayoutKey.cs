@@ -20,7 +20,7 @@ namespace Shredsquatch.Terrain
                     | (s.Runs ? 32 : 0) | (s.Glacier ? 64 : 0) | (s.Structures ? 128 : 0) | (s.Relief ? 256 : 0) | (s.Sections ? 512 : 0)
                     | (s.RollerGrowth ? 1024 : 0) | (s.Lifts ? 2048 : 0) | (s.Slalom ? 4096 : 0) | (s.RailLines ? 8192 : 0) | (s.AFrames ? 16384 : 0)
                     | (s.Crags ? 32768 : 0) | (s.GreatRocks ? 65536 : 0) | (s.BigRides ? 131072 : 0) | (s.SnowTunnels ? 262144 : 0)
-                    | (s.Moraine ? 524288 : 0),
+                    | (s.Moraine ? 524288 : 0) | (s.Hills ? 1048576 : 0),
                 _chute = s.ChuteLaneChance, _dropForest = s.DropChanceForest, _dropExtreme = s.DropChanceExtreme,
                 _cliffForest = s.CliffChanceForest, _cliffExtreme = s.CliffChanceExtreme, _park = s.ParkLineChance,
                 _cabin = s.CabinChance, _lodge = s.LodgeChance

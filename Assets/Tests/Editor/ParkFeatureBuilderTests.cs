@@ -626,6 +626,7 @@ namespace Shredsquatch.Tests.Editor
                 Glacier = false,
                 Structures = false,
                 Relief = false,
+                Hills = false,
                 Lifts = false,
                 Slalom = false,
                 Crags = false,
