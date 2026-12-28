@@ -28,6 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dogsleds on some of the groomed runs: a musher and a team of huskies, down a
   way marked with orange and blue wands, with points for a close pass or a jump
   over (`DogTeam`)
+- Dogsled racing: four teams race down the whole mountain, and every ice river
+  you come back to is a lap. Three rival mushers get quicker with every lap,
+  there are splits at every part of the mountain, coins for your place, and a
+  best lap for every difficulty. The streets are free of cars for it, and a race
+  that is cut off goes on in the same lap (`DogRaceDirector`, `DogRaceLine`)
+- A dogsled to ride, pulled by a team of huskies, with its own speed, bends, brake,
+  tracks and sounds, and a view that shows the whole team (`PlayerDogSled`)
+- A sled camp at the head of every ice river (`SledCampScene`)
 - A MOUNTAIN GUIDE, on the title and in pause: twenty mountain words with a
   picture of each, how to say it, what it is, where to find it on the way down
   and how to stay safe (`GlossaryText`, `GlossaryShots`)

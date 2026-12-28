@@ -74,7 +74,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - A tinted ground with more shape to it: earth on steep ground and sharp crests, blue-white hollows, packed snow on the runs and a darker forest floor under the trees, and from about 0.5km spurs, gullies and knolls where there are no rollers
 - Small and medium hills all over the open slopes: crest one and the snow behind it drops out of sight for a moment
 - A Sasquatch with a real face, hands with fingers and claws, big bare feet and a shaggy painted coat, which opens its mouth to roar
-- Avalanche Mode (waves of boulders from behind, and on Normal and Hard a wall of snow that chases you), Storm Mode (blizzard visibility, and a wind to steer against), and Ski Rescue (tow hurt skiers down to the lodge on a sled)
+- Avalanche Mode (waves of boulders from behind, and on Normal and Hard a wall of snow that chases you), Storm Mode (blizzard visibility, and a wind to steer against), a Dogsled Race against three other teams (see [Dogsled Race](#dogsled-race)), and Ski Rescue (tow hurt skiers down to the lodge on a sled)
 - 39 achievements, and local leaderboards for each difficulty
 - Wipeouts: a short sliding tumble down the slope with loose limbs, seen from behind, then an automatic get-up at 35 km/h, with controls back in about 2 seconds and invincibility frames; the rider always gets up on open snow, never on a rock
 - Procedural animation: the rider carves, tucks, crouches and pops jumps, absorbs landings, grabs, spins, flips, boardslides, wipes out and gets back up, aims and throws; the arms stay low and quiet in a jump, and a throw is a full overarm swing, on the board and on the snow bike; the Sasquatch runs, roars, swats when repelled, lunges, sits down to its meal when it catches you, and sways about seeing stars when dazed
@@ -1616,6 +1616,18 @@ Everything in Standard except the bear and the couloir's rockfall, in a blizzard
 - Walls and trees shelter you: the wind is weaker in the town and the couloir, and a little weaker on the glacier, in the tree line and in the trick park
 - The first 3 seconds of a run are still, and the wind builds over the next 5
 - In the cliff section no gust starts from 120m above a lip until you have landed below it, and one already blowing drops to a fifth of its strength. No wind reaches you inside the Alpine Lodge
+
+### Dogsled Race
+
+Four teams of huskies line up at the head of an ice river and race down the whole mountain. Every ice river you come back to is a lap, once round all the sections of the course (about 15.7km). It is not on the title from the start: how you come by a team is for you to find out.
+
+- **The start:** Your team waits in its column at the gate beside three rivals: Juniper Quill, Bram Thistle and Pip Larkspur. READY, SET, MUSH!
+- **The way:** Pairs of orange and blue wands mark it. It runs along the river's bank, over the lake, down a gully of the couloir, between the trees, through the cliffs, the lodge and the towns, and it keeps clear of rails, walls and thin ice
+- **Riding a sled:** The team pulls away from a stand and keeps going on the flat. Crouch to go faster (up to about 80 km/h), brake before the tight places, and turn early: the back swings out in a bend. It hops, but it does no tricks. The view is always from behind
+- **The HUD:** Your place, the lap clock, your best lap, the split at every part of the mountain and how far off the nearest team is
+- **Prizes:** 40, 25, 15 or 5 coins for each lap by your place. The rivals get quicker with every lap, tangle their lines now and then, and go round you if you stop
+- **Race day:** No cars in the streets, no stalls, games or snowball fights on the way, the shops keep their signs in, and no Sasquatch comes
+- The best lap is kept for each difficulty. A race that is cut off goes on in the same lap with the same times
 
 ### Ski Rescue
 
