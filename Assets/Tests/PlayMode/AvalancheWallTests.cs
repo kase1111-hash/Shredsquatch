@@ -23,6 +23,8 @@ namespace Shredsquatch.Tests.PlayMode
 
         private readonly List<GameObject> _made = new List<GameObject>();
         private float _savedCaptureDeltaTime, _savedTimeScale;
+        private WeatherChoice _savedWeather;
+        private FogChoice _savedFog;
         private GameManager _manager;
         private GameObject _player;
         private AvalancheDirector _director;
@@ -31,6 +33,10 @@ namespace Shredsquatch.Tests.PlayMode
         public IEnumerator SetUp()
         {
             _savedTimeScale = Time.timeScale;
+            _savedWeather = GameSettings.Weather;
+            _savedFog = GameSettings.Fog;
+            GameSettings.Weather = WeatherChoice.Clear;
+            GameSettings.Fog = FogChoice.Natural;
             _savedCaptureDeltaTime = Time.captureDeltaTime;
             Time.captureDeltaTime = Frame;
             _manager = Make("GameManager").AddComponent<GameManager>();
@@ -65,6 +71,8 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            GameSettings.Weather = _savedWeather;
+            GameSettings.Fog = _savedFog;
             for (int i = _made.Count - 1; i >= 0; i--)
             {
                 if (_made[i] != null) Object.Destroy(_made[i]);
