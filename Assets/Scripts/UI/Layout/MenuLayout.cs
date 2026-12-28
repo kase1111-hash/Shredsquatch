@@ -25,6 +25,7 @@ namespace Shredsquatch.UI.Layout
         public const string TitleQuit = "titleQuit";
         public const string TitleModeHint = "titleModeHint";
         public const string TitleNextUnlock = "titleNextUnlock";
+        public const string TitleRecordLabels = "titleRecordLabels";
         public const string TitleRecordValues = "titleRecordValues";
         public const string TitleBoardTitle = "titleBoardTitle";
         public const string TitleBoardRuns = "titleBoardRuns";

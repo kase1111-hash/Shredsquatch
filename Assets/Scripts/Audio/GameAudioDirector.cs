@@ -366,6 +366,7 @@ namespace Shredsquatch.Audio
                 UpdateWildlife(audio);
                 UpdateTown(Time.deltaTime);
                 UpdateLightShow(audio);
+                UpdateDogRace(audio);
 
                 // A trick whose combo count never followed it still gets its cheer
                 if (_trickWaiting) LandTrick(1);

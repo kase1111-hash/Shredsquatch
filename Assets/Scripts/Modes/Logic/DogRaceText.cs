@@ -17,11 +17,30 @@ namespace Shredsquatch.Modes
         /// <summary>The mode's line on the title.</summary>
         public const string Hint = "Four teams, one mountain. Every ice river you come back to is a lap.";
 
+        /// <summary>The difficulty's line on the title with this mode picked: the other teams are what gets harder.</summary>
+        public static string DifficultyLine(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return "The other teams take it easy, and wait for you now and then.";
+                case Difficulty.Hard: return "The other teams are quicker, and quicker again with every lap.";
+                case Difficulty.Extreme: return "The quickest teams on the mountain, and they do not wait.";
+                default: return "Three good teams to beat, a little quicker with every lap.";
+            }
+        }
+
         public const string StartTitle = "DOGSLED RACE";
         public const string StartLine = "Follow the flags. Back to the ice river is a lap!";
 
         /// <summary>The count at the gate: three beats, and GO.</summary>
         public const string Ready = "READY", Set = "SET", Go = "MUSH!";
+
+        /// <summary>The count's word with this many seconds to go; the sound of it goes by the same.</summary>
+        public static string Count(float left) => left > SetFrom ? Ready : Set;
+        private const float SetFrom = 1.5f;
+
+        /// <summary>While the way down is still being worked out.</summary>
+        public const string Harnessing = "HARNESSING THE TEAM...";
 
         /// <summary>Under the title's name of a race whose quickest lap broke the record.</summary>
         public const string NewBest = "QUICKEST LAP YET!";
@@ -62,6 +81,9 @@ namespace Shredsquatch.Modes
                 + "." + (whole % 100).ToString("00", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>The last lap's time in the score's place, and what its quickest is ahead or behind at the last split ("SPLIT  -1.30").</summary>
+        public const string LastLap = "LAST LAP", Split = "SPLIT", NoTime = "-:--";
+
         /// <summary>"BEST 15:58.10" under the clock, or that there is none yet.</summary>
         public static string Best(int hundredths) => hundredths > 0 ? "BEST " + Time(hundredths) : "FIRST LAP";
 
@@ -101,6 +123,12 @@ namespace Shredsquatch.Modes
 
         #region Banners
 
+        /// <summary>Seconds a banner stays up: the start's, a beat of the count, GO, a split's and a lap's.</summary>
+        public const float StartSeconds = 3.5f, BeatSeconds = 1.6f, GoSeconds = 1.4f, SplitSeconds = 3f, LapSeconds = 4f;
+
+        /// <summary>The big line of a lap that is quicker than every one before it, on this run and the others.</summary>
+        public static string Title(in DogRaceNews news, bool record) => record && news.Moment == DogRaceMoment.Lap ? NewBest : Title(in news);
+
         /// <summary>The big line when something was crossed.</summary>
         public static string Title(in DogRaceNews news)
         {
@@ -124,10 +152,11 @@ namespace Shredsquatch.Modes
             }
         }
 
-        /// <summary>"-1.30" ahead of the best lap, "+0.45" behind it.</summary>
+        /// <summary>"-1.30" ahead of the best lap, "+0.45" behind it, a minute and more as a clock ("+1:05.20").</summary>
         public static string Behind(int hundredths)
         {
-            double seconds = Math.Min(9999.99, Math.Abs((long)hundredths) / 100.0);
+            if (Math.Abs((long)hundredths) >= 6000) return (hundredths < 0 ? "-" : "+") + Time(Math.Abs(hundredths));
+            double seconds = Math.Abs(hundredths) / 100.0;
             return (hundredths < 0 ? "-" : "+") + seconds.ToString("0.00", CultureInfo.InvariantCulture);
         }
 
@@ -136,7 +165,65 @@ namespace Shredsquatch.Modes
 
         #endregion
 
+        #region Told once
+
+        // How to drive a team, for somebody's first race: at the gate, and once it is under way. In the words of the keys and the gamepad, and of the
+        // touch controls; each fits the HUD's prompt panel, as the tutorial's lines do (TutorialText)
+        public const string DriveKeys = "A / D or left stick to steer. A team needs room: turn early\nHold W, stick up or (X) to crouch and go faster";
+        public const string DriveTouch = "Slide your left thumb to steer. Turn early!\nPush it up, or hold JUMP, to crouch and go faster";
+        public const string BrakeKeys = "S, stick down or LT to brake before a tight bend\nFollow the flags down the mountain";
+        public const string BrakeTouch = "Pull the stick down to brake before a tight bend\nFollow the flags down the mountain";
+
+        #endregion
+
+        #region On the title
+
+        /// <summary>Over the title's board with the mode picked: the quickest laps, one for each difficulty that has one.</summary>
+        public const string LapsTitle = "BEST LAPS";
+        public const string NoLaps = "No laps yet.\nDrop in!";
+
+        public static string LapTimes(PlayerProgress progress)
+        {
+            string text = string.Empty;
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                if (HasLap(progress, difficulty)) text += (text.Length > 0 ? "\n" : string.Empty) + Time(progress.BestDogLapOn(difficulty));
+            }
+            return text.Length > 0 ? text : NoLaps;
+        }
+
+        public static string LapNames(PlayerProgress progress)
+        {
+            string text = string.Empty;
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                if (HasLap(progress, difficulty)) text += (text.Length > 0 ? "\n" : string.Empty) + difficulty;
+            }
+            return text;
+        }
+
+        /// <summary>The quickest lap there is on any difficulty the title lists, 0 for none.</summary>
+        public static int QuickestLap(PlayerProgress progress)
+        {
+            int best = 0;
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                if (HasLap(progress, difficulty) && (best == 0 || progress.BestDogLapOn(difficulty) < best)) best = progress.BestDogLapOn(difficulty);
+            }
+            return best;
+        }
+
+        private static bool HasLap(PlayerProgress progress, Difficulty difficulty) => Difficulties.IsListed(difficulty, progress) && progress.BestDogLapOn(difficulty) > 0;
+
+        #endregion
+
         #region Results
+
+        /// <summary>The lines Results can have.</summary>
+        public const int ResultLines = 4;
+
+        /// <summary>The race so far, on the pause page: "Lap 2, 3rd of 4".</summary>
+        public static string SoFar(int lap, int place) => "Lap " + UiText.Number(lap) + ", " + Place(place).ToLowerInvariant() + " of 4";
 
         /// <summary>The headline: the place of the last lap ridden to its end.</summary>
         public static string Headline(int laps, int place)
@@ -204,6 +291,9 @@ namespace Shredsquatch.Modes
         /// <summary>What a rider on the mat is asked. Taking the sled ends the run they are on, and it says so.</summary>
         public const string AskTitle = "TAKE THE DOGSLED?", AskLine = "This run ends here, and a race begins.";
         public const string AskYes = "RACE", AskNo = "RIDE ON";
+
+        /// <summary>...and under that the lap to beat, or for somebody without one what a race is.</summary>
+        public static string AskBest(int best, Difficulty difficulty) => best > 0 ? On("Your best lap", difficulty) + ": " + Time(best) : Hint;
 
         /// <summary>Under the camp's welcome for somebody without a dog.</summary>
         public const string NeedLeader = "THE TEAM NEEDS A LEAD DOG";

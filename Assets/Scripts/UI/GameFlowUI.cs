@@ -58,7 +58,8 @@ namespace Shredsquatch.UI
             Catch,
             CountIn,
             Glossary,
-            Card
+            Card,
+            SledCamp
         }
 
         private const int SortingOrder = 20;
@@ -76,7 +77,7 @@ namespace Shredsquatch.UI
         // How long a row armed by a first tap waits for the second, in real time (see Arm)
         private const float ConfirmSeconds = 3f;
 
-        private static readonly GameMode[] Modes = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm, GameMode.Ghost, GameMode.Rescue };
+        private static readonly GameMode[] Modes = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm, GameMode.Ghost, GameMode.Rescue, GameMode.DogSled };
 
         private Canvas _canvas;
         private readonly Dictionary<Page, UiView> _views = new Dictionary<Page, UiView>();
@@ -152,6 +153,7 @@ namespace Shredsquatch.UI
                 gm.OnTargetScored += HandleTargetScored;
                 gm.OnCoffeeSale += HandleCoffeeSale;
                 gm.OnBikeShop += HandleBikeShop;
+                gm.OnSledCamp += HandleSledCamp;
                 gm.OnRunKept += HandleRunKept;
                 gm.OnRunContinued += HandleRunContinued;
                 gm.OnProgressReplaced += HandleProgressReplaced;
@@ -199,6 +201,7 @@ namespace Shredsquatch.UI
                 gm.OnTargetScored -= HandleTargetScored;
                 gm.OnCoffeeSale -= HandleCoffeeSale;
                 gm.OnBikeShop -= HandleBikeShop;
+                gm.OnSledCamp -= HandleSledCamp;
                 gm.OnRunKept -= HandleRunKept;
                 gm.OnRunContinued -= HandleRunContinued;
                 gm.OnProgressReplaced -= HandleProgressReplaced;
@@ -322,6 +325,7 @@ namespace Shredsquatch.UI
             AddScreen(Page.Boots, PageLayout(Page.Boots, _format, _phone), MenuLayout.BootsItems);
             AddScreen(Page.Catch, PageLayout(Page.Catch, _format, _phone), MenuLayout.CatchItems);
             AddScreen(Page.CountIn, PageLayout(Page.CountIn, _format, _phone), MenuLayout.CountInItems);
+            AddScreen(Page.SledCamp, PageLayout(Page.SledCamp, _format, _phone), MenuLayout.CampItems);
             PlaceEndingPages();
 
             KeepOverTitleSize();
@@ -491,6 +495,7 @@ namespace Shredsquatch.UI
                 case Page.CountIn: return MenuLayout.BuildCountIn(format, phone);
                 case Page.Glossary: return MenuLayout.BuildGlossary(format, phone);
                 case Page.Card: return MenuLayout.BuildCard(format, phone);
+                case Page.SledCamp: return MenuLayout.BuildSledCamp(format, phone);
                 default: return null;
             }
         }
@@ -564,8 +569,8 @@ namespace Shredsquatch.UI
             bool ending = screen == Page.GameOver || screen == Page.Credits;
             _fadeDuration = ending ? GameOverFadeTime : FadeTime;
             _groups[screen].alpha = 0f;
-            // A mashed jump button must not buy a bike either
-            _inputLockedUntil = ending || screen == Page.Shop ? Time.unscaledTime + GameOverInputDelay
+            // A mashed jump button must not buy a bike either, nor take a sled
+            _inputLockedUntil = ending || screen == Page.Shop || screen == Page.SledCamp ? Time.unscaledTime + GameOverInputDelay
                 : screen == Page.Receipt ? Time.unscaledTime + ReceiptInputDelay
                 : screen == Page.Film ? Time.unscaledTime + FilmInputDelay
                 : screen == Page.Curling ? Time.unscaledTime + CurlingInputDelay
@@ -621,6 +626,9 @@ namespace Shredsquatch.UI
                 case Page.Card:
                     RefreshCard();
                     break;
+                case Page.SledCamp:
+                    RefreshSledCamp();
+                    break;
             }
 
             RefreshControlHints();
@@ -675,14 +683,9 @@ namespace Shredsquatch.UI
             PlayerProgress progress = gm.Progress;
 
             _builder.Length = 0;
-            _builder.Append(UiText.Km(progress.BestDistance)).Append('\n');
-            _builder.Append(UiText.Number(progress.BestTrickScore)).Append('\n');
-            _builder.Append('x').Append(progress.BestCombo).Append('\n');
-            _builder.Append(progress.TotalRuns).Append('\n');
-            _builder.Append(UiText.Tenths(progress.TotalDistance)).Append(" km\n");
-            _builder.Append(UiText.Number(progress.Purse)).Append('\n');
             AppendAchievementCount(_builder);
-            view.SetText(MenuLayout.TitleRecordValues, _builder.ToString());
+            view.SetText(MenuLayout.TitleRecordLabels, RecordsText.Labels(progress));
+            view.SetText(MenuLayout.TitleRecordValues, RecordsText.Values(progress, _builder.ToString()));
 
             view.SetText(MenuLayout.TitleNextUnlock, gm.RunCutShort ? RunEndText.CutShort
                 : BikeShopText.SaysCanBuy(progress) ? BikeShopText.CanBuy
@@ -717,6 +720,13 @@ namespace Shredsquatch.UI
 
         private void RefreshBoard(UiView view)
         {
+            GameManager gm = GameManager.Instance;
+            if (_mode == GameMode.DogSled && gm != null)
+            {
+                RefreshLaps(view, gm.Progress);
+                return;
+            }
+
             LeaderboardManager board = LeaderboardManager.Instance;
             List<LeaderboardEntry> entries = board != null ? board.GetTopEntries(LeaderboardType.Distance, BoardEntries, _difficulty) : null;
             view.SetText(MenuLayout.TitleBoardTitle, DifficultyText.Board(_difficulty));
@@ -756,6 +766,7 @@ namespace Shredsquatch.UI
             view.SetText(MenuLayout.TitleMode, unlocked ? "<  " + name + "  >" : "<  " + name + "  (LOCKED)  >");
             view.SetText(MenuLayout.TitleDifficulty, DifficultyText.Row(_difficulty));
             RefreshModeHint();
+            if (_mode == GameMode.DogSled && unlocked) PrepareRace();
         }
 
         private void RefreshModeHint()
@@ -773,7 +784,8 @@ namespace Shredsquatch.UI
                 view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(UiColors.Dim));
                 return;
             }
-            view.SetText(MenuLayout.TitleModeHint, aboutMode ? ModeDescription(_mode, gm, unlocked) : AvalancheText.DifficultyLine(_mode, _difficulty));
+            view.SetText(MenuLayout.TitleModeHint, aboutMode ? ModeDescription(_mode, gm, unlocked)
+                : _mode == GameMode.DogSled ? DogRaceText.DifficultyLine(_difficulty) : AvalancheText.DifficultyLine(_mode, _difficulty));
             view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(aboutMode && !unlocked ? UiColors.Warning : UiColors.Dim));
         }
 
@@ -792,6 +804,7 @@ namespace Shredsquatch.UI
                 GameMode.Storm => "A blizzard: you can barely see, and the wind pushes you. Steer into it.",
                 GameMode.Ghost => GhostText.Hint(gm.BestTapeFor(_difficulty) != null),
                 GameMode.Rescue => RescueText.Hint,
+                GameMode.DogSled => DogRaceText.Hint,
                 _ => "The mountain, the tricks, and something that wants to catch you."
             };
         }
@@ -803,8 +816,14 @@ namespace Shredsquatch.UI
 
             RunStats run = gm.CurrentRun;
             _views[Page.Pause].SetText(MenuLayout.PauseStats,
-                UiText.Km(run.Distance) + "      " + UiText.Number(run.TrickScore) + " trick score      "
-                + DifficultyText.Mode(gm.CurrentMode, gm.CurrentDifficulty));
+                UiText.Km(run.Distance) + "      " + RunSoFar(gm) + "      " + DifficultyText.Mode(gm.CurrentMode, gm.CurrentDifficulty));
+        }
+
+        // What the mode is about, beside the distance: the tricks, or in a race the lap and the place
+        private static string RunSoFar(GameManager gm)
+        {
+            DogRaceDirector race = gm.CurrentMode == GameMode.DogSled ? DogRaceDirector.Instance : null;
+            return race != null && race.IsOn ? DogRaceText.SoFar(race.Clock.Lap, race.Place) : UiText.Number(gm.CurrentRun.TrickScore) + " trick score";
         }
 
         private void RefreshGameOver()
@@ -818,10 +837,11 @@ namespace Shredsquatch.UI
             RunEndReason reason = gm.LastEndReason;
 
             // Caught, squashed in a crevasse, or ended by the rider
-            view.SetText(MenuLayout.OverTitle, reason == RunEndReason.PatientHurt
-                ? RescueText.Headline(run.RescueMetresLeft) : RunEndText.Title(reason));
+            bool race = gm.CurrentMode == GameMode.DogSled;
+            view.SetText(MenuLayout.OverTitle, race ? DogRaceText.Headline(run.DogLaps, run.DogPlace)
+                : reason == RunEndReason.PatientHurt ? RescueText.Headline(run.RescueMetresLeft) : RunEndText.Title(reason));
             FitOverTitle();
-            view.SetTextColor(MenuLayout.OverTitle, UiFactory.ToColor(RunEndText.TitleColor(reason)));
+            view.SetTextColor(MenuLayout.OverTitle, UiFactory.ToColor(race && run.DogLaps > 0 && run.DogPlace == 1 ? UiColors.Gold : RunEndText.TitleColor(reason)));
             view.SetText(MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(run.Distance)));
 
             view.SetText(MenuLayout.OverStatsTitle, DifficultyText.Heading(MenuLayout.OverStatsHeading, gm.CurrentDifficulty));
@@ -831,16 +851,20 @@ namespace Shredsquatch.UI
             bool rescue = gm.CurrentMode == GameMode.Rescue;
             string badge = result.NewBestDistance ? "NEW BEST DISTANCE!"
                 : (result.NewBestTrickScore ? "NEW BEST TRICK SCORE!"
-                : (result.NewBestRescue ? RescueText.NewBest : "RUN REPORT"));
+                : (result.NewBestRescue ? RescueText.NewBest : result.NewBestDogLap ? DogRaceText.NewBest : "RUN REPORT"));
             view.SetText(MenuLayout.OverBadge, badge);
             view.SetTextColor(MenuLayout.OverBadge,
-                UiFactory.ToColor(result.NewBestDistance || result.NewBestTrickScore || result.NewBestRescue ? UiColors.Gold : UiColors.Ice));
+                UiFactory.ToColor(result.NewBestDistance || result.NewBestTrickScore || result.NewBestRescue || result.NewBestDogLap ? UiColors.Gold : UiColors.Ice));
 
             _builder.Length = 0;
             if (rescue)
             {
                 // The skiers are what counts, not how far down it went
                 _builder.Append(RescueText.Results(run, result, reason, gm.CurrentDifficulty)).Append('\n');
+            }
+            else if (race)
+            {
+                _builder.Append(DogRaceText.Results(run, result, gm.CurrentDifficulty)).Append('\n');
             }
             else if (result.NewBestDistance)
             {
@@ -859,7 +883,7 @@ namespace Shredsquatch.UI
                 _builder.Append("New best trick score too\n");
             }
 
-            int rank = rescue ? 0 : FindRank(run.Distance, gm.CurrentDifficulty);
+            int rank = rescue || race ? 0 : FindRank(run.Distance, gm.CurrentDifficulty);
             if (rank > 0) _builder.Append("Leaderboard rank #").Append(rank).Append('\n');
 
             // The run's news, two lines at most, in this order: the Sasquatches shaken off
@@ -869,7 +893,7 @@ namespace Shredsquatch.UI
             _newsCandidates[1] = WildlifeText.BearsTagged(_runBearsTagged);
             _newsCandidates[2] = SlalomMeter.News(_runSlaloms, _runCleanSlaloms);
             _newsCandidates[3] = MogulText.Mugged(_runMogulsMugged);
-            int newsLines = rescue ? 0 : ResultsNews.Pick(_newsCandidates, _newsPicked);
+            int newsLines = rescue || race ? 0 : ResultsNews.Pick(_newsCandidates, _newsPicked);
             for (int i = 0; i < newsLines; i++) _builder.Append(_newsPicked[i]).Append('\n');
 
             for (int i = 0; i < result.Unlocks.Count; i++)
@@ -878,7 +902,7 @@ namespace Shredsquatch.UI
             }
             // The panel has room for a handful of lines (one fewer achievement for each line the
             // news took, never fewer than two); summarise the rest
-            int shownAchievements = ResultsNews.ShownAchievements(rescue ? RescueText.ResultLines : newsLines);
+            int shownAchievements = ResultsNews.ShownAchievements(rescue ? RescueText.ResultLines : race ? DogRaceText.ResultLines : newsLines);
             for (int i = 0; i < _runAchievements.Count && i < shownAchievements; i++)
             {
                 _builder.Append("\nAchievement: ").Append(_runAchievements[i]);
@@ -887,11 +911,11 @@ namespace Shredsquatch.UI
             {
                 _builder.Append("\n...and ").Append(_runAchievements.Count - shownAchievements).Append(" more");
             }
-            if (!rescue && result.Unlocks.Count == 0 && _runAchievements.Count == 0 && BikeShopText.SaysCanBuy(gm.Progress))
+            if (!rescue && !race && result.Unlocks.Count == 0 && _runAchievements.Count == 0 && BikeShopText.SaysCanBuy(gm.Progress))
             {
                 _builder.Append('\n').Append(BikeShopText.CanBuyResults);
             }
-            else if (!rescue && result.Unlocks.Count == 0 && _runAchievements.Count == 0
+            else if (!rescue && !race && result.Unlocks.Count == 0 && _runAchievements.Count == 0
                 && gm.Progress.TryGetNextUnlock(out DistanceUnlock next))
             {
                 _builder.Append("\nNext unlock at ").Append(UiText.Whole(next.DistanceKm)).Append(" km:\n").Append(next.Description);
@@ -1226,6 +1250,7 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Film, MenuLayout.FilmNavHint, TouchText.FilmNav, touch);
             SetControlHint(Page.Glossary, MenuLayout.GlossaryNavHint, TouchText.GlossaryNav, touch);
             SetControlHint(Page.Card, MenuLayout.CardNavHint, TouchText.CardNav, touch);
+            SetControlHint(Page.SledCamp, MenuLayout.CampNavHint, TouchText.ShopNav, touch);
         }
 
         private void SetControlHint(Page page, string id, string touchText, bool touch)
@@ -1592,7 +1617,7 @@ namespace Shredsquatch.UI
             {
                 if (up) MoveSelection(-1);
                 else if (down) MoveSelection(1);
-                if (horizontal != 0 && _screen != Page.Shop) Adjust(CurrentItem(), horizontal, false, _stepIsRepeat);
+                if (horizontal != 0 && _screen != Page.Shop && _screen != Page.SledCamp) Adjust(CurrentItem(), horizontal, false, _stepIsRepeat);
             }
 
             if (confirm) Activate(CurrentItem());
@@ -1790,6 +1815,9 @@ namespace Shredsquatch.UI
                 case Page.Shop:
                     LeaveShop(gm);
                     break;
+                case Page.SledCamp:
+                    LeaveSledCamp(gm);
+                    break;
                 case Page.Pause:
                     PlayUi(SoundId.UiPause);
                     RideOn(gm);
@@ -1881,7 +1909,7 @@ namespace Shredsquatch.UI
                     LeaveDisplay();
                     break;
                 default:
-                    if (ActivateShop(gm, id) || ActivateGear(id)) break;
+                    if (ActivateShop(gm, id) || ActivateSledCamp(gm, id) || ActivateGear(id)) break;
                     // A settings row: confirming nudges it up, wrapping at the top
                     Adjust(id, 1, true);
                     break;
@@ -1936,6 +1964,7 @@ namespace Shredsquatch.UI
                     _mode = GameModes.Next(Modes, _mode, direction, game != null ? game.Progress : null);
                     _hintFlash = 0f;
                     RefreshMode();
+                    RefreshBoard(_views[Page.Title]);
                     PlayUi(SoundId.UiMove);
                     break;
 

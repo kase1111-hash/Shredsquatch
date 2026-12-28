@@ -6,6 +6,8 @@ using Shredsquatch.Core;
 using Shredsquatch.Modes;
 using Shredsquatch.Npc;
 using Shredsquatch.Terrain;
+using Shredsquatch.UI;
+using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -41,6 +43,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("0:00.00", DogRaceText.Time(-5));
             Assert.AreEqual("-1.30", DogRaceText.Behind(-130));
             Assert.AreEqual("+0.45", DogRaceText.Behind(45));
+            Assert.AreEqual("+59.99", DogRaceText.Behind(5999));
+            Assert.AreEqual("-1:05.20", DogRaceText.Behind(-6520));
             Assert.AreEqual("BEST 15:58.10", DogRaceText.Best(95810));
             Assert.AreEqual("FIRST LAP", DogRaceText.Best(0));
         }
@@ -128,6 +132,129 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsNotEmpty(DogRaceText.BeingPassed(turn));
                 foreach (DogRaceSlip slip in Enum.GetValues(typeof(DogRaceSlip))) Assert.AreEqual(slip == DogRaceSlip.None, DogRaceText.Slipped(slip, turn).Length == 0);
             }
+        }
+
+        [Test]
+        public void TheCount_SaysReadyThenSet_EachForHalfOfIt()
+        {
+            Assert.AreEqual(DogRaceText.Ready, DogRaceText.Count(3f));
+            Assert.AreEqual(DogRaceText.Ready, DogRaceText.Count(1.6f));
+            Assert.AreEqual(DogRaceText.Set, DogRaceText.Count(1.4f));
+            Assert.AreEqual(DogRaceText.Set, DogRaceText.Count(0f));
+            Assert.LessOrEqual(DogRaceText.BeatSeconds, 2f, "gone when the race is on");
+        }
+
+        [Test]
+        public void ALapQuickerThanEverBefore_SaysSo_AndASplitNever()
+        {
+            var lap = new DogRaceNews { Moment = DogRaceMoment.Lap, Lap = 1, Place = 2, Hundredths = 95810 };
+            Assert.AreEqual(DogRaceText.NewBest, DogRaceText.Title(in lap, true));
+            Assert.AreEqual(DogRaceText.Title(in lap), DogRaceText.Title(in lap, false));
+            var split = new DogRaceNews { Moment = DogRaceMoment.Split, Section = CourseSection.TreeLine, Lap = 1, Place = 2, Hundredths = 20000 };
+            Assert.AreEqual(DogRaceText.Title(in split), DogRaceText.Title(in split, true));
+        }
+
+        // As the tutorial's: two lines at the most, 68 characters of the keys' words across and 58 of a finger's
+        [Test]
+        public void HowToDriveATeam_FitsThePrompt_AndTellsItsOwnControls()
+        {
+            foreach ((string prompt, int most) in new[]
+            {
+                (DogRaceText.DriveKeys, 68), (DogRaceText.BrakeKeys, 68), (DogRaceText.DriveTouch, 58), (DogRaceText.BrakeTouch, 58)
+            })
+            {
+                string[] lines = prompt.Split('\n');
+                Assert.LessOrEqual(lines.Length, 2, prompt);
+                foreach (string line in lines) Assert.LessOrEqual(line.Length, most, line);
+            }
+            foreach (string touch in new[] { DogRaceText.DriveTouch, DogRaceText.BrakeTouch })
+            {
+                foreach (string key in new[] { "A / D", "stick up", " LT", "(X)", "S," }) StringAssert.DoesNotContain(key, touch);
+            }
+        }
+
+        [Test]
+        public void EveryDifficulty_HasALineAboutTheOtherTeams()
+        {
+            var lines = new HashSet<string>();
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                string line = DogRaceText.DifficultyLine(difficulty);
+                Assert.LessOrEqual(line.Length, 80, line);
+                Assert.IsTrue(lines.Add(line), line);
+                StringAssert.Contains("teams", line);
+            }
+        }
+
+        [Test]
+        public void TheTitlesLaps_AreOneForEachDifficultyThatHasOne()
+        {
+            var progress = new PlayerProgress();
+            Assert.AreEqual(DogRaceText.NoLaps, DogRaceText.LapTimes(progress));
+            Assert.IsEmpty(DogRaceText.LapNames(progress));
+            Assert.AreEqual(0, DogRaceText.QuickestLap(progress));
+
+            progress.BestDogLapNormal = 96427;
+            progress.BestDogLapHard = 95810;
+            Assert.AreEqual("16:04.27\n15:58.10", DogRaceText.LapTimes(progress));
+            Assert.AreEqual("Normal\nHard", DogRaceText.LapNames(progress));
+            Assert.AreEqual(95810, DogRaceText.QuickestLap(progress));
+        }
+
+        // A lap of a difficulty the title does not list is not given away by its board or the records
+        [Test]
+        public void ALapOfAnUnlistedDifficulty_IsNotTold()
+        {
+            var progress = new PlayerProgress { BestDogLapExtreme = 90000 };
+            Assert.IsFalse(Difficulties.IsListed(Difficulty.Extreme, progress));
+            Assert.AreEqual(DogRaceText.NoLaps, DogRaceText.LapTimes(progress));
+            Assert.AreEqual(0, DogRaceText.QuickestLap(progress));
+            StringAssert.DoesNotContain(RecordsText.BestLap, RecordsText.Labels(progress));
+        }
+
+        [Test]
+        public void TheRecords_HaveALineForTheLap_OnlyOnceThereIsOne()
+        {
+            var progress = new PlayerProgress { BestDistance = 12.5f, BestTrickScore = 4200, BestCombo = 7, TotalRuns = 31, TotalDistance = 188.4f };
+            Assert.AreEqual("Best distance\nBest trick score\nBest combo\nRuns\nTotal distance\nCoins saved\nAchievements", RecordsText.Labels(progress));
+            StringAssert.DoesNotContain("sled", RecordsText.Labels(progress));
+            Assert.AreEqual("12.50 km\n4,200\nx7\n31\n188.4 km\n0\n3 / 40", RecordsText.Values(progress, "3 / 40"));
+
+            progress.BestDogLapEasy = 95810;
+            string[] labels = RecordsText.Labels(progress).Split('\n'), values = RecordsText.Values(progress, "3 / 40").Split('\n');
+            Assert.AreEqual(RecordsText.Lines, labels.Length);
+            Assert.AreEqual(RecordsText.Lines, values.Length);
+            Assert.AreEqual("15:58.10", values[Array.IndexOf(labels, RecordsText.BestLap)]);
+            Assert.AreEqual("31, 188.4 km", values[Array.IndexOf(labels, "Runs")]);
+        }
+
+        [Test]
+        public void ThePausePageAndTheCamp_SayHowThingsStand()
+        {
+            Assert.AreEqual("Lap 2, 3rd of 4", DogRaceText.SoFar(2, 3));
+            Assert.AreEqual(DogRaceText.Hint, DogRaceText.AskBest(0, Difficulty.Normal));
+            Assert.AreEqual("Your best lap on Hard: 15:58.10", DogRaceText.AskBest(95810, Difficulty.Hard));
+            Assert.AreEqual("Your best lap: 15:58.10", DogRaceText.AskBest(95810, Difficulty.Normal));
+        }
+
+        [Test]
+        public void TwoTeamsSideBySide_AreNotToldOfEveryTimeTheyPass()
+        {
+            var passing = new DogRacePassing();
+            Assert.IsTrue(passing.Tell(0, 0.0), "the first at once");
+            Assert.IsFalse(passing.Tell(0, 1.0));
+            Assert.IsFalse(passing.Tell(1, 1.0), "nor another on top of it");
+            Assert.IsTrue(passing.Tell(1, 3.0));
+            Assert.IsFalse(passing.Tell(0, 7.9));
+            Assert.IsTrue(passing.Tell(0, 8.1));
+            foreach (int nobody in new[] { -1, DogRaceRules.Rivals }) Assert.IsFalse(passing.Tell(nobody, 100.0));
+            passing.Reset();
+            Assert.IsTrue(passing.Tell(0, 8.2), "a new race has none of the last one's");
+
+            // A rival gone by again and again for a minute is a handful of lines
+            int told = 0;
+            for (double at = 20; at < 80; at += 0.4) if (passing.Tell(2, at)) told++;
+            Assert.LessOrEqual(told, 8);
         }
 
         [Test]

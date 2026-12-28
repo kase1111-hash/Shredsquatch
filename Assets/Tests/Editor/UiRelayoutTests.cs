@@ -56,7 +56,7 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildCurling, MenuLayout.BuildRide, MenuLayout.BuildShop, MenuLayout.BuildFilm,
                 MenuLayout.BuildHair, MenuLayout.BuildGoggle, MenuLayout.BuildGlove, MenuLayout.BuildBoots, MenuLayout.BuildMiniGame,
                 MenuLayout.BuildCatch,
-                MenuLayout.BuildCountIn, MenuLayout.BuildGlossary, MenuLayout.BuildCard
+                MenuLayout.BuildCountIn, MenuLayout.BuildGlossary, MenuLayout.BuildCard, MenuLayout.BuildSledCamp
             };
         }
 

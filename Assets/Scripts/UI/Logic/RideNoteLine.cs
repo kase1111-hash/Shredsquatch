@@ -15,11 +15,13 @@ namespace Shredsquatch.UI
         private const float FadeIn = 0.1f, FadeOut = 0.3f;
 
         private readonly RideNote[] _waiting = new RideNote[MostWaiting];
+        private readonly uint[] _colours = new uint[MostWaiting];
         private int _count;
         private float _age;
 
         public bool Visible { get; private set; }
         public RideNote Current { get; private set; }
+        public uint CurrentColour { get; private set; }
 
         public float Alpha
         {
@@ -32,9 +34,15 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>One more. False when it is not going to be shown.</summary>
-        public bool Add(in RideNote note)
+        public bool Add(in RideNote note) => Add(in note, Colour(note.Kind));
+
+        /// <summary>A line of the HUD's own that is no news of the ride, in this colour: a rival gone by in a race.</summary>
+        public bool Add(string text, uint colour) => Add(new RideNote(default, text), colour);
+
+        private bool Add(in RideNote note, uint colour)
         {
             if (string.IsNullOrEmpty(note.Text) || _count >= MostWaiting) return false;
+            _colours[_count] = colour;
             _waiting[_count++] = note;
             return true;
         }
@@ -58,7 +66,12 @@ namespace Shredsquatch.UI
             if (_count == 0) return false;
 
             Current = _waiting[0];
-            for (int i = 1; i < _count; i++) _waiting[i - 1] = _waiting[i];
+            CurrentColour = _colours[0];
+            for (int i = 1; i < _count; i++)
+            {
+                _waiting[i - 1] = _waiting[i];
+                _colours[i - 1] = _colours[i];
+            }
             _count--;
             _age = 0f;
             Visible = true;

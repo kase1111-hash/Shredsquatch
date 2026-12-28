@@ -1,5 +1,6 @@
 using UnityEngine;
 using Shredsquatch.Core;
+using Shredsquatch.Modes;
 using Shredsquatch.Npc;
 using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
@@ -93,6 +94,10 @@ namespace Shredsquatch.UI
         private float _smoothMissedAt = -1f;
         private TerrainGenerator _terrain;
 
+        // A dogsled race: whether how to drive a team has been told (ever), and which of its two prompts is next
+        private bool _sledHintSeen;
+        private int _sledHint;
+
         // The prompt last put up, as the keys and gamepad say it and as touch does; both null
         // when it reads the same either way. A null touch wording means touch has nothing to say.
         private string _promptKeys;
@@ -113,6 +118,7 @@ namespace Shredsquatch.UI
             _bearHintSeen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0) != 0;
             _beltHintSeen = PlayerPrefs.GetInt(ToyHints.BeltSeenKey, 0) != 0;
             _smoothHintSeen = PlayerPrefs.GetInt(ToyHints.SmoothSeenKey, 0) != 0;
+            _sledHintSeen = PlayerPrefs.GetInt(ToyHints.SledSeenKey, 0) != 0;
         }
 
         private void OnDestroy()
@@ -192,7 +198,7 @@ namespace Shredsquatch.UI
             // Another device's can have come in at the title (AccountSave)
             ReadHintsSeen();
             GameManager gm = GameManager.Instance;
-            ResetRun(gm != null && gm.Progress.TotalRuns < _runsWithPrompts);
+            ResetRun(gm != null && gm.Progress.TotalRuns < _runsWithPrompts && gm.CurrentMode != GameMode.DogSled);
         }
 
         /// <summary>Ridden on from far down: the steps it has passed are not shown again, one after another.</summary>
@@ -223,6 +229,7 @@ namespace Shredsquatch.UI
             _nextBeltLook = 0f;
             _smoothMissedAt = -1f;
             _promptKeys = _promptTouch = null;
+            _sledHint = 0;
         }
 
         private void HandleJump(float estimatedAirtime)
@@ -307,6 +314,13 @@ namespace Shredsquatch.UI
             if (StunHint() || _runTime < _quietUntil) return;
             if (TellNow()) return;
 
+            // Tricks, boxes and what is on a rider's heels are nothing to somebody behind a team
+            if (gm.CurrentMode == GameMode.DogSled)
+            {
+                SledHint();
+                return;
+            }
+
             // The first-runs tutorial goes first; the toys' hints fill the gaps between its steps
             float distance = gm.CurrentRun.Distance;
             if (_active && _step != Step.Done && TutorialStep(distance)) return;
@@ -314,6 +328,24 @@ namespace Shredsquatch.UI
             if (BeltHint()) return;
             if (SmoothHint()) return;
             ToyHint(distance);
+        }
+
+        /// <summary>How to drive a team, once ever: steering while the sleds stand at the gate, braking when the race is under way.</summary>
+        private void SledHint()
+        {
+            DogRaceDirector race = DogRaceDirector.Instance;
+            if (_sledHintSeen || race == null || !race.IsOn) return;
+
+            if (_sledHint == 0)
+            {
+                _sledHint = 1;
+                Show(DogRaceText.DriveKeys, DogRaceText.DriveTouch);
+            }
+            else if (race.State == DogRaceState.Racing)
+            {
+                MarkSeen(ref _sledHintSeen, ToyHints.SledSeenKey);
+                Show(DogRaceText.BrakeKeys, DogRaceText.BrakeTouch);
+            }
         }
 
         /// <summary>
