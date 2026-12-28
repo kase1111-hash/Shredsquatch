@@ -36,7 +36,10 @@ namespace Shredsquatch.Sleighs
         public static int BoneCount(int pairs) => pairs * (DeerPerPair * CritterRig.BoneCount + LinksPerPair);
 
         /// <summary>From the sleigh's middle to the noses of its first reindeer.</summary>
-        public static float Front(int pairs) => PairAt(pairs - 1) + 1.6f;
+        public static float Front(int pairs) => PairAt(pairs - 1) + Nose;
+
+        /// <summary>From a pair's middle to its noses.</summary>
+        public const float Nose = 1.6f;
 
         /// <summary>The middle of a pair, before the sleigh's.</summary>
         public static float PairAt(int pair) => FirstPair + pair * PairPitch;

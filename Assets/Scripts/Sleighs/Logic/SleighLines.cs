@@ -9,7 +9,9 @@ namespace Shredsquatch.Sleighs
         Santa,
         Elf,
         Driver,
-        Guest
+        Guest,
+        /// <summary>On the runners of a dogsled.</summary>
+        Musher
     }
 
     /// <summary>
@@ -44,6 +46,19 @@ namespace Shredsquatch.Sleighs
             new[] { "Hee! Snow in my cocoa!", "Got my hat! Good arm!", "No fair, we can't dodge!", "Snowball! In MY sleigh! Ha!" }
         };
 
+        private static readonly string[][] MusherTable =
+        {
+            new[]
+            {
+                "On by! Good dogs!", "Morning! All paws, no petrol!", "They pull. I just hold on!", "Hike! Hike! Oh, hello there!",
+                "Follow the flags! We do!", "Mind the tails! They wag!", "Best office in the world!", "The front one knows the way. I don't!"
+            },
+            new[] { "Whoa! The dogs want to try that!", "Every tail up for that one!", "Now that's how you jump a team!", "Good human! Have a biscuit!", "Woohoo! Did you see that, pups?" },
+            new[] { "Whoa, team! Easy!", "Steady! Nobody lost a boot?", "On by! That means you too!", "Haw! No, the other haw!" },
+            new string[0],
+            new[] { "Ha! Now they want to play fetch!", "Don't throw it, they'll bring it back!", "Snow in the snow hat! Good arm!", "Careful, I've got soup up here!" }
+        };
+
         public static int Count(SleighCast cast, PersonMoment moment)
         {
             switch (cast)
@@ -64,16 +79,16 @@ namespace Shredsquatch.Sleighs
             }
         }
 
-        private static string[][] Table(SleighCast cast) => cast == SleighCast.Driver ? DriverTable : GuestTable;
+        private static string[][] Table(SleighCast cast) => cast == SleighCast.Driver ? DriverTable : cast == SleighCast.Musher ? MusherTable : GuestTable;
     }
 
     /// <summary>What the HUD says about sleighs.</summary>
     public static class SleighText
     {
-        public static string Passed(bool santa) => santa ? "OUTRAN SANTA!" : "SLEIGH PASSED!";
+        public static string Passed(SleighKind kind) => kind == SleighKind.Santa ? "OUTRAN SANTA!" : kind == SleighKind.Dogs ? "DOGSLED PASSED!" : "SLEIGH PASSED!";
 
-        public static string Over(bool santa) => santa ? "OVER SANTA'S SLEIGH!" : "OVER THE SLEIGH!";
+        public static string Over(SleighKind kind) => kind == SleighKind.Santa ? "OVER SANTA'S SLEIGH!" : kind == SleighKind.Dogs ? "OVER THE DOGSLED!" : "OVER THE SLEIGH!";
 
-        public const string Bumped = "MIND THE SLEIGH!";
+        public static string Bumped(SleighKind kind) => kind == SleighKind.Dogs ? "MIND THE DOGSLED!" : "MIND THE SLEIGH!";
     }
 }

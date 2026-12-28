@@ -14,22 +14,30 @@ namespace Shredsquatch.Sleighs
         /// <summary>Santa's, down the light show's drive; else people out for a ride.</summary>
         public bool Santa;
 
+        /// <summary>A dogsled, down a groomed run like the rides.</summary>
+        public bool Dogs;
+
+        public SleighKind Kind => Santa ? SleighKind.Santa : Dogs ? SleighKind.Dogs : SleighKind.Ride;
+
         /// <summary>A roll for who is in it.</summary>
         public int Look;
     }
 
     /// <summary>
-    /// Where the sleighs go: some of the groomed runs have people on a sleigh ride, and Santa drives down every light
+    /// Where the sleighs go: some of the groomed runs have people on a sleigh ride or a dogsled on them, and Santa drives down every light
     /// show. Pure functions of the seed, the settings and the place. Nothing else that is laid on the slope asks this,
     /// so it may ask TerrainFeatures.IsReserved.
     /// </summary>
     public static class SleighLayout
     {
-        // 700-703 are the sleighs'
-        public const int SaltRide = 700, SaltSide = 701, SaltLook = 702, SaltDrive = 703;
+        // 700-709 are the sleighs' and the dog teams'
+        public const int SaltRide = 700, SaltSide = 701, SaltLook = 702, SaltDrive = 703, SaltDogs = 704;
 
         /// <summary>The share of the stretches of groomed run that have a ride on them, where there is room for one.</summary>
         public const double RideShare = 0.9;
+
+        /// <summary>The share of those rides that is a dogsled.</summary>
+        public const double DogShare = 0.4;
 
         /// <summary>A ride keeps this far off a run's middle (m), so that half of the run stays free; nearer where there is no way out there.</summary>
         public const double RunOffset = 8, NearOffset = 4;
@@ -137,6 +145,7 @@ namespace Shredsquatch.Sleighs
                     Way = way,
                     StartZ = from,
                     EndZ = to,
+                    Dogs = TerrainFeatures.U01(seed, track, segment, SaltDogs) < DogShare,
                     Look = (int)(TerrainFeatures.U01(seed, track, segment, SaltLook) * 1000)
                 };
                 return true;

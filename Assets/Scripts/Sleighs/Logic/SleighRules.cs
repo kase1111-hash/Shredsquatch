@@ -107,10 +107,13 @@ namespace Shredsquatch.Sleighs
         /// <summary>They touched, or fell: this one is no pass.</summary>
         public void Spoil() => _spoilt = true;
 
-        /// <summary>The rider is x to the right and z before the sleigh's middle. True once, when a close pass is done.</summary>
-        public bool Step(float x, float z, float front)
+        /// <summary>
+        /// The rider is x to the right and z before the sleigh's middle, whose first noses are front before it. True once, when a close
+        /// pass is done.
+        /// </summary>
+        public bool Step(float x, float z, float front, float halfWidth = SleighRules.SleighHalfWidth, float halfLength = SleighRules.SleighHalfLength)
         {
-            if (z < -SleighRules.SleighHalfLength)
+            if (z < -halfLength)
             {
                 _behind = true;
                 _spoilt = false;
@@ -120,7 +123,7 @@ namespace Shredsquatch.Sleighs
             if (!_behind) return false;
             if (z <= front)
             {
-                _gap = Math.Min(_gap, Math.Abs(x) - SleighRules.SleighHalfWidth - SleighRules.RiderRadius);
+                _gap = Math.Min(_gap, Math.Abs(x) - halfWidth - SleighRules.RiderRadius);
                 return false;
             }
             _behind = false;

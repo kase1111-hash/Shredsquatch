@@ -468,6 +468,8 @@ namespace Shredsquatch.Audio
             EnsureClip(SoundId.SleighBells);
             yield return null;
             EnsureClip(SoundId.ElkSnort);
+            yield return null;
+            EnsureClip(SoundId.DogBark);
         }
 
         // SecretCode has come on: its clips, one a frame. The jingle is asked for at once and made on the spot

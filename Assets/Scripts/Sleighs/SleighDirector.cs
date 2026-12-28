@@ -14,8 +14,8 @@ using Shredsquatch.UI;
 namespace Shredsquatch.Sleighs
 {
     /// <summary>
-    /// The sleighs on the slope, one at a time: people out for a ride down a groomed run, and Santa behind his reindeer
-    /// on the light show's drive (SleighLayout). It waits at the top until the rider is near, goes down at a trot or a gallop
+    /// The sleighs on the slope, one at a time: people out for a ride down a groomed run, a dogsled down another between its markers, and
+    /// Santa behind his reindeer on the light show's drive (SleighLayout). It waits at the top until the rider is near, goes down at a trot or a gallop
     /// (SleighDrive), leaves its runners' marks and rings its bells. It is no wall: running into it is judged as it is with
     /// the lake's skaters (SleighRules), overtaking it close by or jumping over it pays once a ride. Built the first time
     /// one is out.
@@ -47,7 +47,8 @@ namespace Shredsquatch.Sleighs
         private readonly SleighFinder _finder = new SleighFinder();
         private readonly SleighBodies _bodies = new SleighBodies();
         private readonly PersonBodyCache _people = new PersonBodyCache();
-        private readonly SleighOutfit[] _outfits = new SleighOutfit[2];
+        private readonly DogTeamBodies _dogBodies = new DogTeamBodies();
+        private readonly SleighOutfit[] _outfits = new SleighOutfit[(int)SleighKind.Dogs + 1];
         private readonly Collider[] _overlaps = new Collider[24];
 
         private GameManager _manager;
@@ -61,6 +62,7 @@ namespace Shredsquatch.Sleighs
         private bool _templateSearched;
 
         private SleighOutfit _out;
+        private DogTeamMarkers _markers;
 
         // The ride that is being got ready, a piece a frame, and who is sat down next
         private SleighRide _coming;
@@ -74,7 +76,7 @@ namespace Shredsquatch.Sleighs
         private long _goneKey, _paidPass, _paidOver;
 
         // The rider in the space of the sleigh, and of each pair, a frame ago
-        private readonly Vector3[] _last = new Vector3[1 + 2];
+        private readonly Vector3[] _last = new Vector3[1 + DogTeamRig.MostRows];
         private bool _hasLast;
         private uint _rng = 0x3C6EF35Fu;
 
@@ -118,6 +120,7 @@ namespace Shredsquatch.Sleighs
             _tricks = null;
             _people.Clear();
             _bodies.Clear();
+            _dogBodies.Clear();
             if (Instance == this) Instance = null;
         }
 
@@ -174,6 +177,7 @@ namespace Shredsquatch.Sleighs
         private void HandleRun()
         {
             PutAway();
+            if (_markers != null) _markers.Clear();
             _goneKey = _paidPass = _paidOver = 0;
             _hasRider = false;
             _nextSettle = _graceUntil = 0f;
@@ -212,6 +216,7 @@ namespace Shredsquatch.Sleighs
             LiftRunners();
             for (int i = 0; i < _outfits.Length; i++) if (_outfits[i] != null) _outfits[i].gameObject.SetActive(false);
             _out = null;
+            if (_markers != null) _markers.Clear();
         }
 
         private void Tick()
@@ -235,6 +240,8 @@ namespace Shredsquatch.Sleighs
                 Settle(_riderPosition.x, z);
             }
             if (_coming.Key != 0) GetReady();
+            // They stand on when the ride is over, until the rider is past them
+            if (_markers != null) _markers.Step(_terrain, z, now);
             if (_out == null) return;
 
             if (_crash != null && _crash.IsDown) _graceUntil = now + SkaterRules.GraceSeconds;
@@ -287,9 +294,9 @@ namespace Shredsquatch.Sleighs
             }
             if (_coming.Key != 0) return;
 
-            // Not with the results up, and an avalanche is no day for a ride
+            // Not with the results up; an avalanche is no day for a ride, and a dogsled race has its own on the slope
             GameMode mode = _manager.CurrentMode;
-            if (_quiet || mode == GameMode.Avalanche) return;
+            if (_quiet || mode == GameMode.Avalanche || mode == GameMode.DogSled) return;
             _finder.Begin();
             bool found = SleighLayout.TryNext(_terrain.Seed, _terrain.Features, x, z, ComesFrom, ComesTo, Aside, out SleighRide ride, _finder);
             // More of the slope ahead to look over: the next frame
@@ -306,14 +313,19 @@ namespace Shredsquatch.Sleighs
         {
             SleighRide ride = _coming;
             bool shadows = QualitySettings.GetQualityLevel() >= HighQuality;
-            int index = ride.Santa ? 1 : 0;
+            int index = (int)ride.Kind;
             if (_outfits[index] == null)
             {
+                if (ride.Dogs)
+                {
+                    _outfits[index] = BuildDogs(ride, shadows);
+                    return;
+                }
                 SleighBodies.Set set = _bodies.Get(ride.Santa, _light);
                 if (set == null) return;
                 var body = new GameObject(ride.Santa ? "Santa's sleigh" : "Sleigh ride");
                 body.transform.SetParent(transform, false);
-                var made = body.AddComponent<SleighOutfit>();
+                var made = body.AddComponent<ReindeerOutfit>();
                 made.Build(this, set, LightShowBodies.MaterialOf(_terrain.PlainMaterial), shadows);
                 body.SetActive(false);
                 _outfits[index] = made;
@@ -321,12 +333,22 @@ namespace Shredsquatch.Sleighs
             }
 
             SleighOutfit outfit = _outfits[index];
-            if (++_seated < SleighRig.Riders(ride.Santa, _light, ride.Look))
+            if (ride.Dogs)
+            {
+                // The musher, and that is everybody
+                if (++_seated == 0)
+                {
+                    ((DogSledOutfit)outfit).Sled.StepOn(MusherLooks.Pick(TerrainFeatures.U01(ride.Look, 0, 0, SleighLayout.SaltLook)), Template());
+                    return;
+                }
+                Mark(ride);
+            }
+            else if (++_seated < SleighRig.Riders(ride.Santa, _light, ride.Look))
             {
                 int look = LookOf(ride, _seated, out SleighCast cast), seat = SleighRig.SeatOf(_seated, ride.Santa);
                 if (_people.TryGet(look, Template(), out Mesh mesh, out Material material))
                 {
-                    outfit.RiderAt(_seated).Sit(look, cast, SleighRig.Seat(seat, ride.Santa), mesh, material, shadows, seat % 2 == 0 ? -1f : 1f);
+                    outfit.RiderAt(_seated).Sit(PersonLooks.Get(look), cast, SleighRig.Seat(seat, ride.Santa), mesh, material, shadows, seat % 2 == 0 ? -1f : 1f);
                 }
                 return;
             }
@@ -338,6 +360,31 @@ namespace Shredsquatch.Sleighs
             _passage.Reset();
             _hasLast = false;
             _again = 0f;
+        }
+
+        // The meshes one a frame, then the outfit: null until it is there. One team for as long as the game runs, only the musher changes
+        private DogSledOutfit BuildDogs(in SleighRide ride, bool shadows)
+        {
+            var look = new DogTeamLook { Dogs = DogTeamRig.Dogs(_light), Roll = ride.Look, Colour = Covers[ride.Look % Covers.Length], Light = _light };
+            if (!_dogBodies.Warm(look)) return null;
+            var body = new GameObject("Dogsled ride");
+            body.transform.SetParent(transform, false);
+            var made = body.AddComponent<DogSledOutfit>();
+            made.Build(this, _dogBodies, look, LightShowBodies.MaterialOf(_terrain.PlainMaterial), shadows);
+            body.SetActive(false);
+            return made;
+        }
+
+        // What the load's cover, the harness and the boots are made of
+        private static readonly ShowPaint[] Covers = { ShowPaint.Red, ShowPaint.Blue, ShowPaint.Purple, ShowPaint.Green };
+
+        // Its way from a little above where it waits to where it pulls up
+        private void Mark(in SleighRide ride)
+        {
+            if (_markers == null) _markers = DogTeamMarkers.Create(transform, LightShowBodies.MaterialOf(_terrain.PlainMaterial), _light);
+            int seed = _terrain.Seed;
+            TerrainFeatureSettings features = _terrain.Features;
+            _markers.Follow(ride.Way.X, ride.StartZ - 0.5 * DogTeamMarks.Spacing, ride.EndZ, free: (x, z) => !TerrainFeatures.IsReserved(seed, features, x, z));
         }
 
         // Santa and an elf; or a grown-up at the reins, a child behind, and grown-ups beside them
@@ -356,7 +403,7 @@ namespace Shredsquatch.Sleighs
         private void PutAway()
         {
             LiftRunners();
-            if (_coming.Key != 0 && _outfits[_coming.Santa ? 1 : 0] != null) _outfits[_coming.Santa ? 1 : 0].Leave();
+            if (_coming.Key != 0 && _outfits[(int)_coming.Kind] != null) _outfits[(int)_coming.Kind].Leave();
             _coming = default;
             if (_out != null) _out.Leave();
             _out = null;
@@ -412,7 +459,7 @@ namespace Shredsquatch.Sleighs
             float dx = at.x - x, dz = at.z - z;
             if (dz > 45f || dz < -20f || Mathf.Abs(dx) > 12f) return 0f;
 
-            float most = NpcSteering.GiveWay(dx, dz - SleighRig.Back, 3.4f, 28f, preferSide);
+            float most = NpcSteering.GiveWay(dx, dz - me._out.Shape.Back, 3.4f, 28f, preferSide);
             for (int p = 0; p < me._out.Pairs; p++)
             {
                 SleighFrame pair = me._out.PairFrame(p);
@@ -430,6 +477,7 @@ namespace Shredsquatch.Sleighs
         {
             Vector3 own = _riderPosition - _out.transform.position;
             int boxes = 1 + _out.Pairs;
+            SleighShape shape = _out.Shape;
             bool had = _hasLast, over = false;
             SleighTouch hit = default;
             int struck = -1;
@@ -441,8 +489,8 @@ namespace Shredsquatch.Sleighs
                 _last[i] = at;
                 if (!had) continue;
                 SleighTouch touch = i == 0
-                    ? SleighRules.Meet(last.x, last.y, last.z, at.x, at.y, at.z, SleighRules.SleighHalfWidth, SleighRules.SleighHalfLength, SleighRules.SleighHeight, dt)
-                    : SleighRules.Meet(last.x, last.y, last.z, at.x, at.y, at.z, SleighRules.PairHalfWidth, SleighRules.PairHalfLength, SleighRules.PairHeight, dt);
+                    ? SleighRules.Meet(last.x, last.y, last.z, at.x, at.y, at.z, shape.HalfWidth, shape.HalfLength, shape.Height, dt)
+                    : SleighRules.Meet(last.x, last.y, last.z, at.x, at.y, at.z, shape.PairHalfWidth, shape.PairHalfLength, shape.PairHeight, dt);
                 if (touch.Meeting == SleighMeeting.Over) over = true;
                 if (touch.Meeting != SleighMeeting.Hit || (struck >= 0 && touch.Closing <= hit.Closing)) continue;
                 hit = touch;
@@ -469,8 +517,8 @@ namespace Shredsquatch.Sleighs
 
             // Overtaken at a sleigh's length, in the straight line the whole outfit makes
             Vector3 beside = _last[0];
-            if (!_passage.Step(beside.x, beside.z, SleighRig.Front(_out.Pairs)) || !Once(ref _paidPass)) return;
-            Pay(SleighText.Passed(_drive.Ride.Santa), SleighRules.PassPoints);
+            if (!_passage.Step(beside.x, beside.z, shape.Front(_out.Pairs), shape.HalfWidth, shape.HalfLength) || !Once(ref _paidPass)) return;
+            Pay(SleighText.Passed(_drive.Ride.Kind), SleighRules.PassPoints);
         }
 
         private static Vector3 Local(in SleighFrame frame, Vector3 own)
@@ -483,7 +531,7 @@ namespace Shredsquatch.Sleighs
         private Vector3 Middle(int box, float z)
         {
             SleighFrame frame = box == 0 ? _out.Frame : _out.PairFrame(box - 1);
-            float length = box == 0 ? SleighRules.SleighHalfLength : SleighRules.PairHalfLength;
+            float length = box == 0 ? _out.Shape.HalfLength : _out.Shape.PairHalfLength;
             return _out.transform.position + SleighOutfit.ToUnity(frame.Point(new Vec3(0f, 0.9f, Mathf.Clamp(z, -length, length))));
         }
 
@@ -513,14 +561,14 @@ namespace Shredsquatch.Sleighs
             bool grazed = _crash.Bump(point, SkaterRules.BumpCostKmh, SkaterRules.BumpKeepsKmh);
             if (!grazed) return;
             Everybody(PersonMoment.Aside, NpcGesture.Flinch, 0.5f, now);
-            if (HUDController.Instance != null) HUDController.Instance.ShowCallout(SleighText.Bumped, 0);
+            if (HUDController.Instance != null) HUDController.Instance.ShowCallout(SleighText.Bumped(_drive.Ride.Kind), 0);
         }
 
         private void JumpedOver(float now)
         {
             _passage.Spoil();
             if (!Once(ref _paidOver)) return;
-            Pay(SleighText.Over(_drive.Ride.Santa), SleighRules.OverPoints);
+            Pay(SleighText.Over(_drive.Ride.Kind), SleighRules.OverPoints);
             Everybody(PersonMoment.Cheer, NpcGesture.Cheer, 2f, now);
         }
 
