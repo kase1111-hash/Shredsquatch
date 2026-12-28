@@ -274,6 +274,10 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Less(FrontWeather.Balls(b, true), FrontWeather.Balls(b, false), "a phone has fewer");
             }
             Assert.LessOrEqual(FrontWeather.Overcast(5f), 1f);
+
+            // Half way in the peaks are as good as gone, and one sees less than half as far as on a clear day
+            Assert.Greater(FrontWeather.Overcast(0.5f), 0.7f);
+            Assert.Less(FrontWeather.Sees(0.5f), 100f);
         }
     }
 }

@@ -8,11 +8,14 @@ namespace Shredsquatch.Modes
     /// </summary>
     public static class FrontWeather
     {
-        /// <summary>How far one sees (m) as it begins, and with the wall right behind.</summary>
-        public const float SeesAtFirst = 420f, SeesAtLast = 48f;
+        /// <summary>
+        /// How far one sees (m) as it begins, about as far as on a clear day so that it closes in from the first, and with
+        /// the wall right behind.
+        /// </summary>
+        public const float SeesAtFirst = 210f, SeesAtLast = 42f;
 
         /// <summary>How far the sky closes over with the wall right behind.</summary>
-        public const float MostOvercast = 0.95f;
+        public const float MostOvercast = 0.97f;
 
         /// <summary>Snowballs a second: the first few, and with the wall right behind. A phone has this share of them.</summary>
         public const float FewestBalls = 0.7f, MostBalls = 6.5f, LightShare = 0.5f;
@@ -20,7 +23,7 @@ namespace Shredsquatch.Modes
         /// <summary>m: the most one sees, for EnvironmentController.SetHaze.</summary>
         public static float Sees(float near) => SeesAtFirst * MathF.Pow(SeesAtLast / SeesAtFirst, Clamp01(near));
 
-        public static float Overcast(float near) => MostOvercast * MathF.Pow(Clamp01(near), 0.7f);
+        public static float Overcast(float near) => MostOvercast * MathF.Pow(Clamp01(near), 0.45f);
 
         public static float Snow(float near) => MathF.Pow(Clamp01(near), 0.8f);
 
