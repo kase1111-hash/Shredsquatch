@@ -221,7 +221,8 @@ namespace Shredsquatch.Rendering
         /// <summary>Where a cloud's top stands in the light: mostly white, with the sun's or moon's colour and strength.</summary>
         public static SkyColor Crown(SkyState sky)
         {
-            float light = 0.75f * Clamp01(sky.LightIntensity / 1.1f);
+            // The moon hangs low and is the stronger for it, for the snow's sake: the clouds take it as the dim light it is
+            float light = 0.75f * Clamp01(sky.LightIntensity * (1f - 0.38f * Clamp01(sky.Night)) / 1.1f);
             SkyColor sun = SkyColor.Lerp(sky.LightColor, new SkyColor(1f, 1f, 1f), 0.42f);
             return new SkyColor(
                 Clamp01(0.75f * sky.Ambient.R + light * sun.R),

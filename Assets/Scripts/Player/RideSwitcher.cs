@@ -27,6 +27,8 @@ namespace Shredsquatch.Player
         private RailGrindController _rails;
         private GameManager _game;
 
+        private RideKind? _forced;
+
         /// <summary>What is being ridden.</summary>
         public RideKind Ride { get; private set; } = RideKind.Snowboard;
 
@@ -65,11 +67,20 @@ namespace Shredsquatch.Player
             if (_game == null || _game.CurrentState == GameState.MainMenu) Swap();
         }
 
+        /// <summary>
+        /// Put the rider on this, whatever is picked, until it is null again: the sled of a dogsled race. What is picked stays as it is.
+        /// </summary>
+        public void Force(RideKind? ride)
+        {
+            _forced = ride;
+            Swap();
+        }
+
         /// <summary>Ride what is picked, from now on. Nothing happens if it is ridden already.</summary>
         public void Swap()
         {
             GameManager game = GameManager.Instance;
-            RideKind ride = Gear.ResolveRide(GearSettings.Ride, game != null && game.Progress.SnowBikeUnlocked);
+            RideKind ride = _forced ?? Gear.ResolveRide(GearSettings.Ride, game != null && game.Progress.SnowBikeUnlocked);
             // The animator may be added to the rider after this
             if (_animator == null) _animator = GetComponent<RiderAnimator>();
             if (ride == Ride && (_animator == null || _animator.Ride == ride)) return;

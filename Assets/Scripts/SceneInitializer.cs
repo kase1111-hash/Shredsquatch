@@ -50,6 +50,7 @@ namespace Shredsquatch.Core
         private IcicleDirector _icicles;
         private GhostRace _ghost;
         private RescueDirector _rescue;
+        private DogRaceDirector _dogRace;
         private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
         private Npc.PeopleDirector _people;
@@ -306,6 +307,7 @@ namespace Shredsquatch.Core
             _jumpGaps = modes.AddComponent<JumpGapDirector>();             // marks the jump gaps, and pays for those that are cleared
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _rescue = modes.AddComponent<RescueDirector>();                // hurt skiers, and the sled to bring them down on
+            _dogRace = modes.AddComponent<DogRaceDirector>();              // the dogsled race, and the camp where its sled is to be had
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
             _signs = modes.AddComponent<FirstSigns>();                     // the Sasquatch's roars and footprints before it comes
             _signs.SetPrompts(_tutorial);
@@ -745,6 +747,7 @@ namespace Shredsquatch.Core
                 if (_icicles != null) _icicles.SetPlayer(_playerInstance);
                 if (_ghost != null) _ghost.SetPlayer(_playerInstance);
                 if (_rescue != null) _rescue.SetPlayer(_playerInstance);
+                if (_dogRace != null) _dogRace.SetPlayer(_playerInstance);
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_people != null) _people.SetPlayer(_playerInstance);
@@ -796,6 +799,7 @@ namespace Shredsquatch.Core
                             && !(_playerInstance != null && JumpGapLips.StopsRock(terrain.Seed, terrain.Features, _playerInstance.transform.position.x, courseZ, room))));
             }
             if (_rescue != null) _rescue.SetTerrain(_terrainGenerator);
+            if (_dogRace != null) _dogRace.SetTerrain(_terrainGenerator);
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
             if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
             if (_curling != null) _curling.SetTerrain(_terrainGenerator);

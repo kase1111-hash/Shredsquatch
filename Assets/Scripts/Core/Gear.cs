@@ -4,7 +4,8 @@ namespace Shredsquatch.Core
     public enum RideKind
     {
         Snowboard = 0,
-        SnowBike = 1    // from the shop at the Alpine Lodge
+        SnowBike = 1,   // from the shop at the Alpine Lodge
+        DogSled = 2     // only in a dogsled race (RideSwitcher.Force): never picked, never saved
     }
 
     /// <summary>The picture on the top of the board. Saved by number: add new ones after the last design, below Picture.</summary>
