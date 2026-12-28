@@ -9,7 +9,7 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// SkyDome is shapes and colours as plain data, so what is drawn behind the mountain can be
     /// checked without a scene: the sky meets the fogged snow in the fog's colour, the sun is
-    /// where its light comes from, and the ridges and stars are the same every time. The day
+    /// where its light comes from and goes down behind the mountains. The day
     /// repeats with every lap of the course, so the sweeps run over three days, and the backdrop, built for the
     /// bunny slope, is pitched to lie on whatever slope the rider is on.
     /// </summary>
@@ -234,22 +234,56 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TheSun_SetsAheadOfTheRider_AboveTheRidges()
+        public void TheSun_SetsAheadOfTheRider_BehindTheRidges()
         {
             SkyState dusk = SkyModel.Evaluate(9.2f, true);
             Vec3 toward = SkyDome.TowardLight(dusk);
             Assert.Greater(toward.Z, 0.7f, "the sun goes down ahead, where the rider is looking");
 
-            // Still clear of the far skyline when its light gives out
+            // Still clear of the far skyline at the last dusk key...
             float azimuth = MathF.Atan2(toward.X, toward.Z) * 180f / MathF.PI;
             float aboveHorizon = Elevation(toward) - SkyDome.HorizonTilt(azimuth);
-            Assert.Greater(aboveHorizon, SkyDome.RidgeCrest(0, azimuth), "the last of the sun stands over the ridges");
+            Assert.Greater(aboveHorizon, SkyRanges.Crest(0, azimuth), "the last of the sun stands over the ridges");
 
             // On a steeper slope the ridges ahead are pitched down with the horizon, the sun stays put
             foreach (float grade in Grades)
             {
-                Vec3 crest = SkyDome.Pitch(SkyDome.Direction(SkyDome.RidgeCrest(0, azimuth), azimuth), SkyDome.TiltFor(grade));
+                Vec3 crest = SkyDome.Pitch(SkyDome.Direction(SkyRanges.Crest(0, azimuth), azimuth), SkyDome.TiltFor(grade));
                 Assert.Greater(Elevation(toward), Elevation(crest), $"grade {grade}");
+            }
+
+            // ...and then it goes down behind it, all there until it is out of sight, on any slope of that stretch
+            SkyState gone = SkyModel.Evaluate(9.93f, true);
+            Assert.AreEqual(1f, SkyDome.DiscAlpha(gone, 1f), 0.01f, "it is hidden, not faded");
+            foreach (float grade in new[] { SkyModel.StartGrade, SkyModel.MainGrade })
+            {
+                float land = SkyDome.HorizonTilt(Azimuth(SkyDome.TowardDisc(gone)), grade);
+                Assert.Less(gone.DiscElevation + SkyDome.DiscRadius(gone), land + (grade > 0.2f ? 3.6f : 1f), $"grade {grade}");
+            }
+        }
+
+        [Test]
+        public void TheDisc_StandsWhereTheLightComesFrom_AndMovesWithoutAJump()
+        {
+            // Wherever the sun or the moon gives a light worth the name, it stands where that comes from, or it has only
+            // just gone down there; and while it can be seen it never leaps
+            SkyState was = SkyModel.Evaluate(0f, true);
+            for (int i = 1; i <= (int)(MaxKm * 100f); i++)
+            {
+                float km = i / 100f;
+                SkyState sky = SkyModel.Evaluate(km, true);
+                Assert.LessOrEqual(sky.DiscElevation, sky.LightElevation + 1e-3f, $"at {km} km");
+                if (sky.DiscElevation > SkyModel.LowestLight && sky.Moon > 0.5f)
+                {
+                    Assert.AreEqual(sky.LightElevation, sky.DiscElevation, 1e-3f, $"at {km} km the moon is in the sky");
+                }
+                if (sky.LightIntensity > 0.75f) Assert.AreEqual(sky.LightElevation, sky.DiscElevation, 5f, $"at {km} km: near enough that no shadow points the wrong way");
+                if (SkyDome.DiscAlpha(sky, 1f) > 0f && SkyDome.DiscAlpha(was, 1f) > 0f)
+                {
+                    Assert.Less(Math.Abs(sky.DiscElevation - was.DiscElevation) + Math.Abs(sky.LightAzimuth - was.LightAzimuth), 1.6f, $"at {km} km");
+                    Assert.AreEqual(was.Moon, sky.Moon, $"at {km} km it does not turn from the one into the other in sight");
+                }
+                was = sky;
             }
         }
 
@@ -360,14 +394,6 @@ namespace Shredsquatch.Tests.Editor
                 AssertSame(fog, SkyDome.DomeColor(storm, above, SkyDome.Direction(above, 30f), 0f), 1e-6f, $"{above} deg");
             }
 
-            for (int layer = 0; layer < SkyDome.RidgeLayers; layer++)
-            {
-                for (int row = 0; row < SkyDome.RidgeRows; row++)
-                {
-                    AssertSame(fog, SkyDome.RidgeColor(storm, layer, row, 0f), 1e-6f, $"ridge {layer} row {row}");
-                }
-            }
-
             Assert.AreEqual(0f, SkyDome.DiscAlpha(storm, 0f));
             Assert.AreEqual(0f, SkyDome.StarAlpha(SkyDome.Overcast(SkyModel.Evaluate(11f, true), fog, 1f), 0f));
 
@@ -419,75 +445,6 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(0f, SkyDome.StarAlpha(SkyModel.Evaluate(km, true), 1f), 1e-5f, $"at {km} km");
             }
             Assert.AreEqual(1f, SkyDome.StarAlpha(SkyModel.Evaluate(DayCycle.DayKm + 11f, true), 1f), 1e-5f);
-        }
-
-        #endregion
-
-        #region Ridges
-
-        [Test]
-        public void Ridges_CloseTheRing_AndStandClearOfTheHaze()
-        {
-            for (int layer = 0; layer < SkyDome.RidgeLayers; layer++)
-            {
-                Assert.AreEqual(SkyDome.RidgeCrest(layer, 0f), SkyDome.RidgeCrest(layer, 360f), 1e-3f, $"layer {layer}");
-                Assert.AreEqual(SkyDome.RidgeCrest(layer, 77f), SkyDome.RidgeCrest(layer, 77f), 0f);
-
-                float lowest = float.MaxValue, highest = float.MinValue;
-                for (float azimuth = 0f; azimuth < 360f; azimuth += 0.5f)
-                {
-                    float crest = SkyDome.RidgeCrest(layer, azimuth);
-                    Assert.Greater(crest, SkyDome.RidgeShoulder, $"layer {layer} at {azimuth}");
-                    Assert.Less(crest, 30f, $"layer {layer} at {azimuth}");
-                    lowest = Math.Min(lowest, crest);
-                    highest = Math.Max(highest, crest);
-                }
-
-                Assert.Greater(highest - lowest, 1.5f, $"layer {layer} is a skyline, not a wall");
-            }
-        }
-
-        [Test]
-        public void TheSummit_StandsBehindTheRider()
-        {
-            float behind = SkyDome.RidgeCrest(0, 180f);
-
-            for (float azimuth = -120f; azimuth <= 120f; azimuth += 1f)
-            {
-                Assert.Less(SkyDome.RidgeCrest(0, azimuth), behind - 5f, $"at azimuth {azimuth}");
-            }
-
-            // Ahead, the far ranges stay in the lower sky: there is sky above them to ride into
-            for (float azimuth = -60f; azimuth <= 60f; azimuth += 1f)
-            {
-                for (int layer = 0; layer < SkyDome.RidgeLayers; layer++)
-                {
-                    Assert.Less(SkyDome.RidgeCrest(layer, azimuth), 9f, $"layer {layer} at azimuth {azimuth}");
-                }
-            }
-        }
-
-        [Test]
-        public void Ridges_StandOutMoreTheNearerTheyAre_AndRiseOutOfTheHaze()
-        {
-            foreach (float km in SampleKm)
-            {
-                SkyState sky = SkyModel.Evaluate(km, true);
-                int crest = SkyDome.RidgeRows - 1;
-                float previous = 0f;
-
-                for (int layer = 0; layer < SkyDome.RidgeLayers; layer++)
-                {
-                    AssertSame(sky.Horizon, SkyDome.RidgeColor(sky, layer, 0, 1f), 0f, $"layer {layer} foot at {km} km");
-
-                    float shoulder = Distance(sky.Horizon, SkyDome.RidgeColor(sky, layer, 1, 1f));
-                    float top = Distance(sky.Horizon, SkyDome.RidgeColor(sky, layer, crest, 1f));
-
-                    Assert.Greater(top, shoulder, $"layer {layer} at {km} km");
-                    Assert.Greater(top, previous, $"layer {layer} at {km} km should stand out more than the one behind");
-                    previous = top;
-                }
-            }
         }
 
         #endregion
@@ -605,85 +562,6 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
             }
-        }
-
-        [Test]
-        public void RidgeMesh_HasEveryLayerFootToCrest()
-        {
-            SkyMesh ridges = SkyDome.BuildRidges();
-            AssertSound(ridges, "ridges");
-
-            int columns = SkyDome.RidgeSegments + 1;
-            int perLayer = SkyDome.RidgeRows * columns;
-            Assert.AreEqual(SkyDome.RidgeLayers * perLayer, ridges.Vertices.Length);
-            Assert.AreEqual(SkyDome.RidgeLayers * (SkyDome.RidgeRows - 1) * SkyDome.RidgeSegments * 2, ridges.Triangles.Length / 3);
-
-            for (int layer = 0; layer < SkyDome.RidgeLayers; layer++)
-            {
-                for (int s = 0; s < columns; s += 7)
-                {
-                    float foot = Elevation(ridges.Vertices[layer * perLayer + s]);
-                    float shoulder = Elevation(ridges.Vertices[layer * perLayer + columns + s]);
-                    float crest = Elevation(ridges.Vertices[layer * perLayer + 2 * columns + s]);
-
-                    Assert.Less(foot, shoulder, $"layer {layer}, segment {s}");
-                    Assert.Less(shoulder, crest, $"layer {layer}, segment {s}");
-
-                    float azimuth = s * 360f / SkyDome.RidgeSegments;
-                    Assert.Less(foot, SkyDome.HorizonTilt(azimuth), "a ridge's foot is below the slope's horizon");
-
-                    // ...and stays below it on any slope the backdrop is pitched for
-                    foreach (float grade in Grades)
-                    {
-                        Vec3 pitched = SkyDome.Pitch(ridges.Vertices[layer * perLayer + s].Normalized(), SkyDome.TiltFor(grade));
-                        Assert.Less(Elevation(pitched), SkyDome.HorizonTilt(Azimuth(pitched), grade), $"grade {grade}, layer {layer}, segment {s}");
-                    }
-                }
-            }
-
-            var colors = new SkyColor[ridges.Vertices.Length];
-            SkyState sky = SkyModel.Evaluate(4.5f, true);
-            SkyDome.ColorRidges(sky, 1f, colors);
-            AssertSame(sky.Horizon, colors[0], 0f, "first foot");
-            AssertSame(SkyDome.RidgeColor(sky, 2, 2, 1f), colors[colors.Length - 1], 0f, "last crest");
-        }
-
-        [Test]
-        public void Stars_AreTheSameEveryNight_AndAllInTheSky()
-        {
-            SkyMesh stars = SkyDome.BuildStars();
-            AssertSound(stars, "stars");
-            Assert.AreEqual(SkyDome.StarCount * 4, stars.Vertices.Length);
-            Assert.AreEqual(SkyDome.StarCount * 2, stars.Triangles.Length / 3);
-
-            SkyMesh again = SkyDome.BuildStars();
-            for (int i = 0; i < stars.Vertices.Length; i++)
-            {
-                Assert.AreEqual(stars.Vertices[i].X, again.Vertices[i].X);
-                Assert.AreEqual(stars.Vertices[i].Y, again.Vertices[i].Y);
-                Assert.AreEqual(stars.Alpha[i], again.Alpha[i]);
-            }
-
-            int bright = 0, ahead = 0;
-            for (int i = 0; i < stars.Vertices.Length; i += 4)
-            {
-                Vec3 v = stars.Vertices[i];
-                Assert.Greater(Elevation(v.Normalized()), 9f, "stars keep clear of the ridges");
-
-                // A speck, not a blob: well under half a degree across
-                float across = (stars.Vertices[i] - stars.Vertices[i + 2]).Length * 180f / MathF.PI;
-                Assert.That(across, Is.InRange(0.1f, 0.7f));
-
-                if (stars.Alpha[i] > 0.6f) bright++;
-                if (v.Z > 0f) ahead++;
-            }
-
-            Assert.Greater(bright, 20, "some stars are bright");
-            Assert.Less(bright, SkyDome.StarCount / 2, "most are faint");
-            Assert.That(ahead, Is.InRange(SkyDome.StarCount / 3, 2 * SkyDome.StarCount / 3), "they are spread around the sky");
-
-            SkyMesh other = SkyDome.BuildStars(SkyDome.StarCount, 12345);
-            Assert.AreNotEqual(stars.Vertices[0].X, other.Vertices[0].X, "another seed is another sky");
         }
 
         [Test]

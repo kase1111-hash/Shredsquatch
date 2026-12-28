@@ -38,6 +38,13 @@ namespace Shredsquatch.Rendering
         public SkyColor Zenith;         // the sky overhead
         public float Visibility;        // metres at which fog hides half of what is there
         public float Night;             // 0 by day, 1 at night (headlamp, glow effects)
+
+        // The sun or the moon as it is seen. It stands where the light comes from, but it goes on down behind the
+        // mountains, and comes up from behind them, where a light would shine from under the snow
+        public float DiscElevation;     // degrees above eye level
+        public float DiscShow;          // 0-1: 0 only while it changes from the one to the other, out of sight
+        public float Moon;              // 1 while it is the moon, 0 while it is the sun
+        public int MoonNight;           // which night's moon: 1 on the first (SkyMoon.Lit)
     }
 
     /// <summary>
@@ -175,14 +182,17 @@ namespace Shredsquatch.Rendering
         // The night and the turn of the day, from the first sunset (NightStartKm) to a kilometre
         // into the next day, where the day's own keys take over again (the second of SunKeys,
         // a day later). The moon's rise is measured from the sunset and its setting back from the
-        // dawn (DayCycle.DayKm), so a longer day only holds the moon longer. The light can only swing round while it is too dim to see it move: just
+        // dawn (DayCycle.DayKm), so a longer day only holds the moon longer. How high the moon stands is its own curve
+        // (PlaceDisc), not the keys'. The light can only swing round while it is too dim to see it move: just
         // after sunset, to where the moon will show, and between the moonset and first light, to
         // where the sun will come up, ahead and to the left like the moon. Every other change is
         // slow enough that 10 m of riding moves nothing by more than SkyModelTests allows.
         private static readonly Key Sunset = SunKeys[SunKeys.Length - 1];
 
+        // It stands low enough to be in the picture while riding, in a tall phone's too. So low it falls on the snow less
+        // squarely than a high one would, and is the stronger for it: the slope is as bright as under a moon at 40 degrees
         private static readonly Key Moon = new Key(
-            NightStartKm + 0.58f, 40f, 150f, new SkyColor(0.60f, 0.72f, 1.00f), 0.42f,
+            NightStartKm + 0.64f, 19f, 160f, new SkyColor(0.60f, 0.72f, 1.00f), 0.675f,
             new SkyColor(0.20f, 0.24f, 0.40f), new SkyColor(0.06f, 0.08f, 0.15f), new SkyColor(0.015f, 0.025f, 0.07f),
             new SkyColor(0.14f, 0.16f, 0.24f), new SkyColor(0.18f, 0.22f, 0.36f));
 
@@ -190,16 +200,27 @@ namespace Shredsquatch.Rendering
         {
             Sunset,
 
-            // In the dark the light swings round to the moon, keeping the sunset's colours
-            new Key(NightStartKm + 0.08f, Moon.Elevation, Moon.Azimuth, Sunset.Light, 0.03f, Sunset.Ambient, Sunset.Horizon, Sunset.Zenith,
+            // In the dark the light swings the little way to the moon, keeping the sunset's colours
+            new Key(NightStartKm + 0.08f, LowestLight, 158f, Sunset.Light, 0.045f, new SkyColor(0.26f, 0.27f, 0.42f), Sunset.Horizon, Sunset.Zenith,
                 Sunset.Equator, Sunset.Ground),
 
-            // The moon shows, and holds
-            Moon,
-            At(Moon, DayCycle.DayKm - 1.0f),
+            // The moon comes over the hills, and until it stands clear of them the last of the dusk lights the snow too
+            new Key(NightStartKm + 0.28f, LowestLight, 158.5f, new SkyColor(0.80f, 0.62f, 0.65f), 0.305f, new SkyColor(0.32f, 0.33f, 0.52f), new SkyColor(0.15f, 0.12f, 0.22f), new SkyColor(0.045f, 0.055f, 0.14f),
+                new SkyColor(0.25f, 0.24f, 0.36f), new SkyColor(0.28f, 0.29f, 0.45f)),
+            new Key(NightStartKm + 0.51f, LowestLight, 159f, new SkyColor(0.62f, 0.72f, 0.94f), 0.605f, new SkyColor(0.29f, 0.325f, 0.53f), new SkyColor(0.10f, 0.10f, 0.18f), new SkyColor(0.025f, 0.035f, 0.10f),
+                new SkyColor(0.215f, 0.23f, 0.35f), new SkyColor(0.26f, 0.295f, 0.475f)),
 
-            // It goes down ahead of the rider and fades: the darkest of the night
-            new Key(DayCycle.DayKm - 0.6f, 5f, 150f, new SkyColor(0.70f, 0.66f, 0.80f), 0.04f, new SkyColor(0.17f, 0.20f, 0.36f), new SkyColor(0.07f, 0.07f, 0.15f), new SkyColor(0.014f, 0.022f, 0.065f),
+            // It shows, and drifts on across the sky ahead
+            Moon,
+            At(Moon, DayCycle.DayKm - 1.10f, 164.5f),
+
+            // It goes down ahead of the rider and fades, slowly, with a grey light over the land in its place, and then comes
+            // the darkest of the night
+            new Key(DayCycle.DayKm - 0.98f, LowestLight, 165f, new SkyColor(0.60f, 0.72f, 0.99f), 0.52f, new SkyColor(0.265f, 0.31f, 0.485f), new SkyColor(0.065f, 0.085f, 0.158f), new SkyColor(0.017f, 0.028f, 0.075f),
+                new SkyColor(0.19f, 0.215f, 0.315f), new SkyColor(0.24f, 0.28f, 0.44f)),
+            new Key(DayCycle.DayKm - 0.80f, LowestLight, 165.5f, new SkyColor(0.63f, 0.70f, 0.94f), 0.29f, new SkyColor(0.265f, 0.305f, 0.478f), new SkyColor(0.065f, 0.08f, 0.155f), new SkyColor(0.016f, 0.026f, 0.072f),
+                new SkyColor(0.19f, 0.21f, 0.315f), new SkyColor(0.24f, 0.275f, 0.435f)),
+            new Key(DayCycle.DayKm - 0.6f, LowestLight, 166f, new SkyColor(0.70f, 0.66f, 0.80f), 0.04f, new SkyColor(0.17f, 0.20f, 0.36f), new SkyColor(0.07f, 0.07f, 0.15f), new SkyColor(0.014f, 0.022f, 0.065f),
                 new SkyColor(0.12f, 0.13f, 0.21f), new SkyColor(0.15f, 0.18f, 0.31f)),
 
             // First light: a dim glow low ahead and to the left, the haze turning violet
@@ -223,6 +244,73 @@ namespace Shredsquatch.Rendering
             return key;
         }
 
+        private static Key At(Key key, float km, float azimuth)
+        {
+            key.Km = km;
+            key.Azimuth = azimuth;
+            return key;
+        }
+
+        #region The sun and the moon as they are seen
+
+        /// <summary>
+        /// Degrees the moon's light comes down at, at the least: while the moon itself is lower, its light rakes the snow
+        /// from here, and there is little of it.
+        /// </summary>
+        public const float LowestLight = 4f;
+
+        /// <summary>Degrees the moon stands at when it has risen and before it sets, and how much higher it gets between the two.</summary>
+        public const float MoonHeight = 20f, MoonArc = 1.5f;
+
+        // How far down the sun and the moon go: behind the hills ahead on any slope there is at that hour (degrees)
+        private const float SunSunk = -12f, MoonSunk = -16f;
+
+        // The sun leaves its light's height at the last dusk key and is gone just before the night. The moon comes up from
+        // there on, goes down before the first light, and the sun joins its light again at the sunrise key
+        private const float SunGoesKm = 9.2f, SunGoneKm = 9.92f;
+        private const float MoonComesKm = NightStartKm + 0.02f, MoonUpKm = NightStartKm + 0.68f;
+        private const float MoonGoesKm = DayCycle.DayKm - 0.98f, MoonGoneKm = DayCycle.DayKm - 0.56f;
+        private const float SunComesKm = DayCycle.DayKm - 0.40f, SunUpKm = DayCycle.DayKm + 0.16f;
+
+        /// <summary>Degrees the moon stands above eye level at a km of the timeline: up, slowly over, and down.</summary>
+        private static float MoonElevation(float km)
+        {
+            float up = Smooth((km - MoonComesKm) / (MoonUpKm - MoonComesKm));
+            float down = Smooth((km - MoonGoesKm) / (MoonGoneKm - MoonGoesKm));
+            float over = Clamp01((km - MoonUpKm) / (MoonGoesKm - MoonUpKm));
+            return MoonSunk + (MoonHeight - MoonSunk) * (up - down) + MoonArc * MathF.Sin(over * MathF.PI);
+        }
+
+        // Where the disc is and which it is. By day it is just where the light comes from
+        private static void PlaceDisc(ref SkyState state, float km)
+        {
+            state.DiscElevation = state.LightElevation;
+            state.DiscShow = 1f;
+
+            float ofDay = km > NightKeysEndKm ? km - DayCycle.DayKm : km;
+            if (ofDay > SunGoesKm && ofDay < NightStartKm)
+            {
+                state.DiscElevation += (SunSunk - state.LightElevation) * Smooth((ofDay - SunGoesKm) / (SunGoneKm - SunGoesKm));
+                state.DiscShow = Smooth((NightStartKm - 0.01f - ofDay) / 0.04f);
+            }
+            else if (km >= NightStartKm && km < DayCycle.DayKm - 0.48f)
+            {
+                state.Moon = 1f;
+                state.DiscElevation = MoonElevation(km);
+                state.DiscShow = Smooth((km - NightStartKm - 0.045f) / 0.05f) * Smooth((DayCycle.DayKm - 0.575f - km) / 0.05f);
+
+                // Its light comes from where it stands, and never from lower than LowestLight
+                if (km > NightStartKm + 0.08f && km < DayCycle.DayKm - 0.6f) state.LightElevation = Math.Max(LowestLight, state.DiscElevation);
+            }
+            else if (km >= NightStartKm && km < SunUpKm)
+            {
+                state.DiscElevation += (SunSunk - state.LightElevation) * (1f - Smooth((km - SunComesKm) / (SunUpKm - SunComesKm)));
+                state.DiscShow = Smooth((km - SunComesKm + 0.04f) / 0.05f);
+            }
+        }
+
+        #endregion
+
         /// <summary>
         /// The sky at a distance down the mountain. headlamp widens what the rider can see at night.
         /// </summary>
@@ -237,6 +325,8 @@ namespace Shredsquatch.Rendering
 
             state.Visibility = VisibilityOnTimeline(km, headlamp);
             state.Night = NightOnTimeline(km);
+            PlaceDisc(ref state, km);
+            state.MoonNight = DayCycle.DayAt(distanceKm);
             return state;
         }
 
@@ -381,6 +471,11 @@ namespace Shredsquatch.Rendering
         {
             double x = density * distance;
             return (float)Math.Exp(-x * x);
+        }
+
+        private static float Clamp01(float t)
+        {
+            return t < 0f ? 0f : (t > 1f ? 1f : t);
         }
 
         private static float Smooth(float t)

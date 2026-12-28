@@ -457,6 +457,10 @@ namespace Shredsquatch.Rendering
                 _applied.Zenith = SkyColor.Lerp(_applied.Zenith, target.Zenith, k);
                 _applied.Visibility = Mathf.Lerp(_applied.Visibility, target.Visibility, k);
                 _applied.Night = Mathf.Lerp(_applied.Night, target.Night, k);
+                _applied.DiscElevation = Mathf.Lerp(_applied.DiscElevation, target.DiscElevation, k);
+                _applied.DiscShow = Mathf.Lerp(_applied.DiscShow, target.DiscShow, k);
+                _applied.Moon = target.Moon;
+                _applied.MoonNight = target.MoonNight;
                 _appliedStorm = Mathf.Lerp(_appliedStorm, storm, k);
             }
 
