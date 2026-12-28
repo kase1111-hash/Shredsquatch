@@ -74,7 +74,15 @@ namespace Shredsquatch.Tests.Editor
                 else if (type == typeof(string)) field.SetValue(target, "text " + from);
                 else if (type == typeof(long)) field.SetValue(target, 640000000000000001L + from);
                 else if (type == typeof(string[])) field.SetValue(target, new[] { "one " + from, "two" });
-                else Assert.IsTrue(type.IsEnum || type == typeof(RunStats) || type == typeof(int[]), field.Name + ": Full() has to fill a " + type.Name);
+                else if (type == typeof(int[])) field.SetValue(target, new[] { from, -1, from + 2 });
+                else if (type == typeof(double[])) field.SetValue(target, new[] { from + 0.123456789012, 0, from * 1000.25 });
+                else if (type == typeof(KeptRace))
+                {
+                    var race = new KeptRace();
+                    Fill(race, from);
+                    field.SetValue(target, race);
+                }
+                else Assert.IsTrue(type.IsEnum || type == typeof(RunStats), field.Name + ": Full() has to fill a " + type.Name);
                 from += 7;
             }
         }
@@ -85,7 +93,13 @@ namespace Shredsquatch.Tests.Editor
             {
                 object a = field.GetValue(expected), b = field.GetValue(actual);
                 string what = expected.GetType().Name + "." + field.Name;
-                if (a is RunStats) AssertSame(a, b);
+                if (a is RunStats || a is KeptRace) AssertSame(a, b);
+                else if (a is double[] numbers)
+                {
+                    var read = (double[])b;
+                    Assert.AreEqual(numbers.Length, read.Length, what);
+                    for (int i = 0; i < numbers.Length; i++) Assert.AreEqual(numbers[i], read[i], Math.Abs(numbers[i]) * 1e-13, what);
+                }
                 else if (a is double number) Assert.AreEqual(number, (double)b, Math.Abs(number) * 1e-13, what);
                 else if (a is float small) Assert.AreEqual(small, (float)b, Math.Abs(small) * 1e-6f, what);
                 else if (a is int[] list) CollectionAssert.AreEqual(list, (int[])b, what);
