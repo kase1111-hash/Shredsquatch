@@ -8,11 +8,12 @@ using Shredsquatch.Toys;
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// Somebody at a ski rescue who does not ride: the patient on the sled or the patroller beside it. A body
+    /// Somebody at a ski rescue who does not ride: the patient on the sled or the patroller beside it, and those who
+    /// dig a rider out of an avalanche (RescueFigure.Shovel.cs). A body
     /// from NpcBodyCache on NpcRig's bones, posed by NpcPose, with nothing to run into. One is made and
     /// dressed as whoever is needed.
     /// </summary>
-    public sealed class RescueFigure
+    public sealed partial class RescueFigure
     {
         private const float EaseIn = 6f;            // 1/s: a gesture coming on and going
         private const float BubbleSeconds = 2.6f;
@@ -86,6 +87,15 @@ namespace Shredsquatch.Modes
             return true;
         }
 
+        /// <summary>...or on their own feet, in their boots.</summary>
+        public bool DressOnFoot(NpcBodyCache bodies, NpcArchetype kind, Material template)
+        {
+            if (!Dress(bodies, kind, true, template)) return false;
+            _lying = false;
+            _input.Lie = 0f;
+            return true;
+        }
+
         /// <summary>Make a gesture for some seconds, with the arm on one side (-1 left, +1 right) if it takes only one.</summary>
         public void Gesture(NpcGesture gesture, float seconds, float side = 1f)
         {
@@ -110,6 +120,7 @@ namespace Shredsquatch.Modes
                 _bones[i].localPosition = new Vector3(p.X, p.Y, p.Z);
                 _bones[i].localRotation = Quaternion.LookRotation(new Vector3(f.X, f.Y, f.Z), new Vector3(a.X, a.Y, a.Z));
             }
+            PlaceShovel();
         }
 
         /// <summary>Say a line, in a bubble and in their own voice.</summary>

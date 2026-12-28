@@ -773,7 +773,7 @@ namespace Shredsquatch.UI
                 view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(UiColors.Dim));
                 return;
             }
-            view.SetText(MenuLayout.TitleModeHint, aboutMode ? ModeDescription(_mode, gm, unlocked) : Difficulties.Hint(_difficulty));
+            view.SetText(MenuLayout.TitleModeHint, aboutMode ? ModeDescription(_mode, gm, unlocked) : AvalancheText.DifficultyLine(_mode, _difficulty));
             view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(aboutMode && !unlocked ? UiColors.Warning : UiColors.Dim));
         }
 
@@ -788,7 +788,7 @@ namespace Shredsquatch.UI
 
             return mode switch
             {
-                GameMode.Avalanche => "Boulders roll down from behind. Watch the warnings and get out of their line.",
+                GameMode.Avalanche => AvalancheText.ModeLine(_difficulty),
                 GameMode.Storm => "A blizzard: you can barely see, and the wind pushes you. Steer into it.",
                 GameMode.Ghost => GhostText.Hint(gm.BestTapeFor(_difficulty) != null),
                 GameMode.Rescue => RescueText.Hint,

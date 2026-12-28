@@ -10,6 +10,9 @@ namespace Shredsquatch.Sasquatch
 
         private void HandleRunKept(KeptRun run)
         {
+            // In a mode it is not in, whatever is after the rider there keeps its own place (AvalancheDirector)
+            GameManager gm = GameManager.Instance;
+            if (gm != null && !GameModes.HasSasquatch(gm.CurrentMode, gm.CurrentDifficulty)) return;
             _cycle.Keep(run, _gap);
         }
 

@@ -3,7 +3,7 @@ using System;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The moment between a catch and its results: nothing over the picture but the headline, until it has
+    /// The moment between a catch (or a burial under the avalanche, which runs longer) and its results: nothing over the picture but the headline, until it has
     /// run its time or a press brings the results sooner. Real time, engine-free.
     /// </summary>
     public sealed class CatchScene
@@ -23,9 +23,15 @@ namespace Shredsquatch.UI
         /// <summary>It is on, and the results wait for it.</summary>
         public bool Running { get; private set; }
 
-        public void Begin()
+        /// <summary>How long this one runs by itself.</summary>
+        public float Lasts { get; private set; } = Seconds;
+
+        public void Begin() => Begin(Seconds);
+
+        public void Begin(float seconds)
         {
             Age = 0f;
+            Lasts = seconds;
             Running = true;
         }
 
@@ -39,7 +45,7 @@ namespace Shredsquatch.UI
             // By the clock as it stood when the press came
             bool skip = pressed && Age >= SkipAfter;
             if (dt > 0f) Age += Math.Min(dt, MostStep);
-            if (!skip && Age < Seconds) return false;
+            if (!skip && Age < Lasts) return false;
 
             Running = false;
             return true;

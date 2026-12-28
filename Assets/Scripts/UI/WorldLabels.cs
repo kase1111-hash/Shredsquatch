@@ -288,7 +288,7 @@ namespace Shredsquatch.UI
         private void HandleStateChanged(GameState state)
         {
             // Only during the run: under a menu they would hang over the wrong picture
-            bool visible = state == GameState.Playing && _built && !_failed;
+            bool visible = Shows(_gameManager != null ? _gameManager : GameManager.Instance, state) && _built && !_failed;
             if (_canvas != null && _canvas.gameObject.activeSelf != visible)
             {
                 _canvas.gameObject.SetActive(visible);
@@ -319,8 +319,12 @@ namespace Shredsquatch.UI
         {
             if (!_built || _failed) return false;
             GameManager gm = GameManager.Instance;
-            return gm != null && gm.CurrentState == GameState.Playing;
+            return gm != null && Shows(gm, gm.CurrentState);
         }
+
+        // During the run, and after it for those who dig the rider out of the avalanche (AvalancheBurial)
+        private static bool Shows(GameManager gm, GameState state) =>
+            state == GameState.Playing || (state == GameState.GameOver && gm != null && gm.LastEndReason == RunEndReason.Buried);
 
         /// <summary>
         /// Something went wrong: say so once and switch the labels off for the session. They are
@@ -345,7 +349,7 @@ namespace Shredsquatch.UI
             if (_gameManager == null) Subscribe();
 
             GameManager gm = _gameManager;
-            if (gm == null || gm.CurrentState != GameState.Playing) return;
+            if (gm == null || !Shows(gm, gm.CurrentState)) return;
             if (_popupSlots.LiveCount == 0 && _bubbleSlots.LiveCount == 0) return;
 
             try

@@ -654,6 +654,38 @@ namespace Shredsquatch.Audio.Synth
             return Finish(sound, 0.7f);
         }
 
+        // Snow, not stone: a thump, then a roar with no edges to it, the hiss of powder over that, and lumps that go on
+        // falling after it has passed
+        private static float[] AvalancheRush(ref Rng rng)
+        {
+            var sound = new float[Samples(3f)];
+
+            float[] thump = Tone(0.7f, 78f, 34f, 0.12f, Pure);
+            Perc(thump, 0.006f, 0.2f);
+            Mix(sound, thump, 0f, 0.8f);
+
+            float[] roar = NoiseBand(3f, ref rng, Pass.Low, 260f, 110f, 0.7f);
+            Shape(roar, (0f, 0f), (0.25f, 0.8f), (0.7f, 1f), (1.5f, 0.6f), (3f, 0f));
+            Mix(sound, roar, 0f, 1.5f);
+
+            float[] body = NoiseBand(2.6f, ref rng, Pass.Band, 420f, 240f, 0.6f);
+            Shape(body, (0f, 0f), (0.35f, 0.9f), (0.8f, 1f), (1.6f, 0.4f), (2.6f, 0f));
+            Mix(sound, body, 0.05f, 0.9f);
+
+            float[] powder = NoiseBand(2.7f, ref rng, Pass.Band, 2600f, 1300f, 0.5f);
+            Shape(powder, (0f, 0f), (0.4f, 0.8f), (0.9f, 1f), (1.5f, 0.35f), (2.7f, 0f));
+            Mix(sound, powder, 0.1f, 0.28f);
+
+            for (int i = 0; i < 12; i++)
+            {
+                float at = 0.5f + 2.1f * (i + rng.NextFloat()) / 12f;
+                float[] lump = Tone(0.16f, rng.Range(90f, 150f), 50f, 0.03f, Pure);
+                Perc(lump, 0.004f, 0.04f);
+                Mix(sound, lump, at, rng.Range(0.12f, 0.3f) * (1.15f - at / 3f));
+            }
+            return Finish(sound, 0.9f, 0.3f);
+        }
+
         private static float[] BoulderImpact(ref Rng rng)
         {
             var sound = new float[Samples(1.05f)];

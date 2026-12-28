@@ -202,6 +202,9 @@ namespace Shredsquatch.Audio.Synth
         OwlWings,           // an owl leaving: two breaths of air, next to nothing
         DogBark,            // a dog that is pleased with itself: a woof, and another
 
+        // The avalanche
+        AvalancheRush,      // a whole slope of snow letting go, and going over: a low roar that swells, hisses and settles
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

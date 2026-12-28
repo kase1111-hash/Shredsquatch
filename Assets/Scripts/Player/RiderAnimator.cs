@@ -27,7 +27,7 @@ namespace Shredsquatch.Player
     /// Player > RiderRig (hips: flips, wipeouts, balance) > CameraMount > camera holder,
     /// plus the board, the body parts and the outfit's sockets under RiderRig.
     /// </remarks>
-    public class RiderAnimator : MonoBehaviour
+    public partial class RiderAnimator : MonoBehaviour
     {
         [Header("References")]
         [Tooltip("Board model. Found by name (\"Snowboard\") or created when empty.")]
@@ -190,6 +190,7 @@ namespace Shredsquatch.Player
 
             RiderPoseInput input = GatherInput();
             RiderPose pose = _onBike ? _bikeSolver.Step(input, Time.deltaTime) : _solver.Step(input, Time.deltaTime);
+            if (_buried) StickOut(ref pose, Time.deltaTime);
             ApplyPose(pose);
             UpdateGear(pose);
             if (_outfit != null) _outfit.StepHat(Time.deltaTime);
@@ -231,6 +232,7 @@ namespace Shredsquatch.Player
         {
             if (_solver == null || _body == null) return;
             ResetSolvers();
+            _buried = false;
             _aiming = false;
             _sinceThrow = SnowballRegrowSeconds;
             ApplyPose(CurrentPose);
@@ -392,6 +394,7 @@ namespace Shredsquatch.Player
         {
             // A new run, or back at the title: arms down with nothing in them, and a choice that
             // the last run's progress now allows is worn
+            _buried = false;
             _aiming = false;
             _sinceThrow = SnowballRegrowSeconds;
             if (_crevasse == null) _crevasse = GetComponent<CrevasseWatcher>();
@@ -456,6 +459,8 @@ namespace Shredsquatch.Player
 
         private RiderPoseInput GatherInput()
         {
+            if (_buried) return BuriedInput();
+
             var state = new RiderPoseInput { Grounded = true, Rifle = _shootsPellets, HoldsHat = _outfit != null && _outfit.HoldsHat };
 
             if (_crash != null)

@@ -50,6 +50,24 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Avalanche_SendsNoMoreWaves_WhileItIsHeld()
+        {
+            // The wall of snow is right behind (AvalancheFront.IsClose): what is out rolls on, and nothing follows it
+            var sim = new AvalancheSim(1);
+            RideStraight(sim, AvalancheSim.FirstWaveDelay + 0.5f, 25f, AvalancheSim.StartDistanceKm);
+            Assert.Greater(sim.Boulders.Count, 0);
+            sim.Hold = true;
+            RideStraight(sim, 60f, 25f, AvalancheSim.StartDistanceKm);
+            Assert.AreEqual(0, sim.Boulders.Count);
+            float due = sim.NextWaveIn;
+            RideStraight(sim, 5f, 25f, AvalancheSim.StartDistanceKm);
+            Assert.AreEqual(due, sim.NextWaveIn, "the clock stands still");
+            sim.Hold = false;
+            RideStraight(sim, due + 0.5f, 25f, AvalancheSim.StartDistanceKm);
+            Assert.Greater(sim.Boulders.Count, 0);
+        }
+
+        [Test]
         public void Avalanche_IsDeterministicForASeed()
         {
             var a = new AvalancheSim(99);

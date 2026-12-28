@@ -24,6 +24,8 @@ namespace Shredsquatch.UI
         public const string Spin = "spin";
         /// <summary>The Sasquatch's head, in its own colours: leave its Image white to show them.</summary>
         public const string SquatchHead = "squatchHead";
+        /// <summary>...and the avalanche's in its place: a breaking wall of snow.</summary>
+        public const string AvalancheHead = "avalancheHead";
         public const string RiderMark = "riderMark";
 
         /// <summary>The plate's corners, and how much of its picture they take: less than half of the lowest panel.</summary>
@@ -49,6 +51,7 @@ namespace Shredsquatch.UI
                 case Medal: return MedalFace(name);
                 case Spin: return TurningArrow(name);
                 case SquatchHead: return Head(name);
+                case AvalancheHead: return SnowFront(name);
                 case RiderMark: return Rider(name);
                 default: return null;
             }
@@ -120,6 +123,38 @@ namespace Shredsquatch.UI
         private static float Oval(float x, float y, float cx, float cy, float rx, float ry)
         {
             return (Length((x - cx) / rx, (y - cy) / ry) - 1f) * Math.Min(rx, ry);
+        }
+
+        /// <summary>Billows of snow piled up and leaning over to the right, toward the rider, with a few lumps flying ahead.</summary>
+        private static SpriteImage SnowFront(string name)
+        {
+            const int size = 64;
+            var image = new SpriteImage(name, size, size, 0, false);
+            float Cloud(float x, float y, float grow)
+            {
+                float d = Oval(x, y, -14f, -14f, 15f + grow, 13f + grow);
+                d = Math.Min(d, Oval(x, y, -17f, 2f, 12f + grow, 12f + grow));
+                d = Math.Min(d, Oval(x, y, -6f, 13f, 13f + grow, 12f + grow));
+                d = Math.Min(d, Oval(x, y, 9f, 15f, 9f + grow, 8f + grow));
+                d = Math.Min(d, Oval(x, y, 2f, -8f, 14f + grow, 16f + grow));
+                return Math.Min(d, Oval(x, y, 13f, -18f, 13f + grow, 9f + grow));
+            }
+
+            // Dark round the edge, for a bar of any colour; shaded below, white where each billow catches the light
+            Lay(image, (x, y) => Cloud(x, y, 3f), 0.16f);
+            Lay(image, (x, y) => Cloud(x, y, 0f), 0.72f);
+            Lay(image, (x, y) => Oval(x, y, -7f, 15f, 11f, 9f), 1f);
+            Lay(image, (x, y) => Oval(x, y, -19f, 5f, 8f, 8f), 0.94f);
+            Lay(image, (x, y) => Oval(x, y, 9f, 17f, 6.5f, 5f), 0.96f);
+            Lay(image, (x, y) => Oval(x, y, 1f, -2f, 10f, 8f), 0.92f);
+            Lay(image, (x, y) => Oval(x, y, -16f, -11f, 9f, 7f), 0.86f);
+            Lay(image, (x, y) => Oval(x, y, 13f, -15f, 9f, 5f), 0.90f);
+
+            Lay(image, (x, y) => Oval(x, y, 23f, 5f, 5.5f, 5.5f), 0.16f);
+            Lay(image, (x, y) => Oval(x, y, 23f, 5f, 3.2f, 3.2f), 1f);
+            Lay(image, (x, y) => Oval(x, y, 26f, -7f, 4.2f, 4.2f), 0.16f);
+            Lay(image, (x, y) => Oval(x, y, 26f, -7f, 2.2f, 2.2f), 1f);
+            return image;
         }
 
         /// <summary>The mountain with its snow line, for the coin and the medal.</summary>

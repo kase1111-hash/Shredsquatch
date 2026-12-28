@@ -184,6 +184,7 @@ namespace Shredsquatch.UI
         // Chase
         private readonly ChaseMeter _chaseMeter = new ChaseMeter();
         private bool _chaseVisible;
+        private bool _chasedByWall;     // the panel has the avalanche's name and head
         private ChaseCaption _shownChaseCaption;
         private float _pulse;
 
@@ -1642,8 +1643,40 @@ namespace Shredsquatch.UI
             }
         }
 
+        /// <summary>In Avalanche Mode the wall of snow has broken loose (AvalancheDirector): it takes the Sasquatch's place on the meter.</summary>
+        public void AnnounceAvalanche()
+        {
+            if (_view == null) return;
+            _chaseMeter.Reset();
+            AnnounceAs(AnnounceSource.Sasquatch, AvalancheText.SpawnTitle, AvalancheText.SpawnSubtitle, AvalancheText.SpawnSeconds, DangerColor);
+        }
+
+        // Whose name and head the panel has
+        private void ShowChaser(bool wall)
+        {
+            if (wall == _chasedByWall) return;
+            _chasedByWall = wall;
+            _view.SetText(HudLayout.ChaseLabel, wall ? AvalancheText.MeterName : HudLayout.ChaseName);
+            if (_view.Graphic(HudLayout.ChaseHead) is Image head) head.sprite = UiFactory.GetSprite(wall ? ToySprites.AvalancheHead : ToySprites.SquatchHead);
+        }
+
         private void UpdateChase(float dt)
         {
+            AvalancheFront wall = AvalancheDirector.Wall;
+            if (wall != null)
+            {
+                ShowChaser(true);
+                _chaseMeter.Update(true, wall.Gap, false, dt);
+                ShowChase(dt);
+                return;
+            }
+            if (_chasedByWall)
+            {
+                // Gone over the rider: nobody got away from anything
+                _chaseMeter.Reset();
+                ResetChasePanel();
+            }
+
             bool hunting = _sasquatch != null && _sasquatch.IsActive;
             _chaseMeter.Update(hunting, hunting ? _sasquatch.ChaseGap : 0f, hunting && _sasquatch.IsStunned, dt);
             ShowChase(dt);
@@ -1688,6 +1721,7 @@ namespace Shredsquatch.UI
             _shownChase = -1;
             _view.SetActive(HudLayout.ChasePanel, false);
             _view.SetActive(HudLayout.Vignette, false);
+            ShowChaser(false);
             _shownChaseCaption = ChaseCaption.Hunting;
             _view.SetText(HudLayout.ChaseLabel, HudLayout.ChaseName);
             _view.SetTextColor(HudLayout.ChaseLabel, WhiteColor);
@@ -2366,8 +2400,8 @@ namespace Shredsquatch.UI
             bool dunk = _crash != null && _crash.LastCause == WipeoutCause.Dunk;
             string title = dunk ? DunkTitle : "WIPEOUT!";
 
-            // With the Sasquatch on the chase, the line is about it: no animal's covers it
-            if (_sasquatch != null && _sasquatch.IsActive)
+            // With the Sasquatch (or the avalanche) on the chase, the line is about it: no animal's covers it
+            if (AvalancheDirector.Wall != null || (_sasquatch != null && _sasquatch.IsActive))
             {
                 AnnounceAs(AnnounceSource.Sasquatch, title, ChaseText.WipeoutSubtitle, 1.6f, Color.white);
             }

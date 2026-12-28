@@ -134,7 +134,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.MooseHit + 1, (int)SoundId.OwlHoot);
             Assert.AreEqual((int)SoundId.OwlHoot + 1, (int)SoundId.OwlWings);
             Assert.AreEqual((int)SoundId.OwlWings + 1, (int)SoundId.DogBark);
-            Assert.AreEqual((int)SoundId.DogBark + 1, (int)SoundId.WindLoop);
+            // ...the avalanche between them
+            Assert.AreEqual((int)SoundId.DogBark + 1, (int)SoundId.AvalancheRush);
+            Assert.AreEqual((int)SoundId.AvalancheRush + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table

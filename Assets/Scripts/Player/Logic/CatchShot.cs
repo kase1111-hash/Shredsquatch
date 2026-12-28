@@ -146,9 +146,11 @@ namespace Shredsquatch.Player
         /// <summary>
         /// Which way to look from the spot, and the picture's height in degrees: the Sasquatch at its share of the
         /// height, wider if the rider would not fit beside it. aside: 0 with both in the middle, up to 1 with the
-        /// Sasquatch out at AsideAt, on the side it is on already, where the results leave room for it.
+        /// Sasquatch out at AsideAt, on the side it is on already, where the results leave room for it. tall and wide: what is
+        /// to be seen in its place, if it is something else (the mound the avalanche leaves, and who digs there).
         /// </summary>
-        public static void Frame(Vec3 eye, Vec3 beast, Vec3 rider, float aspect, float aside, out float yaw, out float pitch, out float fov)
+        public static void Frame(Vec3 eye, Vec3 beast, Vec3 rider, float aspect, float aside, out float yaw, out float pitch, out float fov,
+            float beastTall = BeastTall, float beastWide = BeastWide)
         {
             if (!(aspect > 0.1f)) aspect = 0.1f;
             Vec3 toBeast = beast - eye, toRider = rider - eye;
@@ -157,17 +159,17 @@ namespace Shredsquatch.Player
             // Across: both of them, from edge to edge
             float beastYaw = Bearing(toBeast, 0f);
             float riderYaw = beastYaw + Wrap(Bearing(toRider, beastYaw) - beastYaw);
-            float beastHalf = MathF.Atan(BeastWide / beastFar) * Deg, riderHalf = MathF.Atan(RiderWide / riderFar) * Deg;
+            float beastHalf = MathF.Atan(beastWide / beastFar) * Deg, riderHalf = MathF.Atan(RiderWide / riderFar) * Deg;
             float left = Math.Min(beastYaw - beastHalf, riderYaw - riderHalf);
             float right = Math.Max(beastYaw + beastHalf, riderYaw + riderHalf);
             float half = Math.Min(80f, (right - left) * 0.5f + Margin);
 
             // Up and down
-            float top = Rise(toBeast.Y + BeastTall, beastFar);
+            float top = Rise(toBeast.Y + beastTall, beastFar);
             float low = Math.Min(Rise(toBeast.Y, beastFar), Rise(toRider.Y, riderFar));
             float tall = (top - low) * 0.5f + Margin;
 
-            float asked = 2f * MathF.Atan(BeastTall * 0.5f / (BeastShare * beastFar)) * Deg;
+            float asked = 2f * MathF.Atan(beastTall * 0.5f / (BeastShare * beastFar)) * Deg;
             float across = 2f * MathF.Atan(MathF.Tan(half / Deg) / aspect) * Deg;
             fov = Math.Clamp(Math.Max(asked, Math.Max(across, tall * 2f)), LeastFov, MostFov);
 

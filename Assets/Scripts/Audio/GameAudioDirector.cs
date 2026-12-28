@@ -4,6 +4,7 @@ using Shredsquatch.Core;
 using Shredsquatch.Film;
 using Shredsquatch.Lake.Curling;
 using Shredsquatch.MiniGames;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
@@ -36,6 +37,7 @@ namespace Shredsquatch.Audio
         private const float AchievementGap = 0.25f;      // two unlocked together must not play as one doubled sting
         private const float HeartbeatDistance = 150f;      // m
         private const float FootstepDistance = 260f;
+        private const float WallHeardFrom = 420f;       // the avalanche's wall of snow
         private const float GrowlDistance = 180f;
         private const float DazedGrowlDelay = 2.5f;      // no snarl over its birdies; it wakes up cross
         private const float SasquatchMinDistance = 25f;  // full volume inside this range
@@ -467,9 +469,11 @@ namespace Shredsquatch.Audio
 
         private void UpdateChase(AudioManager audio, float dt)
         {
-            bool active = _sasquatch != null && _sasquatch.IsActive;
-            float distance = active ? _sasquatch.DistanceToPlayer : float.MaxValue;
-            bool stunned = active && _sasquatch.IsStunned;
+            // In Avalanche Mode the wall of snow is the chaser: nerves, heartbeat and music are the same
+            AvalancheFront wall = AvalancheDirector.Wall;
+            bool active = wall != null || (_sasquatch != null && _sasquatch.IsActive);
+            float distance = wall != null ? wall.Gap : active ? _sasquatch.DistanceToPlayer : float.MaxValue;
+            bool stunned = wall == null && active && _sasquatch.IsStunned;
 
             // Its music as it closes in, for a while: the day's tracks have their turn too
             _chaseMusic.Tick(dt, active, distance);
@@ -478,7 +482,7 @@ namespace Shredsquatch.Audio
             Say(_mood.UpdateChase(Time.time, active, distance, stunned));
 
             // Nothing of the chase reaches the bottom of a crevasse, or comes indoors
-            if (!active || _falling || _sasquatch.IsWaitingOutside) return;
+            if (!active || _falling || (wall != null ? wall.Held : _sasquatch.IsWaitingOutside)) return;
 
             // Heartbeat: faster and louder as it closes in
             if (distance < HeartbeatDistance)
@@ -494,6 +498,13 @@ namespace Shredsquatch.Audio
             else
             {
                 _heartbeatTimer = 0f;
+            }
+
+            if (wall != null)
+            {
+                // The snow roars, from far off already
+                AddRumble(Mathf.Lerp(0.12f, 1f, Mathf.InverseLerp(WallHeardFrom, 25f, distance)));
+                return;
             }
 
             if (_sasquatchSteps == null || _sasquatchVoice == null) return;
@@ -731,6 +742,7 @@ namespace Shredsquatch.Audio
 
             // After the Sasquatch has eaten; without one there is only the end of the run to wait out
             if (reason == RunEndReason.Caught) Invoke(nameof(PlayGameOverSting), _mealIsOn ? CatchMeal.StingAt : 1.1f);
+            else if (reason == RunEndReason.Buried) Invoke(nameof(PlayGameOverSting), 1.6f);     // after the roar of the snow
             else PlayGameOverSting();
         }
 

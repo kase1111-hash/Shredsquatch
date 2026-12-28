@@ -1212,9 +1212,9 @@ namespace Shredsquatch.Player
             else transform.position += new Vector3(0f, up, 0f);
         }
 
-        /// <summary>The run is over and the Sasquatch has the rider: what was in the air still comes down (its catch is watched from outside).</summary>
+        /// <summary>The run is over and the Sasquatch or the avalanche has the rider: what was in the air still comes down (it is watched from outside).</summary>
         internal static bool JustCaught(GameManager game) =>
-            game != null && game.CurrentState == GameState.GameOver && game.LastEndReason == RunEndReason.Caught;
+            game != null && game.CurrentState == GameState.GameOver && (game.LastEndReason == RunEndReason.Caught || game.LastEndReason == RunEndReason.Buried);
 
         // From where the rider was caught straight down onto the snow, a rail's fence or a roof. Nothing is told of
         // it: the run and its last trick are over

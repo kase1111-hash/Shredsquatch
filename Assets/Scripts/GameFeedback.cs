@@ -283,6 +283,12 @@ namespace Shredsquatch.Core
             if (news.Moment == WildlifeMoment.BearTagged) TriggerRumble(0.4f, 0.6f, _bearTagRumbleDuration);
         }
 
+        /// <summary>The avalanche's wall of snow is this far behind the rider (m): felt as the Sasquatch is.</summary>
+        public void WallBehind(float distance) => OnSasquatchDistanceChanged(distance);
+
+        /// <summary>...and has gone over them.</summary>
+        public void WallCaught() => OnPlayerCaught();
+
         private void OnPlayerCaught()
         {
             // Maximum feedback on death
