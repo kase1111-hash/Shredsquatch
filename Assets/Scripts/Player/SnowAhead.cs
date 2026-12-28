@@ -113,7 +113,7 @@ namespace Shredsquatch.Player
                     return true;
                 case CourseSection.IceRiver:
                     if (!IceRiverLayout.On(terrain.Features)) return false;
-                    line = (float)IceRiverLayout.NearestOpenX(seed, x, z);
+                    line = (float)IceRiverWood.NearestOpenX(seed, x, z);
                     return true;
                 case CourseSection.Mountain:
                     only = CanyonLayout.OnFloor(seed, terrain.Features, x, fromZ, out _) && CanyonLayout.OnFloor(seed, terrain.Features, CanyonLayout.Along(seed, terrain.Features, x, fromZ, z), z, out _);

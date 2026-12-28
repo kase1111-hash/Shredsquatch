@@ -48,9 +48,9 @@ namespace Shredsquatch.Npc
         public const double ParkLane = 29;
         public const float ParkSwing = 2.5f;
 
-        /// <summary>By the ice river a rider keeps to the bank it is on: this far from the river's middle, with this much swing.</summary>
-        public const double RiverBank = 58;
-        public const float RiverSwing = 8f;
+        /// <summary>By the ice river a rider keeps to the bank it is on: this far from the river's middle, with this much swing: between the ice's edge and the first trunks of the wood (IceRiverWood.Shoulder).</summary>
+        public const double RiverBank = 50;
+        public const float RiverSwing = 3f;
 
         /// <summary>The player counts as in a zone from this far before it starts, metres: its riders are there when the player is.</summary>
         public const double Approach = 100;

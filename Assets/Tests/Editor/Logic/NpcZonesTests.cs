@@ -172,6 +172,16 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheIceRiversBanks_AreRiddenClean_BetweenTheIceAndTheWood()
+        {
+            Ride(CourseSection.IceRiver, (seed, x, z) =>
+            {
+                if (IceRiverWood.NearTrunk(seed, Settings, x, z, 2.0)) return "a tree of the wood";
+                return IceRiverLayout.BlocksRider(seed, Settings, x, z) ? "a wall of the river" : IceRiverLayout.IsReserved(seed, Settings, x, z) ? "what lies by the ice" : null;
+            });
+        }
+
+        [Test]
         public void TheMoguls_AreRiddenRoundTheCrags()
         {
             int crags = 0;
@@ -267,7 +277,9 @@ namespace Shredsquatch.Tests.Editor
                 float home = (float)x0;
                 float stop = (float)(end - NpcZones.StopShort);
                 bool on = false;
-                for (int step = 0; step < 6000; step++)
+                // Time enough for the slowest down the longest, the ice river's banks
+                int steps = (int)Math.Max(6000, 1.4 * (end - z0) / (Math.Min(speed, top) * dt));
+                for (int step = 0; step < steps; step++)
                 {
                     float target = Math.Min(Math.Min(speed, top), NpcSteering.StoppingSpeed(rider.Z, stop, 3f));
                     if (target < 0.4f) break;

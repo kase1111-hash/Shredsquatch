@@ -13,7 +13,11 @@ namespace Shredsquatch.Terrain
         /// <summary>Sparse forest between a tunnel's walls and the next lane.</summary>
         Filler = 2,
         /// <summary>One of a glade's close-set trees, to dodge.</summary>
-        Glade = 3
+        Glade = 3,
+        /// <summary>A spruce green down to the snow, at the edge of the wood by the ice river (IceRiverWood).</summary>
+        Bank = 4,
+        /// <summary>A young tree green down to the snow, in that wood's understorey.</summary>
+        Thicket = 5
     }
 
     /// <summary>The kind of lane at a point of the tree line. Append only.</summary>
@@ -36,7 +40,7 @@ namespace Shredsquatch.Terrain
         public double X;
         public double Z;
 
-        /// <summary>Length from the foot to the top along the trunk (m), 18-28.</summary>
+        /// <summary>Length from the foot to the top along the trunk (m), 18-28; the ice river's young ones 10-17.</summary>
         public double Height;
 
         /// <summary>How far the trunk leans from upright (degrees, 0-MaxLean): the top stands Height * sin(Lean) across and Height * cos(Lean) up from the foot. Only edge trees lean.</summary>

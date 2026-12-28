@@ -21,7 +21,7 @@ namespace Shredsquatch.Tests.Editor
         private const int Seed = 42;
         private const double ChunkSize = 256;
 
-        private static readonly TreeLineRole[] Roles = { TreeLineRole.Edge, TreeLineRole.Backing, TreeLineRole.Filler, TreeLineRole.Glade };
+        private static readonly TreeLineRole[] Roles = { TreeLineRole.Edge, TreeLineRole.Backing, TreeLineRole.Filler, TreeLineRole.Glade, TreeLineRole.Bank, TreeLineRole.Thicket };
 
         private static float Ground(float x, float z)
         {
@@ -84,6 +84,8 @@ namespace Shredsquatch.Tests.Editor
                     // Light draws an edge tree as a glade tree, and a glade tree as one of the rows behind
                     int expected = role == TreeLineRole.Edge ? (light ? TreeLineArt.GladeTriangles : TreeLineArt.TallTriangles)
                         : role == TreeLineRole.Glade ? (light ? TreeLineArt.FarTriangles : TreeLineArt.GladeTriangles)
+                        : role == TreeLineRole.Bank ? (light ? TreeLineArt.YoungTriangles : TreeLineArt.SkirtedTriangles)
+                        : role == TreeLineRole.Thicket ? (light ? TreeLineArt.LowTriangles : TreeLineArt.YoungTriangles)
                         : TreeLineArt.FarTriangles;
                     for (int variant = 0; variant < TreeLineArt.Variants; variant++)
                     {
@@ -116,6 +118,53 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(46, TreeLineArt.TallTriangles);
             Assert.AreEqual(31, TreeLineArt.GladeTriangles);
             Assert.AreEqual(14, TreeLineArt.FarTriangles);
+            Assert.AreEqual(60, TreeLineArt.SkirtedTriangles);
+            Assert.AreEqual(26, TreeLineArt.YoungTriangles);
+            Assert.AreEqual(14, TreeLineArt.LowTriangles);
+        }
+
+        [Test]
+        public void TheRiversTrees_AreGreenDownToTheSnow()
+        {
+            foreach (bool light in new[] { false, true })
+            foreach (TreeLineRole role in new[] { TreeLineRole.Bank, TreeLineRole.Thicket })
+            {
+                for (int variant = 0; variant < TreeLineArt.Variants; variant++)
+                {
+                    float lowest = float.MaxValue, highest = 0f;
+                    foreach (ArtPart part in TreeLineArt.Model(role, variant, light).Parts)
+                    {
+                        if (!IsNeedles(part.Name)) continue;
+                        foreach (Vec3 v in part.Vertices)
+                        {
+                            lowest = Math.Min(lowest, v.Y);
+                            highest = Math.Max(highest, v.Y);
+                        }
+                    }
+                    Assert.That(lowest, Is.InRange(0.3f, 1.2f), $"{role} {variant}, light {light}: its lowest boughs");
+                    Assert.AreEqual(TreeLineArt.ReferenceHeight, highest, 0.8f, $"{role} {variant}, light {light}: its top");
+                }
+            }
+        }
+
+        [Test]
+        public void ReleasedLists_AreUsedAgain_WithTheSameTreesInThem()
+        {
+            List<TreeLineTree> trees = ChunkTrees(Seed, 0, Middle);
+            TreeLineArt.ChunkTrees first = TreeLineArt.Build(trees, 0, Middle * ChunkSize, Ground);
+            var spruce = new List<Vec3>(first.Canopy.Parts[1].Vertices);
+            List<Vec3> list = first.Canopy.Parts[1].Vertices;
+            first.Canopy.Release();
+            first.Understorey.Release();
+            Assert.AreEqual(0, first.Canopy.TriangleCount, "given back");
+
+            TreeLineArt.ChunkTrees again = TreeLineArt.Build(trees, 0, Middle * ChunkSize, Ground);
+            CollectionAssert.AreEqual(spruce, again.Canopy.Parts[1].Vertices);
+            bool reused = false;
+            foreach (ArtModel model in new[] { again.Canopy, again.Understorey }) foreach (ArtPart part in model.Parts) reused |= ReferenceEquals(part.Vertices, list) || ReferenceEquals(part.Normals, list);
+            Assert.IsTrue(reused, "the same lists filled again");
+            again.Canopy.Release();
+            again.Understorey.Release();
         }
 
         [Test]

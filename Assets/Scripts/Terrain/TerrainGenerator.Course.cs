@@ -9,7 +9,7 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// The course sections' share of building a chunk (CourseMap): the couloir's rock (planned here,
     /// built in TerrainGenerator.Couloir) and the tree line's tall forest (TreeLineArt) with a trunk to
-    /// hit under every tree. A chunk's own frame only plans: which of its trees stand (they keep off
+    /// hit under every tree; and the wood on the ice river's banks (IceRiverWood) in the same way. A chunk's own frame only plans: which of its trees stand (they keep off
     /// its reserved ground and its coins, which are in place only then) and which gullies' rock it needs.
     /// The rest waits for frames that built no chunk (ContinueCourseDressing), one piece a frame:
     /// the couloir's rock, then a chunk's tree models, then drawing them, and otherwise
@@ -24,21 +24,25 @@ namespace Shredsquatch.Terrain
         /// <summary>A chunk is looked at for a section every this far down it (m), and at its last metre.</summary>
         private const double CourseLook = 32;
 
-        // The tree line's trees of the chunk being built
+        // The wood by the ice river is drawn from this near a chunk's edge (m), and on the light tree line: past the fog of its night
+        private const float RiverWoodShow = 250f, RiverWoodLightShow = 200f;
+
+        // The trees of the chunk being built
         private readonly List<TreeLineTree> _courseTrees = new List<TreeLineTree>();
 
-        // Chunks whose tree line is still to be built and drawn, then those still being given
-        // trunks: each first come, first served
+        // Chunks whose trees are still to be built and drawn, the nearest first, then those still
+        // being given trunks, first come, first served
         private readonly List<CourseTreeWork> _courseTreeWork = new List<CourseTreeWork>();
         private readonly List<CourseTreeWork> _courseTrunkWork = new List<CourseTreeWork>();
 
         // Switches the dressing off with one warning if it ever throws (as AddForest)
         private bool _courseFailed;
 
-        /// <summary>One chunk's tree line on its way: the trees that stand, their models, then the trunks still to come.</summary>
+        /// <summary>One chunk's tree line, or wood by the river, on its way: the trees that stand, their models, then the trunks still to come.</summary>
         private sealed class CourseTreeWork
         {
             public TerrainChunk Chunk;
+            public bool River;
             public List<TreeLineTree> Trees;
             public TreeLineArt.ChunkTrees Built;
             public List<ForestArt.Trunk> Trunks;
@@ -48,7 +52,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// Plans the chunk's share of the course sections while its reservations and coin spots
-        /// are in place: its tree-line trees that stand (none on reserved ground or by a coin) and
+        /// are in place: its trees of the tree line or the river's wood that stand (none on reserved ground or by a coin) and
         /// the couloir's gullies whose rock it will build. Builds nothing.
         /// </summary>
         partial void AddCourseDressing(TerrainChunk chunk, Vector2Int coord)
@@ -62,10 +66,14 @@ namespace Shredsquatch.Terrain
                 double half = _chunkSize * 0.5;
 
                 Couloir_Plan(chunk, originX, originZ);
-                if (!CourseReaches(CourseSection.TreeLine, originZ - half, originZ + half)) return;
+                bool treeLine = CourseReaches(CourseSection.TreeLine, originZ - half, originZ + half);
+                if (!treeLine && !IceRiverLayout.Reaches(originZ - half, originZ + half)) return;
 
+                // (the two sections are kilometres apart: a chunk never has both)
                 _courseTrees.Clear();
-                CourseMap.TreesInRect(_seed, originX - half, originZ - half, originX + half, originZ + half, _courseTrees);
+                if (treeLine) CourseMap.TreesInRect(_seed, originX - half, originZ - half, originX + half, originZ + half, _courseTrees);
+                else IceRiverWood.TreesInRect(_seed, _features, originX - half, originZ - half, originX + half, originZ + half, _courseTrees);
+                if (_courseTrees.Count == 0) return;
 
                 // A sign, a structure or a coin wins over a tree (none in practice: the coin
                 // trails keep to the clear lines)
@@ -78,7 +86,7 @@ namespace Shredsquatch.Terrain
                     standing.Add(_courseTrees[i]);
                 }
 
-                if (standing.Count > 0) _courseTreeWork.Add(new CourseTreeWork { Chunk = chunk, Trees = standing });
+                if (standing.Count > 0) _courseTreeWork.Add(new CourseTreeWork { Chunk = chunk, River = !treeLine, Trees = standing });
             }
             catch (Exception ex)
             {
@@ -175,39 +183,72 @@ namespace Shredsquatch.Terrain
 
         #region Tree line
 
-        // The first chunk's tree line one step on: its models built, or drawn. False when there is none to do
+        // The next chunk's trees one step on: their models built, or drawn. False when there is none to do
         private bool CourseNextTrees()
         {
-            while (_courseTreeWork.Count > 0)
+            int next = CourseNextTreeWork();
+            if (next < 0) return false;
+
+            CourseTreeWork work = _courseTreeWork[next];
+            if (work.Built == null)
             {
-                CourseTreeWork work = _courseTreeWork[0];
-                if (work.Chunk == null)
-                {
-                    _courseTreeWork.RemoveAt(0);
-                    continue;
-                }
-
-                if (work.Built == null)
-                {
-                    // On Low, the lighter shapes on the smaller budget
-                    TerrainChunk chunk = work.Chunk;
-                    bool low = CourseLowQuality();
-                    work.Built = TreeLineArt.Build(work.Trees,
-                        chunk.ChunkCoord.x * (double)_chunkSize, chunk.ChunkCoord.y * (double)_chunkSize,
-                        (x, z) => chunk.SampleSurfaceHeight(x, z),
-                        low ? TreeLineArt.LowMaxTriangles : TreeLineArt.MaxTriangles, low);
-                    work.Trees = null;
-                    return true;
-                }
-
-                _courseTreeWork.RemoveAt(0);
-                CourseDrawTrees(work);
+                // On Low, the lighter shapes on the smaller budget
+                TerrainChunk chunk = work.Chunk;
+                bool low = CourseLowQuality();
+                work.Built = TreeLineArt.Build(work.Trees,
+                    chunk.ChunkCoord.x * (double)_chunkSize, chunk.ChunkCoord.y * (double)_chunkSize,
+                    (x, z) => chunk.SampleSurfaceHeight(x, z),
+                    low ? TreeLineArt.LowMaxTriangles : TreeLineArt.MaxTriangles, low);
+                work.Trees = null;
                 return true;
+            }
+
+            _courseTreeWork.RemoveAt(next);
+            CourseDrawTrees(work);
+            return true;
+        }
+
+        // Which chunk's trees come next: one whose models wait to be drawn, else the nearest to the rider (the
+        // first come with no rider yet). The river's wood waits for the ice to ride on. -1 when none can go on
+        private int CourseNextTreeWork()
+        {
+            for (int i = _courseTreeWork.Count - 1; i >= 0; i--)
+            {
+                if (_courseTreeWork[i].Chunk == null) _courseTreeWork.RemoveAt(i);
+            }
+
+            int next = -1;
+            float nearest = float.MaxValue;
+            bool riverDue = _courseTreeWork.Count > 0 && CourseRiverDue();
+            for (int i = 0; i < _courseTreeWork.Count; i++)
+            {
+                CourseTreeWork work = _courseTreeWork[i];
+                if (work.Built != null) return i;
+                if (work.River && riverDue) continue;
+                float away = _player != null ? HorizontalDistanceToChunk(work.Chunk.ChunkCoord) : 0f;
+                if (away >= nearest) continue;
+                nearest = away;
+                next = i;
+            }
+            return next;
+        }
+
+        // True while a river near the rider still lacks what there is to ride on (TerrainGenerator.IceRiver brings it, a step a frame)
+        private bool CourseRiverDue()
+        {
+            if (_sectionIceRiverFailed) return false;
+
+            float near = LightTreeLine ? RiverLightNear : RiverNear;
+            for (int i = 0; i < _riverWork.Count; i++)
+            {
+                RiverWork work = _riverWork[i];
+                if (work.Chunk == null || work.Step > RiverLastSolid) continue;
+                if (_player == null || HorizontalDistanceToChunk(work.Chunk.ChunkCoord) <= near) return true;
             }
             return false;
         }
 
-        // The chunk's tree line drawn (the canopy casts shadows except on Low; trunks and snow never
+        // The chunk's trees drawn (the canopy casts shadows except on Low; trunks and snow never
         // do) and the object its trunk capsules will go on, tagged Rock on the Obstacles layer
         private void CourseDrawTrees(CourseTreeWork work)
         {
@@ -215,7 +256,14 @@ namespace Shredsquatch.Terrain
             work.Built = null;
 
             bool low = CourseLowQuality();
-            float show = low ? TreeLineArt.LowShowDistance : TreeLineArt.ShowDistance;
+            float show = work.River ? (low ? RiverWoodLightShow : RiverWoodShow) : low ? TreeLineArt.LowShowDistance : TreeLineArt.ShowDistance;
+            string trunks = "TreeLineTrunks";
+            if (work.River)
+            {
+                built.Canopy.Name = "RiverWoodCanopy";
+                built.Understorey.Name = "RiverWoodUnderstorey";
+                trunks = "RiverWoodTrunks";
+            }
             int layer = work.Chunk.gameObject.layer;
             GameObject canopy = null, understorey = null, holder = null;
             try
@@ -224,7 +272,7 @@ namespace Shredsquatch.Terrain
                 understorey = CourseDetail(built.Understorey, layer, show, false);
                 if (built.Trunks.Count > 0)
                 {
-                    holder = new GameObject("TreeLineTrunks");
+                    holder = new GameObject(trunks);
                     int obstacles = LayerMask.NameToLayer("Obstacles");
                     if (obstacles >= 0) holder.layer = obstacles;
                     holder.tag = "Rock";
@@ -250,10 +298,11 @@ namespace Shredsquatch.Terrain
             _courseTrunkWork.Add(work);
         }
 
-        // One of the tree line's merged objects, named after its model; null when it is empty
+        // One of the sections' merged objects, named after its model; null when it is empty. The model's borrowed lists go back
         private GameObject CourseDetail(ArtModel model, int layer, float showDistance, bool castShadows)
         {
             GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, layer, showDistance, castShadows);
+            model.Release();
             if (detail == null) return null;
 
             detail.gameObject.name = model.Name;

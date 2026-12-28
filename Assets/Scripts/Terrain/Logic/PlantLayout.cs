@@ -42,6 +42,9 @@ namespace Shredsquatch.Terrain
         /// <summary>In the tree line soft plants leave this much open either side of the clear line through each lane (m).</summary>
         public const double LaneClear = 2.4;
 
+        /// <summary>And this much from the trunks of the wood by the ice river, past their own reach (m).</summary>
+        public const double WoodClear = 0.9;
+
         /// <summary>Among the moguls plants stand in the troughs and on the lower sides: below this share of a mogul's height.</summary>
         public const double MogulSide = 0.45;
 
@@ -160,7 +163,7 @@ namespace Shredsquatch.Terrain
             new Row(CourseSection.Lake, 0.85, Ground.Water),
             new Row(CourseSection.LightShow, 0, Ground.None),
             new Row(CourseSection.Resort, 0, Ground.None),
-            // Its banks: nothing with a trunk, as everybody drifts across them to the river
+            // Its banks: nothing with a trunk, as everybody drifts across them to the river; in the wood on them what grows under tall trees (GroundAt)
             new Row(CourseSection.IceRiver, 0.60, Ground.Moguls)
         };
 
@@ -386,6 +389,7 @@ namespace Shredsquatch.Terrain
         private static Ground GroundAt(int seed, TerrainFeatureSettings s, Ground of, double x, double z, Func<double, double, double> groveCover)
         {
             if (of == Ground.Boulders) return FromWater(seed, s, x, z) < BoulderCreeks.Bank + 6 ? Ground.Water : of;
+            if (IceRiverWood.Covers(seed, s, x, z)) return Ground.TreeLine;
             if (of != Ground.Open) return of;
 
             double cover = groveCover(x, z);
@@ -435,6 +439,7 @@ namespace Shredsquatch.Terrain
             if (GlacierLayout.IceAmount(seed, s, x, z) > 0) return false;
             if (ForestLayout.NearGroomedCentre(seed, s, x, z, RunLayout.HalfWidth + reach)) return false;
             if (section == CourseSection.Moguls && CourseMap.MogulShade(seed, x, z) > MogulSide) return false;
+            if (section == CourseSection.IceRiver && IceRiverWood.NearTrunk(seed, s, x, z, WoodClear + reach)) return false;
             if (section == CourseSection.TreeLine && CourseMap.TryGetLane(seed, x, z, out TreeLineLane lane)
                 && lane.Kind != TreeLineLaneKind.Clearing && Math.Abs(x - lane.ClearX) < LaneClear + reach)
             {
