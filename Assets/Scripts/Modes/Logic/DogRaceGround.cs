@@ -1,0 +1,408 @@
+using System;
+using System.Collections.Generic;
+using Shredsquatch.Lifts;
+using Shredsquatch.Props;
+using Shredsquatch.Terrain;
+using Shredsquatch.Tricks;
+
+namespace Shredsquatch.Modes
+{
+    /// <summary>
+    /// What a dogsled must not run into on one stretch of the course: every layout of the high country asked at once, in course metres. Each section
+    /// answers for its own ground: rock, trunks, houses, walls and posts, thin ice and open water, crevasses, the lanes cars drive in, and the ramps
+    /// that would throw a sled in the air. What is strewn over the open snow is looked up once for the whole stretch (Gather).
+    ///
+    /// Only what DogRaceLine works its way out with: it allocates, and is asked thousands of times while a way is found and never afterwards. Engine-free.
+    /// </summary>
+    public sealed class DogRaceGround
+    {
+        /// <summary>The races' shoulder beside the ice river: from here to here off the river's middle there is nothing but snow (m).</summary>
+        public const double ShoulderFrom = 44, ShoulderTo = 57;
+
+        /// <summary>The river's first metres and its last ones are open right across (m into the section).</summary>
+        public const double RiverOpenTo = 56, RiverOpenFrom = 2180;
+
+        /// <summary>The poles of the river's two outer boards: metres into the section, off the river's middle, and how thick they are (IceRiverArt's).</summary>
+        public const double SignPoleV = 44.2, SignPoleIn = 32.2, SignPoleOut = 51.8, SignPole = 0.2;
+
+        // How far from the lane's middle anything is looked up (m)
+        private const double Look = 200;
+
+        // A lift's tower, its terminals' half length and half width with the ramps beside them (m)
+        private const double Tower = 1.0, TerminalLong = 9, TerminalWide = 6;
+
+        private struct Thing
+        {
+            public double X, Z, Reach;
+        }
+
+        private readonly int _seed;
+        private readonly TerrainFeatureSettings _s;
+        private readonly double _middle;
+        private readonly List<Thing> _things = new List<Thing>();
+        private readonly List<LiftLine> _lifts = new List<LiftLine>(), _lines = new List<LiftLine>();
+        private readonly List<TreeLineTree> _trees = new List<TreeLineTree>();
+        private readonly List<BoulderRock> _rocks = new List<BoulderRock>();
+        private readonly List<LightShowSolid> _lights = new List<LightShowSolid>();
+        private double _lightsFrom = double.NaN, _lightsX;
+
+        /// <param name="middle">The course x of the middle of the 512 m lane the race is in.</param>
+        public DogRaceGround(int seed, TerrainFeatureSettings s, double middle)
+        {
+            _seed = seed;
+            _s = s;
+            _middle = middle;
+        }
+
+        #region What is strewn about
+
+        /// <summary>The snow is looked over in strips this deep, the chunks' own (m), and which of them a course z is in.</summary>
+        public const double Strip = 256;
+
+        public static int StripOf(double z) => (int)Math.Floor(z / Strip + 0.5);
+
+        /// <summary>Looks up the props, the trees, the rocks and the lifts of one strip, to be called for one after another down the hill. Whatever lies further up than so many of them is forgotten.</summary>
+        public void Gather(int strip, int keep = 8)
+        {
+            double fromZ = (strip - 0.5) * Strip, toZ = fromZ + Strip, minX = _middle - Look, maxX = _middle + Look;
+            int old = 0;
+            while (old < _things.Count && _things[old].Z < toZ - keep * Strip) old++;
+            _things.RemoveRange(0, old);
+            _lifts.RemoveAll(lift => lift.BottomZ < toZ - keep * Strip);
+            int first = _things.Count;
+            _lines.Clear();
+            LiftLayout.LinesInRect(_seed, _s, minX, fromZ, maxX, toZ, _lines);
+            foreach (LiftLine line in _lines) if (!_lifts.Exists(known => known.X == line.X && known.TopZ == line.TopZ)) _lifts.Add(line);
+
+            // How thick the trees stand is the generator's to say, not a layout's: whatever would stand there in the open, in between or in a wood counts
+            var props = new List<PropPlan>();
+            foreach (double cover in Covers) PropLayout.Plan(_seed, _s, minX, fromZ, maxX, toZ, (x, z) => cover, null, props);
+            foreach (PropPlan prop in props)
+            {
+                // A sign turns on its post and a balloon bobs away: only these stay where they are
+                if (prop.Kind == PropKind.ChristmasTree || prop.Kind == PropKind.Snowman) Add(prop.X, prop.Z, prop.Kind == PropKind.Snowman ? 0.8 : 0.6);
+            }
+
+            var items = new List<GroundItemsLayout.Item>();
+            for (int i = (int)Math.Floor(minX / Strip + 0.5); i <= (int)Math.Floor(maxX / Strip + 0.5); i++)
+            {
+                GroundItemsLayout.Plan(_seed, _s, i, strip, (float)Strip, (x, z) => 0, null, items);
+            }
+            foreach (GroundItemsLayout.Item item in items) Add(item.X, item.Z, Math.Sqrt(item.HalfLength * item.HalfLength + item.HalfWidth * item.HalfWidth));
+
+            var trees = new List<ForestLayout.Tree>();
+            ForestLayout.Plan(_seed, _s, minX, fromZ, maxX, toZ, (x, z) => 1, null, trees);
+            foreach (ForestLayout.Tree tree in trees) Add(tree.X, tree.Z, 0.5);
+            _things.Sort(first, _things.Count - first, ByZ);
+
+            _trees.RemoveRange(0, FirstBelow(_trees, toZ - keep * Strip));
+            int trunk = _trees.Count;
+            CourseMap.TreesInRect(_seed, minX, fromZ, maxX, toZ, _trees);
+            _trees.Sort(trunk, _trees.Count - trunk, Down);
+        }
+
+        private static readonly double[] Covers = { 0.0, 0.5, 1.0 };
+        private static readonly Comparer<Thing> ByZ = Comparer<Thing>.Create((a, b) => a.Z.CompareTo(b.Z));
+
+        private void Add(double x, double z, double reach) => _things.Add(new Thing { X = x, Z = z, Reach = reach });
+
+        // Nothing strewn reaches further than this from its middle (m)
+        private const double MostReach = 12;
+
+        private bool OnThing(double x, double z, double room)
+        {
+            int low = 0, high = _things.Count;
+            while (low < high)
+            {
+                int mid = (low + high) / 2;
+                if (_things[mid].Z < z - room - MostReach) low = mid + 1;
+                else high = mid;
+            }
+            for (int i = low; i < _things.Count && _things[i].Z <= z + room + MostReach; i++)
+            {
+                double dx = _things[i].X - x, dz = _things[i].Z - z, r = _things[i].Reach + room;
+                if (dx * dx + dz * dz < r * r) return true;
+            }
+            foreach (LiftLine lift in _lifts)
+            {
+                if (Math.Abs(x - lift.X) > 30 || z < lift.TopZ - 40 || z > lift.BottomZ + 40) continue;
+                for (int i = 0; i < lift.SupportZ.Count; i++)
+                {
+                    bool end = i == 0 || i == lift.SupportZ.Count - 1;
+                    double dx = Math.Max(0, Math.Abs(x - lift.X) - (end ? TerminalWide : Tower)), dz = Math.Max(0, Math.Abs(z - lift.SupportZ[i]) - (end ? TerminalLong : Tower));
+                    if (dx * dx + dz * dz < room * room) return true;
+                }
+
+                // The snow ramps under the cable
+                foreach (int span in lift.KickerSpans)
+                {
+                    double lip = lift.KickerLipZ(span);
+                    if (z > lip - lift.KickerZLip - room && z < lip + room && Math.Abs(x - lift.KickerX) < lift.KickerBodyHalf + room) return true;
+                }
+            }
+            return false;
+        }
+
+        #endregion
+
+        /// <summary>True where a sled at (x, z) would have something it must not touch within room metres.</summary>
+        public bool Blocked(double x, double z, double room)
+        {
+            if (z < CourseMap.HighCountryZ) return true;
+            CourseSpan span = CourseMap.SpanAt(z);
+            double v = z - span.Start;
+            if (OnThing(x, z, room) || CragLayout.BlocksWithGap(_seed, _s, x, z, room) || SnowBeltLayout.Blocks(_seed, _s, x, z, room)
+                || OnRamp(x, z, room))
+            {
+                return true;
+            }
+            switch (span.Section)
+            {
+                case CourseSection.IceRiver: return OnRiver(x, z, v, room);
+                case CourseSection.Lake: return OnLake(x, z, room);
+                case CourseSection.Couloir: return InCouloir(x, z, v, room);
+                case CourseSection.TreeLine: return OnTrunk(x, z, room + Trunk) || AtTunnel(x, z, room);
+                case CourseSection.Cliffs: return AtCliffs(x, v, z, room);
+                case CourseSection.TrickPark: return Around(x, z, Math.Max(0, room - 1.5), InPark) || Around(x, z, room, OnCrest);
+                case CourseSection.Lodge: return InLodge(x, span.Cycle, v, room);
+                case CourseSection.Resort: return ResortLayout.BlocksStone(_seed, _s, x, z, room) || Around(x, z, room, InResort);
+                case CourseSection.Town: return InTown(x, z, v, room);
+                case CourseSection.Glacier: return GlacierLayout.NearCrevasse(_seed, _s, x, z, room) || AtTunnel(x, z, room);
+                case CourseSection.LightShow: return AtLights(x, z, room);
+                case CourseSection.Boulders: return AmongBoulders(x, z, v, room);
+                default: return false;
+            }
+        }
+
+        // The ramps the jump gaps are ridden off, and what there is to land on past them. The snow run up against a ramp's sides may be ridden
+        private bool OnRamp(double x, double z, double room)
+        {
+            return JumpGapLips.TryNear(_seed, _s, x, z, room - JumpGapLip.Flare, room, room, out _) || JumpGapLips.BlocksLanding(_seed, _s, x, z, room);
+        }
+
+        // The middle and eight places round it
+        private static bool Around(double x, double z, double room, Func<double, double, bool> taken)
+        {
+            if (taken(x, z)) return true;
+            if (room <= 0) return false;
+            double slant = room * 0.7071;
+            return taken(x - room, z) || taken(x + room, z) || taken(x, z - room) || taken(x, z + room)
+                || taken(x - slant, z - slant) || taken(x + slant, z - slant) || taken(x - slant, z + slant) || taken(x + slant, z + slant);
+        }
+
+        #region Section by section
+
+        private bool OnRiver(double x, double z, double v, double room)
+        {
+            if (v > RiverOpenFrom || !IceRiverLayout.On(_s)) return false;
+            int cycle = CourseMap.CycleOf(z);
+            double off = Math.Abs(x - IceRiverLayout.LineX(_seed, cycle, IceRiverLayout.LaneOf(x), v));
+            if (v < RiverOpenTo)
+            {
+                // The poles of the two boards that show the way up on to the ice. Two columns of sleds pass the outer one to either side, 1.6 m from it
+                double down = v - SignPoleV, across = Math.Min(Math.Abs(off - SignPoleIn), Math.Abs(off - SignPoleOut)), reach = SignPole + Math.Min(room, 1.58);
+                return down * down + across * across < reach * reach;
+            }
+            return off < ShoulderFrom + room || off > ShoulderTo - room;
+        }
+
+        // Thin ice, and whatever people have put or do on the thick
+        private bool OnLake(double x, double z, double room)
+        {
+            double start = CourseMap.SectionStart(CourseSection.Lake, CourseMap.CycleOf(z));
+            if (_lakeFor != start)
+            {
+                _lakeFor = start;
+                _lake.Clear();
+                LakeLayout.AreasInRect(_seed, _middle - Look, start, _middle + Look, start + CourseMap.LakeLength, _lake);
+                _lake.RemoveAll(area => Array.IndexOf(LakeBusy, area.Kind) < 0);
+            }
+            foreach (LakeArea area in _lake) if (area.Contains(x, z, room)) return true;
+            return Around(x, z, room, OnThinIce);
+        }
+
+        private readonly List<LakeArea> _lake = new List<LakeArea>();
+        private double _lakeFor = double.NaN;
+
+        private bool OnThinIce(double x, double z) => LakeLayout.Blocks(_seed, _s, x, z);
+
+        private static readonly LakeAreaKind[] LakeBusy =
+        {
+            LakeAreaKind.Skating, LakeAreaKind.Hockey, LakeAreaKind.CurlingApron, LakeAreaKind.CurlingSheet, LakeAreaKind.Shacks, LakeAreaKind.RailSlot,
+            LakeAreaKind.Cabins, LakeAreaKind.Board, LakeAreaKind.Rocks, LakeAreaKind.FishingApron, LakeAreaKind.FishingSpot
+        };
+
+        // The walls, the hoods of the tunnels through them, and the cables down some of the floors
+        private bool InCouloir(double x, double z, double v, double room)
+        {
+            if (CourseMap.CouloirWall(_seed, x - room, z) > LowWall || CourseMap.CouloirWall(_seed, x + room, z) > LowWall) return true;
+
+            // The hump and the bank between it and the rock, and the drift about it
+            if (!SnowTunnelThrough.TryNearest(_seed, x, z, 6, out _)) return OnCable(x, z, room);
+            for (int side = -1; side <= 1; side++) if (SnowTunnelLayout.Blocks(_seed, _s, x + side * (room - 1), z)) return true;
+            return SnowTunnelHood.HeightAt(_seed, x - room, z) > LowDrift || SnowTunnelHood.HeightAt(_seed, x + room, z) > LowDrift || OnCable(x, z, room);
+        }
+
+        // Where the walls and the drifts rise out of the snow a sled rides over their lowest part (m)
+        private const double LowWall = 1.2, LowDrift = 0.4;
+
+        private readonly List<RailLineSpec> _cables = new List<RailLineSpec>();
+        private double _cablesFor = double.NaN;
+
+        private bool OnCable(double x, double z, double room)
+        {
+            int cycle = CourseMap.CycleOf(z);
+            double start = CourseMap.SectionStart(CourseSection.Couloir, cycle);
+            if (_cablesFor != start)
+            {
+                _cablesFor = start;
+                _cables.Clear();
+                CourseMap.CouloirRailLines(_seed, _s, _middle - Look - 60, start, _middle + Look + 60, start + CourseMap.CouloirLength, _cables);
+            }
+            foreach (RailLineSpec cable in _cables)
+            {
+                for (int i = 0; i + 1 < cable.X.Length; i++)
+                {
+                    if (z < cable.Z[i] - room || z > cable.Z[i + 1] + room) continue;
+                    double ax = cable.X[i], az = cable.Z[i], bx = cable.X[i + 1] - ax, bz = cable.Z[i + 1] - az;
+                    double t = Math.Max(0, Math.Min(1, ((x - ax) * bx + (z - az) * bz) / Math.Max(1e-9, bx * bx + bz * bz)));
+                    double dx = ax + t * bx - x, dz = az + t * bz - z;
+                    if (dx * dx + dz * dz < room * room) return true;
+                }
+            }
+            return false;
+        }
+
+        // The humps of the tunnels, which run down the hill: to both sides, and above and below their ends
+        private bool AtTunnel(double x, double z, double room)
+        {
+            return InTunnel(x, z) || InTunnel(x - room, z) || InTunnel(x + room, z) || InTunnel(x, z - room) || InTunnel(x, z + room);
+        }
+
+        private bool InTunnel(double x, double z) => SnowTunnelLayout.Blocks(_seed, _s, x, z);
+
+        // The trunks of the tree line are as thick as this (m), and lie in the order they stand down the hill
+        private const double Trunk = 0.35;
+
+        private bool OnTrunk(double x, double z, double reach)
+        {
+            for (int i = FirstBelow(_trees, z - reach); i < _trees.Count && _trees[i].Z <= z + reach; i++)
+            {
+                double dx = _trees[i].X - x, dz = _trees[i].Z - z;
+                if (dx * dx + dz * dz < reach * reach) return true;
+            }
+            return false;
+        }
+
+        private static int FirstBelow(List<TreeLineTree> trees, double z)
+        {
+            int low = 0, high = trees.Count;
+            while (low < high)
+            {
+                int mid = (low + high) / 2;
+                if (trees[mid].Z < z) low = mid + 1;
+                else high = mid;
+            }
+            return low;
+        }
+
+        private static readonly Comparer<TreeLineTree> Down = Comparer<TreeLineTree>.Create((a, b) => a.Z.CompareTo(b.Z));
+
+
+        // The lips, but for the middle of a gully through them: there a sled drops the step at its head
+        private bool AtCliffs(double x, double v, double z, double room)
+        {
+            int cycle = CourseMap.CycleOf(z);
+            for (int row = 0; row < CliffTerraces.Rows; row++)
+            {
+                double from = CliffTerraces.RowV(row) - CliffTerraces.MostChannel - 16, to = CliffTerraces.RowV(row) + 24;
+                if (v < from || v > to) continue;
+                int before = CliffTerraces.WayBefore(_seed, cycle, row, x);
+                for (int index = before; index <= before + 1; index++)
+                {
+                    CliffWay way = CliffTerraces.Way(_seed, cycle, row, index);
+                    if (way.Kind != CliffWayKind.Channel) continue;
+                    if (Math.Abs(x - way.X) <= (way.Last - way.First) * 0.5 * CliffTerraces.Cell - room) return false;
+                }
+                // On the terrace above, before any gully begins to sink
+                if (v < from + 8) return false;
+                return true;
+            }
+            if (v > SkiJumpLayout.CutFrom && Math.Abs(CliffTerraces.Height(_seed, cycle, x + 2, v) - CliffTerraces.Height(_seed, cycle, x - 2, v)) > 4 * MostBank) return true;
+            return Around(x, z, room, (px, pz) => CliffSectionLayout.Blocks(_seed, _s, px, pz));
+        }
+
+        // The bowls of the ski jumps: no sled is asked to cross a bank steeper than this (metres up for a metre across)
+        private const double MostBank = 0.3;
+
+        private bool InPark(double x, double z) => TrickParkLayout.BlocksRider(_seed, _s, x, z);
+        private bool OnCrest(double x, double z) => LodgeLayout.BlocksRider(_seed, _s, x, z);
+
+        // On the lodge's floor nothing at all: neither its walls nor the pads and ramps a board may ride
+        private bool InLodge(double x, int cycle, double v, double room)
+        {
+            LodgePlan plan = LodgeLayout.PlanAt(_seed, cycle, LodgeLane);
+            double dx = x - plan.CentreX;
+            if (plan.FloorBlocked(dx, v, room)) return true;
+            foreach (LodgeLine line in plan.Lines)
+            {
+                if (line.High || line.Kind == RailType.Ledge || line.Kind == RailType.CabinRidge) continue;
+                double lineX = line.X0;
+                if (v > line.V[0] - room && v < line.V[line.V.Length - 1] + room && Math.Abs(dx - lineX) < room) return true;
+            }
+            return false;
+        }
+
+        private int LodgeLane => (int)Math.Round(_middle / CourseMap.LodgeLanePitch);
+
+        // Cars, the folding signs and the springs; the walls are asked about apart
+        private bool InResort(double x, double z)
+        {
+            double off = Math.Abs(x - ResortLayout.StreetX(ResortLayout.StreetOf(x)));
+            return ResortLayout.NearSign(_seed, x, z, 0, 0) || !(off > ResortLayout.LaneOuter) && ResortLayout.TryGetPlace(z, out _, out double v) && v >= ResortLayout.StreetFrom && v < ResortLayout.StreetTo;
+        }
+
+        // Its streets are the cars': a sled takes the back alleys, and goes round what stands in the plaza
+        private bool InTown(double x, double z, double v, double room)
+        {
+            if (v < TownLayout.GateEnd)
+            {
+                if (TownLayout.InTrafficLane(_seed, x, z, room)) return true;
+                return Around(x, z, room, (px, pz) => !TownLayout.IsOpenGround(_seed, px, pz));
+            }
+            if (v >= TownLayout.RoadEnd) return false;
+            if (TownLayout.InTrafficLane(_seed, x, z, room)) return true;
+            return Around(x, z, room, (px, pz) => !TownLayout.IsOpenGround(_seed, px, pz) || TownAlley.Blocks(_seed, px, pz, 0.1));
+        }
+
+        private bool AtLights(double x, double z, double room)
+        {
+            if (!(Math.Abs(z - _lightsFrom) <= 100) || Math.Abs(x - _lightsX) > 100)
+            {
+                _lightsFrom = z;
+                _lightsX = x;
+                _lights.Clear();
+                LightShowLayout.SolidsInRect(_seed, x - 150, z - 150, x + 150, z + 150, false, _lights);
+            }
+            foreach (LightShowSolid solid in _lights) if (solid.Distance(x, z) < room) return true;
+
+            // What bursts when it is ridden into keeps its own distance, and is looked for a little up and down the hill
+            return LightShowLayout.Blocks(_seed, _s, x - 0.3, z - 0.6) || LightShowLayout.Blocks(_seed, _s, x + 0.3, z + 0.6);
+        }
+
+        // The boulders and the ramps of ice between the creeks
+        private bool AmongBoulders(double x, double z, double v, double room)
+        {
+            _rocks.Clear();
+            BoulderFieldLayout.RocksInRect(_seed, _s, x - 12, z - 12, x + 12, z + 12, _rocks);
+            foreach (BoulderRock rock in _rocks)
+            {
+                double dx = rock.X - x, dz = rock.Z - z, r = rock.Radius + room;
+                if (dx * dx + dz * dz < r * r) return true;
+            }
+            return BoulderFieldLayout.Blocks(_seed, _s, x, z);
+        }
+
+        #endregion
+    }
+}
