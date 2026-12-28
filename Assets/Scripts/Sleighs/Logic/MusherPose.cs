@@ -57,7 +57,7 @@ namespace Shredsquatch.Sleighs
 
             float height = NpcMath.Lerp(0.795f, 0.58f, crouch) - 0.05f * push * MathF.Max(0f, -kickZ) * 2f - 0.04f * brake;
             var hips = new Vec3(0.12f * m.Lean + sway - 0.05f * push * kicks, height, NpcMath.Lerp(-0.07f, -0.2f, Math.Max(crouch, brake)));
-            float pitch = NpcMath.Lerp(0.22f, 0.62f, crouch) - 0.12f * brake + 0.1f * push - 0.6f * m.Climb, lean = 0.55f * m.Lean;
+            float pitch = NpcMath.Lerp(0.22f, 0.62f, crouch) - 0.12f * brake + 0.1f * push + 0.6f * m.Climb, lean = 0.55f * m.Lean;
             Vec3 axis = NpcMath.RollZ(NpcMath.PitchX(NpcMath.Up, pitch), lean), front = NpcMath.RollZ(NpcMath.PitchX(NpcMath.Forward, pitch), lean);
             Vec3 right = Vec3.Cross(axis, front);
             Set(NpcBone.Torso, hips, axis, front);
