@@ -160,6 +160,16 @@ namespace Shredsquatch.Tests.PlayMode
             for (int i = 0; i < 3000 && _race.State == DogRaceState.GettingReady; i++) yield return null;
             Assert.AreEqual(DogRaceState.Counting, _race.State, "a moment to find one's feet");
             Assert.AreEqual(seconds, _race.Clock.RaceSeconds, 0.1);
+
+            // The page is closed again in that very moment: the race is still there
+            KeptRace again = null;
+            System.Action<KeptRun> look = run => again = run.Race;
+            _manager.OnRunKept += look;
+            _manager.KeepRun();
+            _manager.OnRunKept -= look;
+            Assert.IsNotNull(again);
+            Assert.IsTrue(again.On, "a race about to go on is kept");
+            Assert.AreEqual(seconds, again.RaceSeconds, 0.1);
             for (int i = 0; i < rivals.Length; i++) Assert.AreEqual(rivals[i], _race.Rivals[i].Z, 1.0, "rival " + i);
             yield return Racing();
             for (int i = 0; i < 60; i++) yield return null;

@@ -47,7 +47,7 @@ namespace Shredsquatch.Modes
         private void PrepareAhead(double ms)
         {
             PrepareTeam();
-            if (!Work(DogRaceStart.At(_terrain.Seed, 0, 0).RowZ, 0, ms)) return;
+            if (!Work(RowZ, 0, ms)) return;
             // The rivals' bodies as well, one piece a frame
             if (MakeBodies()) _ahead = false;
         }
@@ -70,7 +70,7 @@ namespace Shredsquatch.Modes
 
         private void BeginRace()
         {
-            if (_rider == null || _physics == null || _terrain == null || !DogRaceLine.Runs(_terrain.Features, 0, DogRaceStart.At(_terrain.Seed, 0, 0).RowZ)) return;
+            if (_rider == null || _physics == null || _terrain == null || !DogRaceLine.Runs(_terrain.Features, 0, RowZ)) return;
             _ahead = false;
             _lane = _firstCycle = 0;
             _kept = null;
@@ -78,7 +78,7 @@ namespace Shredsquatch.Modes
             ReadyShare = 0f;
             CountLeft = DogRaceStart.CountSeconds;
             Place = 1;
-            RiderZ = DogRaceStart.At(_terrain.Seed, 0, 0).RowZ;
+            RiderZ = RowZ;
             _clock.Begin(0, RiderZ);
             for (int i = 0; i < _isAhead.Length; i++) _isAhead[i] = false;
             _forced = true;
@@ -114,7 +114,8 @@ namespace Shredsquatch.Modes
                 Copy(_kept, race);
                 return;
             }
-            if (State != DogRaceState.Racing) return;
+            // One that is about to be gone on with, too: everybody is back where they were
+            if (State != DogRaceState.Racing && !(State == DogRaceState.Counting && _clock.RaceSeconds > 0)) return;
             race.On = true;
             race.Lane = _lane;
             _clock.Keep(race);
@@ -167,7 +168,14 @@ namespace Shredsquatch.Modes
 
             // Gone on with, a race has rivals behind the rider or ahead
             double from = z;
-            if (_kept?.RivalZ != null) for (int i = 0; i < _kept.RivalZ.Length; i++) from = Math.Min(from, _kept.RivalZ[i]);
+            if (_kept?.RivalZ != null)
+            {
+                for (int i = 0; i < _kept.RivalZ.Length; i++)
+                {
+                    _kept.RivalZ[i] = DogRaceRivals.InReach(i, _kept.RivalZ[i], z);
+                    from = Math.Min(from, _kept.RivalZ[i]);
+                }
+            }
             if (!(from > z - DogRaceRules.LapLength)) from = z;
             bool known = Work(from, _lane, GateMs) && (from == z || Work(z, _lane, GateMs));
             ReadyShare = Mathf.Max(ReadyShare, (float)DogRaceLine.ReadyShare(_terrain.Seed, _terrain.Features, _lane, z));
@@ -189,8 +197,8 @@ namespace Shredsquatch.Modes
             bool on = kept != null && _clock.Restore(kept) && _rivals.Restore(seed, _terrain.Features, _lane, difficulty, kept);
             if (!on)
             {
-                // What was written down makes no sense: from the start again
-                if (kept != null)
+                // What was written down makes no sense, or nothing was: from the start again
+                if (kept != null || Math.Abs(z - RowZ) > 50)
                 {
                     _lane = _firstCycle = 0;
                     DogRacePlace gate = DogRaceStart.At(seed, 0, 0);

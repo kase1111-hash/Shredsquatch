@@ -151,7 +151,28 @@ namespace Shredsquatch.Modes
         /// <summary>
         /// The side of a lane's ice river the race runs down in a cycle, -1 or 1: the start, the camp beside it and the end of every lap are on this bank.
         /// </summary>
-        public static int BankSide(int seed, int cycle, int lane) => cycle < 0 ? 1 : DogRaceWay.SideOf(seed, cycle, lane);
+        public static int BankSide(int seed, int cycle, int lane)
+        {
+            if (cycle < 0) return 1;
+
+            // Finding it out makes a good deal of garbage, and the gate and the camp ask for the same few over and over
+            int at = (int)((uint)(cycle * 5 + lane) % (uint)Sides.Length);
+            lock (Gate)
+            {
+                Bank known = Sides[at];
+                if (known.Side != 0 && known.Seed == seed && known.Cycle == cycle && known.Lane == lane) return known.Side;
+                int side = DogRaceWay.SideOf(seed, cycle, lane);
+                Sides[at] = new Bank { Seed = seed, Cycle = cycle, Lane = lane, Side = side };
+                return side;
+            }
+        }
+
+        private struct Bank
+        {
+            public int Seed, Cycle, Lane, Side;
+        }
+
+        private static readonly Bank[] Sides = new Bank[16];
 
         /// <summary>
         /// True where the way's sleds run through snow that trees and rocks are strewn over by the generator's own dice, which no layout can ask and

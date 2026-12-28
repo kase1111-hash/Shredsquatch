@@ -64,7 +64,8 @@ namespace Shredsquatch.UI
                 return false;
             }
 
-            _catch.Begin(buried ? BurialScene.Seconds : CatchScene.Seconds);
+            if (buried) _catch.Begin(BurialScene.Seconds, BurialScene.SkipAfter);
+            else _catch.Begin();
             Show(Page.Catch);
             _views[Page.Catch].SetText(MenuLayout.CatchTitle, RunEndText.Title(reason));
             _views[Page.Catch].SetTextColor(MenuLayout.CatchTitle, UiFactory.ToColor(RunEndText.TitleColor(reason)));

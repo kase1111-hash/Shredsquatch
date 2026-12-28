@@ -122,6 +122,48 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ARivalLeftFarBehind_IsBroughtUp_AndOneFarAhead_Waits()
+        {
+            var race = new Race();
+            race.Begin();
+            race.Ride(60);
+            KeptRace kept = Kept(race);
+            double furthest = DogRaceRivals.Furthest + 100, rider = kept.RivalZ[0] + 3 * DogRaceRules.LapLength;
+            Assert.Less(furthest, DogRaceRules.LapLength, "never more laps than the way keeps");
+            for (int i = 0; i < DogRaceRules.Rivals; i++)
+            {
+                double near = DogRaceRivals.InReach(i, kept.RivalZ[i], rider);
+                Assert.That(rider - near, Is.InRange(DogRaceRivals.Furthest - 1e-6, furthest));
+                if (i > 0) Assert.Greater(Math.Abs(near - DogRaceRivals.InReach(i - 1, kept.RivalZ[i - 1], rider)), DogRaceRivals.Behind);
+                Assert.AreEqual(rider - 500, DogRaceRivals.InReach(i, rider - 500, rider), "one in reach stays where it is");
+            }
+
+            // Ahead of a rider who sits down at the gate, they stop before they are out of reach
+            double z = IceRiverLayout.Start(0) + DogRaceStart.RowV;
+            for (int i = 0; i < 60 * 25; i++) race.Rivals.Step(1, DogRaceLine.XAt(Seed, Settings, 0, z), z, 0);
+            for (int i = 0; i < DogRaceRules.Rivals; i++)
+            {
+                Assert.That(race.Rivals[i].Z - z, Is.InRange(DogRaceRivals.Furthest - 1, furthest));
+                Assert.Less(race.Rivals[i].Kmh, 1);
+            }
+        }
+
+        [Test]
+        public void TheRiversBank_IsKnownForGood()
+        {
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                for (int lane = -1; lane <= 1; lane++)
+                {
+                    int side = DogRaceWay.SideOf(Seed, cycle, lane);
+                    Assert.AreEqual(side, DogRaceLine.BankSide(Seed, cycle, lane));
+                    Assert.AreEqual(side, DogRaceLine.BankSide(Seed, cycle, lane));
+                    Assert.AreEqual(DogRaceWay.SideOf(Seed + 1, cycle, lane), DogRaceLine.BankSide(Seed + 1, cycle, lane), "another mountain's is its own");
+                }
+            }
+        }
+
+        [Test]
         public void ARivalRunInto_LosesSpeed_AndPicksItUpAgain()
         {
             var race = new Race();

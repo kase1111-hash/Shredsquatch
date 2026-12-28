@@ -188,6 +188,21 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Greater(way.x * outward.x + way.z * outward.z, 0f, "face " + i / 3);
             }
 
+            // In thick weather the view ends before it: nearer, and as much smaller
+            var eye = new GameObject("Eye").AddComponent<Camera>();
+            eye.transform.SetParent(_parent.transform);
+            eye.transform.position = feet + new Vector3(0f, 3f, -400f);
+            eye.farClipPlane = 1000f;
+            beacon.Show(feet, 400.0, 1f, eye);
+            Vector3 at = beacon.Root.position, size = beacon.Root.localScale;
+            Assert.AreEqual(feet.y + GhostGap.BeaconLift(400.0), at.y, 0.05, "in reach of the eye it stands where it is");
+            eye.farClipPlane = 100f;
+            beacon.Show(feet, 400.0, 1f, eye);
+            Vector3 near = beacon.Root.position, from = eye.transform.position;
+            Assert.Less((near - from).magnitude, 90f);
+            Assert.Less(Vector3.Angle(near - from, at - from), 0.05f);
+            Assert.AreEqual(size.y / (at - from).magnitude, beacon.Root.localScale.y / (near - from).magnitude, 1e-4f, "as big to the eye");
+
             beacon.Show(feet, 20.0, 1f);
             Assert.IsFalse(beacon.IsVisible, "near by the figure is enough");
             beacon.Show(feet, 400.0, 0f);

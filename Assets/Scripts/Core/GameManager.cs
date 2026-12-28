@@ -593,7 +593,8 @@ namespace Shredsquatch.Core
                     PreviousBestDistance = Progress.BestDistanceOn(CurrentDifficulty),
                     PreviousBestTrickScore = Progress.BestTrickScoreOn(CurrentDifficulty),
                     PreviousBestRescueScore = Progress.BestRescueScoreOn(CurrentDifficulty),
-                    PreviousBestRescued = Progress.BestRescuedOn(CurrentDifficulty)
+                    PreviousBestRescued = Progress.BestRescuedOn(CurrentDifficulty),
+                    PreviousBestDogLap = Progress.BestDogLapOn(CurrentDifficulty)
                 };
                 return;
             }

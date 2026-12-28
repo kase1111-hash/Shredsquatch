@@ -63,7 +63,10 @@ namespace Shredsquatch.Audio
             GameManager gm = GameManager.Instance;
             int record = gm != null ? gm.Progress.BestDogLapOn(gm.CurrentDifficulty) : 0;
             Play(SoundId.SleighBells, 0.9f);
-            Play(news.Best || (record > 0 && news.Hundredths < record) ? SoundId.NewBest : SoundId.TrickBig, 0.8f);
+
+            // The record of the save is only written when the race is over: of this race's laps, only its quickest can beat it
+            bool quickest = news.Best || news.Lap <= 1;
+            Play(quickest && (record > 0 ? news.Hundredths < record : news.Best) ? SoundId.NewBest : SoundId.TrickBig, 0.8f);
         }
 
         private void HandleRacePassed(int rival, bool byRider)

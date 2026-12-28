@@ -26,12 +26,16 @@ namespace Shredsquatch.UI
         /// <summary>How long this one runs by itself.</summary>
         public float Lasts { get; private set; } = Seconds;
 
+        /// <summary>From when on a press ends this one.</summary>
+        public float SkipFrom { get; private set; } = SkipAfter;
+
         public void Begin() => Begin(Seconds);
 
-        public void Begin(float seconds)
+        public void Begin(float seconds, float skipFrom = SkipAfter)
         {
             Age = 0f;
             Lasts = seconds;
+            SkipFrom = skipFrom;
             Running = true;
         }
 
@@ -43,7 +47,7 @@ namespace Shredsquatch.UI
             if (!Running) return false;
 
             // By the clock as it stood when the press came
-            bool skip = pressed && Age >= SkipAfter;
+            bool skip = pressed && Age >= SkipFrom;
             if (dt > 0f) Age += Math.Min(dt, MostStep);
             if (!skip && Age < Lasts) return false;
 

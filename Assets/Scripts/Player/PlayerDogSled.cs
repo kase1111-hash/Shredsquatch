@@ -166,7 +166,7 @@ namespace Shredsquatch.Player
             if (material == null) return false;
 
             bool light = TerrainGenerator.LightTreeLine, shadows = QualitySettings.GetQualityLevel() >= HighQuality;
-            var look = new DogTeamLook { Dogs = DogTeamRig.Dogs(light), Roll = 3, Colour = ShowPaint.Blue, Light = light, OwnLeader = true, Leader = DogCoat.Sandy };
+            var look = new DogTeamLook { Dogs = DogTeamRig.Dogs(light), Roll = 3, Colour = ShowPaint.Red, Light = light, OwnLeader = true, Leader = DogCoat.Sandy };
             if (!_bodies.Warm(look)) return false;
             if (_team == null)
             {

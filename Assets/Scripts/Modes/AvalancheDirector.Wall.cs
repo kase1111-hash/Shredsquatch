@@ -175,7 +175,8 @@ namespace Shredsquatch.Modes
             Wall = null;
             if (!_front.Caught)
             {
-                // The run was given up: it does not come on, and nobody is in the fog any more
+                // The run was given up: it does not come on, no snowball hangs in the air, and nobody is in the fog any more
+                _wall.Hide();
                 Haze(0f, Time.deltaTime);
                 return;
             }

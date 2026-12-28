@@ -73,13 +73,15 @@ namespace Shredsquatch.Tests.Editor
             while (!scene.Step(1f / 60f, false)) seconds += 1f / 60f;
             Assert.AreEqual(BurialScene.Seconds, seconds, 0.1f);
 
-            scene.Begin(BurialScene.Seconds);
+            scene.Begin(BurialScene.Seconds, BurialScene.SkipAfter);
             seconds = 0f;
             while (!scene.Step(1f / 60f, true)) seconds += 1f / 60f;
-            Assert.Less(seconds, 1f, "a press ends it early");
+            Assert.AreEqual(BurialScene.SkipAfter, seconds, 0.1f, "a press ends it early");
+            Assert.AreEqual(0f, BurialScene.White(seconds), 1e-3f, "but not before there is anything to see");
 
             scene.Begin();
             Assert.AreEqual(CatchScene.Seconds, scene.Lasts, "a catch is as long as ever");
+            Assert.AreEqual(CatchScene.SkipAfter, scene.SkipFrom);
         }
 
         [Test]

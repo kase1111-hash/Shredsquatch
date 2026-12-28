@@ -15,6 +15,9 @@ namespace Shredsquatch.Modes
         // The rush of white
         public const float WhiteIn = 0.22f, WhiteHolds = 0.75f, WhiteOut = 1.3f;
 
+        /// <summary>Presses do nothing until the white has cleared and the rider has been seen in the snow.</summary>
+        public const float SkipAfter = WhiteHolds + WhiteOut + 0.4f;
+
         /// <summary>The wall is gone and the mound lies there from here on: behind the white.</summary>
         public const float Laid = 0.4f;
 

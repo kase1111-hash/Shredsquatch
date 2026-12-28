@@ -22,7 +22,7 @@ namespace Shredsquatch.Tests.Editor
         };
         private static readonly string[] Numbers =
         {
-            "HintThrowSeen", "HintDazeSeen", "HintBearSeen", "HintBeltSeen", "HintSmoothSeen",
+            "HintThrowSeen", "HintDazeSeen", "HintBearSeen", "HintBeltSeen", "HintSmoothSeen", "HintSledSeen",
             "SeenBird", "SeenElk", "SeenFox", "SeenBear", "SeenRabbit", "SeenMoose", "SeenBrownOwl", "SeenSnowOwl",
             "SasquatchSkin", "BoardTrail", "RiderSkin", "RiderColor"
         };

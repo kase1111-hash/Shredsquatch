@@ -204,6 +204,19 @@ namespace Shredsquatch.Modes
             _rivals[rival].Kmh *= Math.Max(0, Math.Min(1, keeps));
         }
 
+        /// <summary>
+        /// Nobody is ever further off the rider than this, down the course or back up it (m): most of a lap, so that a race never needs the way of more
+        /// laps than DogRaceLine keeps. Who is so far ahead waits there, and who is left so far behind is brought up, all of it far out of sight.
+        /// </summary>
+        public static double Furthest => 0.85 * DogRaceRules.LapLength;
+
+        /// <summary>A rival's course z, brought within Furthest of the rider's, no two of them to the same place.</summary>
+        public static double InReach(int rival, double z, double riderZ)
+        {
+            double apart = rival * 2 * Behind;
+            return Math.Max(riderZ - Furthest - apart, Math.Min(riderZ + Furthest + apart, z));
+        }
+
         /// <summary>GO.</summary>
         public void Go() => _gone = true;
 
@@ -228,6 +241,7 @@ namespace Shredsquatch.Modes
         {
             ref DogRaceRival rival = ref _rivals[i];
             rival.Riding = true;
+            if (rival.Z < riderZ) rival.Z = InReach(i, rival.Z, riderZ);
             if (!DogRaceLine.TryAt(_seed, _s, _lane, rival.Z, 0, out double middle, out double slope)) return;
 
             double wanted = Pace(i, ref rival, dt, riderZ);
@@ -294,6 +308,7 @@ namespace Shredsquatch.Modes
                 rival.SlipLeft = SlipLeast + (SlipMost - SlipLeast) * (dice * 7 % 1);
             }
 
+            if (rival.Z > riderZ + Furthest + i * 2 * Behind) return 0;
             double off = riderZ - rival.Z, much = Math.Max(0, Math.Min(1, (Math.Abs(off) - BandFrom) / (BandFull - BandFrom)));
             pace *= off > 0 ? 1 + _level.Chase * much : 1 - _level.Wait * much;
             return Math.Min(pace, DogRaceLine.SafeKmh(_seed, _s, _lane, rival.Z + rival.Kmh / 3.6));

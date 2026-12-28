@@ -65,8 +65,14 @@ namespace Shredsquatch.Modes
 
         public bool IsVisible => _object != null && _object.activeSelf;
 
-        /// <summary>Stand it over a ghost whose feet are here, this far ahead (m), this solid (of 1).</summary>
-        public void Show(Vector3 feet, double gap, float solid)
+        // The share of the distance that is drawn at all (EnvironmentController pulls it in when the weather closes in) that the light keeps within
+        private const float InsideTheFar = 0.85f;
+
+        /// <summary>
+        /// Stand it over a ghost whose feet are here, this far ahead (m), this solid (of 1). Where the view ends short of it, it stands nearer
+        /// the eye and as much smaller: in the same place and of the same size on the screen, in any weather.
+        /// </summary>
+        public void Show(Vector3 feet, double gap, float solid, Camera camera = null)
         {
             float share = solid * (float)GhostGap.Beacon(gap);
             bool visible = share > 0.004f;
@@ -76,6 +82,16 @@ namespace Shredsquatch.Modes
             float width = (float)GhostGap.BeaconWidth(gap);
             _root.position = feet + Vector3.up * (float)GhostGap.BeaconLift(gap);
             _root.localScale = new Vector3(width, (float)GhostGap.BeaconHeight(gap), width);
+            if (camera != null)
+            {
+                Vector3 eye = camera.transform.position, away = _root.position - eye;
+                float reach = InsideTheFar * camera.farClipPlane, far = away.magnitude;
+                if (far > reach)
+                {
+                    _root.position = eye + away * (reach / far);
+                    _root.localScale *= reach / far;
+                }
+            }
             if (Mathf.Abs(share - _solid) < 0.004f) return;
             _solid = share;
             for (int i = 0; i < _materials.Length; i++) _materials[i].SetFloat(SolidId, share);

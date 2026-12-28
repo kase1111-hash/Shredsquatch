@@ -212,7 +212,7 @@ namespace Shredsquatch.Modes
             return rival;
         }
 
-        private double RowZ => DogRaceStart.At(_terrain.Seed, 0, 0).RowZ;
+        private static double RowZ => IceRiverLayout.Start(0) + DogRaceStart.RowV;
 
         // At the river ahead, or the one just left behind
         private void StandGate(double z, float now)

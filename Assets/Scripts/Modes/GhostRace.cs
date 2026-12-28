@@ -328,7 +328,7 @@ namespace Shredsquatch.Modes
                 _figure.Step(_at, facing, (float)GhostGap.Scale(gap), speed * 3.6f, turnRate, _flight.Grounded, dt);
             }
             _figure.SetVisible(shown);
-            if (_beacon != null) _beacon.Show(_at, GhostGap.Drawn(gap), presence);
+            if (_beacon != null) _beacon.Show(_at, GhostGap.Drawn(gap), presence, _view != null ? _view.ViewCamera : null);
             _seen = shown && InView(moved);
             _rode = true;
         }
