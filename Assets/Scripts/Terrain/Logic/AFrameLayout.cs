@@ -194,16 +194,24 @@ namespace Shredsquatch.Terrain
             }
             if (!(nearest < double.MaxValue)) return false;
 
-            // Cabins stand in twos: not that way when a corner or the neighbour is in it, but round the other side or, where that is no better, further out
-            if (Walks(seed, s, fromX, fromZ, x, z)) return true;
+            // Cabins stand in twos: not that way when a corner or the neighbour is in it, but a little further out on the same side, so that nobody
+            // turns back and forth before a corner, or round the other side or, where that is no better, further out
+            double outX = Wider * (x - otherX), outZ = Wider * (z - otherZ);
+            for (int k = 0; k <= WiderTries; k++)
+            {
+                if (!Walks(seed, s, fromX, fromZ, x + k * outX, z + k * outZ)) continue;
+                x += k * outX;
+                z += k * outZ;
+                return true;
+            }
             if (Walks(seed, s, fromX, fromZ, otherX, otherZ))
             {
                 x = otherX;
                 z = otherZ;
                 return true;
             }
-            x += Wider * (x - otherX);
-            z += Wider * (z - otherZ);
+            x += outX;
+            z += outZ;
             return true;
         }
 
@@ -224,6 +232,9 @@ namespace Shredsquatch.Terrain
 
         // Round a corner that is in the way both sides, this much of the way across further out
         private const double Wider = 0.25;
+
+        // ...or, with that way free, one or two times as much on the side it is on
+        private const int WiderTries = 2;
 
         private static int CellOf(double at) => (int)Math.Floor(at / Cell);
 

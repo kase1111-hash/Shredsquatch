@@ -243,7 +243,8 @@ namespace Shredsquatch.Tests.Editor
         public void TheWayRound_LeadsPastEveryCabin()
         {
             var s = On();
-            for (int seed = 1; seed <= 4; seed++)
+            // The last three have two cabins close behind each other, where one used to turn back and forth between them
+            foreach (int seed in new[] { 1, 2, 3, 4, 9, 10, 12 })
             {
                 foreach (AFrameCabin c in All(seed, s))
                 {
