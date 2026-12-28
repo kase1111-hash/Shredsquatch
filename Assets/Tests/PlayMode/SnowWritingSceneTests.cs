@@ -13,8 +13,8 @@ using Shredsquatch.Wildlife;
 namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
-    /// The writing in the snow on a real chunk; the dog beside it, which comes by itself, woofs at whoever rides up and goes; and
-    /// the dot on a tunnel's wall, which lights a name once it is touched.
+    /// The writing in the snow below a lodge, on a real chunk; the dog beside it, which comes by itself, woofs at whoever rides up and
+    /// goes, or runs along with a rider who was asked to look out for it; and the dot on a tunnel's wall, which lights a name once it is touched.
     /// </summary>
     [TestFixture]
     public class SnowWritingSceneTests : InputTestFixture
@@ -25,6 +25,8 @@ namespace Shredsquatch.Tests.PlayMode
         private readonly List<GameObject> _made = new List<GameObject>();
         private readonly List<WildlifeNews> _news = new List<WildlifeNews>();
         private float _savedCaptureDeltaTime;
+        private const string ProgressKey = "PlayerProgress";
+        private string _savedProgress;
         private GameManager _manager;
         private TerrainGenerator _terrain;
         private GameObject _rider;
@@ -42,7 +44,9 @@ namespace Shredsquatch.Tests.PlayMode
             CourseOrigin.Reset();
             _news.Clear();
             WildlifeEvents.Happened += Hear;
+            _savedProgress = PlayerPrefs.HasKey(ProgressKey) ? PlayerPrefs.GetString(ProgressKey) : null;
             _manager = Make("GameManager").AddComponent<GameManager>();
+            _manager.Progress.DogStory = DogStorySteps.Unheard;
         }
 
         [TearDown]
@@ -54,6 +58,9 @@ namespace Shredsquatch.Tests.PlayMode
                 if (_made[i] != null) Object.DestroyImmediate(_made[i]);
             }
             _made.Clear();
+            if (_savedProgress != null) PlayerPrefs.SetString(ProgressKey, _savedProgress);
+            else PlayerPrefs.DeleteKey(ProgressKey);
+            PlayerPrefs.Save();
             foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None)) Object.DestroyImmediate(chunk.gameObject);
             CourseOrigin.Reset();
             Time.captureDeltaTime = _savedCaptureDeltaTime;
@@ -143,7 +150,7 @@ namespace Shredsquatch.Tests.PlayMode
             var features = new TerrainFeatureSettings();
             foreach (SnowNote note in new[] { SnowNote.Thanks, SnowNote.Makers })
             {
-                Assert.IsTrue(SnowWriting.TryGet(Seed, features, note, 0, out SnowWritingPlace place));
+                Assert.IsTrue(SnowWriting.TryGet(Seed, features, note, 0, 0, out SnowWritingPlace place));
                 TerrainChunk chunk = Chunk(place.X, place.Z);
                 for (int i = 0; i < 3; i++) Hidden("SnowWriting_Continue");
                 var box = new Bounds();
@@ -158,8 +165,9 @@ namespace Shredsquatch.Tests.PlayMode
                     corners += writing.GetComponentInChildren<MeshFilter>().sharedMesh.vertexCount;
                 }
                 Assert.AreEqual(2, lines, note + ": a line a frame");
-                Assert.AreEqual((float)place.X, box.center.x, 4f);
-                Assert.AreEqual((float)place.Z, box.center.z, 4f);
+                // The dog's share of the first one lies to one side of it, and above
+                Assert.AreEqual((float)place.X, box.center.x, 5f);
+                Assert.AreEqual((float)place.Z, box.center.z, 5f);
                 Assert.Greater(corners, 500);
                 Assert.IsTrue(_terrain.TryGetGroundHeight(box.center.x, box.center.z, out float ground));
                 Assert.That(ground, Is.InRange(box.min.y - 2f, box.max.y + 2f));
@@ -172,17 +180,10 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Start(true);
             yield return Mountain();
             _wildlife.SetTerrain(_terrain);
-            Assert.IsTrue(SnowWriting.TryGet(Seed, _terrain.Features, SnowNote.Thanks, 0, out SnowWritingPlace place));
-            foreach (TerrainChunk chunk in new[] { Chunk(place.X, place.Z), Chunk(place.X, place.Z - ChunkSize), Chunk(place.X - ChunkSize, place.Z), Chunk(place.X - ChunkSize, place.Z - ChunkSize) }) chunk.gameObject.layer = LayerMask.NameToLayer("Ground");
-            Physics.SyncTransforms();
+            SnowWritingPlace place = Lodge(0);
 
-            Place((float)place.DogX, (float)place.DogZ - 130f);
-            _wildlife.Spawning = true;
-            for (int i = 0; i < 90 && _wildlife.Dogs.Dog == null; i++) yield return null;
+            yield return UntilItWaits(place);
             SnowDog dog = _wildlife.Dogs.Dog;
-            Assert.IsNotNull(dog, "there it is");
-            Assert.AreEqual(DogState.Waiting, dog.State);
-            Assert.AreEqual((float)place.DogX, dog.transform.position.x, 0.1f);
 
             // Down to it at a rider's pace
             float woofedAt = 0f;
@@ -191,107 +192,109 @@ namespace Shredsquatch.Tests.PlayMode
                 Place((float)place.DogX, _rider.transform.position.z + 12f * Frame);
                 yield return null;
                 if (woofedAt <= 0f && Woofs() > 0) woofedAt = Vector3.Distance(dog.transform.position, _rider.transform.position);
+                Assert.AreNotEqual(DogState.Running, dog.State, "nobody has asked after it");
                 if (dog.State == DogState.Leaving) Assert.Greater(place.DogSide * (dog.transform.position.x - (float)place.DogX), -0.5f, "away from the writing");
             }
             Assert.That(woofedAt, Is.InRange(8f, DogRules.WoofFurthest + 1f));
             Assert.AreEqual(DogState.Gone, dog.State, "and off it went");
             Assert.AreEqual(1, Woofs());
+            Assert.AreEqual(DogStorySteps.Unheard, _manager.Progress.DogStory, "that was nobody's dog yet");
 
             // It does not come a second time in this run
             Place((float)place.DogX, (float)place.DogZ - 130f);
             for (int i = 0; i < 90; i++) yield return null;
             Assert.IsNull(_wildlife.Dogs.Dog);
+
+            // But there is one below the next lodge, and here as well once Chris has asked after it
+            yield return UntilItWaits(Lodge(1));
+            Place((float)place.DogX, (float)place.DogZ - 500f);
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.IsNull(_wildlife.Dogs.Dog, "left far behind");
+            Assert.IsTrue(_manager.TellDogStory(DogStorySteps.Told));
+            yield return UntilItWaits(place);
+        }
+
+        // A lodge's lower end on the snow, and the writing with the dog there
+        private SnowWritingPlace Lodge(int lane)
+        {
+            Assert.IsTrue(SnowWriting.TryGet(Seed, _terrain.Features, SnowNote.Thanks, 0, lane, out SnowWritingPlace place));
+            for (int z = -1; z <= 1; z++) Chunk(place.X, place.Z + z * ChunkSize).gameObject.layer = LayerMask.NameToLayer("Ground");
+            Physics.SyncTransforms();
+            return place;
+        }
+
+        private IEnumerator UntilItWaits(SnowWritingPlace place)
+        {
+            Place((float)place.DogX, (float)place.DogZ - 130f);
+            _wildlife.Spawning = true;
+            for (int i = 0; i < 90 && _wildlife.Dogs.Dog == null; i++) yield return null;
+            SnowDog dog = _wildlife.Dogs.Dog;
+            Assert.IsNotNull(dog, "there it is");
+            Assert.AreEqual(DogState.Waiting, dog.State);
+            Assert.AreEqual((float)place.DogX, dog.transform.position.x, 0.1f);
+            Assert.AreEqual((float)place.DogZ, dog.transform.position.z, 0.1f);
+        }
+
+        /// <summary>Who has heard Chris in the lodge finds it: that is told once, and it runs along for a little, barking, beside the board and never under it.</summary>
+        [UnityTest]
+        public IEnumerator TheDog_ThatIsAskedAfter_IsFound_AndRunsAlong()
+        {
+            yield return Start(true);
+            yield return Mountain();
+            _wildlife.SetTerrain(_terrain);
+            SnowWritingPlace place = Lodge(0);
+            Assert.IsTrue(_manager.TellDogStory(DogStorySteps.Told));
+            int found = 0;
+            _manager.OnDogStory += step => { if (step == DogStorySteps.Found) found++; };
+
+            yield return UntilItWaits(place);
+            SnowDog dog = _wildlife.Dogs.Dog;
+            float x = (float)place.DogX - place.DogSide * 2f, ran = 0f, nearest = 99f, beside = 0f;
+            for (int i = 0; i < 60 * 40 && dog.State != DogState.Gone; i++)
+            {
+                Place(x, _rider.transform.position.z + 11f * Frame);
+                yield return null;
+                Assert.AreEqual(Woofs() > 0 ? DogStorySteps.Found : DogStorySteps.Told, _manager.Progress.DogStory, "found by its woof");
+                if (dog.State != DogState.Running) continue;
+                ran += Frame;
+                Vector3 off = dog.transform.position - _rider.transform.position;
+                off.y = 0f;
+                nearest = Mathf.Min(nearest, off.magnitude);
+                if (off.magnitude < 5f) beside += Frame;
+            }
+            Assert.AreEqual(1, found, "told once");
+            Assert.AreEqual(DogRules.RunSeconds, ran, 0.2f);
+            Assert.Greater(beside, 2.5f, "it keeps them company");
+            Assert.Greater(nearest, 1.2f, "and never under the board");
+            Assert.That(Woofs(), Is.InRange(4, 9), "barking");
+            Assert.AreEqual(DogState.Gone, dog.State, "then it is on its way");
+        }
+
+        [UnityTest]
+        public IEnumerator TheDog_IsNotFoundWithASledInTow()
+        {
+            yield return Start(true);
+            _manager.TellDogStory(DogStorySteps.Told);
+            _manager.CurrentRun.Towing = true;
+            _rider.transform.position = new Vector3(0f, 0f, -8f);
+            SnowDog dog = _wildlife.Dogs.SpawnDog(Vector3.zero, 180f, 1);
+            for (int i = 0; i < 90; i++) yield return null;
+            Assert.AreEqual(1, Woofs());
+            Assert.AreEqual(DogState.Leaving, dog.State, "it is met as ever");
+            Assert.AreEqual(DogStorySteps.Told, _manager.Progress.DogStory, "and is still to be found");
+
+            _manager.CurrentRun.Towing = false;
+            dog = _wildlife.Dogs.SpawnDog(Vector3.zero, 180f, 1);
+            for (int i = 0; i < 90; i++) yield return null;
+            Assert.AreEqual(DogStorySteps.Found, _manager.Progress.DogStory);
+            Assert.AreEqual(DogState.Running, dog.State, "about a rider who stands there");
+            Assert.Greater(Vector3.Distance(dog.transform.position, _rider.transform.position), 1.2f);
         }
 
         private void Place(float x, float z)
         {
             _terrain.TryGetGroundHeight(x, z, out float y);
             _rider.transform.position = new Vector3(x, y, z);
-        }
-
-        [UnityTest]
-        public IEnumerator TheDog_IsBesideTheWritingThatTheRiderTurnsTo()
-        {
-            yield return Start(true);
-            yield return Mountain();
-            _wildlife.SetTerrain(_terrain);
-
-            // Two writings that one rider is above
-            SnowWritingPlace left = default, right = default;
-            bool found = false;
-            for (int seed = 1; seed < 80 && !found; seed++)
-            {
-                _terrain.SetSeed(seed);
-                for (int column = -1; column <= 0 && !found; column++)
-                {
-                    found = SnowWriting.TryGet(seed, _terrain.Features, SnowNote.Thanks, column, out left) && SnowWriting.TryGet(seed, _terrain.Features, SnowNote.Thanks, column + 1, out right)
-                        && right.X - left.X < 170 && System.Math.Abs(right.Z - left.Z) < 40;
-                }
-            }
-            Assert.IsTrue(found, "no two of them near each other");
-            int first = Mathf.RoundToInt((float)left.X / ChunkSize) - 1, last = Mathf.RoundToInt((float)right.X / ChunkSize) + 1;
-            for (int x = first; x <= last; x++)
-                for (int z = 7; z <= 8; z++) Chunk(x * ChunkSize, z * ChunkSize).gameObject.layer = LayerMask.NameToLayer("Ground");
-            Physics.SyncTransforms();
-
-            float above = (float)System.Math.Min(left.DogZ, right.DogZ) - 120f;
-            Place((float)left.DogX, above);
-            _wildlife.Spawning = true;
-            for (int i = 0; i < 90 && _wildlife.Dogs.Dog == null; i++) yield return null;
-            Assert.AreEqual((float)left.DogX, _wildlife.Dogs.Dog.transform.position.x, 0.5f);
-
-            Place((float)right.DogX, above);
-            for (int i = 0; i < 60; i++) yield return null;
-            Assert.AreEqual((float)right.DogX, _wildlife.Dogs.Dog.transform.position.x, 0.5f, "at the nearer one");
-            Assert.AreEqual(0, Woofs());
-            Assert.AreEqual(1, _wildlife.Dogs.ActiveCount);
-        }
-
-        /// <summary>Passed out of a woof's reach, the dog does not stay behind while the next writing is come to.</summary>
-        [UnityTest]
-        public IEnumerator TheDog_OfAWritingThatWasPassed_IsAtTheNext()
-        {
-            yield return Start(true);
-            yield return Mountain();
-            _wildlife.SetTerrain(_terrain);
-
-            // One that lies further down than its neighbour, and near enough for the margin to hold the dog back
-            SnowWritingPlace upper = default, lower = default;
-            double below = 0;
-            bool found = false;
-            for (int seed = 1; seed < 400 && !found; seed++)
-            {
-                _terrain.SetSeed(seed);
-                for (int column = -1; column <= 1 && !found; column++)
-                {
-                    if (!SnowWriting.TryGet(seed, _terrain.Features, SnowNote.Thanks, column, out SnowWritingPlace a) || !SnowWriting.TryGet(seed, _terrain.Features, SnowNote.Thanks, column + 1, out SnowWritingPlace b)) continue;
-                    (upper, lower) = a.DogZ < b.DogZ ? (a, b) : (b, a);
-                    below = upper.Z + SnowWriting.HalfLength(SnowNote.Thanks) + 2;
-                    if (!upper.HasDog || !lower.HasDog || below > lower.Z - SnowWriting.HalfLength(SnowNote.Thanks)) continue;
-                    double off = Away(in upper, below), next = Away(in lower, below);
-                    found = next > DogRules.UnseenAt + 3 && off < next + DogRules.ChangesFor - 3
-                        && lower.Near(Beside(in upper, in lower), below, DogRules.ComesBeside, DogRules.ComesAbove, 0);
-                }
-            }
-            Assert.IsTrue(found, "no two of them like that");
-            int first = Mathf.RoundToInt((float)System.Math.Min(upper.X, lower.X) / ChunkSize) - 1, last = Mathf.RoundToInt((float)System.Math.Max(upper.X, lower.X) / ChunkSize) + 1;
-            for (int x = first; x <= last; x++)
-                for (int z = 7; z <= 8; z++) Chunk(x * ChunkSize, z * ChunkSize).gameObject.layer = LayerMask.NameToLayer("Ground");
-            Physics.SyncTransforms();
-
-            float beside = (float)Beside(in upper, in lower);
-            Place(beside, (float)upper.DogZ - 110f);
-            _wildlife.Spawning = true;
-            for (int i = 0; i < 90 && _wildlife.Dogs.Dog == null; i++) yield return null;
-            Assert.AreEqual((float)upper.DogX, _wildlife.Dogs.Dog.transform.position.x, 0.5f, "at the one that is come to first");
-
-            Place(beside, (float)below);
-            for (int i = 0; i < 60; i++) yield return null;
-            Assert.AreEqual(0, Woofs(), "out of its reach");
-            Assert.AreEqual((float)lower.DogX, _wildlife.Dogs.Dog.transform.position.x, 0.5f, "at the next one");
-
-            double Beside(in SnowWritingPlace from, in SnowWritingPlace to) => from.DogX + 40 * System.Math.Sign(to.DogX - from.DogX);
-            double Away(in SnowWritingPlace place, double z) => System.Math.Sqrt(System.Math.Pow(place.DogX - Beside(in upper, in lower), 2) + System.Math.Pow(place.DogZ - z, 2));
         }
 
         [UnityTest]

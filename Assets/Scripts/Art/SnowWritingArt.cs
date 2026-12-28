@@ -13,14 +13,26 @@ namespace Shredsquatch.Art
     {
         public const string Part = "SoakedSnow";
 
-        /// <summary>How far it lies over the snow (m): the ribbons are straight between places a metre apart, and the snow is not.</summary>
+        /// <summary>How far it lies over the snow (m): the ribbons are straight between places half a metre apart, and the snow is not.</summary>
         public const float Lift = 0.05f;
 
-        // The pen's width and the picture's strip that holds it, in letter widths; how much of a line one picture is long
-        private const float Pen = 0.31f, Strip = Pen / SoakedSnow.Core, Picture = 3.2f;
-        private const float Step = 1f;     // m
+        // How much of a line one picture is long, in strips
+        private const float Picture = 3.2f;
+        private const float Step = 0.5f;     // m
 
-        /// <summary>One line of a piece of writing (or all of it, for a line below 0), the dog's share with the first, in the space of a chunk whose middle is (originX, originZ) on the course. ground: the drawn snow's height at a course place.</summary>
+        /// <summary>
+        /// How wide the pen's line is, in letter widths: thin enough for the gaps in a letter to stay open. The smaller
+        /// writing's is wider for its size, or it would be gone at the distance it is read from.
+        /// </summary>
+        public static float Pen(SnowNote note) => note == SnowNote.Thanks ? 0.17f : 0.20f;
+
+        // The letters are stretched down the slope, and the pen not quite as much: a crossbar is no thicker to the eye than an upright
+        private const float Flat = 0.65f;
+
+        // The picture's strip that holds the line and its frayed edges
+        private static float Strip(SnowNote note) => Pen(note) / SoakedSnow.Core;
+
+        /// <summary>One line of a piece of writing (or all of it, for a line below 0), the dog's share with the last, in the space of a chunk whose middle is (originX, originZ) on the course. ground: the drawn snow's height at a course place.</summary>
         public static ArtModel Build(in SnowWritingPlace place, int seed, double originX, double originZ, Func<double, double, float> ground, int line = -1)
         {
             var part = new ArtPart { Name = Part, Color = SoakedSnow.Yellow, Emission = SoakedSnow.Glow, Smoothness = SoakedSnow.Smoothness, Spray = SprayKind.Soaked }.Borrow();
@@ -28,7 +40,7 @@ namespace Shredsquatch.Art
             model.Parts.Add(part);
 
             float wide = (float)SnowWriting.LetterWide(place.Note), tall = (float)SnowWriting.LetterLong(place.Note) / SnowLetters.Tall;
-            var pen = new Hand { Part = part, X = place.X, Z = place.Z, OriginX = originX, OriginZ = originZ, Wide = wide, Tall = tall, Ground = ground };
+            var pen = new Hand { Part = part, X = place.X, Z = place.Z, OriginX = originX, OriginZ = originZ, Wide = wide, Tall = tall, Strip = Strip(place.Note), Ground = ground };
 
             string[] lines = SnowWriting.Lines(place.Note);
             for (int n = 0; n < lines.Length; n++)
@@ -43,11 +55,11 @@ namespace Shredsquatch.Art
                     x += SnowLetters.WidthOf(letter) + SnowLetters.Between;
                 }
 
-                if (n > 0 || !place.HasDog) continue;
+                if (n < lines.Length - 1 || !place.HasDog) continue;
                 // The dog's own share, by where it stands
                 var at = new Vec2((float)(place.DogX - place.X) / wide, (float)(place.DogZ - place.Z) / tall);
-                Splash(ref pen, ref hand, new Vec2(at.X + place.DogSide * 0.75f / wide, at.Y - 0.9f / tall), 0.6f / wide, 0.95f / tall);
-                Splash(ref pen, ref hand, new Vec2(at.X + place.DogSide * 1.5f / wide, at.Y - 0.1f / tall), 0.26f / wide, 0.4f / tall);
+                Splash(ref pen, ref hand, new Vec2(at.X + place.DogSide * 0.75f / wide, at.Y - 0.9f / tall), 0.6f / wide, 0.95f / 0.6f * wide / tall);
+                Splash(ref pen, ref hand, new Vec2(at.X + place.DogSide * 1.5f / wide, at.Y - 0.1f / tall), 0.26f / wide, 0.4f / 0.26f * wide / tall);
             }
             return model;
         }
@@ -57,7 +69,7 @@ namespace Shredsquatch.Art
         {
             float most = 0f;
             foreach (string line in SnowWriting.Lines(note)) most = Math.Max(most, SnowLetters.WidthOf(line));
-            return (most + 2f * Strip) * SnowWriting.LetterWide(note);
+            return (most + 2f * Strip(note)) * SnowWriting.LetterWide(note);
         }
 
         // A corner of the drawn pieces: read off the snow once, for all the triangles that meet there
@@ -72,7 +84,7 @@ namespace Shredsquatch.Art
         {
             public ArtPart Part;
             public double X, Z, OriginX, OriginZ;
-            public float Wide, Tall;
+            public float Wide, Tall, Strip;
             public Func<double, double, float> Ground;
 
             public Spot Read(Vec2 at, Vec2 uv)
@@ -144,14 +156,14 @@ namespace Shredsquatch.Art
                 }
 
                 Ribbon(ref pen, ref hand, way, along);
-                Splash(ref pen, ref hand, way[0], hand.Range(0.52f, 0.62f) * Strip);
-                Splash(ref pen, ref hand, way[way.Count - 1], hand.Range(0.55f, 0.70f) * Strip);
+                Splash(ref pen, ref hand, way[0], hand.Range(0.52f, 0.62f) * pen.Strip, Flat);
+                Splash(ref pen, ref hand, way[way.Count - 1], hand.Range(0.55f, 0.70f) * pen.Strip, Flat);
             }
 
             // What went beside it
             for (int n = hand.Range(1, 4); n > 0; n--)
             {
-                Splash(ref pen, ref hand, new Vec2(x + hand.Range(-0.3f, 1.2f), up + hand.Range(-0.2f, SnowLetters.Tall + 0.1f)), hand.Range(0.05f, 0.14f));
+                Splash(ref pen, ref hand, new Vec2(x + hand.Range(-0.3f, 1.2f), up + hand.Range(-0.2f, SnowLetters.Tall + 0.1f)), hand.Range(0.16f, 0.45f) * pen.Strip, Flat);
             }
         }
 
@@ -164,8 +176,8 @@ namespace Shredsquatch.Art
             {
                 Vec2 a = way[Math.Max(0, i - 1)], b = way[Math.Min(many - 1, i + 1)];
                 float dx = b.X - a.X, dy = b.Y - a.Y, length = MathF.Max(1e-5f, MathF.Sqrt(dx * dx + dy * dy));
-                float half = 0.5f * Strip * hand.Range(0.93f, 1.07f);
-                side[i] = new Vec2(dy / length * half, -dx / length * half);
+                float half = 0.5f * pen.Strip * hand.Range(0.93f, 1.07f);
+                side[i] = new Vec2(dy / length * half, -dx / length * half * Flat);
                 across = Math.Max(across, pen.Pieces(2f * side[i].X, 2f * side[i].Y));
             }
 
@@ -175,7 +187,7 @@ namespace Shredsquatch.Art
                 if (i > 0)
                 {
                     float dx = way[i].X - way[i - 1].X, dy = way[i].Y - way[i - 1].Y;
-                    along += MathF.Sqrt(dx * dx + dy * dy) / (Picture * Strip);
+                    along += MathF.Sqrt(dx * dx + dy * dy) / (Picture * pen.Strip);
                 }
                 for (int k = 0; k <= across; k++)
                 {
@@ -189,10 +201,10 @@ namespace Shredsquatch.Art
 
         private static Vec2 Beside(Vec2 at, Vec2 side, float share) => new Vec2(at.X + side.X * (2f * share - 1f), at.Y + side.Y * (2f * share - 1f));
 
-        private static void Splash(ref Hand pen, ref ArtRandom hand, Vec2 at, float half) => Splash(ref pen, ref hand, at, half, half);
-
+        // half its width across, and along so many times that down the slope, in letter widths and letters' lengths
         private static void Splash(ref Hand pen, ref ArtRandom hand, Vec2 at, float half, float along)
         {
+            along *= half;
             int which = hand.Range(0, SoakedSnow.Splashes), rows = pen.Pieces(0f, 2f * along), columns = pen.Pieces(2f * half, 0f);
             Spot[] row = new Spot[columns + 1], last = new Spot[columns + 1];
             for (int j = 0; j <= rows; j++)

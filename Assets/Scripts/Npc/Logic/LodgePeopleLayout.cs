@@ -118,7 +118,10 @@ namespace Shredsquatch.Npc
             At(15.5, 640, 10, 632, PersonActivity.Stand),
             At(-15.5, 650, -14.6, 651.7, PersonActivity.Chat),
             At(-14.6, 651.7, -15.5, 650, PersonActivity.Chat),
-            Stroll(21, 650, 21, 676)
+            Stroll(21, 650, 21, 676),
+
+            // Chris, by himself at the wall of the hall below the lobby, a rug before him. At the end: a place's number is part of its rolls
+            At(DogStory.ChrisX, DogStory.ChrisV, -4, 154, PersonActivity.Stand, PersonCast.Lodge, 1, PersonLooks.Chris)
         };
 
         /// <summary>How many places there are to fill, those in the tub apart.</summary>
@@ -143,7 +146,7 @@ namespace Shredsquatch.Npc
                 {
                     X = plan.CentreX + x, Z = plan.StartZ + place.V, WalkToX = plan.CentreX + toX, WalkToZ = plan.StartZ + place.ToV,
                     Yaw = (float)(place.Yaw * plan.Side), Activity = place.Activity, Key = key,
-                    Look = place.Look >= 0 ? place.Look : PersonLooks.Pick(place.Cast, Roll(plan, key, 1)), Cast = place.Cast,
+                    Look = place.Look >= 0 ? place.Look : PersonLooks.Pick(place.Cast, Roll(plan, key, 1)), Cast = place.Cast, Story = place.Look == PersonLooks.Chris,
                     RoomLeft = Room(plan, x, place.V, -1), RoomRight = Room(plan, x, place.V, 1)
                 };
                 if (place.Activity == PersonActivity.Walk)
@@ -213,7 +216,7 @@ namespace Shredsquatch.Npc
             }
         }
 
-        // A place on the open floor: nothing solid, no line, no coin near, and not the mat at the counter, the bike shop's or the game corner's. x from the
+        // A place on the open floor: nothing solid, no line, no coin near, and not the mat at the counter, the bike shop's or the game corner's, nor Chris's rug. x from the
         // lane's centre, mirrored as the plan is; within a hop of where LookAround looked
         private static bool Clear(LodgePlan plan, double x, double v)
         {
@@ -239,6 +242,7 @@ namespace Shredsquatch.Npc
             double inner = x * plan.Side;
             if (inner > LodgePlan.BikeMatOuter - 1 && inner < LodgePlan.BikeMatInner + 1 && v > LodgePlan.BikeMatV0 - 4 && v < LodgePlan.BikeMatV1 + 1) return false;
             if (LodgeGamePlace.InTheWay(inner, v)) return false;
+            if (inner > DogStory.RugX0 - Body && inner < DogStory.RugX1 + Body && v > DogStory.RugV0 - Body && v < DogStory.RugV1 + Body) return false;
             return !(inner > LodgePlan.MatInner - 1 && inner < LodgePlan.MatOuter + 1 && v > LodgePlan.MatV0 - 4 && v < LodgePlan.MatV1 + 2);
         }
 

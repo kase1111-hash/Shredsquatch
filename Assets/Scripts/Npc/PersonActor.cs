@@ -59,6 +59,9 @@ namespace Shredsquatch.Npc
         private bool _greeted;
         private float _duckFrom, _duck;
 
+        // What Chris has to tell, and which part of it is next
+        private readonly DogStoryTeller _story = new DogStoryTeller();
+
         // A line waiting for its turn
         private bool _asking;
         private PersonMoment _moment;
@@ -133,6 +136,7 @@ namespace Shredsquatch.Npc
             _duck = 0f;
             _dive = 0f;
             _asking = false;
+            _story.Reset();
             _lastLine = NpcLineGate.Never;
             _riderDistance = float.PositiveInfinity;
             gameObject.SetActive(true);
@@ -266,6 +270,7 @@ namespace Shredsquatch.Npc
             }
 
             if (_mind.Spot.Advice > 0) GiveTip(now);
+            if (_mind.Spot.Story) TellStory(now);
 
             // Somebody comes by: once each time they are met
             bool hiker = _mind.Spot.Hiker;
@@ -286,8 +291,8 @@ namespace Shredsquatch.Npc
                 _gestureSide = _mind.Next01() < 0.5f ? -1f : 1f;
                 Gesture(NpcGesture.Wave, 2.2f, now);
             }
-            // At the top of the mountain the talking is left to those who have a tip
-            if (spot.Summit) return;
+            // At the top of the mountain the talking is left to those who have a tip; and Chris has something on his mind
+            if (spot.Summit || spot.Story) return;
             if (_mind.Next01() < (keen ? 0.75f : 0.45f)) Ask(PersonMoment.Hello, now);
         }
 
@@ -384,6 +389,22 @@ namespace Shredsquatch.Npc
             _gestureSide = Vector3.Dot(_director.RiderPosition - transform.position, transform.right) < 0f ? -1f : 1f;
             Gesture(NpcGesture.Wave, 2.2f, now);
             Speak(tip, ShoutMood.Chatter, AdviceClock.Seconds, now);
+        }
+
+        // Chris, to a rider who has stopped on his rug. It does not wait for the others to have finished: it is what the rider stopped for
+        private void TellStory(float now)
+        {
+            if (!_mind.AtEase || _director.Quiet) return;
+            bool on = _director.OnRugOf(_mind.Spot, transform.position.y, out bool slowly);
+            string line = _story.Step(on, slowly, _director.StoryStep, now);
+            if (line == null) return;
+
+            bool thanks = line == DogStory.Thanks;
+            _asking = false;
+            _gestureSide = Vector3.Dot(_director.RiderPosition - transform.position, transform.right) < 0f ? -1f : 1f;
+            Gesture(thanks ? NpcGesture.Cheer : NpcGesture.Talk, thanks ? 1.8f : DogStory.Seconds, now);
+            Speak(line, thanks ? ShoutMood.Cheer : ShoutMood.Chatter, DogStory.Seconds, now);
+            _director.StoryTold();
         }
 
         private static ShoutMood ToShoutMood(NpcMood mood)

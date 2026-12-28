@@ -134,14 +134,11 @@ namespace Shredsquatch.Terrain
             {
                 Debug.LogWarning("[TerrainGenerator] _slopeBias is no longer read: CourseMap sets the grade");
             }
-
-            SnowWriting_Begin();
         }
 
         private void OnDestroy()
         {
             CourseOrigin.Shifted -= HandleShifted;
-            SnowWriting_End();
 
             if (ErrorRecoveryManager.Instance != null)
             {

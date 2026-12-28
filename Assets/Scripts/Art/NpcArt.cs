@@ -27,7 +27,7 @@ namespace Shredsquatch.Art
 
         private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts, Slicked, Bun, Curls, LowTail }
 
-        private enum Eyewear { None, Aviators, Shades, Goggles, Round }
+        private enum Eyewear { None, Aviators, Shades, Goggles, Round, Clear }
 
         private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy, SuitAndTie, Bib, DuckRing, SpeedSuit, Dinosaur, Patrol, Scarf, Puffy, Apron, Towel, SkateDress, Jersey, GoaliePads, Stripes, Santa, Elf }
 
@@ -910,6 +910,13 @@ namespace Shredsquatch.Art
 
                 case Eyewear.Round:
                     RoundGlasses(b, o, c, r);
+                    break;
+
+                case Eyewear.Clear:
+                    // His eyes are to be seen through them
+                    RoundGlasses(b, o, c, r, 0.045f, 0.039f);
+                    Paint(b, o.Dark);
+                    for (int side = -1; side <= 1; side += 2) Panel(b, side * 0.056f, c + 0.022f, r + 0.015f, 0.013f, 0.021f, 4, 45f);
                     break;
             }
         }

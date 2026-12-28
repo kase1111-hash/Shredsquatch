@@ -91,7 +91,6 @@ namespace Shredsquatch.Tests.Editor
             if (CragLayout.Blocks(seed, Settings, x, z, 0.3)) return "a crag";
             if (RailLineLayout.IsReserved(seed, Settings, x, z)) return "a long rail";
             if (SnowBeltLayout.TryNear(seed, Settings, x, z, 0, 0, 0, out _)) return "a belt";
-            if (SnowWriting.IsReserved(seed, Settings, x, z)) return "what is kept free";
             switch (section)
             {
                 case CourseSection.LightShow: return LightShowLayout.BlocksRider(seed, Settings, x, z) ? "a figure" : null;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Audio;
+using Shredsquatch.Lake.Curling;
 using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Props;
@@ -32,7 +33,7 @@ namespace Shredsquatch.Npc
         // Who gets a body is settled this often, not every frame (s)
         private const float SettleSeconds = 0.2f;
 
-        // The hiker, and whoever has something to tell a rider who sets off, wait this far ahead of everybody else in the queue for a body (m of score)
+        // The hiker, Chris, and whoever has something to tell a rider who sets off, wait this far ahead of everybody else in the queue for a body (m of score)
         private const float HikerFirst = 1000f;
 
         // A run that is taken up further down than this has set off long ago: no tips (course z)
@@ -54,6 +55,8 @@ namespace Shredsquatch.Npc
         private GameObject _player;
         private Transform _rider;
         private TrickController _tricks;
+        private SnowboardPhysics _physics;
+        private CrashHandler _crash;
         private TerrainGenerator _terrain;
         private TownTraffic _traffic;
         private Material _template;
@@ -183,6 +186,8 @@ namespace Shredsquatch.Npc
             _rider = player != null ? player.transform : null;
             _tricks = player != null ? player.GetComponent<TrickController>() : null;
             if (_tricks != null) _tricks.OnTrickCompleted += HandleTrickCompleted;
+            _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
+            _crash = player != null ? player.GetComponent<CrashHandler>() : null;
             _template = null;
             _templateSearched = false;
             _hasRider = false;
@@ -287,6 +292,28 @@ namespace Shredsquatch.Npc
         }
 
         internal void TipSaid(in PersonSpot spot, float now) => _advice.Said(spot.Advice, now);
+
+        // As high over his boots as a rider on the rug still is (m): not one in a jump over it
+        private const float RugReach = 1.2f;
+
+        /// <summary>Whether the rider is on Chris's rug (DogStory), and slow enough there to be asking, as at a mini game's mat.</summary>
+        internal bool OnRugOf(in PersonSpot spot, float height, out bool slowly)
+        {
+            slowly = false;
+            if (Mathf.Abs(_riderPosition.y - height) > RugReach || !DogStory.OnRug(spot.X, spot.Z, _riderPosition.x, CourseOrigin.CourseZ(_riderPosition.z))) return false;
+            float kmh = _physics != null ? _physics.CurrentSpeedKmh : _riderVelocity.magnitude * 3.6f;
+            slowly = CurlingMatRules.Ask(_physics == null || _physics.IsGrounded, _crash != null && _crash.IsDown, _manager.CurrentRun.Towing, kmh) == CurlingWelcome.Play;
+            return true;
+        }
+
+        /// <summary>How far the rider is with the story of the dog (DogStorySteps).</summary>
+        internal int StoryStep => _manager != null && _manager.Progress != null ? _manager.Progress.DogStory : DogStorySteps.Unheard;
+
+        /// <summary>Chris has told it: from now on the dog can be found.</summary>
+        internal void StoryTold()
+        {
+            if (StoryStep == DogStorySteps.Unheard) _manager.TellDogStory(DogStorySteps.Told);
+        }
 
         private void HandleTrickCompleted(string trick, int points)
         {
@@ -538,8 +565,8 @@ namespace Shredsquatch.Npc
             return best;
         }
 
-        // The hiker, one in a crowd, and those the rider is to have a tip from
-        private static bool MustNotBeMissing(in PersonSpot spot) => spot.Hiker || spot.Advice > 0;
+        // The hiker, one in a crowd, those the rider is to have a tip from, and Chris
+        private static bool MustNotBeMissing(in PersonSpot spot) => spot.Hiker || spot.Advice > 0 || spot.Story;
 
         private bool IsOut(int key)
         {

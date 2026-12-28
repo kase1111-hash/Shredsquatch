@@ -140,6 +140,13 @@ namespace Shredsquatch.Art
                     o.Hat = Hat.ElfHat;
                     o.Hair = Hair.Tufts;
                     break;
+                case PersonShape.Chris:
+                    o.Detail = Detail.FairIsle;
+                    o.Hat = Hat.Beanie;
+                    o.Hair = Hair.Tufts;
+                    o.Eyewear = Eyewear.Clear;
+                    o.Bulk = 1.06f;
+                    break;
                 default:
                     o.Detail = Detail.Scarf;
                     o.Hat = Hat.BobbleCap;
@@ -364,15 +371,15 @@ namespace Shredsquatch.Art
         // A square of this radius is a metre a side
         private const float SquareRadius = 0.70710678f;
 
-        // Round dark lenses in rims, on the bridge of the nose
-        private static void RoundGlasses(ModelBuilder b, Outfit o, float c, float r)
+        // Round lenses in dark rims, on the bridge of the nose
+        private static void RoundGlasses(ModelBuilder b, Outfit o, float c, float r, float rim = 0.052f, float lens = 0.038f)
         {
             for (int side = -1; side <= 1; side += 2)
             {
                 Paint(b, o.Dark);
-                Panel(b, side * 0.056f, c + 0.024f, r + 0.006f, 0.052f, 0.052f, 8, 22.5f);
+                Panel(b, side * 0.056f, c + 0.024f, r + 0.006f, rim, rim, 8, 22.5f);
                 Paint(b, o.Lens);
-                Panel(b, side * 0.056f, c + 0.024f, r + 0.011f, 0.038f, 0.038f, 8, 22.5f);
+                Panel(b, side * 0.056f, c + 0.024f, r + 0.011f, lens, lens, 8, 22.5f);
             }
         }
 

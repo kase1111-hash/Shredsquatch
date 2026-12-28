@@ -1,5 +1,6 @@
 using UnityEngine;
 using Shredsquatch.Core;
+using Shredsquatch.Npc;
 using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
@@ -125,6 +126,7 @@ namespace Shredsquatch.UI
                 _gameManager.OnRunContinued -= HandleRunContinued;
                 _gameManager.OnReturnedToMenu -= HandleReturnedToMenu;
                 _gameManager.OnTargetScored -= HandleTargetScored;
+                _gameManager.OnDogStory -= HandleDogStory;
                 _gameManager = null;
             }
 
@@ -141,6 +143,16 @@ namespace Shredsquatch.UI
             gm.OnRunContinued += HandleRunContinued;
             gm.OnReturnedToMenu += HandleReturnedToMenu;
             gm.OnTargetScored += HandleTargetScored;
+            gm.OnDogStory += HandleDogStory;
+        }
+
+        // The dog is found: at once, whatever was up, and then what that opens
+        private void HandleDogStory(int step)
+        {
+            if (step != DogStorySteps.Found) return;
+            Show(DogStory.Found, DogStory.FoundSeconds);
+            _quietUntil = _runTime + DogStory.FoundSeconds + 0.4f;
+            Tell(DogStory.Opened, 12f);
         }
 
         public void SetPlayer(GameObject player)

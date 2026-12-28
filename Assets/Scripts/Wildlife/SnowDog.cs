@@ -1,4 +1,6 @@
 using UnityEngine;
+using Shredsquatch.Core;
+using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
 
 namespace Shredsquatch.Wildlife
@@ -6,7 +8,8 @@ namespace Shredsquatch.Wildlife
     /// <summary>
     /// The dog beside the writing in the snow, run by DogSpecies. It stands there wagging and turns to look at whoever comes;
     /// when they are close, or something hits it, it woofs, hops, and trots off to its own side with its tail up, until nobody
-    /// sees it. It pays nothing, and it never touches the rider.
+    /// sees it. A rider who was looking for it (RunAlong) it first runs along with, barking. It pays nothing, and it never
+    /// touches the rider.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SnowDog : MonoBehaviour, IShotTarget
@@ -22,6 +25,8 @@ namespace Shredsquatch.Wildlife
         private Vector3 _normal = Vector3.up;
         private float _placedY, _heading, _speed, _hop, _hopSpeed, _stateTime, _sightIn, _clearIn, _unloadedFor, _swerve;
         private int _side = 1;
+        private bool _runsAlong;
+        private float _barkIn, _line;
 
         public DogState State { get; private set; } = DogState.Gone;
 
@@ -30,7 +35,7 @@ namespace Shredsquatch.Wildlife
         internal bool IsActive => State != DogState.Gone;
 
         /// <summary>It has had its say to whoever came.</summary>
-        internal bool HasWoofed => State == DogState.Woofing || State == DogState.Leaving;
+        internal bool HasWoofed => State == DogState.Woofing || State == DogState.Leaving || State == DogState.Running;
 
         internal void Build(WildlifeDirector director, CritterBody body)
         {
@@ -46,6 +51,7 @@ namespace Shredsquatch.Wildlife
             _side = side < 0 ? -1 : 1;
             _speed = _hop = _hopSpeed = _unloadedFor = _swerve = _clearIn = 0f;
             _sightIn = SightEvery;
+            _runsAlong = false;
             if (!_director.TryGetGround(at.x, at.z, out _, out _normal)) _normal = Vector3.up;
             Enter(DogState.Waiting);
 
@@ -54,6 +60,12 @@ namespace Shredsquatch.Wildlife
             if (_body == null) return;
             _body.Velocity = Vector3.zero;
             _body.SnapPose();
+        }
+
+        /// <summary>This rider was looking for it: when it has woofed it goes along with them for a little.</summary>
+        internal void RunAlong()
+        {
+            if (State == DogState.Waiting || State == DogState.Woofing) _runsAlong = true;
         }
 
         internal void Deactivate()
@@ -89,7 +101,7 @@ namespace Shredsquatch.Wildlife
             _stateTime += dt;
             Vector3 rider = _director.RiderPosition;
             float dx = rider.x - _at.x, dz = rider.z - _at.z, away = Mathf.Sqrt(dx * dx + dz * dz);
-            float toRider = Mathf.Atan2(dx, dz), wanted = _heading, turn = 4f, target = 0f;
+            float toRider = Mathf.Atan2(dx, dz), wanted = _heading, turn = 4f, target = 0f, accel = DogRules.Accel;
 
             switch (State)
             {
@@ -100,12 +112,21 @@ namespace Shredsquatch.Wildlife
                     break;
                 case DogState.Woofing:
                     wanted = toRider;
-                    if (_stateTime >= DogRules.WoofSeconds) Enter(DogState.Leaving);
+                    if (_stateTime < DogRules.WoofSeconds) break;
+                    if (_runsAlong && !coasting) SetOffWith(rider);
+                    else Enter(DogState.Leaving);
                     break;
                 case DogState.Leaving:
-                    wanted = DogRules.LeaveHeading(_side) + Swerve(dt);
+                    wanted = DogRules.LeaveHeading(_side);
+                    wanted += Swerve(dt, wanted, 2.5f, -_side);
                     turn = 5f;
                     target = DogRules.TrotSpeed;
+                    break;
+                case DogState.Running:
+                    Accompany(dt, rider, toRider, out wanted, out target);
+                    turn = 6f;
+                    accel = DogRules.RunAccel;
+                    if (coasting || _stateTime >= DogRules.RunSeconds) Enter(DogState.Leaving);
                     break;
             }
 
@@ -114,11 +135,74 @@ namespace Shredsquatch.Wildlife
             _heading += step;
             // It turns round before it sets off
             if (Mathf.Abs(delta) > 1f) target = Mathf.Min(target, 1f);
-            _speed = Mathf.MoveTowards(_speed, target, DogRules.Accel * dt);
+            _speed = Mathf.MoveTowards(_speed, target, accel * dt);
 
             if (!Move(dt, away)) return;
             Pose(dt, dt > 0f ? step / dt : 0f, away, rider);
             CheckLeave(dt, away);
+        }
+
+        // On the side of the rider that it is on already
+        private void SetOffWith(Vector3 rider)
+        {
+            Way(out float sin, out float cos, out _);
+            float aside = (_at.x - rider.x) * cos - (_at.z - rider.z) * sin;
+            if (Mathf.Abs(aside) > 0.5f) _side = aside < 0f ? -1 : 1;
+            // Not between a rider and the belt they are about to ride past: there is no room for it
+            if (_director.Terrain != null && SnowBeltLayout.TryNear(_director.Seed, _director.Features, rider.x, CourseOrigin.CourseZ(rider.z), 12, 90, 0, out SnowBelt belt)
+                && Mathf.Abs(rider.x - (float)belt.X) > SnowBelt.HalfWidth) _side = rider.x < belt.X ? -1 : 1;
+            _barkIn = 0.35f;
+            _clearIn = _swerve = _line = 0f;
+            Enter(DogState.Running);
+        }
+
+        // The way the rider goes; down the slope while they stand
+        private void Way(out float sin, out float cos, out float speed)
+        {
+            Vector3 v = _director.RiderVelocityNow;
+            speed = Mathf.Sqrt(v.x * v.x + v.z * v.z);
+            sin = speed > 1.5f ? v.x / speed : 0f;
+            cos = speed > 1.5f ? v.z / speed : 1f;
+        }
+
+        // Beside the rider, a little ahead, round what stands there; to one who has stopped it turns, and hops
+        private void Accompany(float dt, Vector3 rider, float toRider, out float wanted, out float target)
+        {
+            Way(out float sin, out float cos, out float pace);
+            float dx = _at.x - rider.x, dz = _at.z - rider.z;
+            float ahead = dx * sin + dz * cos, aside = dx * cos - dz * sin, behind = DogRules.RunAhead - ahead;
+
+            _barkIn -= dt;
+            if (_barkIn <= 0f)
+            {
+                _barkIn = DogRules.BarkEvery * (0.85f + 0.3f * Mathf.Repeat(_stateTime * 1.7f, 1f));
+                Bark();
+            }
+            if (behind > DogRules.RunGivesUp) Enter(DogState.Leaving);
+
+            bool stands = pace < 1.5f, stopped = stands && Mathf.Abs(behind) < 4f && Mathf.Abs(aside) > 1.2f && Mathf.Abs(aside) < 6f;
+            float off = _side * DogRules.RunAside - aside;
+            if (_clearIn <= dt) _line = BesideBelt(off, cos, rider.x);
+            off += _line;
+            wanted = stopped ? toRider : stands ? Mathf.Atan2(off, behind) : DogRules.RunHeading(Mathf.Atan2(sin, cos), off, _speed);
+            target = stopped ? 0f : stands ? DogRules.TrotSpeed : DogRules.RunSpeed(pace, behind);
+            if (stopped) return;
+            wanted += Swerve(dt, wanted, Mathf.Max(2.5f, 0.45f * _speed), _side);
+        }
+
+        // How much further to the side its line is moved, not to lead over a snow belt and into its cabin (off: from where it is to its line)
+        private float BesideBelt(float off, float cos, float riderX)
+        {
+            if (cos < 0.3f || _director.Terrain == null) return 0f;
+            float line = _at.x + off * cos;
+            double z = CourseOrigin.CourseZ(_at.z);
+            if (!SnowBeltLayout.TryNear(_director.Seed, _director.Features, line, z, 5, 16, 1, out SnowBelt belt)) return 0f;
+            float from = line - (float)belt.X;
+            if (Mathf.Abs(from) >= DogRules.BeltAside) return 0f;
+            float way = _at.x - belt.X < 0 ? -1f : 1f;
+            // Rather over it than into who rides there
+            if (Mathf.Abs((float)belt.X + way * DogRules.BeltAside - riderX) < 2f) return 0f;
+            return (way * DogRules.BeltAside - from) / cos;
         }
 
         // Along the snow, and up from it while it hops. False while there is no snow loaded there
@@ -160,9 +244,10 @@ namespace Shredsquatch.Wildlife
             _motion = default;
             _motion.Speed = _speed;
             _motion.TurnRate = turnRate;
-            _motion.Alert = State == DogState.Leaving ? 0f : 0.6f;
+            bool onItsWay = State == DogState.Leaving || State == DogState.Running;
+            _motion.Alert = onItsWay ? 0f : 0.6f;
             _motion.Airborne = _hop > 0.02f;
-            if (State != DogState.Leaving && away < LookRange)
+            if (!onItsWay && away < LookRange)
             {
                 Vector3 local = Quaternion.Inverse(transform.rotation) * (rider + Vector3.up * 1.1f - (transform.position + Vector3.up * 0.75f));
                 _motion.LookYaw = Mathf.Atan2(local.x, local.z);
@@ -181,15 +266,15 @@ namespace Shredsquatch.Wildlife
         }
 
         // Round whatever stands in its way
-        private float Swerve(float dt)
+        private float Swerve(float dt, float heading, float reach, int turn)
         {
             _clearIn -= dt;
             if (_clearIn > 0f) return _swerve;
             _clearIn = ClearEvery;
-            float way = DogRules.LeaveHeading(_side) + _swerve;
-            var ahead = new Vector3(_at.x + Mathf.Sin(way) * 2.5f, _at.y, _at.z + Mathf.Cos(way) * 2.5f);
+            float way = heading + _swerve;
+            var ahead = new Vector3(_at.x + Mathf.Sin(way) * reach, _at.y, _at.z + Mathf.Cos(way) * reach);
             if (_director.TryGetHeight(ahead.x, ahead.z, out float height)) ahead.y = height;
-            _swerve = _director.IsClear(ahead, 0.5f) ? Mathf.MoveTowards(_swerve, 0f, 0.12f) : Mathf.Clamp(_swerve - _side * 0.5f, -1.6f, 1.6f);
+            _swerve = _director.IsClear(ahead, 0.5f) ? Mathf.MoveTowards(_swerve, 0f, 0.12f) : Mathf.Clamp(_swerve + turn * 0.5f, -1.6f, 1.6f);
             return _swerve;
         }
 
@@ -207,6 +292,11 @@ namespace Shredsquatch.Wildlife
         private void Woof()
         {
             Enter(DogState.Woofing);
+            Bark();
+        }
+
+        private void Bark()
+        {
             _hopSpeed = DogRules.HopSpeed;
             Transform root = transform;
             _director.Tell(new WildlifeNews(WildlifeMoment.DogWoofed, root.position, root, 1, 0, BearEnd.None, false));
