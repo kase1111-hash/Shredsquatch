@@ -213,7 +213,8 @@ namespace Shredsquatch.Player
             along = along.sqrMagnitude > 1e-6f ? along.normalized : travel;
             along *= RiderProportions.BoardLength * TailOffset;
             Vector3 tail = TailEnd(-along, along, travel);
-            float width = _physics != null && _physics.Ride.Kind == Core.RideKind.SnowBike ? TrackProfile.BikeWidth : RiderProportions.BoardWidth;
+            float width = _physics == null || _physics.Ride.Kind == Core.RideKind.Snowboard ? RiderProportions.BoardWidth
+                : _physics.Ride.IsSled ? 2f * Sleighs.DogTeamRig.RunnerHalf : TrackProfile.BikeWidth;
             Vector3 edge = Vector3.Cross(up, -tail).normalized * (width * 0.5f);
 
             float carve = _physics != null

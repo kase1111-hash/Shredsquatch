@@ -9,7 +9,7 @@ namespace Shredsquatch.Player
     /// Open snow for a rider to stand on (decision 6): the mountain's own snow (a terrain chunk under
     /// the ground mask) no steeper than about 35 degrees, not in a building or by a crevasse, no
     /// solid within RiderRelocation.Reach of the point a metre over it, on a gully's floor in the
-    /// couloir, clear of the trunks in the tree line and, in town, on open ground (a sidewalk, a back
+    /// couloir, clear of the trunks in the tree line and by the ice river and, in town, on open ground (a sidewalk, a back
     /// lane, an empty parking slot: never a traffic lane, TownLayout.IsOpenGround).
     /// </summary>
     public static class OpenSnow
@@ -70,6 +70,9 @@ namespace Shredsquatch.Player
                     case CourseSection.TreeLine:
                         if (CourseMap.NearestTree(seed, snow.x, z, RiderRelocation.TreeClear, trees) < RiderRelocation.TreeClear) return false;
                         break;
+                    case CourseSection.IceRiver:
+                        if (IceRiverWood.NearTrunk(seed, terrain.Features, snow.x, z, RiderRelocation.TreeClear)) return false;
+                        break;
                 }
             }
 
@@ -125,7 +128,7 @@ namespace Shredsquatch.Player
                 else if (section == CourseSection.Resort && ResortLayout.On(terrain.Features))
                     centreX = ResortLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
                 else if (section == CourseSection.IceRiver && IceRiverLayout.On(terrain.Features))
-                    centreX = IceRiverLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
+                    centreX = IceRiverWood.NearestOpenX(terrain.Seed, from.x, courseZ);
                 else if (courseZ < CourseMap.HighCountryZ)
                     centreX = BigRideLayout.NearestOpenX(terrain.Seed, terrain.Features, from.x, courseZ);
 

@@ -519,8 +519,9 @@ namespace Shredsquatch.Progression
             // The purchase says so as it is made, but a page closed on that moment keeps the bike and not this
             if (GameManager.Instance.Progress.SnowBikeUnlocked) TryUnlock(AchievementId.SnowBike);
 
-            // "Get me off this mountain!": bailing out of a run with the Sasquatch already hunting
-            if (GameManager.Instance.LastEndReason == RunEndReason.Quit && _sasquatch != null && _sasquatch.IsActive)
+            // "Get me off this mountain!": bailing out of a run with the Sasquatch already hunting, or the wall of snow on its way
+            if (GameManager.Instance.LastEndReason == RunEndReason.Quit
+                && (AvalancheDirector.Wall != null || (_sasquatch != null && _sasquatch.IsActive)))
             {
                 TriggerEasterEgg();
             }

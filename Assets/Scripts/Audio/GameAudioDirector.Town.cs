@@ -40,6 +40,7 @@ namespace Shredsquatch.Audio
             TrafficEvents.OnNews += HandleTrafficNews;
             LiftEvents.OnNews += HandleLiftNews;
             RescueEvents.OnNews += HandleRescueNews;
+            HearDogRace(true);
             _hearingTown = true;
         }
 
@@ -51,6 +52,7 @@ namespace Shredsquatch.Audio
             TrafficEvents.OnNews -= HandleTrafficNews;
             LiftEvents.OnNews -= HandleLiftNews;
             RescueEvents.OnNews -= HandleRescueNews;
+            HearDogRace(false);
             _hearingTown = false;
         }
 

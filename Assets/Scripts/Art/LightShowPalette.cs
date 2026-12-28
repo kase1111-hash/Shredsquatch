@@ -11,7 +11,9 @@ namespace Shredsquatch.Art
         Hedge, HedgeDark, HedgePale, Needle, NeedleDark, Snow, SnowShade, Frost,
         Red, DarkRed, White, Cream, Gold, Brass, Black, Steel,
         Wood, WoodDark, Plank, Stone, Blue, DarkBlue, Green, Pink,
-        Purple, Orange, Fur, FurDark, Skin, Straw, Glass, Leather
+        Purple, Orange, Fur, FurDark, Skin, Straw, Glass, Leather,
+        // The sled teams' coats, and what they wear and look with (HuskyArt)
+        CoatGrey, CoatBlack, CoatCopper, CoatPale, CoatSable, CoatSand, IceEye, Tongue
     }
 
     /// <summary>
@@ -84,7 +86,9 @@ namespace Shredsquatch.Art
             new ArtColor(0.52f, 0.33f, 0.18f), new ArtColor(0.32f, 0.19f, 0.11f), new ArtColor(0.68f, 0.45f, 0.25f), new ArtColor(0.50f, 0.50f, 0.54f),
             new ArtColor(0.16f, 0.38f, 0.80f), new ArtColor(0.12f, 0.20f, 0.46f), new ArtColor(0.14f, 0.62f, 0.28f), new ArtColor(0.95f, 0.45f, 0.66f),
             new ArtColor(0.50f, 0.28f, 0.72f), new ArtColor(0.96f, 0.50f, 0.12f), new ArtColor(0.55f, 0.36f, 0.22f), new ArtColor(0.36f, 0.23f, 0.15f),
-            new ArtColor(0.96f, 0.76f, 0.62f), new ArtColor(0.90f, 0.75f, 0.36f), new ArtColor(0.30f, 0.38f, 0.48f), new ArtColor(0.24f, 0.14f, 0.09f)
+            new ArtColor(0.96f, 0.76f, 0.62f), new ArtColor(0.90f, 0.75f, 0.36f), new ArtColor(0.30f, 0.38f, 0.48f), new ArtColor(0.24f, 0.14f, 0.09f),
+            new ArtColor(0.44f, 0.48f, 0.55f), new ArtColor(0.17f, 0.18f, 0.22f), new ArtColor(0.66f, 0.35f, 0.17f), new ArtColor(0.84f, 0.81f, 0.75f),
+            new ArtColor(0.36f, 0.30f, 0.27f), new ArtColor(0.80f, 0.56f, 0.29f), new ArtColor(0.36f, 0.74f, 1f), new ArtColor(0.95f, 0.42f, 0.48f)
         };
 
         #region When a bulb is lit

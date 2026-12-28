@@ -67,6 +67,9 @@ namespace Shredsquatch.Npc
         public byte Advice;
         public AdviceVoice Voice;
 
+        /// <summary>It is Chris in the lodge, who has something on his mind (DogStory).</summary>
+        public bool Story;
+
         public int Key;
 
         /// <summary>Clear ground beside them, toward -x and toward +x (m): how far they may hop out of the way.</summary>

@@ -292,7 +292,7 @@ namespace Shredsquatch.Powerups
             return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, courseZ, GlacierLayout.KeepOut);
         }
 
-        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, what the course's sections build, on a crag, in the way through one, at an A-frame cabin, along a long rail, at a snow belt's cabin, or on a jump gap's ramp.</summary>
+        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, what the course's sections build, on a crag, in the way through one, at an A-frame cabin, along a long rail, at a snow belt's cabin, on a jump gap's ramp, or by a trunk of the ice river's wood, which may not be there to touch yet.</summary>
         private bool InBuilding(float x, float z)
         {
             TerrainGenerator terrain = FindTerrain();
@@ -307,7 +307,8 @@ namespace Shredsquatch.Powerups
                 || RailLineLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0)
                 || JumpGapLips.Blocks(terrain.Seed, terrain.Features, x, courseZ, 1.5)
-                || SummitLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0);
+                || SummitLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0)
+                || IceRiverWood.NearTrunk(terrain.Seed, terrain.Features, x, courseZ, 2.0);
         }
 
         /// <summary>

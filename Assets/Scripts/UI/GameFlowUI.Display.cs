@@ -5,8 +5,8 @@ using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
 {
-    /// <summary>The settings' second page, DISPLAY: the view, how much the camera moves, the frame rate limit, smooth edges
-    /// and the FPS counter.</summary>
+    /// <summary>The settings' second page, DISPLAY: the view, how much the camera moves, the frame rate limit, smooth edges,
+    /// the FPS counter, the weather and the fog.</summary>
     public partial class GameFlowUI
     {
         private void RefreshDisplay()
@@ -20,6 +20,8 @@ namespace Shredsquatch.UI
             view.SetText(MenuLayout.DispLimit + MenuLayout.ValueSuffix, DisplayText.Limit(GameSettings.FrameRateLimit));
             view.SetText(MenuLayout.DispEdges + MenuLayout.ValueSuffix, DisplayText.OnOff(GameSettings.SmoothEdges));
             view.SetText(MenuLayout.DispFps + MenuLayout.ValueSuffix, DisplayText.Counter(GameSettings.ShowFps));
+            view.SetText(MenuLayout.DispWeather + MenuLayout.ValueSuffix, DisplayText.Weather(GameSettings.Weather));
+            view.SetText(MenuLayout.DispFog + MenuLayout.ValueSuffix, DisplayText.Fog(GameSettings.Fog));
             RefreshDisplayHint();
         }
 
@@ -45,11 +47,19 @@ namespace Shredsquatch.UI
                 case MenuLayout.DispFps:
                     hint = DisplayText.CounterHint;
                     break;
+                case MenuLayout.DispWeather:
+                    GameManager gm = GameManager.Instance;
+                    hint = DisplayText.WeatherHint(GameSettings.Weather,
+                        gm != null && gm.CurrentState != GameState.MainMenu && gm.CurrentMode == GameMode.Storm);
+                    break;
+                case MenuLayout.DispFog:
+                    hint = DisplayText.FogHint;
+                    break;
             }
             _views[Page.Display].SetText(MenuLayout.DispHint, hint);
         }
 
-        /// <summary>Step a row of the display page: the limit goes round its three, the others are on or off.</summary>
+        /// <summary>Step a row of the display page: the limit, the weather and the fog go round theirs, the others are on or off.</summary>
         private void AdjustDisplay(string id, int direction)
         {
             if (id == MenuLayout.DispView)
@@ -67,6 +77,14 @@ namespace Shredsquatch.UI
             else if (id == MenuLayout.DispEdges)
             {
                 GameSettings.SmoothEdges = !GameSettings.SmoothEdges;
+            }
+            else if (id == MenuLayout.DispWeather)
+            {
+                GameSettings.Weather = WeatherChoices.Next(GameSettings.Weather, direction);
+            }
+            else if (id == MenuLayout.DispFog)
+            {
+                GameSettings.Fog = WeatherChoices.Next(GameSettings.Fog, direction);
             }
             else
             {

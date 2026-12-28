@@ -33,7 +33,7 @@ namespace Shredsquatch.Tests.Editor
         };
 
         private const int NewFirst = 180;
-        private const int NewLast = 799;
+        private const int NewLast = 819;
 
         /// <summary>
         /// Who owns a type's salts, by the type's namespace and name, and the owner's block
@@ -44,9 +44,11 @@ namespace Shredsquatch.Tests.Editor
         /// </summary>
         private static readonly (string Owner, Func<Type, bool> Match, int First, int Last)[] Blocks =
         {
+            ("hills", t => Starts(t, "Hill"), 800, 809),
+            ("dogsled races", t => Starts(t, "DogRace"), 810, 819),
             ("ice river", t => Starts(t, "IceRiver"), 660, 679),
             ("canyons and mine shafts", t => Starts(t, "BigRide", "Canyon", "MineShaft"), 680, 699),
-            ("sleighs, sledders and old tracks", t => Starts(t, "Sleigh", "Sledder", "Reindeer", "OldTracks"), 700, 709),
+            ("sleighs, sledders and old tracks", t => Starts(t, "Sleigh", "Sledder", "Reindeer", "OldTracks", "DogTeam"), 700, 709),
             ("snow gauntlet", t => Starts(t, "Yukigassen"), 710, 719),
             ("mini games", t => Starts(t, "MiniGame", "Fishing", "Darts", "Toast", "Shuffle"), 720, 729),
             ("snow tunnels", t => Starts(t, "SnowTunnel"), 730, 739),
@@ -70,7 +72,7 @@ namespace Shredsquatch.Tests.Editor
             ("frozen lake", t => Starts(t, "Lake", "ThinIce", "Ice", "Shack"), 410, 429),
             ("snow bikes", t => Starts(t, "Bike", "SnowBike"), 450, 459),
             ("long rails and fences", t => Starts(t, "LongRail", "RailSide", "Fence"), 460, 469),
-            ("weather", t => Starts(t, "Flake", "Wind", "Snowfall"), 470, 474),
+            ("weather", t => Starts(t, "Flake", "Wind", "Snowfall", "Weather"), 470, 474),
             ("rock styles and A-frames", t => Starts(t, "Spire", "RockFeature", "RockStyle", "AFrame"), 475, 494),
             ("snow belts", t => Starts(t, "SnowBelt"), 495, 499),
             ("rabbits", t => Starts(t, "Rabbit"), 500, 509),

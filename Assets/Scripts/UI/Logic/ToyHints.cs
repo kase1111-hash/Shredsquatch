@@ -18,6 +18,7 @@ namespace Shredsquatch.UI
         public const string BearSeenKey = "HintBearSeen";
         public const string BeltSeenKey = "HintBeltSeen";
         public const string SmoothSeenKey = "HintSmoothSeen";
+        public const string SledSeenKey = "HintSledSeen";
 
         /// <summary>The throw hint comes on the first run that gets this far (km).</summary>
         public const float ThrowHintKm = 0.2f;

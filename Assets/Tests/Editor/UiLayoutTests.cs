@@ -55,7 +55,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildMiniGame(),
                 MenuLayout.BuildCatch(),
                 MenuLayout.BuildGlossary(),
-                MenuLayout.BuildCard()
+                MenuLayout.BuildCard(),
+                MenuLayout.BuildSledCamp(UiFormat.Wide, false)
             };
         }
 
@@ -475,6 +476,7 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildFilm(), MenuLayout.FilmItems);
             AssertMenuItems(MenuLayout.BuildGlossary(), MenuLayout.GlossaryItems);
             AssertMenuItems(MenuLayout.BuildCard(), MenuLayout.CardItems);
+            AssertMenuItems(MenuLayout.BuildSledCamp(UiFormat.Wide, false), MenuLayout.CampItems);
         }
 
         private static void AssertMenuItems(UiScreen screen, string[] items)
@@ -524,6 +526,7 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildFilm(), MenuLayout.FilmItems);
             AssertTextsClearOfItems(MenuLayout.BuildGlossary(), MenuLayout.GlossaryItems);
             AssertTextsClearOfItems(MenuLayout.BuildCard(), MenuLayout.CardItems);
+            AssertTextsClearOfItems(MenuLayout.BuildSledCamp(UiFormat.Wide, false), MenuLayout.CampItems);
         }
 
         /// <summary>

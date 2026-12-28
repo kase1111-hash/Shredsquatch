@@ -90,7 +90,8 @@ namespace Shredsquatch.Tests.Editor
                 Runs = false,
                 Glacier = false,
                 Structures = false,
-                Relief = false
+                Relief = false,
+                Hills = false
             };
         }
 

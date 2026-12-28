@@ -62,7 +62,7 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// The page for a paused run: the curling or the mini game it stopped for, the receipt of the coffee just sold, the bike
-        /// shop, or the pause menu.
+        /// shop, the sled camp's card, or the pause menu.
         /// </summary>
         private Page PausedPage()
         {
@@ -70,10 +70,11 @@ namespace Shredsquatch.UI
             if (gm != null && gm.AtCurling) return Page.Curling;
             if (gm != null && gm.AtGame != MiniGameKind.None) return Page.MiniGame;
 
-            bool sold = _saleToPrint, shop = _shopToOpen;
+            bool sold = _saleToPrint, shop = _shopToOpen, camp = _campToOpen;
             _saleToPrint = false;
             _shopToOpen = false;
-            return sold ? Page.Receipt : shop ? Page.Shop : Page.Pause;
+            _campToOpen = false;
+            return sold ? Page.Receipt : shop ? Page.Shop : camp ? Page.SledCamp : Page.Pause;
         }
 
         /// <summary>The first page of a finished run: the credits before the results of a finished game, unless they and the film have been.</summary>

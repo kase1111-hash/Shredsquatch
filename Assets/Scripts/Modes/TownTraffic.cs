@@ -206,7 +206,7 @@ namespace Shredsquatch.Modes
             GameManager gm = GameManager.Instance;
             if (gm != null && gm.CurrentState != GameState.MainMenu) Glow(gm.CurrentRun.Distance);
             bool run = gm != null && _rider != null && _physics != null && EnsureSim();
-            if (!run || gm.CurrentState == GameState.MainMenu || gm.CurrentState == GameState.Film)
+            if (!run || !GameModes.HasTraffic(gm.CurrentMode) || gm.CurrentState == GameState.MainMenu || gm.CurrentState == GameState.Film)
             {
                 if (_active)
                 {
@@ -246,6 +246,9 @@ namespace Shredsquatch.Modes
 
             float fog = SkyModel.Evaluate(km, headlamp).Visibility;
             if (gm.CurrentMode == GameMode.Storm) fog = Mathf.Min(fog, SkyModel.StormVisibility);
+
+            // In fog of the weather's or the player's own as near as that lets the rider see
+            if (EnvironmentController.Instance != null) fog = Mathf.Min(fog, EnvironmentController.Instance.Visibility);
             _sim.Fog = fog;
 
             Vector3 velocity = _physics.Velocity;

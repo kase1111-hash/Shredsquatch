@@ -15,14 +15,17 @@ namespace Shredsquatch.Rendering
         /// <summary>Per vertex, for the layers that fade at their edges (stars, the sun's halo).</summary>
         public float[] Alpha;
 
+        /// <summary>Per vertex, for the layers that keep their own colours for good (stars, the Milky Way, the lights). White without.</summary>
+        public SkyColor[] Colors;
+
         public int[] Triangles;
     }
 
     /// <summary>
     /// What is drawn behind the mountain: a sky that deepens from the horizon's haze to the
-    /// colour overhead and glows around a low sun, the sun or moon itself, stars at night, and
-    /// far ridgelines standing in the haze. Shapes and colours only, as plain data, so they can
-    /// be tested and drawn without a scene; SkyBackdrop turns them into meshes.
+    /// colour overhead and glows around a low sun, and the sun itself. The moon's face is SkyMoon, the stars are
+    /// SkyStars and SkyMilkyWay, and the far mountains SkyRanges, along the skylines kept here. Shapes and colours only,
+    /// as plain data, so they can be tested and drawn without a scene; SkyBackdrop turns them into meshes.
     ///
     /// Everything is measured from the slope's own horizon. The mountain falls away downhill,
     /// so the place where fogged snow meets the sky sits below eye level ahead of the rider and
@@ -31,7 +34,7 @@ namespace Shredsquatch.Rendering
     /// </summary>
     public static class SkyDome
     {
-        public const int Segments = 48;
+        public const int Segments = 72;
 
         /// <summary>
         /// Degrees above the slope's horizon that stay the fog's colour. Rises in the far
@@ -45,22 +48,10 @@ namespace Shredsquatch.Rendering
         /// </summary>
         public static readonly float[] Rings =
         {
-            -40f, -8f, 0f, HorizonBand, 5f, 8f, 12f, 17f, 23f, 30f, 38f, 47f, 57f, 68f, 79f, 90f
+            -40f, -8f, 0f, HorizonBand, 5f, 8f, 12f, 16f, 20f, 25f, 30f, 35f, 41f, 48f, 57f, 68f, 79f, 90f
         };
 
-        public const int StarCount = 320;
-
-        public const int RidgeLayers = 3;
-        public const int RidgeSegments = 144;
-        public const int RidgeRows = 3;
-
-        /// <summary>Where a ridge's foot is, in degrees from the slope's horizon: out of sight in the haze.</summary>
-        public const float RidgeFoot = -5f;
-
-        /// <summary>Where a ridge has come halfway out of the haze.</summary>
-        public const float RidgeShoulder = 1f;
-
-        public const int DiscSegments = 24;
+        public const int DiscSegments = 48;
 
         /// <summary>The sun's halo, in disc radii.</summary>
         public const float HaloRadius = 3.6f;
@@ -157,6 +148,17 @@ namespace Shredsquatch.Rendering
             return new Vec3(-MathF.Sin(a) * MathF.Cos(e), MathF.Sin(e), -MathF.Cos(a) * MathF.Cos(e));
         }
 
+        /// <summary>
+        /// The unit direction from the rider to the sun or moon as it is seen. The same as TowardLight while it stands in
+        /// the sky; as it sets it goes on down behind the mountains, where no light can follow.
+        /// </summary>
+        public static Vec3 TowardDisc(SkyState sky)
+        {
+            float e = sky.DiscElevation * Deg;
+            float a = sky.LightAzimuth * Deg;
+            return new Vec3(-MathF.Sin(a) * MathF.Cos(e), MathF.Sin(e), -MathF.Cos(a) * MathF.Cos(e));
+        }
+
         #endregion
 
         #region Colours
@@ -203,16 +205,17 @@ namespace Shredsquatch.Rendering
         /// How much of the sun's or moon's colour the sky takes in a direction (0-1): a soft
         /// bloom around it always, and a wide wash when the light is low. Both are broad enough
         /// for the dome's facets to carry; the bright ring right round the disc is the disc's own
-        /// halo.
+        /// halo. The moon's halo carries nearly all of its shine, so the dark sky round it stays dark.
         /// </summary>
         public static float Glow(SkyState sky, Vec3 direction)
         {
-            float d = Vec3.Dot(direction, TowardLight(sky));
+            float d = Vec3.Dot(direction, TowardDisc(sky));
             if (d <= 0f) return 0f;
 
             float low = 1f - Smooth(sky.LightElevation / 40f);
             float strength = Clamp01(sky.LightIntensity / 0.6f);
-            return (0.5f * low * MathF.Pow(d, 6f) + 0.4f * MathF.Pow(d, 40f)) * strength;
+            float moon = 1f - 0.72f * Clamp01(sky.Moon);
+            return (0.5f * low * moon * MathF.Pow(d, 6f) + 0.4f * moon * MathF.Pow(d, 40f)) * strength;
         }
 
         public static SkyColor GlowColor(SkyState sky)
@@ -227,99 +230,24 @@ namespace Shredsquatch.Rendering
         }
 
         /// <summary>
-        /// How solid the disc is. It follows the light's strength, so the sun is gone by the
-        /// time the moon takes its place, and neither shows through a storm.
+        /// How solid the disc is. It is there from behind the one skyline to behind the other, whatever its light, but
+        /// while the sun gives way to the moon and the moon to the sun, and neither shows through a storm.
         /// </summary>
         public static float DiscAlpha(SkyState sky, float clear)
         {
-            return Clamp01((sky.LightIntensity - 0.05f) / 0.25f) * Clamp01(clear);
+            return Clamp01(sky.DiscShow) * Clamp01(clear);
         }
 
         /// <summary>The disc's radius as seen, in degrees. Larger than life; the moon a little smaller.</summary>
         public static float DiscRadius(SkyState sky)
         {
-            return 2.6f - 0.6f * Clamp01(sky.Night);
+            return sky.Moon > 0.5f ? SkyMoon.Radius : 2.6f;
         }
 
         /// <summary>How bright the stars are (0-1): out at night, in fair weather.</summary>
         public static float StarAlpha(SkyState sky, float clear)
         {
             return Clamp01(sky.Night) * Clamp01(clear);
-        }
-
-        /// <summary>
-        /// A ridge layer's colour at one of its rows (0 = foot, RidgeRows - 1 = crest). The foot
-        /// is the haze itself; further up, the nearer the ridge the more it stands out of it.
-        /// In a storm (clear = 0) the ridges are not there.
-        /// </summary>
-        public static SkyColor RidgeColor(SkyState sky, int layer, int row, float clear)
-        {
-            if (row <= 0) return sky.Horizon;
-
-            // Distance turns a mountain the colour of the sky above it, only darker
-            var shade = new SkyColor(sky.Zenith.R * 0.65f, sky.Zenith.G * 0.65f, sky.Zenith.B * 0.65f);
-            float depth = layer <= 0 ? 0.22f : (layer == 1 ? 0.36f : 0.52f);
-            float rise = row >= RidgeRows - 1 ? 1f : 0.4f;
-
-            return SkyColor.Lerp(sky.Horizon, shade, depth * rise * Clamp01(clear));
-        }
-
-        #endregion
-
-        #region Ridges
-
-        /// <summary>
-        /// Degrees a ridge's skyline stands above the slope's horizon at an azimuth (0 = downhill).
-        /// Layer 0 is the farthest and tallest and carries the summit the run started from,
-        /// straight back up the hill. The same all the way round and every time.
-        /// </summary>
-        public static float RidgeCrest(int layer, float azimuthDegrees)
-        {
-            float a = azimuthDegrees * Deg;
-            float height;
-
-            switch (layer)
-            {
-                case 0:
-                    height = 2.2f + 5.4f * Peaks(a, 3, 0.4f, 7, 2.1f, 13, 4.4f, 29, 1.3f);
-                    break;
-                case 1:
-                    height = 1.4f + 4.0f * Peaks(a, 5, 1.7f, 11, 0.3f, 23, 3.9f, 31, 5.2f);
-                    break;
-                default:
-                    height = 1.2f + 2.6f * Peaks(a, 4, 2.9f, 9, 5.5f, 19, 0.8f, 27, 3.3f);
-                    break;
-            }
-
-            if (layer == 0)
-            {
-                // The summit, behind the rider
-                float off = Math.Abs(WrapDegrees(azimuthDegrees - 180f)) / 42f;
-                if (off < 1f) height += 15f * MathF.Pow(1f - off, 1.6f);
-            }
-
-            return Math.Max(RidgeShoulder + 0.3f, height);
-        }
-
-        /// <summary>
-        /// Pointed peaks, 0-1: each term is a row of them (1 - |sin|), so the sum has sharp tops
-        /// and round valleys like a skyline. Whole-number frequencies close the ring.
-        /// </summary>
-        private static float Peaks(float a, int f1, float p1, int f2, float p2, int f3, float p3, int f4, float p4)
-        {
-            float sum = 1.00f * (1f - Math.Abs(MathF.Sin(f1 * a * 0.5f + p1)))
-                      + 0.55f * (1f - Math.Abs(MathF.Sin(f2 * a * 0.5f + p2)))
-                      + 0.30f * (1f - Math.Abs(MathF.Sin(f3 * a * 0.5f + p3)))
-                      + 0.14f * (1f - Math.Abs(MathF.Sin(f4 * a * 0.5f + p4)));
-            return sum / 1.99f;
-        }
-
-        /// <summary>Degrees above the slope's horizon of a ridge row at an azimuth.</summary>
-        public static float RidgeRowHeight(int layer, int row, float azimuthDegrees)
-        {
-            if (row <= 0) return RidgeFoot;
-            if (row < RidgeRows - 1) return RidgeShoulder;
-            return RidgeCrest(layer, azimuthDegrees);
         }
 
         #endregion
@@ -359,6 +287,9 @@ namespace Shredsquatch.Rendering
             ColorDome(sky, clear, colors, 0f);
         }
 
+        // The dome's own points, kept from the first time it is coloured
+        private static Vec3[] _domePoints;
+
         /// <summary>
         /// The dome's colours with the dome pitched forward by tiltDegrees (TiltFor): the glow
         /// round the sun or moon is worked out where each vertex then points, so it stays round
@@ -367,129 +298,29 @@ namespace Shredsquatch.Rendering
         public static void ColorDome(SkyState sky, float clear, SkyColor[] colors, float tiltDegrees)
         {
             int columns = Segments + 1;
+            if (_domePoints == null) _domePoints = BuildDome().Vertices;
             for (int r = 0; r < Rings.Length; r++)
             {
                 for (int s = 0; s < columns; s++)
                 {
                     int i = r * columns + s;
                     if (i >= colors.Length) return;
-                    Vec3 direction = Direction(Rings[r], DomeAzimuth(s));
+                    Vec3 direction = _domePoints[i];
                     if (tiltDegrees != 0f) direction = Pitch(direction, tiltDegrees);
                     colors[i] = DomeColor(sky, Rings[r], direction, clear);
                 }
             }
         }
 
-        /// <summary>The ridges: for each layer, RidgeRows rows of RidgeSegments + 1 points.</summary>
-        public static SkyMesh BuildRidges()
-        {
-            int columns = RidgeSegments + 1;
-            int perLayer = RidgeRows * columns;
-            var mesh = new SkyMesh
-            {
-                Vertices = new Vec3[RidgeLayers * perLayer],
-                Triangles = new int[RidgeLayers * (RidgeRows - 1) * RidgeSegments * 6]
-            };
-
-            for (int layer = 0; layer < RidgeLayers; layer++)
-            {
-                for (int row = 0; row < RidgeRows; row++)
-                {
-                    for (int s = 0; s < columns; s++)
-                    {
-                        float azimuth = s * 360f / RidgeSegments;
-                        mesh.Vertices[layer * perLayer + row * columns + s] =
-                            Direction(RidgeRowHeight(layer, row, azimuth), azimuth);
-                    }
-                }
-
-                FillGrid(mesh.Triangles, layer * (RidgeRows - 1) * RidgeSegments * 6, layer * perLayer, RidgeRows, columns);
-            }
-
-            return mesh;
-        }
-
-        /// <summary>The ridges' colours, one per vertex of BuildRidges, in the same order.</summary>
-        public static void ColorRidges(SkyState sky, float clear, SkyColor[] colors)
-        {
-            int columns = RidgeSegments + 1;
-            int i = 0;
-            for (int layer = 0; layer < RidgeLayers; layer++)
-            {
-                for (int row = 0; row < RidgeRows; row++)
-                {
-                    SkyColor color = RidgeColor(sky, layer, row, clear);
-                    for (int s = 0; s < columns; s++)
-                    {
-                        if (i >= colors.Length) return;
-                        colors[i++] = color;
-                    }
-                }
-            }
-        }
-
         /// <summary>
-        /// The stars: small four-pointed specks scattered over the sky, each with its own
-        /// brightness (the vertex alpha), dimmer toward the horizon. The same every time.
-        /// </summary>
-        public static SkyMesh BuildStars(int count = StarCount, int seed = 7919)
-        {
-            var mesh = new SkyMesh
-            {
-                Vertices = new Vec3[count * 4],
-                Alpha = new float[count * 4],
-                Triangles = new int[count * 6]
-            };
-
-            var random = new ArtRandom(seed);
-            float lowest = MathF.Sin(10f * Deg);
-
-            for (int i = 0; i < count; i++)
-            {
-                // Even over the part of the sphere above ten degrees
-                float y = lowest + (1f - lowest) * random.Next();
-                float azimuth = random.Next() * 2f * MathF.PI;
-                float flat = MathF.Sqrt(Math.Max(0f, 1f - y * y));
-                var center = new Vec3(MathF.Sin(azimuth) * flat, y, MathF.Cos(azimuth) * flat);
-
-                // A few bright ones among many faint ones
-                float rank = random.Next();
-                float size = (0.09f + 0.20f * rank * rank * rank) * Deg;
-                float elevation = MathF.Asin(y) / Deg;
-                float brightness = (0.35f + 0.65f * rank) * Smooth((elevation - 10f) / 18f);
-
-                Vec3 right = Vec3.Cross(Vec3.Up, center);
-                right = right.Length > 1e-4f ? right.Normalized() : new Vec3(1f, 0f, 0f);
-                Vec3 up = Vec3.Cross(center, right).Normalized();
-
-                int v = i * 4;
-                mesh.Vertices[v] = center + right * size;
-                mesh.Vertices[v + 1] = center + up * size;
-                mesh.Vertices[v + 2] = center - right * size;
-                mesh.Vertices[v + 3] = center - up * size;
-                for (int k = 0; k < 4; k++) mesh.Alpha[v + k] = brightness;
-
-                int t = i * 6;
-                mesh.Triangles[t] = v;
-                mesh.Triangles[t + 1] = v + 1;
-                mesh.Triangles[t + 2] = v + 2;
-                mesh.Triangles[t + 3] = v;
-                mesh.Triangles[t + 4] = v + 2;
-                mesh.Triangles[t + 5] = v + 3;
-            }
-
-            return mesh;
-        }
-
-        /// <summary>
-        /// The sun or moon: a disc one unit in radius, one unit along +Z, facing back down it,
+        /// The sun: a disc one unit in radius, one unit along +Z, facing back down it,
         /// with a soft edge and a halo that fades out at HaloRadius. Aim +Z at the light and
         /// scale X and Y by the tangent of the radius it should appear.
         /// </summary>
         public static SkyMesh BuildDisc()
         {
-            float[] radii = { 1f, 1.12f, HaloRadius };
-            float[] alphas = { 1f, 0.3f, 0f };
+            float[] radii = { 1f, 1.07f, 1.35f, 1.8f, 2.5f, HaloRadius };
+            float[] alphas = { 1f, 0.42f, 0.26f, 0.14f, 0.05f, 0f };
 
             int ring = DiscSegments + 1;
             var mesh = new SkyMesh
@@ -526,7 +357,7 @@ namespace Shredsquatch.Rendering
         }
 
         /// <summary>Two triangles for every cell of a grid of rows x columns points.</summary>
-        private static void FillGrid(int[] triangles, int at, int firstVertex, int rows, int columns)
+        internal static void FillGrid(int[] triangles, int at, int firstVertex, int rows, int columns)
         {
             for (int r = 0; r < rows - 1; r++)
             {
@@ -548,14 +379,6 @@ namespace Shredsquatch.Rendering
         }
 
         #endregion
-
-        private static float WrapDegrees(float degrees)
-        {
-            degrees %= 360f;
-            if (degrees > 180f) degrees -= 360f;
-            if (degrees < -180f) degrees += 360f;
-            return degrees;
-        }
 
         private static float Clamp01(float v)
         {

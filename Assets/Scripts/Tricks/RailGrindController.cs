@@ -126,6 +126,9 @@ namespace Shredsquatch.Tricks
         /// <summary>On a snow bike: a little steadier on a rail and slower to put right (GrindTilt.BikeGrowth, BikeSteer), and heavier against a fence.</summary>
         public bool OnBike { get; set; }
 
+        // A dogsled's runners grind nothing: a rail is a bump, or nothing at all
+        private bool OnSled => _physics != null && _physics.Ride.IsSled;
+
         /// <summary>
         /// A long rail ridden from its uphill end to its last metre in one grind (hops that land back on it
         /// count): its whole length (m). Raised just before OnGrindComplete, whose points hold the bonus.
@@ -253,6 +256,12 @@ namespace Shredsquatch.Tricks
             {
                 // Game over, menu or no manager: don't carry a stale grind into the next run
                 if ((_isGrinding || _hopHeld) && state != GameState.Paused) CancelGrind();
+                return;
+            }
+
+            if (OnSled)
+            {
+                if (_isGrinding || _hopHeld) CancelGrind();
                 return;
             }
 
@@ -1128,7 +1137,7 @@ namespace Shredsquatch.Tricks
         // Called by rail colliders
         private void OnTriggerEnter(Collider other)
         {
-            if (_isGrinding) return;
+            if (_isGrinding || OnSled) return;
             if (!other.CompareTag("Rail")) return;
 
             // Determine rail type

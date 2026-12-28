@@ -79,8 +79,10 @@ namespace Shredsquatch.Tests.Editor
             var hints = new List<string>
             {
                 DisplayText.CounterHint, DisplayText.EdgesHint(true), DisplayText.EdgesHint(false),
-                DisplayText.ViewHint(true), DisplayText.ViewHint(false), DisplayText.MotionHint(true), DisplayText.MotionHint(false)
+                DisplayText.ViewHint(true), DisplayText.ViewHint(false), DisplayText.MotionHint(true), DisplayText.MotionHint(false),
+                DisplayText.FogHint, DisplayText.WeatherHint(WeatherChoice.Natural, true)
             };
+            foreach (WeatherChoice weather in Enum.GetValues(typeof(WeatherChoice))) hints.Add(DisplayText.WeatherHint(weather, false));
             foreach (int limit in FrameRateRules.Limits)
             foreach (double screen in new[] { 0.0, 59.94, 60.0, 143.98, 165.0, 9999.0 })
             foreach (bool browser in Versions)
@@ -106,6 +108,14 @@ namespace Shredsquatch.Tests.Editor
                         float widest = 0f;
                         if (id == MenuLayout.DispView) widest = BoldWidth(DisplayText.View(true), value.FontSize);
                         else if (id == MenuLayout.DispMotion) widest = BoldWidth(DisplayText.Motion(true), value.FontSize);
+                        else if (id == MenuLayout.DispWeather)
+                        {
+                            foreach (WeatherChoice w in Enum.GetValues(typeof(WeatherChoice))) widest = Math.Max(widest, BoldWidth(DisplayText.Weather(w), value.FontSize));
+                        }
+                        else if (id == MenuLayout.DispFog)
+                        {
+                            foreach (FogChoice f in Enum.GetValues(typeof(FogChoice))) widest = Math.Max(widest, BoldWidth(DisplayText.Fog(f), value.FontSize));
+                        }
                         else if (id != MenuLayout.DispLimit) widest = BoldWidth(DisplayText.OnOff(false), value.FontSize);
                         else foreach (int limit in FrameRateRules.Limits) widest = Math.Max(widest, BoldWidth(DisplayText.Limit(limit), value.FontSize));
                         Assert.LessOrEqual(widest, r[value.Id].W, at);
@@ -145,6 +155,12 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("<  BEHIND THE RIDER  >", DisplayText.View(true));
             Assert.AreEqual("<  FULL  >", DisplayText.Motion(false));
             Assert.AreEqual("<  CALM  >", DisplayText.Motion(true));
+            Assert.AreEqual("<  NATURAL  >", DisplayText.Weather(WeatherChoice.Natural));
+            Assert.AreEqual("<  SNOWSTORM  >", DisplayText.Weather(WeatherChoice.Snowstorm));
+            Assert.AreEqual("<  NATURAL  >", DisplayText.Fog(FogChoice.Natural));
+            Assert.AreEqual("<  DENSE  >", DisplayText.Fog(FogChoice.Dense));
+            Assert.AreEqual(DisplayText.SnowstormHint, DisplayText.WeatherHint(WeatherChoice.Snowstorm, false));
+            Assert.AreEqual(DisplayText.StormModeHint, DisplayText.WeatherHint(WeatherChoice.Clear, true), "a run of it keeps its own weather");
             Assert.AreEqual(DisplayText.MotionCalmHint, DisplayText.MotionHint(true));
             Assert.AreEqual(DisplayText.ViewTouchHint, DisplayText.ViewHint(true));
             Assert.AreEqual(DisplayText.EdgesOnHint, DisplayText.EdgesHint(true));
@@ -155,6 +171,23 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(DisplayText.FastHint, DisplayText.LimitHint(120, 119.88, false), "a screen of 120 by name");
             Assert.AreEqual(DisplayText.FastHint, DisplayText.LimitHint(120, 0.0, false), "not known");
             Assert.AreEqual(DisplayText.BrowserHint, DisplayText.LimitHint(240, 0.0, true));
+        }
+
+        [Test]
+        public void TheWeatherAndTheFog_AreTheLastRowsBeforeBack_AndEachChoiceHasItsOwnWords()
+        {
+            string[] items = MenuLayout.DisplayItems;
+            Assert.AreEqual(new[] { MenuLayout.DispWeather, MenuLayout.DispFog, MenuLayout.DispBack }, new[] { items[items.Length - 3], items[items.Length - 2], items[items.Length - 1] });
+
+            var words = new HashSet<string>();
+            var hints = new HashSet<string>();
+            foreach (WeatherChoice weather in Enum.GetValues(typeof(WeatherChoice)))
+            {
+                Assert.IsTrue(words.Add(DisplayText.Weather(weather)), weather.ToString());
+                Assert.IsTrue(hints.Add(DisplayText.WeatherHint(weather, false)), weather.ToString());
+            }
+            words.Clear();
+            foreach (FogChoice fog in Enum.GetValues(typeof(FogChoice))) Assert.IsTrue(words.Add(DisplayText.Fog(fog)), fog.ToString());
         }
 
         [Test]
@@ -219,7 +252,8 @@ namespace Shredsquatch.Tests.Editor
                     MenuLayout.BuildHair(format, phone), MenuLayout.BuildGoggle(format, phone),
                     MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone),
                     MenuLayout.BuildCountIn(format, phone),
-                    MenuLayout.BuildGlossary(format, phone), MenuLayout.BuildCard(format, phone)
+                    MenuLayout.BuildGlossary(format, phone), MenuLayout.BuildCard(format, phone),
+                    MenuLayout.BuildSledCamp(format, phone)
                 })
                 foreach (Canvas c in Canvases(format))
                 {

@@ -152,7 +152,8 @@ namespace Shredsquatch.Modes
             float dt = Time.deltaTime;
             Vector3 p = _rider.position;
             double z = CourseOrigin.CourseZ(p.z);
-            if (!ResortLayout.On(_terrain.Features) || !ResortLayout.Reaches(z - FoldingSignRules.Behind, z + FoldingSignRules.Ahead))
+            // On a race day the shops keep theirs in: four teams come down that pavement
+            if (game.CurrentMode == GameMode.DogSled || !ResortLayout.On(_terrain.Features) || !ResortLayout.Reaches(z - FoldingSignRules.Behind, z + FoldingSignRules.Ahead))
             {
                 PutAway();
                 _tracked = false;

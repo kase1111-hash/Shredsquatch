@@ -50,6 +50,7 @@ namespace Shredsquatch.UI
         {
             GameManager gm = GameManager.Instance;
             if (gm != null) _difficulty = Difficulties.ResolveListed((int)_difficulty, gm.Progress);
+            if (gm != null && !GameModes.IsListed(_mode, gm.Progress)) _mode = GameMode.Standard;
             if (_screen == Page.Title) ShowTitleAgain();
             else if (_screen == Page.Settings) RefreshSettings();
             else if (IsGearPage(_screen) && _screen != Page.Tint && _screen != Page.Picture) RefreshGearPage();

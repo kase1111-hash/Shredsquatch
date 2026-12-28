@@ -177,7 +177,10 @@ namespace Shredsquatch.Tests.Editor
                 { nameof(RunStats.Rescued), "skiers go by their source, as tricks do" },
                 { nameof(RunStats.RescueMetresLeft), "said while somebody is on the sled (Towing)" },
                 { nameof(RunStats.CurlingGames), "games of curling go by their source, as tricks do" },
-                { nameof(RunStats.GauntletGames), "snow gauntlets go by theirs" }
+                { nameof(RunStats.GauntletGames), "snow gauntlets go by theirs" },
+                { nameof(RunStats.DogLaps), "no dogsled race stops for a coffee" },
+                { nameof(RunStats.DogPlace), "nor this" },
+                { nameof(RunStats.BestDogLap), "nor this" }
             };
             var plain = new RunStats { CoinsCollected = 500 };
             string without = Text(Receipt(plain));

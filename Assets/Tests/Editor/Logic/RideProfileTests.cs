@@ -185,7 +185,24 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(RideKind.SnowBike, Gear.ResolveRide(RideKind.SnowBike, true));
             Assert.AreEqual(RideKind.Snowboard, Gear.ResolveRide(RideKind.Snowboard, true));
             Assert.AreEqual(RideKind.Snowboard, Gear.ResolveRide((RideKind)77, true), "a ride from some later version");
+            Assert.AreEqual(RideKind.Snowboard, Gear.ResolveRide(RideKind.DogSled, true), "a dogsled is lent, never picked");
             foreach (RideKind ride in (RideKind[])Enum.GetValues(typeof(RideKind))) Assert.AreEqual(ride, RideProfile.Of(ride).Kind);
+        }
+
+        [Test]
+        public void TheDogsled_HasRulesOfItsOwn_AndTheOthersHaveNone()
+        {
+            RideProfile sled = RideProfile.DogSled;
+            Assert.IsTrue(sled.IsSled);
+            Assert.IsFalse(Board.IsSled || Bike.IsSled);
+            Assert.IsFalse(sled.HasSwitch);
+            Assert.AreEqual(0f, sled.StartPush, "the dogs do that");
+            Assert.Less(sled.BumpCostKmh, Board.BumpCostKmh);
+            Assert.Greater(sled.SteerEase, Bike.SteerEase, "it eases into a bend");
+
+            float steer = 0f;
+            for (int i = 0; i < 30; i++) steer = sled.Steer(steer, 1f, 1f / 60f);
+            Assert.That(steer, Is.InRange(0.8f, 0.95f), "most of the way in half a second");
         }
 
         [Test]

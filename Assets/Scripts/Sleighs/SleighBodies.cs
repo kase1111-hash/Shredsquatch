@@ -36,13 +36,13 @@ namespace Shredsquatch.Sleighs
                 return null;
             }
             if (set.Team != null) return set;
-            set.Team = Skin(name + "Team", SleighArt.Team(set.Pairs, santa, light));
+            set.Team = Skin(name + "Team", SleighArt.Team(set.Pairs, santa, light), TeamBounds(set.Pairs));
             return null;
         }
 
         // As SkinnedBodyBuilder's: a bone a vertex, bound where it is. Painted from one picture, so one surface, and left
         // readable, as a browser skins it on the processor
-        private static Mesh Skin(string name, SleighSkin skin)
+        internal static Mesh Skin(string name, SleighSkin skin, Bounds bounds)
         {
             int count = skin.Vertices.Length;
             var vertices = new Vector3[count];
@@ -72,7 +72,7 @@ namespace Shredsquatch.Sleighs
             mesh.boneWeights = weights;
             mesh.bindposes = binds;
             mesh.SetTriangles(indices, 0, false);
-            mesh.bounds = TeamBounds(skin.BoneCount / SleighRig.BoneCount(1));
+            mesh.bounds = bounds;
             return mesh;
         }
 
@@ -94,7 +94,7 @@ namespace Shredsquatch.Sleighs
             }
         }
 
-        private static void Drop(Mesh mesh)
+        internal static void Drop(Mesh mesh)
         {
             if (mesh == null) return;
             if (Application.isPlaying) Object.Destroy(mesh);

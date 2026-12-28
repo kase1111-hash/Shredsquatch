@@ -27,6 +27,7 @@ namespace Shredsquatch.Player
         private const float CatchMostStep = 0.1f;
 
         private Transform _catchBeast;
+        private float _catchTall = CatchShot.BeastTall, _catchWide = CatchShot.BeastWide;
         private bool _catching;
         private CatchGround _catchGround;
         private Vector3 _catchEye, _catchFrom;
@@ -39,14 +40,16 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// The Sasquatch has the rider: show the two of them from outside. False when this camera cannot leave the
-        /// rider's eyes or something else has it, and then nothing changes.
+        /// rider's eyes or something else has it, and then nothing changes. tall and wide: what is to be seen there (CatchShot.Frame).
         /// </summary>
-        public bool BeginCatch(Transform beast)
+        public bool BeginCatch(Transform beast, float tall = CatchShot.BeastTall, float wide = CatchShot.BeastWide)
         {
             if (beast == null || _staged || !_cameraIsChild || _camera == null) return false;
 
             if (_catchGround == null) _catchGround = new CatchGround(this);
             _catchBeast = beast;
+            _catchTall = tall;
+            _catchWide = wide;
             Vector3 rider = RootPosition();
             Vector3 at = beast.position;
 
@@ -101,7 +104,7 @@ namespace Shredsquatch.Player
         {
             if (_catchBeast == null) return;    // gone with the scene: the view stays as it is
             CatchShot.Frame(Vec(_catchEye), Vec(_catchBeast.position), Vec(RootPosition()), _camera.aspect,
-                _catchAside, out float yaw, out float pitch, out float fov);
+                _catchAside, out float yaw, out float pitch, out float fov, _catchTall, _catchWide);
             _catchYaw = share >= 1f ? yaw : _catchYaw + Mathf.DeltaAngle(_catchYaw, yaw) * share;
             _catchPitch = Mathf.Lerp(_catchPitch, pitch, share);
             _catchFov = Mathf.Lerp(_catchFov, fov, share);

@@ -8,7 +8,7 @@ namespace Shredsquatch.UI
     /// Puts up a course section's banner (THE COULOIR, TREE LINE, MOGULS) once each time the rider
     /// rides into one, in every mode. CourseBanner says when one is due. It waits while another
     /// line is up, so it never cuts a time of day's banner or the Sasquatch's line short, and is
-    /// tried again every frame until 400 m into its section.
+    /// tried again every frame until 400 m into its section. A dogsled race names each section with its split instead.
     /// </summary>
     public class CourseAnnouncer : MonoBehaviour
     {
@@ -47,7 +47,7 @@ namespace Shredsquatch.UI
         private void Update()
         {
             GameManager gm = GameManager.Instance;
-            if (gm == null || _rider == null || gm.CurrentState != GameState.Playing) return;
+            if (gm == null || _rider == null || gm.CurrentState != GameState.Playing || gm.CurrentMode == GameMode.DogSled) return;
 
             HUDController hud = HUDController.Instance;
             if (hud == null || hud.IsAnnouncing) return;

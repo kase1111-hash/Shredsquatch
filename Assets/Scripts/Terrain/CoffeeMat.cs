@@ -51,7 +51,7 @@ namespace Shredsquatch.Terrain
             if (!_rider.IsGrounded || (_crash != null && _crash.IsDown)) return;
 
             GameManager game = GameManager.Instance;
-            if (game == null || game.CurrentState != GameState.Playing) return;
+            if (game == null || game.CurrentState != GameState.Playing || !GameModes.HasStops(game.CurrentMode)) return;
 
             _asked = true;
             double z = CourseOrigin.CourseZ(transform.position.z);

@@ -52,10 +52,11 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Points that pop up over hit targets and speech bubbles over the other riders, placed in the world on their own canvas under the HUD
 - Sound: every effect, loop and music track is synthesized at runtime and wired to gameplay (see [Audio](#audio))
 - A day as long as one lap of the course (15.7km), so every section keeps its hour, driving the sun, ambient light and fog, with a headlamp at night once unlocked, and its own music for the morning, midday, evening and night
-- A sky: a gradient from the haze at the horizon up to a deeper colour overhead, a sun and moon you can see, stars at night and three layers of far ridges with the summit behind you, and a few clouds that drift in the colours of the hour and are gone in a storm
+- A sky: a gradient from the haze at the horizon up to a deeper colour overhead, a sun that sinks behind the hills at dusk, a moon with a face that changes from night to night, a bright Milky Way among some 1,100 slowly glimmering stars, three ranges of far mountains with a sunlit and a shaded side and the summit behind you, and a few clouds that drift in the colours of the hour and are gone in a storm
 - Wisps of fog in the hollows, over the creeks, along the lake, at the foot of the couloir and by the hot springs, thickest at dawn, which thin out before you reach them
+- Weather: most of a run is clear, and now and then snowfall, fog or a short snowstorm comes over the mountain. Or pick your own on the display page, and how thick the fog is (see [Weather](#weather))
 - Snowfall across the whole view, in flakes of three kinds: soft clumps, six-armed stars and small grains, a few on a clear morning and thick flurries toward evening
-- Wooded foothills in front of the far ridges, rising out of the haze: green by day, olive at dusk and dark at night, with broken, pointed peaks of rock and snow above the trees
+- Wooded foothills in front of the far mountains, rising out of the haze: two forests of single trees with snowy clearings, green by day, olive at dusk and dark at night, broken peaks of rock and snow above them, and the lights of a few villages after dark
 - A light that changes through the day: a peach dawn that turns lilac, a clear blue day under a warm white sun, an amber dusk, and ambient light in three colours (the sky's blue from above, a duller mix of sky and haze from the side, the snow's bounce from below) written straight into Unity's ambient probe
 - Low-poly models built in code for the trees, rocks, logs, pickups, rails and chairlifts, and drifts, grass tufts, pebbles and twigs scattered on the snow
 - Quiet textures on wood, bark, rock, brick, shingles, concrete and knitted cloth, all made in code
@@ -65,14 +66,15 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Ground items: warm grey rock outcrops on skirts of earth and dry grass out on the open mountain, stumps and half-sunk logs on the groomed runs' margins, and split-rail fences along the open runs
 - Crags: rocks of twelve shapes, up to 30m high, that stand out of the snow from 600m down: ridges, leaning fins, capped columns, needles, basalt pipes, balanced tors and blue seracs, arches, tunnels and split boulders to ride through, ledges to ride over and slabs that kick you into the air. And eight huge ones: the Great Table, the Bridge, the Narrows, the Prow, the Spire (up to 130m high), the Eye, the Organ and the Toadstool. You ride over, through, under or past them, and a line of coins shows the way (see [Procedural Terrain Generation](#procedural-terrain-generation))
 - Canyons and mine shafts on the open mountain, and snow tunnels on the glacier, through the couloir's walls and in the tree line (see [Canyons, Mines & Snow Tunnels](#canyons-mines--snow-tunnels))
-- An ice river to ride over or under, with a snowball fight between two teams on top of it (see [The Ice River](#the-ice-river))
+- An ice river through a thick dark wood, to ride over or under, with a snowball fight between two teams on top of it (see [The Ice River](#the-ice-river))
 - Mini games: ice fishing on the lake, and darts, marshmallow toasting and table shuffleboard in the Alpine Lodge (see [Mini Games](#mini-games))
-- Sledges, tubes and toboggans on the slopes, sleigh rides behind reindeer, and old tracks pressed into every groomed run
+- Sledges, tubes and toboggans on the slopes, sleigh rides behind reindeer, dogsleds between their own markers, and old tracks pressed into every groomed run (see [Sledges & Sleighs](#sledges--sleighs))
 - Twelve kinds of small plants in patches over the open mountain, the banks and the shores: grasses, dogwood, willow, holly, juniper, heather, ferns, cattails and more. They puff and rustle as you ride through; only a tall dwarf pine is solid
 - A-frame cabins beside the start, in the glades by the groomed runs, in the clearings of the tree line and on the lake's shore, with lit windows and smoking chimneys
 - A tinted ground with more shape to it: earth on steep ground and sharp crests, blue-white hollows, packed snow on the runs and a darker forest floor under the trees, and from about 0.5km spurs, gullies and knolls where there are no rollers
+- Small and medium hills all over the open slopes: crest one and the snow behind it drops out of sight for a moment
 - A Sasquatch with a real face, hands with fingers and claws, big bare feet and a shaggy painted coat, which opens its mouth to roar
-- Avalanche Mode (waves of boulders from behind) and Storm Mode (blizzard visibility, and a wind to steer against), and Ski Rescue (tow hurt skiers down to the lodge on a sled)
+- Avalanche Mode (waves of boulders from behind, and on Normal and Hard a wall of snow that chases you), Storm Mode (blizzard visibility, and a wind to steer against), a Dogsled Race against three other teams (see [Dogsled Race](#dogsled-race)), and Ski Rescue (tow hurt skiers down to the lodge on a sled)
 - 39 achievements, and local leaderboards for each difficulty
 - Wipeouts: a short sliding tumble down the slope with loose limbs, seen from behind, then an automatic get-up at 35 km/h, with controls back in about 2 seconds and invincibility frames; the rider always gets up on open snow, never on a rock
 - Procedural animation: the rider carves, tucks, crouches and pops jumps, absorbs landings, grabs, spins, flips, boardslides, wipes out and gets back up, aims and throws; the arms stay low and quiet in a jump, and a throw is a full overarm swing, on the board and on the snow bike; the Sasquatch runs, roars, swats when repelled, lunges, sits down to its meal when it catches you, and sways about seeing stars when dazed
@@ -106,7 +108,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Six custom URP shaders (snow sparkle, snow tracks, fur, coin and powerup glows, aurora) are written, but no object uses them, and builds leave them out
 - Platform leaderboard integration (Steam/itch.io — currently local-only)
 - Object pooling (terrain uses Instantiate/Destroy — planned optimization)
-- Moon phases and the aurora (night has stars, a moon, a moonlit slope and the headlamp)
+- The aurora (night has stars, a Milky Way, a moon with phases, a moonlit slope and the headlamp)
 - Fog that varies with the terrain (forest, chutes, ridges)
 - Dynamic LOD for terrain chunks
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
@@ -315,12 +317,14 @@ The mouse works everywhere: hover to move the cursor, click to select, and on a 
 
 **RIDE:** The button beside QUIT on the title says what you ride, RIDE: BOARD or RIDE: BIKE, and opens a page to change it and to paint the snow bike (see [Snow Bikes](#snow-bikes)). In a browser, where there is no QUIT, it has the row to itself.
 
-**Display settings:** DISPLAY, beside BACK on the settings page, opens a page of five rows.
+**Display settings:** DISPLAY, beside BACK on the settings page, opens a page of seven rows.
 - **VIEW:** OWN EYES or BEHIND THE RIDER, the same choice as V on the slope. Until you pick one, a run on a phone held upright starts behind the rider, and any other run in first person
 - **CAMERA MOTION:** FULL (the default) or CALM, which keeps the picture steady: no shaking, leaning or widening with speed, and cuts where the view would glide
 - **FRAME RATE LIMIT:** 60 (the default), 120 or 240 frames a second. Where the limit fits the screen, frames wait for the screen, so nothing tears. A browser never draws more than the screen shows, whatever the limit
 - **SMOOTH EDGES:** on by default. It smooths the edges of everything in the view, and on a screen with small pixels draws the picture more finely too. Turn it off if the game runs slowly
 - **FPS COUNTER:** off by default. A small line at the bottom of the screen shows how many frames a second are being drawn, counted over the last half second, over the HUD and the menus alike
+- **WEATHER:** NATURAL (the default), CLEAR, SNOWFALL, FOG or SNOWSTORM, for the whole run
+- **FOG:** NATURAL (the default), LIGHT, THICK or DENSE: how thick the fog is at least, in every mode. Fog also spares the game the drawing of what it hides, which can help a slow machine (see [Weather](#weather))
 
 **Trick Inputs:** In air, combine spins, flips and grabs for multipliers (a flip, a spin and a grab in one air pay x3).
 
@@ -582,7 +586,7 @@ The mountain lives through a day as you descend, and the day is one lap of the c
 | 0-3km | Dawn | 150m | Low warm sun square across the run, long shadows; a peach haze that turns lilac by 1km and clear blue by 2km |
 | 3-6km | Midday | 200m (max) | Sun 40° up in a warm white light, blue haze, clearest view |
 | 6-10km | Dusk | 120m | A lilac haze, then an amber one with a low golden sun ahead of you over blue-violet shade, then red, then gone |
-| 10-15.7km | Night | 80m with the headlamp, 40m without | Dim blue moonlight. Near 15.2km the moon sets and the sun comes up ahead. Over the light show the air clears to 220m, headlamp or not |
+| 10-15.7km | Night | 80m with the headlamp, 40m without | Blue moonlight under a Milky Way. The moon comes up ahead of you soon after 10km. Near 15.2km it sets and the sun comes up ahead. Over the light show the air clears to 220m, headlamp or not |
 
 At 15.7km a new day begins with a DAWN banner ("Day 2. You rode out the night.") and the day runs round again: dawn to 18.7km, midday to 21.7km, and so on. A banner announces each part of the day once per run, waiting up to 8s for the HUD's banner slot so it never covers another announcement. The music and the banners follow the furthest point the run has reached, so a recovery or a teleport back up the slope never switches them back; the sky follows where you are. Every run starts again at dawn.
 
@@ -590,18 +594,18 @@ At 15.7km a new day begins with a DAWN banner ("Day 2. You rode out the night.")
 - The sun moves and changes colour with distance, so shadows swing round and lengthen through the day; it fades out completely at sunset before the moon takes over. It is kept where it actually lights the slope you are on (never low behind the hill), and at a level where sunlit snow stays just inside white and keeps its shape, on grades up to about 0.36 (the two dusk keys' light is 1.35 at 6.25km and 1.62 at 7km); on the steeper couloir and cliff section only its red goes over. Through the morning and the afternoon it is only a little warm, so the snow reads as a warm white. From the start line to 7.5km the sunlit slope gets at least 2.5 times the light of its shade, so a bump turned to the sun stands clear of one turned away
 - The ambient light, which is all the light the shade gets, follows the same curve in three colours. From above comes the sky's colour, which keeps the snow's shade a clear sky blue to 7.5km (its blue at least 0.2 over its red) against the warm sun. From the side comes a duller mix of the sky's colour and the haze's, which lights tree sides, trunks and the rider without washing them blue. From below comes the bounce off the snow. `EnvironmentController` writes the three straight into Unity's ambient probe every frame (`AmbientGradient`), so a face turned up gets exactly the sky's colour, one turned sideways the side's and one turned down the bounce, with a smooth curve between them
 - The sky follows the same curve. It is a dome around the camera (`SkyDome`, drawn by `SkyBackdrop`): the fog colour in a band just above the slope's horizon, so the slope still fades into it without a seam, rising to a deeper colour overhead, with a glow around the sun or moon. The haze never passes through grey: dawn hands over to the morning, and the afternoon to dusk, through a lilac haze
-- The sun and the moon are discs in the sky, in the direction the light actually comes from, each with a soft halo; the sun sinks behind the ridges ahead at dusk
-- Three layers of far ridges ring the horizon, each paler than the one in front, with the summit you came from behind you
-- The backdrop (the dome, the far ridges and the foothills) is pitched to the course's mean grade over the next 400m, so the horizon lies on the slope ahead: level on the bunny slope, about 4.4° on the main slope, about 14° in the couloir and about 16° in the cliff section. The stars, sun and moon are not pitched
-- In front of the ridges a ring of wooded foothills rises out of the haze. Their foot is the haze colour itself, so they meet the fogged far snow with no edge. Dark conifer green, each column of the ring a little lighter or darker, runs up to a saw-tooth tree line 1.8° above the slope's horizon, and the higher crests, up to about 5.5°, go on as broken, pointed peaks of bare rock and snow, one side of each lighter than the other. They are lit like the land, by the sky and about a third of the sun's light, so they keep their green by day, turn olive at dusk and go dark at night. As you ride across the mountain they turn against the far ridges as if they stood 2km away, about 8° over the first 288m to either side
-- In Storm Mode the sun, moon, stars, ridges and foothills fade out and the whole sky closes to the fog colour
+- The sun and the moon stand where the light comes from, each with a soft halo. The sun sinks behind the hills ahead at dusk and comes up from behind them at dawn. The moon rises, drifts across about 20 degrees up, ahead and to the left, and sets. It is full on the first night and never less than half after that (`SkyMoon`)
+- Three ranges of far mountains ring the horizon, each paler than the one in front, with the summit you came from behind you. Their peaks have a lit side and a shaded one, snow above and rock below, mist in the valleys, and glow when the sun is low (`SkyRanges`)
+- The backdrop (the dome, the far mountains and the foothills) is pitched to the course's mean grade over the next 400m, so the horizon lies on the slope ahead: level on the bunny slope, about 4.4° on the main slope, about 14° in the couloir and about 16° in the cliff section. The stars, sun and moon are not pitched
+- In front of them stand broken crags and two forests, tree by tree, with snowy clearings (`SkyFoothills`). Their foot is the haze colour itself, so they meet the fogged far snow with no edge. They are lit like the land, so they are green by day, olive at dusk and dark at night. A phone or the Low quality level gets about half as many faces
+- In Storm Mode the sun, moon, stars, mountains and foothills fade out and the whole sky closes to the fog colour
 - Snow falls around you all the time, over the whole width of the view however wide the screen is (`Snowfall`); you ride through it, so it reads as speed. There are three kinds of flake: soft clumps, six-armed stars and small grains. A clear morning has only a few, the evening a thick flurry, the night is quieter, and a storm drives small grains at you. A wide screen gets about 20,000 flakes, a phone or the Low quality level fewer than half as many. Under a roof it thins out
 
 **Night:**
 - The headlamp is a spot light on the rider's head. It is the 10km unlock: the first time you reach night you ride it without one (40m of visibility); from then on it switches on by itself as night falls and you can see 80m. The lamp itself lights the snow for about ten metres and picks trees out of the dark at twenty or thirty; the rest of the 80m is the fog lifting, so on a quality tier with additional lights switched off only the visibility changes
-- 320 stars come out as the sun goes down
+- About 1,100 stars and the Milky Way come out as the sun goes down (about 500 on a phone or the Low quality level). The stars glimmer slowly; nothing flashes. A few villages light up in the far hills
 - The headlamp's beam has a soft edge (a 6° bright core widening to the full cone), so it lays a pool of light ahead instead of burning the snow at your feet to white. It dips 18° plus the extra fall of the next 10m, so the beam's centre lands 9-10m ahead on any grade
-- Moon phases and the aurora are not implemented yet (the aurora shader exists but nothing uses it)
+- The aurora is not implemented yet (its shader exists but nothing uses it)
 
 ### Fog System
 
@@ -609,14 +613,30 @@ Fog is what limits how far you can see, so you react rather than plan.
 
 - "Visibility" is the distance at which fog hides half of what is there; at twice that distance almost nothing is left. The scene uses exponential-squared fog and only its density and colour are driven (`SkyModel.FogDensity`)
 - The fog colour is the sky's haze at the horizon for the time of day. The sky dome shows the same colour just above the slope's horizon and the foothills at their foot, so the fogged far snow meets both without an edge
-- Storm Mode caps visibility at 50m whatever the time of day
+- Storm Mode caps visibility at 50m whatever the time of day, and so do the weather and the FOG row at their own distances (see [Weather](#weather))
+- In fog the camera draws only a little further than you can see
 - Not implemented yet: fog that changes with the terrain (forest, chutes, ridges), rolling fog banks, and limited rear visibility
+
+### Weather
+
+The WEATHER row on the display page says what comes over the mountain. None of it pushes you about: wind that has to be steered against belongs to Storm Mode alone. The flakes that always fall go on falling in all of it.
+
+| Weather | You see at most | What it is like |
+|---------|-----------------|-----------------|
+| NATURAL | 80m to clear | The mountain's own, another each run. The first kilometre is clear and so is most of the way; about every 1,300m there may be a spell of snowfall or fog, or now and then a short snowstorm past 4km |
+| CLEAR | As far as the hour lets you | No weather |
+| SNOWFALL | 150m | Thick flakes under a half closed sky |
+| FOG | 80m | A closed, pale sky, and hills that fade into it |
+| SNOWSTORM | 60m | Grey light and driving snow, with no push |
+
+The FOG row lies over whichever weather there is: LIGHT is 110m, THICK 70m and DENSE 45m, and nothing ever takes your sight below 40m. The light show and the ice river keep their clear air in NATURAL weather. The game draws only as far as there is anything to see: at one spot on the open mountain that was 1,272 objects in clear air, 698 in light fog, 252 in thick and 155 in dense. How much faster that is depends on the machine (`WeatherRules`).
 
 ### Procedural Terrain Generation
 
 **Infinite Heightmap:** 256x256m chunks: a noise base on the course's grade (`CourseMap`): a 0.15m drop per metre (about 8.5°) on the bunny slope's first 600m, easing up to 0.23 (about 13°) by 1.5km, and each high-country section's own grade (see [The Course](#the-course)). Terrain features are added on top as pure world-space height terms (`TerrainFeatures`), so chunk seams line up exactly. They fade in from 320m, leaving the spawn area untouched:
 - **Rollers:** 60m-wavelength whoops across the fall line (±1m, up to ±1.6m from 5km), on about a third of the slope. They grow with the grade (up to 1.53 times) except on and beside drops, cliffs, cabins and lodges, are kept to about a third on the glacier's ice, and fade out of the town and of every section below the ice but the tree line
 - **Relief:** From 512m, at full strength by 900m: spurs and gullies down the fall line, up to 5m high or deep and 176m apart, wandering up to 24m either way, with knolls of up to 2m up or down on top. It stands only where the rollers do not, and keeps off the chutes, runs, drops, cliffs, cabins and lodges, coming back in over 30-96m beside each. Above the glacier it fades out over 300m and is gone from 100m above the first ice. A run keeps its snow level, so it lies in a cut or on a shelf with banks of up to about 5m
+- **Hills:** Small and medium hills from about a metre to six metres high all over the open ground (`HillLayout`). They are part of the snow, so you ride over them like any other; they never throw you off or stop you. They keep off the start, the chutes, drops, cabins and lodges
 - **Chutes:** Meandering halfpipe channels in lanes every 288m (55% of lanes, along about half their length), 32m wide and 4.5-6.5m deep, with walls no steeper than 34°
 - **Drops:** Cornice tables from 2km, each ending in a sheer step of rock (see Cornice Drops above)
 - **Cliffs:** Bigger drops with higher walls of rock, from 2km, in cells that hold no cornice drop (see Runs, Tree Runs & Cliffs below)
@@ -886,6 +906,8 @@ A kid on a wooden sled, someone going round in an inflatable tube, and a parent 
 
 Sleigh rides go down some of the groomed runs: two reindeer, a driver and passengers under a blanket, with bells you hear before you see them. Pass one close by for 250 points, or jump right over it for 750, once a ride.
 
+Some of the rides are dogsleds: a musher on the runners behind a team of six huskies in harness, quicker than the sleighs, down a way marked with pairs of small orange and blue wands. They pay the same as the sleighs. The wands are never in your way: you ride straight through them.
+
 ### Throwing & Targets
 
 Throw with F, a left click, the right trigger or THROW on a touch screen. You can throw whenever you are riding a run, but not in a wipeout or while getting back up, nor down a crevasse, and the click that starts or resumes a run never throws.
@@ -1075,6 +1097,7 @@ Below the boulder field a frozen river as wide as a street runs down the mountai
 - **Icicles:** Thousands hang from the ceiling, and some rows come down. They crack and shake first, a ring on the ground shows where they will land, and GO LEFT or GO RIGHT on the HUD points to the nearer way past. One that hits you knocks you down; one that just misses pays 300
 - **Logs:** Trunks that slid into the holes lead back up on to the ice when you grind them, and one to three a river lead down
 - **The Sasquatch** comes the way you went, over the ice or under it, and changes over through a hole if you do
+- **The wood:** Both banks are heavily wooded with snowy spruces, and every trunk is solid. Ride the ice, the open snow beside it, or one of the eight slanted chutes that lead back down to it through the trees
 
 **The snow gauntlet:** On top of the ice, some 320m between two gates. Two teams behind sixteen snow forts throw at you. Swerve and they miss (GO LEFT or GO RIGHT on the HUD says which way); a hit turns your board and costs a little speed, but never knocks you down. Throw back: every hit pays 100 points and puts one out for good. The HUD keeps the score, and the finish pays:
 
@@ -1566,10 +1589,14 @@ Everything in Standard except the bear, the moose and the couloir's rockfall, pl
 - From 0.4km, waves of 1-3 boulders come down every 4.5-9.5 seconds (faster and bigger the further you get, full strength by 8km)
 - Each wave is sent from 75m uphill and gains on you at a fixed 16-22 m/s whatever you do, so it arrives 3.5-4.5 seconds after its warning: an alarm sounds, a rumble builds, and a BOULDER alarm shows on the side of the screen each one will pass. When one is coming down your own line, both sides read BEHIND YOU with arrows pointing the ways out. A boulder on each side shows two BOULDER alarms: the gap between them is the place to be
 - Every boulder holds a straight line down the slope. A wave always leaves at least 5m of clear snow between its boulders, so there is always somewhere to go
-- Get caught and you wipe out like any other crash, with the Sasquatch still coming. A boulder that misses by less than 2.5m pays a +300 Close Call; being high enough in the air for one to pass under you pays a +2,500 Boulder Hop. Both add to the trick score without counting as tricks landed
+- Get hit by a boulder and you wipe out like any other crash, with the Sasquatch or the wall of snow still coming. One that misses by less than 2.5m pays a +300 Close Call; being high enough in the air for one to pass under you pays a +2,500 Boulder Hop. Both add to the trick score without counting as tricks landed
 - Boulders flatten the trees in their path, then roll on ahead of you. One that runs into a crag breaks on it
 - Each boulder brings one to three smaller rocks down in its own track. They keep inside the width it sweeps and cannot hit you
 - None comes into the Alpine Lodge: the waves stop as you ride in at the doors and start again about 3 seconds after you leave
+- **The wall of snow:** On Easy the Sasquatch hunts you as in Standard. On Normal and Hard a wall of snow comes down after you in its place, right across the slope, from 5km on. You cannot shake it off: it is never more than 500m behind on Normal and 300m on Hard. Look back to see it
+- As it gets near, the air fills with fog, heavy snow and blown powder, and snowballs bounce past you. They do no harm, and with the wall right behind you no more boulders are sent
+- It waits while you are in a building, a tunnel, under the river's ice or down a crevasse
+- If it catches you the run ends with you half buried in the snow, waving. Stay on that screen and the ski patrol skis down and starts to dig you out. Any key brings the results
 
 ### Storm Mode (20km unlock)
 Everything in Standard except the bear and the couloir's rockfall, in a blizzard.
@@ -1589,6 +1616,18 @@ Everything in Standard except the bear and the couloir's rockfall, in a blizzard
 - Walls and trees shelter you: the wind is weaker in the town and the couloir, and a little weaker on the glacier, in the tree line and in the trick park
 - The first 3 seconds of a run are still, and the wind builds over the next 5
 - In the cliff section no gust starts from 120m above a lip until you have landed below it, and one already blowing drops to a fifth of its strength. No wind reaches you inside the Alpine Lodge
+
+### Dogsled Race
+
+Four teams of huskies line up at the head of an ice river and race down the whole mountain. Every ice river you come back to is a lap, once round all the sections of the course (about 15.7km). It is not on the title from the start: how you come by a team is for you to find out.
+
+- **The start:** Your team waits in its column at the gate beside three rivals: Juniper Quill, Bram Thistle and Pip Larkspur. READY, SET, MUSH!
+- **The way:** Pairs of orange and blue wands mark it. It runs along the river's bank, over the lake, down a gully of the couloir, between the trees, through the cliffs, the lodge and the towns, and it keeps clear of rails, walls and thin ice
+- **Riding a sled:** The team pulls away from a stand and keeps going on the flat. Crouch to go faster (up to about 80 km/h), brake before the tight places, and turn early: the back swings out in a bend. It hops, but it does no tricks. The view is always from behind
+- **The HUD:** Your place, the lap clock, your best lap, the split at every part of the mountain and how far off the nearest team is
+- **Prizes:** 40, 25, 15 or 5 coins for each lap by your place. The rivals get quicker with every lap, tangle their lines now and then, and go round you if you stop
+- **Race day:** No cars in the streets, no stalls, games or snowball fights on the way, the shops keep their signs in, and no Sasquatch comes
+- The best lap is kept for each difficulty. A race that is cut off goes on in the same lap with the same times
 
 ### Ski Rescue
 
@@ -1709,7 +1748,7 @@ Assets/
 │   │   └── Logic/         # Engine-free: what a mini game is (IMiniGame), everything round one (MiniGameSession), the pay, the places and the wording; each game's rules lie in its own Logic folder
 │   ├── Yukigassen/        # The snow gauntlet (YukigassenDirector, YukigassenField, YukigassenActor, YukigassenWall)
 │   │   └── Logic/         # Engine-free layout, game (YukigassenSim), levels, looks, lines, score and pay
-│   ├── Sleighs/           # The sleigh rides and Santa (SleighDirector), and in Logic where they go (SleighLayout) and how (SleighPath, SleighDrive, SleighRules)
+│   ├── Sleighs/           # The sleigh rides, the dogsleds and Santa (SleighDirector), a sled team for any sled (DogTeam, DogSledBody, DogTeamMarkers), and in Logic where they go (SleighLayout) and how (SleighPath, SleighDrive, SleighRules)
 │   ├── Lake/              # The people on the frozen lake (LakeLifeDirector, LakeActor) and the hockey game (HockeyRink)
 │   │   ├── Logic/         # Engine-free skaters (SkatersLayout, SkaterGroup, SkaterRules, SkatePath), hockey (HockeySim, HockeyRules), poses and words (RinkPose, LakeLines) and who is out when (LakeLifeRules)
 │   │   └── Curling/       # The game of curling (CurlingDirector, CurlingSet, CurlingKeeperBody), and in its own Logic folder the stones (CurlingSim), the game (CurlingGame), the Keeper, the score and the wording
@@ -1720,7 +1759,7 @@ Assets/
 │   ├── Powerups/          # PowerupBase, individual powerups, spawner
 │   │   └── Logic/         # Engine-free gold skis (GoldSkisState) and speed perks (SpeedPerks)
 │   ├── Modes/             # Avalanche (AvalancheSim + AvalancheDirector), Storm (WindModel + StormDirector), the couloir's rockfall (CouloirRockfall), the rocks both show (RollingRockBodies, RockChips), the jump gaps (JumpGapDirector), the ski jump (SkiJumpDirector), Ski Rescue (RescueDirector, RescueSled, RescueSite, RescueHut, RescueFigure, RescueSmoke)
-│   │   └── Logic/         # Engine-free rockfall (RockfallSim, RockfallBoulder, RockfallFormation, RockfallLevel, RockTumble), the rocks behind an avalanche's boulders (AvalancheFollowers), Ski Rescue (RescuePlan, RescueRun, SledTow, SledRope, FlareSmoke, RescueEvents) and the wind (WindTuning, WindRider) and its shelter (WindShelter, CliffLull)
+│   │   └── Logic/         # Engine-free rockfall (RockfallSim, RockfallBoulder, RockfallFormation, RockfallLevel, RockTumble), the rocks behind an avalanche's boulders (AvalancheFollowers), the avalanche's wall of snow (AvalancheFront, SnowWall, FrontWeather, SnowballFlight) and its end (BurialScene), Ski Rescue (RescuePlan, RescueRun, SledTow, SledRope, FlareSmoke, RescueEvents) and the wind (WindTuning, WindRider) and its shelter (WindShelter, CliffLull)
 │   ├── Town/              # TownFires (the fires in the alleys' barrels)
 │   │   └── Logic/         # Engine-free fire (BarrelFire) and the town's news (TrafficEvents)
 │   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory, UiCanvasFit, WorldLabels, TouchControls, TouchOverlay, CourseAnnouncer, FpsCounter
@@ -1735,7 +1774,7 @@ Assets/
 │   ├── Art/               # Engine-free low-poly models: ModelBuilder, ArtLibrary, ArtTextureArt (their textures), SasquatchBodyArt and SasquatchCoat, GroundScatter, RiderBodyArt, RiderGearArt, HatArt, GoggleArt, GloveArt, HairArt, CapeArt, SoftSweep, ClothesArt and ClothesPaint (jackets and pants), BoardArt, BindingArt, BootArt, BoardGraphics (the board's pictures), CragArt, CragFinArt, CragHoodooArt, CragArchArt, CragSplitArt, CragNeedleArt, NpcArt, PropArt, ProjectileArt, CliffArt, CrevasseArt, RunLiningArt, WildlifeArt, BirdArt, ForestArt, OutcropArt, MarginWoodArt, RailFenceArt, CabinArt, LodgeArt, LogRampArt, TreeLineArt, RockFaceArt, RailLineArt, BoulderArt, BoulderCreekArt, BoulderRampArt, CouloirCragArt, CliffFieldArt, TrickParkArt, LodgeHallArt, TownArt, CarArt, CarDeck, RollingRockArt, RescueArt, AFrameArt, SnowBeltArt, SnowBikeArt, RailGateArt, LakeIceArt, LakeMarkArt, LakeShackArt, LakeWaterArt, RinkArt, CurlingArt, RabbitArt, OwlArt, SkiJumpArt, JumpGapArt, EvergreenArt (the blue spruces and the ponderosas), NeedleColours (the needles' picture), SprayPaint and SprayBoards (the sprayed lime and the sprayed boards), HandGrip (the closed hand)
 │   ├── Procedural/        # ArtMeshFactory, ArtTextureCache, ModelArt, GroundDetail, SkinnedBodyBuilder, NeedleMaterial, SprayPaintMaterial, ProceduralAssetFactory, mesh generation
 │   ├── Rendering/         # EnvironmentController, SkyModel, SkyDome, SkyBackdrop, ViewSurface and ViewSharpness (smooth edges), SoftTrailMaterial and SoftMeshView (what the trails and the dust are drawn with), Snowfall (the falling snow), ShaderManager
-│   │   └── Logic/         # Engine-free ambient probe (AmbientGradient), foothills (SkyFoothills), how finely the view is drawn (ViewPlan, ViewGuard), the soft shapes of the trails and the dust (SoftAtlas, SoftMesh), the falling snow (SnowKind, SnowfallMix, SnowfallRules, SnowfallAir, FlakeAtlas), the stars over a jump gap (JumpGapSparkle), the day's loop (DayCycle, DayProgress) and its banners (PhaseBanners)
+│   │   └── Logic/         # Engine-free ambient probe (AmbientGradient), the far mountains, foothills, moon, stars and Milky Way (SkyRanges, SkyFoothills, SkyMoon, SkyStars, SkyMilkyWay), the weather (WeatherRules), how finely the view is drawn (ViewPlan, ViewGuard), the soft shapes of the trails and the dust (SoftAtlas, SoftMesh), the falling snow (SnowKind, SnowfallMix, SnowfallRules, SnowfallAir, FlakeAtlas), the stars over a jump gap (JumpGapSparkle), the day's loop (DayCycle, DayProgress) and its banners (PhaseBanners)
 │   └── Editor/            # Editor tools, validators, scene wiring
 ├── Shaders/               # Custom URP shaders (see Custom Shaders)
 ├── Prefabs/               # Prefabs with simple collision shapes; `ModelArt` swaps in their code-built model at runtime

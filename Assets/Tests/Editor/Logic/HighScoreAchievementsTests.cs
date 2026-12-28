@@ -60,7 +60,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (CoffeeSale sale in Enum.GetValues(typeof(CoffeeSale)))
                 {
-                    Assert.AreEqual(mode != GameMode.Rescue && sale != CoffeeSale.SoldAndDone, HighScoreAchievements.Counts(mode, sale), mode + " " + sale);
+                    Assert.AreEqual(mode != GameMode.Rescue && mode != GameMode.DogSled && sale != CoffeeSale.SoldAndDone, HighScoreAchievements.Counts(mode, sale), mode + " " + sale);
                 }
             }
         }

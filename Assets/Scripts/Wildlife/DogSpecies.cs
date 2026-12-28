@@ -7,17 +7,19 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Wildlife
 {
     /// <summary>
-    /// The one dog on the mountain (SnowDog), beside the bigger of the two writings in the snow (SnowWriting), which it seems
-    /// to be rather proud of. It waits there for whoever finds them, once a run for each. A secret: nothing a player reads tells of it.
+    /// The one dog on the mountain (SnowDog), below the lodge, beside the bigger of the two writings in the snow (SnowWriting),
+    /// which it seems to be rather proud of. It waits there for whoever comes, once a run at each lodge, and is the one Chris in
+    /// the lodge worries about (DogStory). A secret: nothing a player reads before tells of it.
     /// </summary>
     public sealed class DogSpecies : WildlifeSpecies
     {
         private const float LookEvery = 0.3f;
 
-        // The writings whose dog has gone on its way, by where they are on the course
+        // The lodges whose dog has gone on its way (Key)
         private readonly HashSet<int> _met = new HashSet<int>();
         private SnowDog _dog;
-        private int _here;
+        private int _here, _story;
+        private bool _greeted;     // the one that is out has been met
         private float _lookIn;
 
         internal DogSpecies(WildlifeDirector director) : base(director)
@@ -36,15 +38,17 @@ namespace Shredsquatch.Wildlife
         {
             if (Director.TryGetGround(at.x, at.z, out float height, out _)) at.y = height;
             _here = 0;
+            _greeted = false;
             Ensure().Activate(at, facingYaw, side);
             return _dog;
         }
 
         internal override void Tick(float dt)
         {
+            Listen();
             Run(dt, false);
             _lookIn -= dt;
-            if (_lookIn > 0f || !Director.Spawning || (ActiveCount > 0 && (_here == 0 || _dog.State != DogState.Waiting))) return;
+            if (_lookIn > 0f || !Director.Spawning || ActiveCount > 0) return;
             _lookIn = LookEvery;
             Place();
         }
@@ -55,59 +59,56 @@ namespace Shredsquatch.Wildlife
         {
             if (ActiveCount == 0) return;
             _dog.Tick(dt, coasting);
-            if (_dog.HasWoofed && _here != 0) _met.Add(_here);
+            if (_greeted || !_dog.HasWoofed) return;
+            _greeted = true;
+            Met();
         }
 
-        // Beside the nearest of the writings whose dog has not been met. It may be out at another: a rider can turn from one to the next
+        // The rider has met it. Whoever heard Chris in the lodge ask after it has found it (DogStory), and it is glad of that. Not with a
+        // sled in tow, which is no time for games: then it is to be found below another lodge, or on another run
+        private void Met()
+        {
+            if (_here != 0) _met.Add(_here);
+            GameManager game = GameManager.Instance;
+            if (game == null || game.CurrentState != GameState.Playing || game.Progress == null || game.Progress.DogStory != DogStorySteps.Told || game.CurrentRun.Towing) return;
+            if (game.TellDogStory(DogStorySteps.Found)) _dog.RunAlong();
+        }
+
+        // Chris has told his story: from now on it is there to be found, also where it was met before
+        private void Listen()
+        {
+            GameManager game = GameManager.Instance;
+            int step = game != null && game.Progress != null ? game.Progress.DogStory : DogStorySteps.Unheard;
+            if (step == _story) return;
+            _story = step;
+            if (step == DogStorySteps.Told) _met.Clear();
+        }
+
+        // Beside the bigger writing below the lodge the rider is coming to, if it has not been met there
         private void Place()
         {
             WildlifeDirector director = Director;
             Vector3 rider = director.RiderPosition;
-            double courseZ = CourseOrigin.CourseZ(rider.z);
-            const double Reach = DogRules.ComesBeside + SnowWriting.Across + SnowWriting.Pitch * 0.5;
-            if (Math.Abs(courseZ - SnowWriting.RowZ(SnowNote.Thanks)) > SnowWriting.Along + DogRules.ComesAbove + 40) return;
-
-            SnowWritingPlace place = default;
-            double nearest = double.MaxValue;
-            bool ahead = false;     // the writing it is out at has not been passed
-            int last = (int)Math.Floor((rider.x + Reach) / SnowWriting.Pitch);
-            for (int column = (int)Math.Ceiling((rider.x - Reach) / SnowWriting.Pitch); column <= last; column++)
-            {
-                if (!SnowWriting.TryGet(director.Seed, director.Features, SnowNote.Thanks, column, out SnowWritingPlace found) || !found.HasDog) continue;
-                if (!found.Near(rider.x, courseZ, DogRules.ComesBeside, DogRules.ComesAbove, 0) || _met.Contains(Key(in found))) continue;
-                ahead |= Key(in found) == _here;
-                double ax = found.DogX - rider.x, az = found.DogZ - courseZ, away = ax * ax + az * az;
-                if (away >= nearest) continue;
-                nearest = away;
-                place = found;
-            }
-            if (nearest == double.MaxValue) return;
-
+            if (!SnowWriting.TryNear(director.Seed, director.Features, rider.x, CourseOrigin.CourseZ(rider.z), DogRules.ComesBeside, DogRules.ComesAbove, 0, out SnowWritingPlace place)
+                || !place.HasDog) return;
             int here = Key(in place);
-            float height;
-            CritterSize size = CritterSize.Of(CritterKind.Dog);
-            if (ActiveCount > 0)
-            {
-                // It changes over only where it makes a difference (behind a rider it is of no use at all), and never before their eyes
-                if (here == _here) return;
-                Vector3 now = _dog.transform.position;
-                float ox = now.x - rider.x, oz = now.z - rider.z, off = Mathf.Sqrt(ox * ox + oz * oz);
-                if ((ahead && off < Math.Sqrt(nearest) + DogRules.ChangesFor) || !Unseen(now, off, size.Height)) return;
-            }
+            if (_met.Contains(here)) return;
 
             float x = (float)place.DogX, worldZ = CourseOrigin.WorldZ(place.DogZ);
-            if (!director.TryGetGround(x, worldZ, out height, out _)) return;
+            if (!director.TryGetGround(x, worldZ, out float height, out _)) return;
             var at = new Vector3(x, height, worldZ);
-            if (!Unseen(at, (float)Math.Sqrt(nearest), size.Height) || !director.IsClear(at, 0.6f)) return;
+            float away = Vector2.Distance(new Vector2(rider.x, rider.z), new Vector2(x, worldZ));
+            if (!Unseen(at, away, CritterSize.Of(CritterKind.Dog).Height) || !director.IsClear(at, 0.6f)) return;
 
             _here = here;
+            _greeted = false;
             Ensure().Activate(at, Mathf.Atan2(rider.x - x, rider.z - worldZ) * Mathf.Rad2Deg, place.DogSide);
         }
 
         private bool Unseen(Vector3 at, float away, float height) => away >= DogRules.UnseenAt || Director.OutOfSight(at, height);
 
-        // By where it is across the course; never 0
-        private static int Key(in SnowWritingPlace place) => (int)Math.Round(place.X * 2) * 2 + 1;
+        // By which lodge it is below; never 0
+        private static int Key(in SnowWritingPlace place) => unchecked(place.Cycle * 4096 + place.Lane + 2049);
 
         internal override void Shift(Vector3 delta)
         {

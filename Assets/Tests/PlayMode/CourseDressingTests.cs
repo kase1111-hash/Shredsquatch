@@ -200,6 +200,51 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheRiversWood_IsBuiltLikeIt_NearestFirst_WithNothingOnTheShoulders()
+        {
+            // Two chunks of the wood between two rivers and one with a river in it; the rider by the second
+            int row = RowOf(CourseSection.IceRiver) + 4;
+            var rider = new GameObject("Rider");
+            rider.transform.position = new Vector3(256f, 0f, row * 256f + 200f);
+            typeof(TerrainGenerator).GetField("_player", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_terrain, rider.transform);
+            TerrainChunk far = Generate(1, row - 1), near = Generate(1, row + 1);
+            Assert.IsNull(Child(near, "RiverWoodCanopy"), "the wood is drawn on a frame of its own");
+            IdleFrame();
+            IdleFrame();
+            Assert.IsNotNull(Child(near, "RiverWoodCanopy"), "the rider's own wood first");
+            Assert.IsNull(Child(far, "RiverWoodCanopy"));
+
+            // The river's own chunk is handed its ice by another part of the generator, which has done with it here
+            TerrainChunk banks = Generate(0, row);
+            object river = typeof(TerrainGenerator).GetField("_riverWork", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_terrain);
+            ((IList)river).Clear();
+            for (int frame = 0; frame < 60; frame++) IdleFrame();
+
+            foreach (TerrainChunk chunk in new[] { far, near, banks })
+            {
+                Transform holder = Child(chunk, "RiverWoodTrunks");
+                Assert.IsNotNull(holder, "trunks in chunk " + chunk.ChunkCoord);
+                Assert.IsNotNull(Child(chunk, "RiverWoodUnderstorey"));
+                Assert.IsTrue(holder.CompareTag("Rock"), "a trunk is a crash");
+                Assert.AreEqual(LayerMask.NameToLayer("Obstacles"), holder.gameObject.layer);
+
+                var trees = new List<TreeLineTree>();
+                double originX = chunk.transform.position.x, originZ = chunk.transform.position.z;
+                IceRiverWood.TreesInRect(_terrain.Seed, _terrain.Features, originX - 128, originZ - 128, originX + 128, originZ + 128, trees);
+                CapsuleCollider[] capsules = holder.GetComponents<CapsuleCollider>();
+                Assert.That(capsules.Length, Is.InRange(trees.Count * 95 / 100, trees.Count), "a trunk for every tree, but by a coin or a sign");
+                Assert.Greater(capsules.Length, chunk == banks ? 300 : 500);
+                foreach (CapsuleCollider capsule in capsules)
+                {
+                    double x = originX + capsule.center.x, z = originZ + capsule.center.z;
+                    Assert.IsTrue(IceRiverLayout.TryAt(_terrain.Seed, _terrain.Features, (float)x, z, out RiverPlace place));
+                    Assert.GreaterOrEqual(Mathf.Abs((float)place.U), (float)IceRiverWood.Shoulder - 0.05f, "nothing solid on the shoulder");
+                }
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Couloir_RockBuiltAcrossAMoveOfTheWorld_StandsWhereItAlwaysDid([Values(1, 3, 4)] int facesBefore)
         {
             // One gully's rock with the world still, then the same with the world moved on between two of its faces

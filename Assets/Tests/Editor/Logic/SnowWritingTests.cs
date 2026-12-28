@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Art;
+using Shredsquatch.Npc;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The writing in the snow: where it lies (open snow, inside one chunk, off the line a run starts on, the same every
-    /// time, with nothing scattered on it), that every letter of it can be drawn, and that it is drawn on the snow, facing up.
+    /// The writing in the snow: where it lies (below every lodge, on open snow, a dog on the coffee shop's side), that every
+    /// letter of it can be drawn, in thin lines, and that it is drawn on the snow, facing up.
     /// </summary>
     [TestFixture]
     public class SnowWritingTests
@@ -17,129 +18,112 @@ namespace Shredsquatch.Tests.Editor
         private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
         private static readonly SnowNote[] Notes = { SnowNote.Thanks, SnowNote.Makers };
 
-        private static IEnumerable<SnowWritingPlace> Places(int seeds, int columns)
+        // Below every lodge of the first laps: the writing, and the lodge's plan
+        private static IEnumerable<(int Seed, SnowWritingPlace Place, LodgePlan Plan)> Places(int seeds)
         {
-            for (int seed = 1; seed <= seeds; seed++)
-                foreach (SnowNote note in Notes)
-                    for (int column = -columns; column <= columns; column++)
-                        if (SnowWriting.TryGet(seed * 7919, Settings, note, column, out SnowWritingPlace place)) yield return place;
-        }
-
-        [Test]
-        public void MostColumnsHaveOne_AndEveryRunHasOneNearItsStart()
-        {
-            const int seeds = 40, columns = 2;
-            int found = Places(seeds, columns).Count(), all = seeds * Notes.Length * (2 * columns + 1);
-            TestContext.WriteLine(found + " of " + all);
-            Assert.Greater(found, all * 0.7);
-
-            for (int seed = 1; seed <= seeds; seed++)
-                foreach (SnowNote note in Notes)
-                    Assert.IsTrue(Enumerable.Range(-1, 3).Any(c => SnowWriting.TryGet(seed * 7919, Settings, note, c, out _)), "seed " + seed + " " + note);
-        }
-
-        [Test]
-        public void ItLiesInOneChunk_OffTheLineARunStartsOn_WithItsDog()
-        {
-            foreach (SnowWritingPlace p in Places(25, 3))
-            {
-                double half = SnowWriting.HalfWidth(p.Note), way = SnowWriting.HalfLength(p.Note);
-                double column = Math.Round(p.X / SnowWriting.Pitch) * SnowWriting.Pitch;
-                Assert.LessOrEqual(Math.Abs(p.X - column) + half, 128, "across");
-                Assert.LessOrEqual(Math.Abs(p.Z - SnowWriting.RowZ(p.Note)) + way, 128, "down");
-                Assert.AreEqual(0, SnowWriting.RowZ(p.Note) % 256, "a row of chunks");
-                Assert.Greater(Math.Abs(p.X), 20, "to be found, not to be shown");
-                Assert.AreEqual(p.Note == SnowNote.Thanks, p.HasDog);
-                Assert.Greater(Math.Abs(p.DogX - p.X), half, "beside it");
-                Assert.IsTrue(p.Near(p.DogX, p.DogZ, SnowWriting.KeepBeside, 0, 0), "nothing scattered where the dog stands");
-            }
-        }
-
-        [Test]
-        public void ItLiesOnOpenSnow_AndWhatIsScatteredKeepsOffIt()
-        {
-            int seen = 0;
-            for (int seed = 1; seed <= 12; seed++)
-            {
-                int s = seed * 7919;
-                foreach (SnowNote note in Notes)
-                {
-                    if (!SnowWriting.TryGet(s, Settings, note, 0, out SnowWritingPlace p)) continue;
-                    seen++;
-                    double w = SnowWriting.HalfWidth(note), h = SnowWriting.HalfLength(note);
-                    for (double z = p.Z - h; z <= p.Z + h; z += 3)
-                        for (double x = p.X - w; x <= p.X + w; x += 3)
+            for (int n = 1; n <= seeds; n++)
+                for (int cycle = 0; cycle < 3; cycle++)
+                    for (int lane = -1; lane <= 1; lane++)
+                        foreach (SnowNote note in Notes)
                         {
-                            Assert.IsFalse(TerrainFeatures.IsReservedApartFromGaps(s, Settings, x, z), "on something else, seed " + s);
-                            Assert.IsTrue(TerrainFeatures.IsReserved(s, Settings, x, z), "trees and plants keep off");
-                            Assert.IsTrue(TerrainFeatures.BlocksPark(s, Settings, x, z), "ramps and rails keep off");
+                            int seed = n * 7919;
+                            Assert.IsTrue(SnowWriting.TryGet(seed, Settings, note, cycle, lane, out SnowWritingPlace place), "every lodge has both");
+                            yield return (seed, place, LodgeLayout.PlanAt(seed, cycle, lane));
                         }
-                    Assert.IsTrue(TerrainFeatures.IsReserved(s, Settings, p.X, p.Z - h - 20), "it can be seen coming");
-                }
-            }
-            Assert.Greater(seen, 8);
         }
 
         [Test]
-        public void OfTheOpenPlaces_ItTakesOneThatIsReadWell_ByTheSnowItIsGiven()
+        public void ItLiesBelowEveryLodge_InTheMiddle_TheDogOnTheCoffeeShopsSide()
         {
+            var sides = new HashSet<int>();
+            foreach ((int seed, SnowWritingPlace p, LodgePlan plan) in Places(12))
+            {
+                double top = p.Z - SnowWriting.HalfLength(p.Note) - plan.StartZ, end = p.Z + SnowWriting.HalfLength(p.Note) - plan.StartZ;
+                Assert.AreEqual(plan.CentreX, p.X);
+                Assert.Greater(top, LodgePlan.ZonesTo, "past the last of the buildings and the stairs");
+                Assert.Less(end, CourseMap.LodgeLength, "on the lodge's own grounds");
+                Assert.AreEqual(p.Note == SnowNote.Thanks, p.HasDog);
+                Assert.IsTrue(LodgeLayout.IsReserved(seed, Settings, p.X, p.Z), "trees and plants keep off");
+                if (!p.HasDog) continue;
+
+                sides.Add(plan.Side);
+                Assert.AreEqual(plan.Side, p.DogSide);
+                double dog = p.DogZ - plan.StartZ;
+                Assert.Greater((p.DogX - plan.CentreX) * plan.Side, SnowWriting.HalfWidth(p.Note) - 0.01, "on the coffee shop's side, beside the letters");
+                Assert.That(dog - LodgePlan.MatV1, Is.InRange(10, 35), "just past the coffee shop");
+                Assert.Less(p.DogZ, p.Z - SnowWriting.HalfLength(p.Note), "a rider comes to the dog first");
+            }
+            Assert.AreEqual(2, sides.Count, "some lodges are mirrored");
+        }
+
+        [Test]
+        public void NothingStandsOnIt_NorWhereTheDogIs()
+        {
+            var people = new List<PersonSpot>();
+            foreach ((int seed, SnowWritingPlace p, LodgePlan plan) in Places(8))
+            {
+                string at = "seed " + seed + " " + p.Note;
+                double w = SnowWriting.HalfWidth(p.Note), h = SnowWriting.HalfLength(p.Note), x0 = p.X - plan.CentreX, v0 = p.Z - plan.StartZ;
+                for (double v = v0 - h; v <= v0 + h; v += 1)
+                    for (double x = x0 - w; x <= x0 + w; x += 1)
+                    {
+                        Assert.IsFalse(plan.FloorBlocked(x, v, 0.1), at + ": something at " + x + ", " + v);
+                        Assert.IsFalse(SnowBeltLayout.TryNear(seed, Settings, plan.CentreX + x, plan.StartZ + v, 0, 0, 0, out _), at + ": the belt");
+                    }
+                foreach (LodgeCoin coin in plan.Coins) Assert.IsFalse(p.Near(plan.CentreX + coin.X, plan.StartZ + coin.V, 0.5, 0.5, 0.5), at + ": a coin over the letters");
+                foreach (LodgeLine line in plan.Lines) Assert.IsTrue(line.V1 < v0 - h || line.V0 > v0 + h || Math.Min(Math.Abs(line.X0), Math.Abs(line.X1)) > w, at + ": " + line.Name);
+                people.Clear();
+                LodgePeopleLayout.Spots(plan, people);
+                foreach (PersonSpot spot in people) Assert.IsFalse(p.Near(spot.X, spot.Z, 1, 1, 1), at + ": somebody stands on it");
+
+                if (!p.HasDog) continue;
+                double dogX = p.DogX - plan.CentreX, dogV = p.DogZ - plan.StartZ;
+                Assert.IsFalse(plan.FloorBlocked(dogX, dogV, 1.5), at + ": the dog has no room");
+                foreach (LodgeProp prop in plan.Props) Assert.Greater(Math.Abs(prop.X - dogX) + Math.Abs(prop.V - dogV), 3, at + ": the dog in a " + prop.Kind);
+                foreach (PersonSpot spot in people) Assert.Greater(Math.Abs(spot.X - p.DogX) + Math.Abs(spot.Z - p.DogZ), 3, at + ": somebody in the dog's place");
+            }
+        }
+
+        [Test]
+        public void TheOpenMountainHasNone_NorWhereItIsSwitchedOff()
+        {
+            int met = 0;
+            for (double z = 0; z < 60000; z += 4)
+            {
+                if (!SnowWriting.TryNear(7919, Settings, 0, z, 30, 0, 0, out _)) continue;
+                Assert.AreEqual(CourseSection.Lodge, CourseMap.SectionAt(z), "only below a lodge: " + z);
+                met++;
+            }
+            Assert.Greater(met, 10, "three laps' worth");
+            double lodge = CourseMap.SectionStart(CourseSection.Lodge, 0);
+            Assert.IsTrue(SnowWriting.TryNear(7919, Settings, 5, lodge + 600, 0, 40, 0, out SnowWritingPlace first));
+            Assert.AreEqual(SnowNote.Thanks, first.Note);
+            Assert.IsTrue(SnowWriting.TryNear(7919, Settings, 5, lodge + 700, 0, 40, 0, out SnowWritingPlace second));
+            Assert.AreEqual(SnowNote.Makers, second.Note);
+            Assert.IsFalse(SnowWriting.TryNear(7919, Settings, 200, lodge + 600, 100, 100, 0, out _), "too far to one side");
+
+            foreach (var off in new[] { new TerrainFeatureSettings { SnowWriting = false }, new TerrainFeatureSettings { Sections = false }, new TerrainFeatureSettings { Enabled = false }, null })
+            {
+                Assert.IsFalse(SnowWriting.TryGet(7919, off, SnowNote.Thanks, 0, 0, out _));
+                Assert.IsFalse(SnowWriting.TryNear(7919, off, 5, lodge + 600, 400, 400, 400, out _));
+            }
+            Assert.IsFalse(SnowWriting.TryGet(7919, Settings, SnowNote.Thanks, -1, 0, out _), "above the high country there is no lodge");
+        }
+
+        [Test]
+        public void ItsLinesAreThin_AndItIsHalfTheSizeItWas()
+        {
+            // What it was on the open slope: 2.1 and 1.4 m wide letters, 17 and 12 m long, of a line 0.31 letters wide
             foreach (SnowNote note in Notes)
             {
-                var even = new SnowWritingPlace(note, 0, 2000, 1);
-                double level = SnowWriting.Shows(in even, (x, z) => -0.23 * z), sum = 0;
-                Assert.Greater(level, 0.02);
-                Assert.Greater(SnowWriting.Shows(in even, (x, z) => -0.23 * z + 0.0015 * Math.Pow(z - 1960, 2)), 1.3 * level, "in a hollow it is seen well");
-                Assert.Less(SnowWriting.Shows(in even, (x, z) => -0.23 * z - 0.0015 * Math.Pow(z - 1960, 2)), 0.6 * level, "behind a swell it is not");
-
-                int many = Places(12, 2).Count(p => p.Note == note);
-                for (int seed = 1; seed <= 12; seed++)
-                    for (int column = -2; column <= 2; column++)
-                        if (SnowWriting.TryGet(seed * 7919, Settings, note, column, out SnowWritingPlace p)) sum += SnowWriting.Shows(in p, (x, z) => TerrainFeatures.HeightOffset(seed * 7919, Settings, x, z) - CourseMap.Drop(z));
-                Assert.Greater(sum / many, level, note + ": better than an even slope shows it");
+                bool thanks = note == SnowNote.Thanks;
+                Assert.AreEqual(0.5 * (thanks ? 2.1 : 1.4), SnowWriting.LetterWide(note), 0.01);
+                Assert.AreEqual(0.5 * (thanks ? 17 : 12), SnowWriting.LetterLong(note), 0.01);
+                Assert.Less(SnowWritingArt.Pen(note), 0.7f * 0.31f, "thinner for its size, too");
+                double metres = SnowWritingArt.Pen(note) * SnowWriting.LetterWide(note);
+                Assert.That(metres, Is.InRange(0.1, 0.25), "and still to be seen from a board");
             }
-
-            // Another mountain's snow, another place; and back
-            Assert.IsTrue(SnowWriting.TryGet(7919, Settings, SnowNote.Thanks, 0, out SnowWritingPlace own));
-            Func<double, double, double> steep = (x, z) => 0.004 * Math.Pow(x - 256 * Math.Round(x / 256) + 40, 2) - 0.23 * z;
-            try
-            {
-                SnowWriting.SetGround(steep);
-                Assert.IsTrue(SnowWriting.GoesBy(steep));
-                Assert.IsTrue(SnowWriting.TryGet(7919, Settings, SnowNote.Thanks, 0, out _));
-            }
-            finally
-            {
-                SnowWriting.SetGround(null);
-            }
-            Assert.IsFalse(SnowWriting.GoesBy(steep));
-            Assert.IsTrue(SnowWriting.TryGet(7919, Settings, SnowNote.Thanks, 0, out SnowWritingPlace again));
-            Assert.AreEqual(own.X, again.X);
-            Assert.AreEqual(own.Z, again.Z);
-        }
-
-        [Test]
-        public void TheSameEveryTime_AndNoneWhereItIsSwitchedOff()
-        {
-            Assert.IsTrue(SnowWriting.TryNear(7919, Settings, 0, SnowWriting.RowZ(SnowNote.Thanks), 400, 200, 200, out _));
-            var off = new TerrainFeatureSettings { SnowWriting = false };
-            Assert.IsFalse(SnowWriting.TryNear(7919, off, 0, SnowWriting.RowZ(SnowNote.Thanks), 400, 200, 200, out _));
-            Assert.IsFalse(SnowWriting.TryGet(7919, null, SnowNote.Thanks, 0, out _));
-            for (double z = 0; z < 30000; z += 128)
-            {
-                if (z > 1800 && z < 2800) continue;
-                Assert.IsFalse(SnowWriting.IsReserved(7919, Settings, 40, z), "only there: " + z);
-            }
-
-            // Asked in any order
-            var first = new List<SnowWritingPlace>(Places(6, 2));
-            SnowWriting.TryGet(1, off, SnowNote.Makers, 9, out _);
-            var again = new List<SnowWritingPlace>(Places(6, 2));
-            Assert.AreEqual(first.Count, again.Count);
-            for (int i = 0; i < first.Count; i++)
-            {
-                Assert.AreEqual(first[i].X, again[i].X);
-                Assert.AreEqual(first[i].Z, again[i].Z);
-            }
+            Assert.Less(SnowWriting.LetterWide(SnowNote.Makers), SnowWriting.LetterWide(SnowNote.Thanks));
         }
 
         [Test]
@@ -163,8 +147,8 @@ namespace Shredsquatch.Tests.Editor
             float Snow(double x, double z) => (float)(-0.3 * z + 0.6 * Math.Sin(x * 0.11) + 0.4 * Math.Cos(z * 0.09));
             foreach (SnowNote note in Notes)
             {
-                double originZ = SnowWriting.RowZ(note);
-                var place = new SnowWritingPlace(note, 300, originZ + 12, 1);
+                const double originZ = 2048;
+                var place = new SnowWritingPlace(note, 0, 0, 300, originZ + 12, 1);
                 ArtModel model = SnowWritingArt.Build(in place, 5, 256, originZ, Snow);
                 ArtPart part = model.Parts.Single();
                 Assert.AreEqual(SprayKind.Soaked, part.Spray);
@@ -186,11 +170,12 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 Assert.IsTrue(model.Bounds(out Vec3 min, out Vec3 max));
-                double dog = place.HasDog ? SnowWriting.DogOff + 2 : 1;
-                Assert.LessOrEqual(max.X + 256, place.X + SnowWriting.HalfWidth(note) + dog);
+                // The dog's own share, where the dog stands
+                double beside = place.HasDog ? SnowWriting.DogAcross + 2.5 : SnowWriting.HalfWidth(note) + 1, above = place.HasDog ? SnowWriting.DogAbove + 2.5 : SnowWriting.HalfLength(note) + 3;
+                Assert.LessOrEqual(max.X + 256, place.X + beside);
                 Assert.GreaterOrEqual(min.X + 256, place.X - SnowWriting.HalfWidth(note) - 1);
-                Assert.GreaterOrEqual(min.Z + originZ, place.Z - SnowWriting.HalfLength(note) - 5);
-                Assert.LessOrEqual(max.Z + originZ, place.Z + SnowWriting.HalfLength(note) + 5);
+                Assert.GreaterOrEqual(min.Z + originZ, place.Z - above);
+                Assert.LessOrEqual(max.Z + originZ, place.Z + SnowWriting.HalfLength(note) + 3);
 
                 // The same again; and its lists go back
                 // Line by line it is the same, and no corner of it is read off the snow twice

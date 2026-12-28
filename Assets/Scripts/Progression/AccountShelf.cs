@@ -27,7 +27,7 @@ namespace Shredsquatch.Progression
         {
             var keys = new List<string>
             {
-                ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey, ToyHints.SmoothSeenKey
+                ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey, ToyHints.SmoothSeenKey, ToyHints.SledSeenKey
             };
             keys.AddRange(SpottingRules.Keys);
             return keys.ToArray();

@@ -78,6 +78,28 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, Passes(2.6f, 0f, front, false), "came in from the side");
         }
 
+        [Test]
+        public void ADogsled_IsNarrower_SoAClosePassIsNearer()
+        {
+            SleighShape sled = SleighShape.Of(SleighKind.Dogs), sleigh = SleighShape.Of(SleighKind.Ride);
+            Assert.AreEqual(SleighRules.SleighHalfWidth, sleigh.HalfWidth);
+            Assert.AreEqual(SleighRig.Front(2), sleigh.Front(2), 1e-4f);
+            Assert.Less(sled.HalfWidth, sleigh.HalfWidth);
+            Assert.AreEqual(DogTeamRig.RowAt(2) + DogTeamRig.Nose, sled.Front(3), 1e-4f);
+            foreach (float x in new[] { -2.4f, 2.4f }) Assert.AreEqual(1, PassesDogs(x, sled));
+            Assert.AreEqual(0, PassesDogs(3f, sled), "a sleigh's close is not a dogsled's");
+            Assert.AreEqual(1, Passes(3f, -8f, sleigh.Front(2), false));
+        }
+
+        private static int PassesDogs(float x, in SleighShape sled)
+        {
+            var passage = new SleighPassage();
+            passage.Reset();
+            int count = 0;
+            for (float z = -8f; z < sled.Front(3) + 5f; z += 0.4f) if (passage.Step(x, z, sled.Front(3), sled.HalfWidth, sled.HalfLength)) count++;
+            return count;
+        }
+
         private static int Passes(float x, float fromZ, float front, bool touches)
         {
             var passage = new SleighPassage();
@@ -110,10 +132,13 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
             }
-            foreach (bool santa in new[] { false, true })
+            var words = new HashSet<string>();
+            foreach (SleighKind kind in Enum.GetValues(typeof(SleighKind)))
             {
-                Assert.Less(SleighText.Passed(santa).Length, 24);
-                Assert.Less(SleighText.Over(santa).Length, 24);
+                Assert.Less(SleighText.Passed(kind).Length, 24);
+                Assert.Less(SleighText.Over(kind).Length, 24);
+                Assert.Less(SleighText.Bumped(kind).Length, 24);
+                Assert.IsTrue(words.Add(SleighText.Passed(kind)) && words.Add(SleighText.Over(kind)), kind + ": the words of another");
             }
         }
     }

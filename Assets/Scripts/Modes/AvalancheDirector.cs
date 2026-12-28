@@ -17,8 +17,9 @@ namespace Shredsquatch.Modes
     /// AvalancheSim decides everything; this gives the boulders bodies (RollingRockBodies) and acts on what happens.
     /// Each boulder brings one to three smaller rocks down in its own track, for looks alone: they never reach
     /// further out than it does, so what misses the rider misses with all of them.
+    /// On all but Easy the snow itself comes after them, a wall right across the slope (AvalancheDirector.Wall.cs).
     /// </summary>
-    public class AvalancheDirector : MonoBehaviour
+    public partial class AvalancheDirector : MonoBehaviour
     {
         [SerializeField] private int _seed = 42;
         [SerializeField] private int _closeCallPoints = 300;
@@ -69,6 +70,7 @@ namespace Shredsquatch.Modes
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnRunKept += HandleRunKept;
                 GameManager.Instance.OnRunContinued += HandleRunContinued;
             }
         }
@@ -79,10 +81,12 @@ namespace Shredsquatch.Modes
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnRunKept -= HandleRunKept;
                 GameManager.Instance.OnRunContinued -= HandleRunContinued;
             }
 
             _bodies?.Dispose();
+            RemoveWall();
         }
 
         public void SetPlayer(GameObject player)
@@ -105,17 +109,19 @@ namespace Shredsquatch.Modes
             return AvalancheStops.At(_terrain.Seed, _terrain.Features, x, courseZ, radius);
         }
 
-        /// <summary>The boulders on their way are gone: the rider rides on after standing still among them (the curling).</summary>
+        /// <summary>The boulders on their way are gone, and the wall is no nearer than after a building: the rider rides on after standing still among them (the curling).</summary>
         public void ClearSlope()
         {
             if (_sim != null) _sim.Clear();
             if (_bodies != null) _bodies.Clear();
+            HoldWall();
         }
 
         // Nothing is on its way at a rider who has only just been put down again
         private void HandleRunContinued(KeptRun run)
         {
             ClearSlope();
+            TakeUpWall(run);
         }
 
         private void HandleRunStarted()
@@ -127,6 +133,7 @@ namespace Shredsquatch.Modes
             }
             _indoors.Reset();
             _bodies.Clear();
+            ResetWall();
             if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameMode.Avalanche) _bodies.Warm();
         }
 
@@ -141,13 +148,19 @@ namespace Shredsquatch.Modes
                 {
                     _active = false;
                     _bodies.Clear();
+                    ResetWall();
                 }
                 return;
             }
 
             // Paused or on the results screen: leave the boulders where they are
-            if (gm.CurrentState != GameState.Playing) return;
+            if (gm.CurrentState != GameState.Playing)
+            {
+                RestWall(gm);
+                return;
+            }
             _active = true;
+            if (StepWall(gm, Time.deltaTime)) return;
 
             // In a building or a narrow tunnel, and for a moment after: none is sent, and those on their way are gone
             // (they know nothing of walls and would roll straight through the halls)

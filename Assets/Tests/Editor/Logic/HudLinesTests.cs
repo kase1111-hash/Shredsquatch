@@ -176,6 +176,26 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ALineOfTheHudsOwn_KeepsItsColour_InItsTurn()
+        {
+            var line = new RideNoteLine();
+            Assert.IsFalse(line.Add(null, UiColors.Gold));
+            Assert.IsTrue(line.Add("PAST JUNIPER!", UiColors.Gold));
+            Assert.IsTrue(line.Add(new RideNote(RideNoteKind.MooseDodged, "MOOSE DODGED")));
+            Assert.IsTrue(line.Add("BRAM GOES BY", UiColors.Ice));
+            foreach ((string words, uint colour) in new[]
+            {
+                ("PAST JUNIPER!", UiColors.Gold), ("MOOSE DODGED", RideNoteLine.Colour(RideNoteKind.MooseDodged)), ("BRAM GOES BY", UiColors.Ice)
+            })
+            {
+                int steps = 0;
+                while (!line.Update(Dt)) Assert.Less(steps++, 1000);
+                Assert.AreEqual(words, RideNoteLine.Text(line.Current));
+                Assert.AreEqual(colour, line.CurrentColour);
+            }
+        }
+
+        [Test]
         public void EveryKindOfNote_HasAColourThatShows()
         {
             foreach (RideNoteKind kind in Enum.GetValues(typeof(RideNoteKind))) Assert.AreEqual(0xFFu, RideNoteLine.Colour(kind) & 0xFF, kind.ToString());

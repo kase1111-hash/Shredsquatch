@@ -132,6 +132,12 @@ namespace Shredsquatch.Modes
         /// </summary>
         public Func<float, float, bool> Covered { get; set; }
 
+        /// <summary>
+        /// No wave is sent while this is set, and the clock of the next one stands still; the boulders that are out
+        /// roll on. For when the snow itself is close behind the rider (AvalancheFront.IsClose).
+        /// </summary>
+        public bool Hold { get; set; }
+
         /// <summary>Seconds until the next wave, once the avalanche has started.</summary>
         public float NextWaveIn => _nextWaveIn;
 
@@ -216,7 +222,7 @@ namespace Shredsquatch.Modes
                 _started = true;
             }
 
-            if (_started)
+            if (_started && !Hold)
             {
                 _nextWaveIn -= dt;
                 if (_nextWaveIn <= 0f)

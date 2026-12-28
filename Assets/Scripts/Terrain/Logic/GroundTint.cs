@@ -433,7 +433,7 @@ namespace Shredsquatch.Terrain
                         laplacian = 0;
                     }
 
-                    // The river's banks and bed are snow all through, and the bed under the ice lies in its shade
+                    // The river's banks and bed are snow all through; the bed under the ice lies in its shade, and the wood on the banks has a wood's floor
                     if (river)
                     {
                         slope = 0;
@@ -465,7 +465,7 @@ namespace Shredsquatch.Terrain
                         }
                     }
                     forest = Math.Max(forest, bandCover * run.BandAt(wx));
-                    if (river) forest = Math.Max(forest, IceRiverLayout.BedShade(seed, s, wx, wz));
+                    if (river) forest = Math.Max(forest, Math.Max(IceRiverLayout.BedShade(seed, s, wx, wz), IceRiverWood.FloorShare(seed, s, wx, wz)));
 
                     // Broken rock shows through the snow round the foot of the couloir's faces, as the litter does
                     if (couloir && (whole || !(s.SnowTunnels && SnowTunnelThrough.InSlot(seed, wx, wz)))) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));

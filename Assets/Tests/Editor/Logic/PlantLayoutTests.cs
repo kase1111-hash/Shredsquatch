@@ -154,6 +154,28 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void InTheWoodByTheIceRiver_GrowsWhatGrowsUnderTrees_ClearOfTheTrunks()
+        {
+            foreach (int seed in Seeds)
+            {
+                int under = 0, open = 0;
+                for (int cz = Row(CourseSection.IceRiver, 0.2); cz <= Row(CourseSection.IceRiver, 0.85); cz++)
+                for (int cx = -1; cx <= 1; cx++)
+                {
+                    foreach (PlantLayout.Plant p in Plan(seed, cx, cz))
+                    {
+                        Assert.IsFalse(IceRiverWood.NearTrunk(seed, On, p.X, p.Z, PlantLayout.WoodClear), $"{p.Kind} in a trunk at ({p.X:F1}, {p.Z:F1})");
+                        Assert.IsFalse(p.Solid, "nothing more to hit there");
+                        if (!IceRiverWood.Covers(seed, On, p.X, p.Z)) open++;
+                        else if (p.Kind == PlantLayout.Kind.Fern || p.Kind == PlantLayout.Kind.Holly) under++;
+                    }
+                }
+                Assert.Greater(under, 100, $"seed {seed}: ferns and holly in the wood");
+                Assert.Greater(open, 40, $"seed {seed}: and the plants of the open banks");
+            }
+        }
+
+        [Test]
         public void TheCallersBlockedGround_IsKept()
         {
             Func<double, double, bool> right = (x, z) => x > 20;

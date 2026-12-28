@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Terrain;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Rendering
@@ -8,7 +9,9 @@ namespace Shredsquatch.Rendering
     /// <summary>
     /// Turns the mountain's day into light, fog and weather: applies SkyModel to the sun, the
     /// ambient light, the fog and the sky as the rider descends, switches on the headlamp at
-    /// night, and has snow falling (Snowfall, a blizzard in Storm mode). The day
+    /// night, and has snow falling (Snowfall, a blizzard in Storm mode). The weather of the display page, or
+    /// the mountain's own, comes on top (WeatherRules), and where it closes the view the camera draws no further
+    /// than there is anything to see. The day
     /// repeats every DayCycle.DayKm; each part of it is announced once, the first time the
     /// rider gets there in a run. In a tunnel it is dimmer, in the tunnel's own colour (TunnelShade).
     /// The sky's backdrop and the headlamp follow the slope's grade.
@@ -72,6 +75,15 @@ namespace Shredsquatch.Rendering
         private PlayerController _rider;
         private bool _announcePhases;
 
+        // The weather asked for, and what is there of it now, eased like the sky (the visibility is the sky's)
+        private WeatherNow _weather;
+        private float _appliedOvercast;
+        private float _appliedSnow;
+        private float _appliedDrift;
+        private float _stormWind;
+        private double _courseZ;
+        private float _fullFar;         // how far the camera draws in clear weather, as the scene has it
+
         // The slope the sky's backdrop lies on and the slope the headlamp is aimed at (metres
         // down per metre forward), eased like the sky
         private float _appliedGrade = SkyModel.StartGrade;
@@ -97,11 +109,46 @@ namespace Shredsquatch.Rendering
         /// <summary>The light of the hour at once, behind something that hides the change.</summary>
         public void SnapSky() => _snapSky = true;
 
-        /// <summary>Sideways wind on the snowfall in m/s (+X = blowing right). Set by Storm mode.</summary>
-        public float WindX { get; set; }
+        /// <summary>
+        /// Sideways wind on the snowfall, the smoke and the clouds in m/s (+X = blowing right). Storm mode sets it, and a
+        /// snowstorm adds a drift of its own to it. Only for looks: what pushes the rider is StormDirector's.
+        /// </summary>
+        public float WindX
+        {
+            get => _stormWind + _appliedDrift;
+            set => _stormWind = value;
+        }
+
+        /// <summary>
+        /// Snow in the air of its own, besides the weather's: how far one sees at most (m), how far the sky closes over
+        /// and how heavily it snows (0-1). The thicker of the two counts, and it eases in and out with the sky. It holds
+        /// until it is set again: ClearHaze takes it away.
+        /// </summary>
+        public void SetHaze(float visibilityCap, float overcast, float snow)
+        {
+            HazeCap = Mathf.Max(1f, visibilityCap);
+            HazeOvercast = Mathf.Clamp01(overcast);
+            HazeSnow = Mathf.Clamp01(snow);
+        }
+
+        public void ClearHaze() => SetHaze(float.MaxValue, 0f, 0f);
+
+        private float HazeCap = float.MaxValue, HazeOvercast, HazeSnow;
 
         /// <summary>How much of a storm the sky shows right now, 0-1.</summary>
         public float StormShare => _appliedStorm;
+
+        /// <summary>How far the sky is closed over, by cloud, fog or a storm, 0-1.</summary>
+        public float OvercastShare => Mathf.Max(_appliedStorm, _appliedOvercast);
+
+        /// <summary>How heavily it snows on top of the flakes that always fall, 0-1.</summary>
+        public float SnowShare => _appliedSnow;
+
+        /// <summary>What the mountain's own weather is rolled from: another number each run, kept with it (KeptRun).</summary>
+        public int WeatherSeed { get; set; } = NewWeatherSeed();
+
+        // Never 0, which a kept run has that was written down before there was any weather
+        private static int NewWeatherSeed() => System.Guid.NewGuid().GetHashCode() | 1;
 
         /// <summary>How far the light has gone over to that of the tunnel the rider is in (TunnelShadeRules), 0 (outside) to 1.</summary>
         public float TunnelDepth => _tunnel.Depth;
@@ -152,6 +199,7 @@ namespace Shredsquatch.Rendering
             {
                 _camera.clearFlags = CameraClearFlags.SolidColor;
             }
+            if (_camera != null) _fullFar = _camera.farClipPlane;
 
             BuildHeadlamp();
             if (_snowfall) Snowfall.Create(transform);
@@ -161,6 +209,7 @@ namespace Shredsquatch.Rendering
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
                 GameManager.Instance.OnRunContinued += HandleRunContinued;
+                GameManager.Instance.OnRunKept += HandleRunKept;
                 GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
             }
 
@@ -176,6 +225,7 @@ namespace Shredsquatch.Rendering
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
                 GameManager.Instance.OnRunContinued -= HandleRunContinued;
+                GameManager.Instance.OnRunKept -= HandleRunKept;
                 GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
             }
 
@@ -200,7 +250,10 @@ namespace Shredsquatch.Rendering
         private void HandleRunContinued(KeptRun run)
         {
             if (GameManager.Instance != null) _day.Reach(GameManager.Instance.CurrentRun.Distance);
+            if (run.WeatherSeed != 0) WeatherSeed = run.WeatherSeed;
         }
+
+        private void HandleRunKept(KeptRun run) => run.WeatherSeed = WeatherSeed;
 
         private void HandleRunStarted()
         {
@@ -209,6 +262,7 @@ namespace Shredsquatch.Rendering
             _day.Reset();
             _banners.Clear();
             _announcePhases = true;
+            WeatherSeed = NewWeatherSeed();
 
             // Once the rider has been moved to the start: the sky starts at dawn instead of
             // swinging back to it from wherever the last run ended
@@ -268,6 +322,7 @@ namespace Shredsquatch.Rendering
         {
             GameManager gm = GameManager.Instance;
             storm = 0f;
+            _weather = default;
             if (gm == null) return SkyModel.Evaluate(0f, false);
 
             // The title screen always shows the top of the mountain at dawn
@@ -280,15 +335,56 @@ namespace Shredsquatch.Rendering
             {
                 double courseZ = CourseOrigin.CourseZ(_camera.transform.position.z);
                 state.Visibility = IceRiverSight.Over(LightShowSight.Over(state.Visibility, courseZ), courseZ);
+                _courseZ = courseZ;
             }
 
-            if (!inMenu && !DayKm.HasValue && gm.CurrentMode == GameMode.Storm)
-            {
-                storm = 1f;
-                state.Visibility = Mathf.Min(state.Visibility, SkyModel.StormVisibility);
-            }
-
+            if (!inMenu && !DayKm.HasValue) storm = Weather(gm, ref state);
             return state;
+        }
+
+        // The weather over the rider and whatever haze has been set, by the thicker of the two. Storm mode has a weather
+        // of its own: there the player's fog can only be the thicker one. How much of a storm it looks like comes back
+        private float Weather(GameManager gm, ref SkyState state)
+        {
+            if (gm.CurrentMode == GameMode.Storm)
+            {
+                float sight = Mathf.Min(state.Visibility, SkyModel.StormVisibility);
+                _weather = new WeatherNow { Visibility = WeatherRules.Thicken(GameSettings.Fog, sight), Overcast = 1f, Storm = 1f };
+            }
+            else
+            {
+                _weather = WeatherRules.At(GameSettings.Weather, GameSettings.Fog, WeatherSeed, gm.CurrentRun.Distance * 1000.0, _courseZ, state.Visibility);
+            }
+
+            state.Visibility = Mathf.Min(_weather.Visibility, HazeCap);
+            _weather.Overcast = Mathf.Max(_weather.Overcast, HazeOvercast);
+            _weather.Snow = Mathf.Max(_weather.Snow, HazeSnow);
+            return _weather.Storm;
+        }
+
+        // Beside the sky's own easing. k: 1 snaps
+        private void EaseWeather(float k)
+        {
+            if (!_hasApplied) k = 1f;
+            _appliedOvercast = Mathf.Lerp(_appliedOvercast, _weather.Overcast, k);
+            _appliedSnow = Mathf.Lerp(_appliedSnow, _weather.Snow, k);
+            _appliedDrift = Mathf.Lerp(_appliedDrift, _weather.Drift, k);
+        }
+
+        /// <summary>
+        /// How far the camera draws: past where the fog hides everything there is nothing worth drawing, once the sky is closed
+        /// as well. Not in a tunnel, whose dark haze is not the bright sky's behind it. The backdrop follows the far plane by itself.
+        /// </summary>
+        private void DrawAsFarAsOneSees(float overcast, float sight, float tunnel)
+        {
+            if (_camera == null || _fullFar <= 0f) return;
+
+            // The light show's tree is steered by from far up the hill: its lights are drawn on the near side of the fog
+            float least = overcast > 0f && LightShowLayout.Reaches(_courseZ, _courseZ + LightShowGlow.FarReach)
+                ? LightShowGlow.FarDrawn * 1.1f : WeatherRules.LeastDrawn;
+            float far = WeatherRules.DrawnTo(Mathf.Max(sight, _applied.Visibility), overcast * (1f - tunnel), _fullFar, least);
+            float drawn = _camera.farClipPlane;
+            if (Mathf.Abs(drawn - far) > 0.5f || far == _fullFar && drawn != far) _camera.farClipPlane = far;
         }
 
         /// <summary>
@@ -341,6 +437,7 @@ namespace Shredsquatch.Rendering
 
         private void Apply(SkyState target, float storm, float k)
         {
+            EaseWeather(k);
             if (!_hasApplied)
             {
                 _applied = target;
@@ -360,16 +457,22 @@ namespace Shredsquatch.Rendering
                 _applied.Zenith = SkyColor.Lerp(_applied.Zenith, target.Zenith, k);
                 _applied.Visibility = Mathf.Lerp(_applied.Visibility, target.Visibility, k);
                 _applied.Night = Mathf.Lerp(_applied.Night, target.Night, k);
+                _applied.DiscElevation = Mathf.Lerp(_applied.DiscElevation, target.DiscElevation, k);
+                _applied.DiscShow = Mathf.Lerp(_applied.DiscShow, target.DiscShow, k);
+                _applied.Moon = target.Moon;
+                _applied.MoonNight = target.MoonNight;
                 _appliedStorm = Mathf.Lerp(_appliedStorm, storm, k);
             }
 
-            // A storm greys everything out and takes the edge off the sun
+            // A storm greys everything out and takes the edge off the sun. Fog and cloud by themselves are paler, and
+            // leave more of the hour's colour
+            float overcast = OvercastShare;
             Color horizon = ToColor(_applied.Horizon);
             Color ambient = ToColor(_applied.Ambient);
             Color equator = ToColor(_applied.Equator);
             Color ground = ToColor(_applied.Ground);
-            float grey = horizon.grayscale * 0.92f;
-            horizon = Color.Lerp(horizon, new Color(grey, grey, grey * 1.03f), 0.75f * _appliedStorm);
+            float grey = horizon.grayscale * Mathf.Lerp(1.15f, 0.92f, _appliedStorm);
+            horizon = Color.Lerp(horizon, new Color(grey, grey, grey * 1.03f), Mathf.Max(0.75f * _appliedStorm, 0.65f * overcast));
             ambient = Color.Lerp(ambient, ambient * 0.85f, _appliedStorm);
             equator = Color.Lerp(equator, equator * 0.85f, _appliedStorm);
             ground = Color.Lerp(ground, ground * 0.85f, _appliedStorm);
@@ -393,7 +496,7 @@ namespace Shredsquatch.Rendering
             {
                 _sun.transform.rotation = Quaternion.Euler(_applied.LightElevation, _applied.LightAzimuth, 0f);
                 _sun.color = ToColor(_applied.LightColor);
-                _sun.intensity = _applied.LightIntensity * Mathf.Lerp(1f, 0.55f, _appliedStorm) * TunnelShadeRules.Left(_tunnel.Look.Sun, depth);
+                _sun.intensity = _applied.LightIntensity * Mathf.Min(Mathf.Lerp(1f, 0.55f, _appliedStorm), Mathf.Lerp(1f, 0.75f, overcast)) * TunnelShadeRules.Left(_tunnel.Look.Sun, depth);
             }
 
             ApplyAmbient(ambient, equator, ground);
@@ -416,19 +519,20 @@ namespace Shredsquatch.Rendering
             {
                 _camera.backgroundColor = horizon;
             }
+            DrawAsFarAsOneSees(overcast, sight, depth);
 
             if (_sky != null)
             {
                 // The sky meets the land in the fog's own colour, storm and all
                 SkyColor fog = FromColor(horizon);
                 _sky.Blow(Time.deltaTime, WindX);
-                _sky.Show(SkyDome.Overcast(_applied, fog, _appliedStorm), 1f - _appliedStorm, _appliedGrade);
+                _sky.Show(SkyDome.Overcast(_applied, fog, overcast), 1f - overcast, _appliedGrade);
             }
 
             // The scene's default reflection is its daytime sky. Left at full strength the snow
             // keeps a daylight-blue sheen at grazing angles at night and in a storm
             RenderSettings.reflectionIntensity =
-                Mathf.Lerp(DayReflections, NightReflections, _applied.Night) * Mathf.Lerp(1f, 0.5f, _appliedStorm)
+                Mathf.Lerp(DayReflections, NightReflections, _applied.Night) * Mathf.Lerp(1f, 0.5f, overcast)
                 * TunnelShadeRules.Left(_tunnel.Look.Sheen, depth);
 
             if (_headlamp != null)

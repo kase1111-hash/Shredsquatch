@@ -380,7 +380,7 @@ namespace Shredsquatch.MiniGames
                 if (_here[i].Placed) _here[i].Set.Show(null, Time.deltaTime);
             }
 
-            bool open = AnyLeft();
+            bool open = GameModes.HasStops(_gameManager.CurrentMode) && AnyLeft();
             Tell(rider.x, z, open && !_gameManager.CurrentRun.Towing);
             if (!_place.OnTheMat(rider.x, z))
             {

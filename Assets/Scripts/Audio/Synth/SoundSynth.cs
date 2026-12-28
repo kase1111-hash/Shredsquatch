@@ -135,6 +135,7 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.PlantRustle: return PlantRustle(ref rng);
 
                 case SoundId.EscapeRoar: return EscapeRoar(ref rng);
+                case SoundId.AvalancheRush: return AvalancheRush(ref rng);
                 case SoundId.Stomp: return Stomp(ref rng);
                 case SoundId.PerfectPop: return PerfectPop(ref rng);
                 case SoundId.GatePass: return GatePass(ref rng);

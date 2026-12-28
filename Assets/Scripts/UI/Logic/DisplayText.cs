@@ -15,7 +15,60 @@ namespace Shredsquatch.UI
         public static string OnOff(bool shown) => shown ? "ON" : "OFF";
 
         /// <summary>The line on the settings page while the cursor is on DISPLAY.</summary>
-        public const string PageHint = "The view, camera motion, frame rate and smooth edges";
+        public const string PageHint = "The view, camera motion, frame rate, edges and weather";
+
+        /// <summary>The weather row's value: "&lt;  SNOWSTORM  &gt;".</summary>
+        public static string Weather(WeatherChoice weather) => SettingsText.Choice(NameOf(weather), true);
+
+        private static string NameOf(WeatherChoice weather)
+        {
+            switch (weather)
+            {
+                case WeatherChoice.Clear: return "CLEAR";
+                case WeatherChoice.Snowfall: return "SNOWFALL";
+                case WeatherChoice.Fog: return "FOG";
+                case WeatherChoice.Snowstorm: return "SNOWSTORM";
+                default: return "NATURAL";
+            }
+        }
+
+        /// <summary>The fog row's value: "&lt;  THICK  &gt;".</summary>
+        public static string Fog(FogChoice fog) => SettingsText.Choice(NameOf(fog), true);
+
+        private static string NameOf(FogChoice fog)
+        {
+            switch (fog)
+            {
+                case FogChoice.Light: return "LIGHT";
+                case FogChoice.Thick: return "THICK";
+                case FogChoice.Dense: return "DENSE";
+                default: return "NATURAL";
+            }
+        }
+
+        public const string NaturalHint = "The mountain's own weather: it changes on the way down";
+        public const string ClearHint = "Clear air all the way, and the snowflakes that always fall";
+        public const string SnowfallHint = "Much more snow in the air, under a light grey sky";
+        public const string FogWeatherHint = "The mountain is wrapped in fog from top to bottom";
+        public const string SnowstormHint = "A snowstorm all around you, with no wind pushing you";
+        public const string StormModeHint = "Storm Mode always has its own blizzard";
+
+        /// <summary>The line while the cursor is on the weather row: what is chosen looks like. In a run of Storm Mode it changes nothing.</summary>
+        public static string WeatherHint(WeatherChoice weather, bool inStormMode)
+        {
+            if (inStormMode) return StormModeHint;
+            switch (weather)
+            {
+                case WeatherChoice.Clear: return ClearHint;
+                case WeatherChoice.Snowfall: return SnowfallHint;
+                case WeatherChoice.Fog: return FogWeatherHint;
+                case WeatherChoice.Snowstorm: return SnowstormHint;
+                default: return NaturalHint;
+            }
+        }
+
+        /// <summary>The line while the cursor is on the fog row.</summary>
+        public const string FogHint = "Thicker fog also draws less: it can run faster on a slow machine";
 
         public const string DefaultLimitHint = "The easiest on the battery and the fans";
         public const string BrowserHint = "A browser draws no more than your screen shows";

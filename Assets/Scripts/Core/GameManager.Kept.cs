@@ -276,7 +276,7 @@ namespace Shredsquatch.Core
 
             // As every run starts, from the top. What is written down stays until this run is written down again
             // or recorded
-            BeginRun(run.Mode, run.Difficulty);
+            BeginRun(run.Mode, run.Difficulty, true);
             PutRiderBack(run);
             TakeUp(run);
             SetPlace(run.CourseZ, run.X);

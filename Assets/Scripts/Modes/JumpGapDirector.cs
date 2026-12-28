@@ -159,6 +159,12 @@ namespace Shredsquatch.Modes
                 }
                 if (_camera == null) _camera = Camera.main;
                 if (_terrain == null) return;
+                if (_manager != null && _manager.CurrentState != GameState.MainMenu && !GameModes.HasStops(_manager.CurrentMode))
+                {
+                    _count = 0;
+                    Draw();
+                    return;
+                }
 
                 bool riding = _rider != null && _manager != null && _manager.CurrentState == GameState.Playing;
                 if (Time.unscaledTime >= _nextLook)

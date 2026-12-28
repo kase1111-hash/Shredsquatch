@@ -12,19 +12,19 @@ namespace Shredsquatch.Sleighs
 {
     /// <summary>
     /// What a sleigh leaves in the snow, and what is heard and said from it: the runners' marks and the first pair's prints,
-    /// the bells, a snort, the lines. Marks and listeners belong to others, so a fault there only leaves it silent.
+    /// the bells, a snort or a bark, the lines. Marks and listeners belong to others, so a fault there only leaves it silent.
     /// </summary>
     public sealed partial class SleighDirector
     {
         // The bells ring on as long as the team goes: the clip is four steps of the trot, and rings out over the next one's start
-        private const float BellSeconds = 4f * SoundSynth.TrotSeconds, BellVolume = 0.55f, BellReach = 85f, SnortReach = 45f;
+        private const float BellSeconds = 4f * SoundSynth.TrotSeconds, BellVolume = 0.55f, BellReach = 85f, SnortReach = 45f, BarkReach = 80f;
         private const float HearingRange = 45f, BubbleSeconds = 2.5f, BubbleHeight = 1.75f;
 
         /// <summary>The runners' marks last longer than a skier's: there are few of them, and they lead the eye to the sleigh.</summary>
         private const float RunnerLife = 26f, RunnerStrength = 0.72f, PrintLife = 18f;
 
         private readonly NpcLineGate _ownGate = new NpcLineGate();
-        private readonly int[] _lastLine = new int[4 * PersonLines.MomentCount];
+        private readonly int[] _lastLine = new int[((int)SleighCast.Musher + 1) * PersonLines.MomentCount];
         private int _stroke = -1;
         private bool _muted, _markless, _asking;
         private float _nextBell, _nextSnort, _askUntil, _spokeAt = NpcLineGate.Never;
@@ -55,22 +55,11 @@ namespace Shredsquatch.Sleighs
                 Vector3 origin = _out.transform.position;
                 SleighFrame frame = _out.Frame;
                 // From under the back of the runners, so that the marks come out behind it
-                Vector3 at = origin + SleighOutfit.ToUnity(frame.Point(new Vec3(0f, 0f, SleighRig.RunnerBack)));
-                var look = new TrackLook(TrackKind.Runners, 2f * (SleighRig.RunnerHalf + TrackProfile.SkiGroove), RunnerStrength, 0f, RunnerLife);
+                Vector3 at = origin + SleighOutfit.ToUnity(frame.Point(new Vec3(0f, 0f, _out.Shape.RunnerBack)));
+                var look = new TrackLook(TrackKind.Runners, 2f * (_out.Shape.RunnerHalf + TrackProfile.SkiGroove), RunnerStrength, 0f, RunnerLife);
                 if (_stroke >= 0) tracks.Mark(_stroke, at, _out.Yaw, look, true);
 
-                // The first pair's prints only: whoever follows goes over them anyway
-                CritterSize size = CritterSize.Of(CritterKind.Reindeer);
-                int first = 2 * (_out.Pairs - 1);
-                for (int d = first; d < first + 2; d++)
-                {
-                    CritterPose pose = _out.Team.Pose(d);
-                    for (int i = 0; i < pose.FootfallCount; i++)
-                    {
-                        Vector3 foot = origin + SleighOutfit.ToUnity(_out.DeerFrame(d).Point(pose.Footfall(i)));
-                        tracks.Stamp(foot, _out.Yaw, size.PrintLength, size.PrintWidth, TrackKind.Print, 0.7f, PrintLife);
-                    }
-                }
+                _out.LeavePrints(tracks, PrintLife);
             }
             catch (Exception e)
             {
@@ -98,6 +87,12 @@ namespace Shredsquatch.Sleighs
 
         private void Ring(float now)
         {
+            if (_drive.Ride.Dogs)
+            {
+                // No bells: they bark now and then on the way, and all the time while they have to wait
+                if (now >= _nextSnort && (_drive.Stage != SleighStage.Standing || _drive.Speed > 0f)) Snort(now);
+                return;
+            }
             if (_drive.Speed > 0.8f && now >= _nextBell)
             {
                 _nextBell = now + BellSeconds;
@@ -109,6 +104,12 @@ namespace Shredsquatch.Sleighs
 
         private void Snort(float now)
         {
+            if (_drive.Ride.Dogs)
+            {
+                _nextSnort = now + (_drive.Stage == SleighStage.Waiting ? 1.1f + 1.6f * Next01() : 4f + 6f * Next01());
+                Play(SoundId.DogBark, 0.55f, 0.85f + 0.5f * Next01(), BarkReach);
+                return;
+            }
             _nextSnort = now + 5f + 6f * Next01();
             Play(SoundId.ElkSnort, 0.6f, 1.05f + 0.15f * Next01(), SnortReach);
         }

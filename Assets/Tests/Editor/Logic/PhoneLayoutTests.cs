@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.Modes;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
 
@@ -136,7 +137,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildHair(format), MenuLayout.BuildGoggle(format),
                 MenuLayout.BuildGlove(format), MenuLayout.BuildBoots(format),
                 MenuLayout.BuildMiniGame(format),
-                MenuLayout.BuildGlossary(format), MenuLayout.BuildCard(format)
+                MenuLayout.BuildGlossary(format), MenuLayout.BuildCard(format),
+                MenuLayout.BuildSledCamp(format, false)
             };
         }
 
@@ -158,7 +160,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildHair(format, phone), MenuLayout.BuildGoggle(format, phone),
                 MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone),
                 MenuLayout.BuildMiniGame(format, phone),
-                MenuLayout.BuildGlossary(format, phone), MenuLayout.BuildCard(format, phone)
+                MenuLayout.BuildGlossary(format, phone), MenuLayout.BuildCard(format, phone),
+                MenuLayout.BuildSledCamp(format, phone)
             };
         }
 
@@ -220,6 +223,7 @@ namespace Shredsquatch.Tests.Editor
                 case "Film": return MenuLayout.FilmItems;
                 case "Glossary": return MenuLayout.GlossaryItems;
                 case "Card": return MenuLayout.CardItems;
+                case "SledCamp": return MenuLayout.CampItems;
                 default: return MenuLayout.SettingsItems;
             }
         }
@@ -663,6 +667,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var prompts = new List<string>(TouchText.Prompts);
             prompts.AddRange(TutorialText.Prompts);
+            prompts.AddRange(new[] { DogRaceText.DriveKeys, DogRaceText.DriveTouch, DogRaceText.BrakeKeys, DogRaceText.BrakeTouch });
             prompts.AddRange(new[] { ToyHints.ThrowHint(false, false, false, false), ToyHints.Stun, ToyHints.Belt, ToyHints.Smooth, ToyHints.Bear });
             foreach (Case c in Upright())
             {
@@ -859,7 +864,8 @@ namespace Shredsquatch.Tests.Editor
                 { "Ride", new[] { MenuLayout.RideNavHint, MenuLayout.RideHint } },
                 { "Shop", new[] { MenuLayout.ShopNavHint, MenuLayout.ShopHint } },
                 { "Glossary", new[] { MenuLayout.GlossaryNavHint } },
-                { "Card", new[] { MenuLayout.CardNavHint } }
+                { "Card", new[] { MenuLayout.CardNavHint } },
+                { "SledCamp", new[] { MenuLayout.CampNavHint, MenuLayout.CampBest } }
             };
 
             foreach (Case c in Upright())
@@ -1158,6 +1164,11 @@ namespace Shredsquatch.Tests.Editor
                         AssertFitsBold(title, t, MenuLayout.TitleBoardTitle, DifficultyText.Board(difficulty), c);
                     }
                     foreach (string line in CutOffLines()) AssertFits(title, t, MenuLayout.TitleModeHint, line, c);
+
+                    // ...and with the dogsled race picked
+                    AssertFits(title, t, MenuLayout.TitleModeHint, DogRaceText.Hint, c);
+                    foreach (Difficulty difficulty in Difficulties.Order) AssertFits(title, t, MenuLayout.TitleModeHint, DogRaceText.DifficultyLine(difficulty), c);
+                    AssertFitsBold(title, t, MenuLayout.TitleBoardTitle, DogRaceText.LapsTitle, c);
                 }
 
                 // Pause: the run so far, with long numbers and the longest mode's name
@@ -1196,6 +1207,16 @@ namespace Shredsquatch.Tests.Editor
                     AssertFitsOnOneLine(over, o, MenuLayout.OverNews, line, c);
                 }
 
+                // ...and a dogsled race's
+                foreach (Difficulty difficulty in Difficulties.Order)
+                foreach (bool best in new[] { true, false })
+                {
+                    var race = new RunStats { DogLaps = 99, DogPlace = 4, BestDogLap = 599999 };
+                    string[] results = DogRaceText.Results(race, new RunResult { NewBestDogLap = best, PreviousBestDogLap = 599999 }, difficulty).Split('\n');
+                    Assert.LessOrEqual(results.Length, DogRaceText.ResultLines);
+                    foreach (string line in results) AssertFitsOnOneLine(over, o, MenuLayout.OverNews, line, c);
+                }
+
                 // What the run earned never wraps, so each of its lines fits on one: every unlock
                 // as GameFlowUI.RefreshGameOver words it, and the longest achievement's
                 foreach (DistanceUnlock unlock in PlayerProgress.Unlocks)
@@ -1228,6 +1249,25 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        [Test]
+        public void TheSledCampsCard_HoldsItsWords_InEveryVersion()
+        {
+            foreach (Case c in AllCases())
+            foreach (bool phone in Versions)
+            {
+                UiScreen camp = MenuLayout.BuildSledCamp(c.Format, phone);
+                Dictionary<string, UiRect> r = Solve(camp, c);
+                UiNode title = camp.Find("campTitle");
+                Assert.LessOrEqual(BoldWidth(title.Text, title.FontSize), r[title.Id].W, $"{Named(camp, phone)} at {c}");
+                UiNode line = camp.Find(MenuLayout.CampLine);
+                Assert.LessOrEqual(line.Text.Length * line.FontSize * 0.55f, r[line.Id].W, $"{Named(camp, phone)} at {c}");
+                AssertFits(camp, r, MenuLayout.CampBest, DogRaceText.AskBest(0, Difficulty.Normal), c);
+                foreach (Difficulty difficulty in Difficulties.Order) AssertFits(camp, r, MenuLayout.CampBest, DogRaceText.AskBest(599999, difficulty), c);
+                Assert.IsTrue(r["campPanel"].Inside(new UiRect(0f, 0f, c.W, c.H)), $"{Named(camp, phone)} at {c}");
+                Assert.LessOrEqual(r[MenuLayout.CampNavHint].Top, r["campPanel"].Y, $"{Named(camp, phone)} at {c}");
+            }
+        }
+
         // The footers and what each says on touch (GameFlowUI.RefreshControlHints)
         private static readonly Dictionary<string, string> TouchFooters = new Dictionary<string, string>
         {
@@ -1255,7 +1295,8 @@ namespace Shredsquatch.Tests.Editor
             { MenuLayout.MiniNavHint, TouchText.MiniGameNav },
             { MenuLayout.FilmNavHint, TouchText.FilmNav },
             { MenuLayout.GlossaryNavHint, TouchText.GlossaryNav },
-            { MenuLayout.CardNavHint, TouchText.CardNav }
+            { MenuLayout.CardNavHint, TouchText.CardNav },
+            { MenuLayout.CampNavHint, TouchText.ShopNav }
         };
 
         // The line under the mode is GameFlowUI's (ModeDescription), 77 characters at the longest
@@ -1599,6 +1640,47 @@ namespace Shredsquatch.Tests.Editor
                         Assert.GreaterOrEqual(rects[node.Id].H, lines.Value.Length * LineHeight * node.FontSize - 0.01f, at);
                     }
                 }
+            }
+        }
+
+        // What the HUD shows in a dogsled race, in ems by the bold and the regular Arial metrics, with a twelfth more for the web build's font
+        private static readonly (string Id, string Text, float Em)[] RaceWidest =
+        {
+            (HudLayout.ChaseLabel, "3RD OF 4   LAP 99", 9.43f),
+            (HudLayout.ChaseDistance, "99:59", 2.77f),
+            (HudLayout.Best, "BEST 99:59.99", 7.33f),
+            (HudLayout.Score, "99:59.99", 4.28f),
+            (HudLayout.LastTrick, "-9:59.99", 4.04f),
+            (HudLayout.ModeLabel, "JUNIPER +7860 m", 9.30f),
+            (HudLayout.RideNote, "JUNIPER GOES BY", 9.93f)
+        };
+
+        [Test]
+        public void TheHudInARace_HoldsItsWords_InEveryVersion()
+        {
+            Assert.AreEqual(RaceWidest[0].Text, DogRaceText.Standing(3) + "   " + DogRaceText.Lap(99));
+            Assert.AreEqual(RaceWidest[2].Text, DogRaceText.Best(599999));
+            Assert.AreEqual(RaceWidest[4].Text, DogRaceText.Behind(-59999));
+            Assert.AreEqual(RaceWidest[5].Text, DogRaceText.Rival(0, 7860));
+            Assert.AreEqual(RaceWidest[6].Text, DogRaceText.Passed(0, false));
+            foreach (Case c in AllCases())
+            foreach (bool phone in Versions)
+            {
+                UiScreen hud = Hud(c, phone);
+                Dictionary<string, UiRect> r = Solve(hud, c);
+                string at = $"{Named(hud, phone)} at {c}";
+                foreach ((string id, string text, float em) in RaceWidest)
+                {
+                    Assert.LessOrEqual(em * hud.Find(id).FontSize, r[id].W, $"\"{text}\" in {id}, {at}");
+                }
+
+                // While the team is harnessed nothing stands at the row's other end
+                Assert.LessOrEqual(13.96f * hud.Find(HudLayout.ChaseLabel).FontSize, r[HudLayout.ChaseDistance].Right - r[HudLayout.ChaseLabel].X, at);
+
+                // The last lap's time is clear of the coins, and the captions are in their places
+                Assert.LessOrEqual(BoldWidth(DogRaceText.LastLap, hud.Find(HudLayout.ScoreLabel).FontSize), r[HudLayout.ScoreLabel].W, at);
+                Assert.LessOrEqual(DogRaceText.Split.Length, HudLayout.LastTrickCaption.Length);
+                Assert.LessOrEqual(DogRaceText.LastLap.Length, HudLayout.ScoreCaption.Length);
             }
         }
 

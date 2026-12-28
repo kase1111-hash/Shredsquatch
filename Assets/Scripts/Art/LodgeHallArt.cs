@@ -449,6 +449,31 @@ namespace Shredsquatch.Art
                             WordsLying(bikes ? BikeMatWord : CoffeeWord, bikes ? 0.13f : 0.19f, (c.X0 + c.X1) * 0.5, F(mid) + 0.16, mid, Fall(mid));
                         }
                         break;
+                    case LodgeFloorKind.OldRug:
+                        // Plain and trodden thin: brown cloth, a dark band at each end and a few threads of it left in the middle, a fringe with gaps
+                        Use(Tone.Log);
+                        Flat(c.X0 + 0.05, c.X1 - 0.05, a + 0.15, b - 0.15, 0.055);
+                        Use(Tone.StoneDark);
+                        Flat(c.X0 + 0.05, c.X1 - 0.05, a + 0.4, a + 0.62, 0.07);
+                        Flat(c.X0 + 0.05, c.X1 - 0.05, b - 0.62, b - 0.4, 0.07);
+                        if (_light) break;
+                        for (int i = 0; i < 9; i++)
+                        {
+                            // Worn away where people stand, longest at the edges
+                            double v = a + 0.85 + i * (b - a - 1.7) / 8, reach = 0.28 + 0.06 * Math.Abs(i - 4) + 0.05 * (i * 5 % 3);
+                            Flat(c.X0 + 0.05, c.X0 + 0.05 + reach, v - 0.025, v + 0.025, 0.068);
+                            Flat(c.X1 - 0.05 - reach, c.X1 - 0.05, v - 0.025, v + 0.025, 0.068);
+                        }
+                        Use(Tone.Cream);
+                        for (int i = 0; i < 28; i++)
+                        {
+                            bool top = i < 14;
+                            if ((i % 14 * 5 + (top ? 0 : 3)) % 11 == 0) continue;
+                            double x = c.X0 + 0.1 + (i % 14 + 0.5) * (c.X1 - c.X0 - 0.2) / 14, far = 0.08 + 0.04 * (i * 7 % 3);
+                            if (top) Flat(x - 0.025, x + 0.025, a + 0.15 - far, a + 0.2, 0.066);
+                            else Flat(x - 0.025, x + 0.025, b - 0.2, b - 0.15 + far, 0.066);
+                        }
+                        break;
                 }
             }
 

@@ -337,7 +337,8 @@ namespace Shredsquatch.Npc
             for (int i = 0; i < places.Count; i++)
             {
                 PersonSpot spot = places[i];
-                if (!StaysPut(spot.Activity) || !piece.Has(spot.X, spot.Z)) continue;
+                // Not in Chris's place: whoever comes by has to be able to hear him
+                if (spot.Story || !StaysPut(spot.Activity) || !piece.Has(spot.X, spot.Z)) continue;
                 double rank = TerrainFeatures.U01(piece.Seed, spot.Key, 0, SaltPick);
                 if (spot.Activity == PersonActivity.Fire == fireside) rank += 2;
                 for (int j = 0; j < places.Count; j++)

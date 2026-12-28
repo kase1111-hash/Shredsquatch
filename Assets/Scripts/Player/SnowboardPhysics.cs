@@ -322,7 +322,7 @@ namespace Shredsquatch.Player
             int i = (int)source;
             if (i < 0 || i >= _speedScales.Length) return;
             _speedScales[i] = BoardSpeed.ClampSource(scale);
-            float target = BoardSpeed.Top(MaxSpeedMs, _gradeSmoothed, ScaleProduct());
+            float target = TopNow();
             if (target > _heldTop) _heldTop = target;   // a rise counts this very frame (a kick from ApplyBoost holds)
         }
 
@@ -338,8 +338,13 @@ namespace Shredsquatch.Player
             get => _ride;
             set
             {
+                bool other = value.IsSled != _ride.IsSled;
+                if (other) EndCarve(CarveEnd.Cancelled, true);
                 _ride = value;
+                if (other) _heldTop = TopNow();
                 _steer = 0f;
+                SledPull = 0f;
+                SledCap = float.PositiveInfinity;
                 if (value.HasSwitch || !RidingSwitch) return;
                 RidingSwitch = false;
                 OnSwitchChanged?.Invoke(false);
@@ -748,7 +753,7 @@ namespace Shredsquatch.Player
         /// </summary>
         private bool ShouldPop(RaycastHit hit)
         {
-            if (!_groundIsTerrain || (_boxLocked && _lockedSurface != null) || MovementLocked) return false;
+            if (!_groundIsTerrain || (_boxLocked && _lockedSurface != null) || MovementLocked || _ride.IsSled) return false;
             if (!CrestPop.Fast(CurrentSpeedKmh)) return false;
 
             float vh = Mathf.Sqrt(_velocity.x * _velocity.x + _velocity.z * _velocity.z);
@@ -826,7 +831,8 @@ namespace Shredsquatch.Player
         /// </summary>
         private void UpdateBoxLock()
         {
-            if (_groundSurface == null)
+            // A sled's runners go over a box as over snow
+            if (_groundSurface == null || _ride.IsSled)
             {
                 _boxLocked = false;
                 _lockedSurface = null;
@@ -906,8 +912,12 @@ namespace Shredsquatch.Player
                 float grade = BoardSpeed.GradeAlong(way.x, way.z, _groundNormal.x, _groundNormal.y, _groundNormal.z);
                 _gradeSmoothed = BoardSpeed.Smooth(_gradeSmoothed, grade, dt);
             }
-            _heldTop = BoardSpeed.HoldTop(_heldTop, BoardSpeed.Top(MaxSpeedMs, _gradeSmoothed, ScaleProduct()), dt);
+            _heldTop = BoardSpeed.HoldTop(_heldTop, TopNow(), dt);
         }
+
+        // The golden skis are on nobody's sled
+        private float SledScale => ScaleProduct() / Mathf.Max(0.5f, CruiseScale);
+        private float TopNow() => _ride.IsSled ? DogSledRules.Limit(SledScale) : BoardSpeed.Top(MaxSpeedMs, _gradeSmoothed, ScaleProduct());
 
         private void HandleMovement()
         {
@@ -921,7 +931,7 @@ namespace Shredsquatch.Player
             // the board (BoardSpeed); signed decks (roofs, their ramps) pull the same way. Boxes, other
             // decks and the start box pull as they always have (the deck's whole angle).
             float slopeAngle;
-            if (PullsLikeSnow)
+            if (PullsLikeSnow || _ride.IsSled)
             {
                 Vector3 way = _grip < 1f ? _travel : transform.forward;
                 slopeAngle = BoardSpeed.SlopeAngle(BoardSpeed.GradeAlong(way.x, way.z, _groundNormal.x, _groundNormal.y, _groundNormal.z));
@@ -931,6 +941,14 @@ namespace Shredsquatch.Player
                 slopeAngle = Vector3.Angle(_groundNormal, Vector3.up);
             }
             float before = _currentSpeed;
+            if (_ride.IsSled)
+            {
+                _currentSpeed = DogSledRules.Step(before, slopeAngle, _input.IsTucking, _input.IsBraking, _steer, _isInPowder, _grip, SledScale, Time.deltaTime);
+                if (_currentSpeed > SledCap) _currentSpeed = Mathf.Max(SledCap, before - SledCapBrake * Time.deltaTime);
+                RideBelt(before);
+                if (InWater) _currentSpeed = HotSpringRules.Speed(_currentSpeed, Time.deltaTime);
+                return;
+            }
             _currentSpeed = BoardSpeed.Step(_currentSpeed, slopeAngle, _slopeAcceleration,
                 _input.IsTucking, _tuckSpeedBonus, _input.IsBraking, _brakeStrength, _isInPowder,
                 _heldTop, CruiseScale, Time.deltaTime, _grip);
@@ -996,6 +1014,11 @@ namespace Shredsquatch.Player
             }
 
             float dt = Time.deltaTime;
+            if (_ride.IsSled)
+            {
+                SteerSled(dt);
+                return;
+            }
             int sideBefore = _carve.Side;
             _steer = _ride.Steer(_steer, _input.SteerInput, dt);
             var frame = new CarveInput
@@ -1052,6 +1075,31 @@ namespace Shredsquatch.Player
                 _carveBoostAccumulator = 0f;
             }
         }
+
+        /// <summary>
+        /// A dogsled's bends: wide ones that it eases into, with no edge to set and none to catch. Its team pulls it a little to one side
+        /// of what they see ahead (SledPull).
+        /// </summary>
+        private void SteerSled(float dt)
+        {
+            _steer = _ride.Steer(_steer, Mathf.Clamp(_input.SteerInput, -1f, 1f), dt);
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            float turn = DogSledRules.Turn(Mathf.Clamp(_steer + SledPull + ExternalTurn, -1f, 1f), _currentSpeed, _grip, heading, _maxHeadingAngle, dt);
+            if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
+            float lean = dt > 0f ? DogSledRules.Lean(turn / dt, _currentSpeed) : 0f;
+            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, lean, 1f - Mathf.Exp(-6f * dt));
+            _carveBoostAccumulator = 0f;
+        }
+
+        /// <summary>
+        /// What a dogsled's team does of its own accord, every frame that it is ridden (PlayerDogSled): -1 to 1 of full steer to go round
+        /// something ahead, and no faster than this (m/s) past it; +Infinity for as fast as it goes.
+        /// </summary>
+        public float SledPull { get; set; }
+        public float SledCap { get; set; } = float.PositiveInfinity;
+
+        /// <summary>How hard a team that sees something in its way holds back (m/s per second).</summary>
+        private const float SledCapBrake = 11f;
 
         /// <summary>On the bank of a snow tunnel the nose comes round and back down to the floor, as in a half pipe (SnowTunnelRide); nowhere else does this do anything.</summary>
         private void RideTunnelBank()
@@ -1212,9 +1260,9 @@ namespace Shredsquatch.Player
             else transform.position += new Vector3(0f, up, 0f);
         }
 
-        /// <summary>The run is over and the Sasquatch has the rider: what was in the air still comes down (its catch is watched from outside).</summary>
+        /// <summary>The run is over and the Sasquatch or the avalanche has the rider: what was in the air still comes down (it is watched from outside).</summary>
         internal static bool JustCaught(GameManager game) =>
-            game != null && game.CurrentState == GameState.GameOver && game.LastEndReason == RunEndReason.Caught;
+            game != null && game.CurrentState == GameState.GameOver && (game.LastEndReason == RunEndReason.Caught || game.LastEndReason == RunEndReason.Buried);
 
         // From where the rider was caught straight down onto the snow, a rail's fence or a roof. Nothing is told of
         // it: the run and its last trick are over
@@ -1698,7 +1746,7 @@ namespace Shredsquatch.Player
             EndBounce();
             _swinging = false;
             _gradeSmoothed = 0f;
-            _heldTop = BoardSpeed.Top(MaxSpeedMs, 0f, ScaleProduct());   // the scales themselves are kept: only their caller changes them
+            _heldTop = _ride.IsSled ? TopNow() : BoardSpeed.Top(MaxSpeedMs, 0f, ScaleProduct());   // the scales themselves are kept: only their caller changes them
 
             // A run (or a teleport) starts regular
             _steer = 0f;

@@ -26,6 +26,9 @@ namespace Shredsquatch.Rendering
         public static readonly SnowfallMix Night = new SnowfallMix(0.40f, 0.58f, 0.22f);
         public static readonly SnowfallMix Storm = new SnowfallMix(0.60f, 0.26f, 1.00f);
 
+        /// <summary>What a heavy snowfall brings, whatever the hour: clumps and stars, close together.</summary>
+        public static readonly SnowfallMix Heavy = new SnowfallMix(1.00f, 0.95f, 0.50f);
+
         public float this[SnowKind kind] => kind == SnowKind.Clump ? Clump : kind == SnowKind.Classic ? Classic : Pellet;
 
         /// <summary>What falls so far down the mountain (km), with so much of a storm (0-1) over it.</summary>
@@ -43,6 +46,12 @@ namespace Shredsquatch.Rendering
 
         // 0 to 1 from BlendKm before a place to BlendKm after it
         private static float Over(float km, float place) => Clamp01((km - place + BlendKm) / (2f * BlendKm));
+
+        /// <summary>The same with so much of a heavy snowfall (0-1) on top. No kind of flake is ever fewer for it.</summary>
+        public SnowfallMix With(float snow)
+        {
+            return Lerp(this, new SnowfallMix(Math.Max(Clump, Heavy.Clump), Math.Max(Classic, Heavy.Classic), Math.Max(Pellet, Heavy.Pellet)), Clamp01(snow));
+        }
 
         private static SnowfallMix Lerp(SnowfallMix a, SnowfallMix b, float t)
         {

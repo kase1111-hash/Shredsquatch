@@ -100,6 +100,15 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void APrintIsGiant_AndStandsByItself_WithClearSnowToTheNext()
+        {
+            float tip = SignPrints.ToeAhead + 0.5f * SignPrints.ToeLength, foot = tip + 0.5f * SignPrints.Length;
+            Assert.That(foot, Is.InRange(1f, 1.3f), "a giant's foot, heel to toe, and no bathtub");
+            Assert.Greater(SignPrints.Stride - foot, 1.5f * foot, "more snow between two of them than either takes");
+            Assert.Less((SignPrints.Toes - 1) * SignPrints.ToeApart + SignPrints.ToeWidth, 1.3f * SignPrints.Width, "toes no broader than the foot");
+        }
+
+        [Test]
         public void ItsToes_StandInFrontOfTheSole_SideBySide()
         {
             foreach (float yaw in new[] { 0f, 0.4f, -0.4f })

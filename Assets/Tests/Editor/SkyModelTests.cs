@@ -363,7 +363,9 @@ namespace Shredsquatch.Tests.Editor
         {
             // The moon at its height
             SkyState moon = SkyModel.Evaluate(11f, true);
-            Assert.AreEqual(40f, moon.LightElevation, 0.01f);
+            Assert.That(moon.LightElevation, Is.InRange(19f, 22.5f), "low enough to be in the picture while riding");
+            Assert.That(moon.LightAzimuth, Is.InRange(158f, 165f), "...and near enough to straight ahead for a tall phone's");
+            Assert.AreEqual(1f, moon.Moon);
             Assert.Greater(moon.LightColor.B, moon.LightColor.R, "moonlight is cold");
 
             // Between the moonset and first light there is no light to speak of
@@ -383,6 +385,79 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0.5f, SkyModel.Evaluate(DayCycle.DayKm, true).Night, 1e-3f);
             Assert.AreEqual(0f, SkyModel.Evaluate(DayCycle.DayKm + SkyModel.BlendKm, true).Night, 1e-4f);
             Assert.AreEqual(1f, SkyModel.Evaluate(DayCycle.DayKm - SkyModel.BlendKm, true).Night, 1e-4f);
+        }
+
+        [Test]
+        public void TheMoonlitSlope_IsAsBrightAsUnderAHighMoon()
+        {
+            // The moon used to stand 40 degrees up, out of the picture, at a strength of 0.42. Low as it is now, it is
+            // the stronger, so that no slope of the night's sections is darker than it was
+            var high = SkyModel.Evaluate(11f, true);
+            high.LightElevation = 40f;
+            high.LightAzimuth = 150f;
+            high.LightIntensity = 0.42f;
+            foreach (float grade in new[] { SkyModel.StartGrade, 0.20f, SkyModel.MainGrade })
+            {
+                for (float km = SkyModel.NightStartKm + 0.62f; km <= DayCycle.DayKm - 0.99f; km += 0.05f)
+                {
+                    SkyState low = SkyModel.Evaluate(km, true);
+                    for (int channel = 0; channel < 3; channel++)
+                    {
+                        float was = SkyModel.SlopeLight(high, channel, grade), now = SkyModel.SlopeLight(low, channel, grade);
+                        Assert.GreaterOrEqual(now, was * 0.999f, $"grade {grade}, channel {channel} at {km:F2} km");
+                        Assert.Less(now, was * 1.25f, $"grade {grade}, channel {channel} at {km:F2} km: a night still");
+                    }
+                }
+            }
+
+            // Nor is it darker while the moon comes up and goes down, when it hangs low over the hills: the light there was on
+            // the main slope with the high one (green), every 100 m from the nightfall and to the first light
+            float[] rising = { 0.0516f, 0.0542f, 0.0616f, 0.0852f, 0.1306f, 0.1829f, 0.2023f };
+            for (int i = 0; i < rising.Length; i++)
+            {
+                float km = SkyModel.NightStartKm + i * 0.1f, now = SkyModel.SlopeLight(SkyModel.Evaluate(km, true), 1);
+                Assert.That(now, Is.InRange(rising[i] * 0.99f, rising[i] * 1.8f), $"at {km:F1} km");
+            }
+            float[] setting = { 0.2023f, 0.1848f, 0.1188f, 0.0619f, 0.0390f, 0.0382f };
+            for (int i = 0; i < setting.Length; i++)
+            {
+                float km = 14.7f + i * 0.1f, now = SkyModel.SlopeLight(SkyModel.Evaluate(km, true), 1);
+                Assert.That(now, Is.InRange(setting[i] * 0.99f, setting[i] * 1.8f), $"at {km:F1} km");
+            }
+        }
+
+        [Test]
+        public void TheMoon_RisesDriftsOverAndSets()
+        {
+            // From out of sight behind the hills, up, slowly on from left to right, and down behind them again
+            float up = SkyModel.Evaluate(SkyModel.NightStartKm + 0.10f, true).DiscElevation;
+            float down = SkyModel.Evaluate(DayCycle.DayKm - 0.60f, true).DiscElevation;
+            Assert.Less(up, -14f);
+            Assert.Less(down, -14f);
+
+            float highest = 0f, km0 = SkyModel.NightStartKm + 0.9f, km1 = DayCycle.DayKm - 1.2f;
+            float azimuth = 0f;
+            for (float km = km0; km <= km1; km += 0.1f)
+            {
+                SkyState sky = SkyModel.Evaluate(km, true);
+                highest = Math.Max(highest, sky.DiscElevation);
+                Assert.That(sky.DiscElevation, Is.InRange(19f, 22.5f), $"at {km:F1} km");
+                Assert.Greater(sky.LightAzimuth, azimuth, $"at {km:F1} km it drifts on");
+                azimuth = sky.LightAzimuth;
+            }
+            Assert.Greater(highest, SkyModel.MoonHeight + 1f, "it climbs a little and comes down again");
+        }
+
+        [Test]
+        public void EveryNight_HasAMoonOfItsOwnNumber()
+        {
+            Assert.AreEqual(1, SkyModel.Evaluate(11f, true).MoonNight);
+            Assert.AreEqual(2, SkyModel.Evaluate(DayCycle.DayKm + 11f, true).MoonNight);
+            Assert.AreEqual(7, SkyModel.Evaluate(6f * DayCycle.DayKm + 11f, true).MoonNight);
+
+            // The number changes when the day does, and there is no moon to be seen then
+            Assert.AreEqual(0f, SkyModel.Evaluate(DayCycle.DayKm - 0.01f, true).Moon);
+            Assert.AreEqual(0f, SkyModel.Evaluate(DayCycle.DayKm + 0.01f, true).Moon);
         }
 
         [Test]

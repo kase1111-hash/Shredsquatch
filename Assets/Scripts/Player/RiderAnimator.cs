@@ -27,7 +27,7 @@ namespace Shredsquatch.Player
     /// Player > RiderRig (hips: flips, wipeouts, balance) > CameraMount > camera holder,
     /// plus the board, the body parts and the outfit's sockets under RiderRig.
     /// </remarks>
-    public class RiderAnimator : MonoBehaviour
+    public partial class RiderAnimator : MonoBehaviour
     {
         [Header("References")]
         [Tooltip("Board model. Found by name (\"Snowboard\") or created when empty.")]
@@ -71,6 +71,9 @@ namespace Shredsquatch.Player
         private BikeRig _bike;
         private bool _onBike;
         private bool _bikeFailed;
+        private DogSledPoseSolver _sledSolver;
+        private PlayerDogSled _sled;            // the dogsled and its team; the solver stands on it
+        private bool _onSled;
         private RiderBody _body;
         private RiderOutfit _outfit;
         private Material _template;
@@ -189,7 +192,9 @@ namespace Shredsquatch.Player
             if (_solver == null || _body == null) return;
 
             RiderPoseInput input = GatherInput();
-            RiderPose pose = _onBike ? _bikeSolver.Step(input, Time.deltaTime) : _solver.Step(input, Time.deltaTime);
+            RiderPose pose = _onSled ? _sledSolver.Step(input, SledUnder, Time.deltaTime)
+                : _onBike ? _bikeSolver.Step(input, Time.deltaTime) : _solver.Step(input, Time.deltaTime);
+            if (_buried) StickOut(ref pose, Time.deltaTime);
             ApplyPose(pose);
             UpdateGear(pose);
             if (_outfit != null) _outfit.StepHat(Time.deltaTime);
@@ -231,6 +236,7 @@ namespace Shredsquatch.Player
         {
             if (_solver == null || _body == null) return;
             ResetSolvers();
+            _buried = false;
             _aiming = false;
             _sinceThrow = SnowballRegrowSeconds;
             ApplyPose(CurrentPose);
@@ -258,7 +264,12 @@ namespace Shredsquatch.Player
         {
             if (_solver == null) return;
 
-            if (_onBike)
+            if (_onSled)
+            {
+                if (_shootsPellets) _sledSolver.Shoot();
+                else _sledSolver.Throw();
+            }
+            else if (_onBike)
             {
                 if (_shootsPellets) _bikeSolver.Shoot();
                 else _bikeSolver.Throw();
@@ -295,17 +306,21 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool OutfitFailed => _outfitFailed;
 
-        private RiderPose CurrentPose => _onBike ? _bikeSolver.Pose : _solver.Pose;
+        private RiderPose CurrentPose => _onSled ? _sledSolver.Pose : _onBike ? _bikeSolver.Pose : _solver.Pose;
+
+        // Where the sled is this frame (PlayerDogSled goes first)
+        private SledPlace SledUnder => _sled != null && _sled.IsShown ? _sled.Under : DogSledPoseSolver.Level;
 
         /// <summary>What the rider is drawn riding: the board where the bike could not be built.</summary>
-        public RideKind Ride => _onBike ? RideKind.SnowBike : RideKind.Snowboard;
+        public RideKind Ride => _onSled ? RideKind.DogSled : _onBike ? RideKind.SnowBike : RideKind.Snowboard;
 
-        /// <summary>Put the rider on the board or on the snow bike, at once (RideSwitcher).</summary>
+        /// <summary>Put the rider on the board, on the snow bike or behind a dog team, at once (RideSwitcher).</summary>
         public void SetRide(RideKind ride)
         {
             if (_solver == null || _outfit == null) return;
-            bool bike = ride == RideKind.SnowBike && !_bikeFailed;
-            if (bike == _onBike) return;
+            bool bike = ride == RideKind.SnowBike && !_bikeFailed, sled = ride == RideKind.DogSled;
+            if (bike == _onBike && sled == _onSled) return;
+            if (sled && _sled == null) _sled = GetComponent<PlayerDogSled>();
 
             try
             {
@@ -316,10 +331,11 @@ namespace Shredsquatch.Player
                 _bikeFailed = true;
                 bike = false;
                 Debug.LogWarning("[RiderAnimator] Could not build the snow bike; riding the board: " + ex.Message);
-                if (!_onBike) return;
+                if (!_onBike && sled == _onSled) return;
             }
 
             _onBike = bike;
+            _onSled = sled;
             _outfit.Ride = Ride;
             ResetSolvers();
             RefreshOutfit();
@@ -332,10 +348,12 @@ namespace Shredsquatch.Player
         {
             _solver.Reset(RidingSwitch);
             _bikeSolver.Reset();
+            _sledSolver.Reset();
         }
 
         private void HandleJump(float estimatedAirtime)
         {
+            if (_onSled) return;        // no more than a hop: the sled brings the rider up with it
             if (_onBike) _bikeSolver.Jump();
             else _solver.Jump();
         }
@@ -343,18 +361,21 @@ namespace Shredsquatch.Player
         // The hat's pom-pom needs no knock of its own: it feels the head go down
         private void HandleLand(float airTime, bool wasClean)
         {
-            if (_onBike) _bikeSolver.Land(airTime);
+            if (_onSled) _sledSolver.Land(airTime);
+            else if (_onBike) _bikeSolver.Land(airTime);
             else _solver.Land(airTime);
         }
 
         private void HandleHeadingCorrected(float deltaDegrees)
         {
+            if (_onSled) return;        // the sled is drawn as it goes, and never backwards
             if (_onBike) _bikeSolver.CorrectHeading(deltaDegrees);
             else _solver.CorrectHeading(deltaDegrees);
         }
 
         private void HandleEdgeCatch()
         {
+            if (_onSled) return;
             if (_onBike) _bikeSolver.EdgeCatch();
             else _solver.EdgeCatch();
         }
@@ -392,6 +413,7 @@ namespace Shredsquatch.Player
         {
             // A new run, or back at the title: arms down with nothing in them, and a choice that
             // the last run's progress now allows is worn
+            _buried = false;
             _aiming = false;
             _sinceThrow = SnowballRegrowSeconds;
             if (_crevasse == null) _crevasse = GetComponent<CrevasseWatcher>();
@@ -456,6 +478,8 @@ namespace Shredsquatch.Player
 
         private RiderPoseInput GatherInput()
         {
+            if (_buried) return BuriedInput();
+
             var state = new RiderPoseInput { Grounded = true, Rifle = _shootsPellets, HoldsHat = _outfit != null && _outfit.HoldsHat };
 
             if (_crash != null)
@@ -612,6 +636,8 @@ namespace Shredsquatch.Player
             _solver = new RiderPoseSolver(eyeHeight, boardHeight, boardHalfSize.z, boardHalfSize.x);
 
             _bikeSolver = new BikePoseSolver(eyeHeight, new RiderPoseSolver(eyeHeight, boardHeight, boardHalfSize.z, boardHalfSize.x));
+
+            _sledSolver = new DogSledPoseSolver(eyeHeight, new RiderPoseSolver(eyeHeight, boardHeight, boardHalfSize.z, boardHalfSize.x));
 
             _rig = new GameObject("RiderRig").transform;
             _rig.gameObject.layer = gameObject.layer;

@@ -31,6 +31,8 @@ namespace Shredsquatch.Tests.PlayMode
         private PeopleDirector _people;
         private Transform _player;
         private float _savedCaptureDeltaTime;
+        private const string ProgressKey = "PlayerProgress";
+        private string _savedProgress;
 
         [SetUp]
         public void SetUp()
@@ -39,6 +41,7 @@ namespace Shredsquatch.Tests.PlayMode
             _savedCaptureDeltaTime = Time.captureDeltaTime;
             Time.captureDeltaTime = 1f / 60f;
             _shouts.Clear();
+            _savedProgress = PlayerPrefs.HasKey(ProgressKey) ? PlayerPrefs.GetString(ProgressKey) : null;
             ToyEvents.Shouted += Hear;
         }
 
@@ -51,6 +54,9 @@ namespace Shredsquatch.Tests.PlayMode
                 if (_made[i] != null) Object.DestroyImmediate(_made[i]);
             }
             _made.Clear();
+            if (_savedProgress != null) PlayerPrefs.SetString(ProgressKey, _savedProgress);
+            else PlayerPrefs.DeleteKey(ProgressKey);
+            PlayerPrefs.Save();
             CourseOrigin.Reset();
             Time.captureDeltaTime = _savedCaptureDeltaTime;
             Time.timeScale = 1f;
@@ -438,6 +444,72 @@ namespace Shredsquatch.Tests.PlayMode
                 if (person.IsActive && person.Spot.Activity == PersonActivity.Queue) queue++;
             }
             Assert.Greater(queue, 0, "a queue at the bar");
+        }
+
+        [UnityTest]
+        public IEnumerator Chris_TellsWhoeverStopsOnHisRug_AndThanksThemOnceTheDogIsFound()
+        {
+            LodgePlan plan = LodgeLayout.PlanAt(Seed, 0, 0);
+            double z = plan.StartZ + 0.5 * (DogStory.RugV0 + DogStory.RugV1), x = plan.CentreX + 0.5 * (DogStory.RugX0 + DogStory.RugX1) * plan.Side;
+            yield return Begin(plan.CentreX, z - 40, z - 80, z + 60);
+            _game.Progress.DogStory = DogStorySteps.Unheard;
+            yield return Wait(20);
+            PersonActor chris = null;
+            foreach (PersonActor person in _people.People) if (person.IsActive && person.Spot.Story) chris = person;
+            Assert.IsNotNull(chris, "there he is");
+            Assert.IsTrue(chris.IsShown);
+
+            // Over the rug at a rider's pace: a rider who does not stop has not asked
+            for (double at = z - 30; at < z + 12; at += 14.0 / 60.0)
+            {
+                Stand(x, at);
+                yield return null;
+            }
+            Assert.AreEqual(0, Said(chris, DogStory.First));
+            Assert.AreEqual(DogStorySteps.Unheard, _game.Progress.DogStory);
+
+            // Back up beside it, and onto it at a walk: a jump there would be a rider at full speed to him
+            yield return Glide(x, z + 12, plan.CentreX, z);
+            yield return Wait(120);
+            yield return Glide(plan.CentreX, z, x, z);
+            yield return Wait(60);
+            Assert.AreEqual(1, Said(chris, DogStory.First), "he has something on his mind");
+            Assert.AreEqual(0, Said(chris, DogStory.Second), "one thing at a time");
+            Assert.AreEqual(DogStorySteps.Told, _game.Progress.DogStory);
+
+            // The rider rolls off again, and hears the rest
+            yield return Glide(x, z, plan.CentreX, z + 4);
+            yield return Wait(200);
+            Assert.AreEqual(1, Said(chris, DogStory.Second));
+            yield return Glide(plan.CentreX, z + 4, plan.CentreX, z);
+            yield return Wait(400);
+
+            Assert.IsTrue(_game.TellDogStory(DogStorySteps.Found));
+            yield return Glide(plan.CentreX, z, x, z);
+            yield return Wait(240);
+            Assert.AreEqual(1, Said(chris, DogStory.Thanks));
+            Assert.AreEqual(1, Said(chris, DogStory.First), "and no more of that");
+            Assert.AreEqual(GameState.Playing, _game.CurrentState, "nothing stops for it");
+            Assert.AreEqual(PersonStage.Living, chris.Mind.Stage, "nor did he have to jump aside");
+        }
+
+        // From one place to another at a walk
+        private IEnumerator Glide(double fromX, double fromZ, double toX, double toZ)
+        {
+            double far = Math.Sqrt((toX - fromX) * (toX - fromX) + (toZ - fromZ) * (toZ - fromZ));
+            for (double gone = 0; gone < far; gone += 3.0 / 60.0)
+            {
+                Stand(fromX + (toX - fromX) * gone / far, fromZ + (toZ - fromZ) * gone / far);
+                yield return null;
+            }
+            Stand(toX, toZ);
+        }
+
+        private int Said(PersonActor person, string line)
+        {
+            int count = 0;
+            foreach (ShoutInfo shout in _shouts) if (shout.Speaker == person.transform && shout.Text == line) count++;
+            return count;
         }
     }
 }

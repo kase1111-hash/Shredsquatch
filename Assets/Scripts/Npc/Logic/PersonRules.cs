@@ -26,6 +26,8 @@ namespace Shredsquatch.Npc
         public const float HopLead = 1.6f, SatHopLead = 2.1f;
         /// <summary>A rider who would pass this near is coming their way (m); slower than this (m/s) nobody need move.</summary>
         public const float InTheWayHalf = 1.35f, HopFromSpeed = 3f;
+        /// <summary>One who is to be stopped by (DogStory) stands still for a rider who is braking for them (m/s).</summary>
+        public const float StoryHopFromSpeed = 6f;
         public const float HopSeconds = 0.42f, HopHeight = 0.38f, HopMost = 1.8f, HopLeast = 0.5f;
         /// <summary>They stay aside this long before they go back (s).</summary>
         public const float AsideSeconds = 1.6f;
@@ -46,9 +48,15 @@ namespace Shredsquatch.Npc
         /// <summary>A rider at (dx, dz) from somebody, going (vx, vz) m/s: will they pass within reach of them before lead seconds are up? miss is how far to +x of the rider's line they stand.</summary>
         public static bool ComingMyWay(float dx, float dz, float vx, float vz, float lead, out float miss)
         {
+            return ComingMyWay(dx, dz, vx, vz, lead, HopFromSpeed, out miss);
+        }
+
+        /// <summary>The same for one who only moves for a rider at more than from (m/s).</summary>
+        public static bool ComingMyWay(float dx, float dz, float vx, float vz, float lead, float from, out float miss)
+        {
             miss = 0f;
             float speed2 = vx * vx + vz * vz;
-            if (speed2 < HopFromSpeed * HopFromSpeed) return false;
+            if (speed2 < from * from) return false;
 
             // Where the rider is nearest, from here
             float t = -(dx * vx + dz * vz) / speed2;

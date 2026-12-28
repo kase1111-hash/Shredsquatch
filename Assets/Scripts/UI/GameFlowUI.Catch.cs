@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using Shredsquatch.Core;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.UI.Layout;
@@ -14,8 +15,9 @@ namespace Shredsquatch.UI
     /// <summary>
     /// A catch is seen before its results: for a moment (CatchScene) there is nothing over the picture but the
     /// headline, while the view goes to the Sasquatch and the rider (FirstPersonCamera.BeginCatch). A press
-    /// brings the results sooner. The run is over and recorded already: only its page waits. Every other
-    /// ending has its page at once.
+    /// brings the results sooner. The run is over and recorded already: only its page waits. Under the avalanche it is
+    /// the rider in the snow that is seen (AvalancheBurial), for longer, until the patrol digs. Every other ending has
+    /// its page at once.
     /// </summary>
     public partial class GameFlowUI
     {
@@ -29,19 +31,31 @@ namespace Shredsquatch.UI
         private FirstPersonCamera _catchView;
         private bool _catchTitleStays;      // until the results have faded in over it
 
-        /// <summary>The Sasquatch has just caught the rider: show it. False when the results are to come at once.</summary>
+        /// <summary>The Sasquatch, or the avalanche, has just caught the rider: show it. False when the results are to come at once.</summary>
         private bool BeginCatch()
         {
             GameManager gm = GameManager.Instance;
-            if (gm == null || gm.LastEndReason != RunEndReason.Caught) return false;
+            if (gm == null) return false;
+            RunEndReason reason = gm.LastEndReason;
+            bool buried = reason == RunEndReason.Buried;
+            if (!buried && reason != RunEndReason.Caught) return false;
 
             try
             {
                 FirstPersonCamera view = FindAnyObjectByType<FirstPersonCamera>();
-                SasquatchAI beast = FindAnyObjectByType<SasquatchAI>();
-                if (view == null || beast == null) return false;
-                if ((beast.transform.position - view.transform.position).sqrMagnitude > CatchReach * CatchReach) return false;
-                if (!view.BeginCatch(beast.transform)) return false;
+                if (view == null) return false;
+                if (buried)
+                {
+                    Transform mound = AvalancheDirector.Burial != null ? AvalancheDirector.Burial.Focus : null;
+                    if (mound == null || !view.BeginCatch(mound, AvalancheBurial.SeenTall, AvalancheBurial.SeenWide)) return false;
+                }
+                else
+                {
+                    SasquatchAI beast = FindAnyObjectByType<SasquatchAI>();
+                    if (beast == null) return false;
+                    if ((beast.transform.position - view.transform.position).sqrMagnitude > CatchReach * CatchReach) return false;
+                    if (!view.BeginCatch(beast.transform)) return false;
+                }
                 _catchView = view;
             }
             catch (Exception e)
@@ -50,10 +64,11 @@ namespace Shredsquatch.UI
                 return false;
             }
 
-            _catch.Begin();
+            if (buried) _catch.Begin(BurialScene.Seconds, BurialScene.SkipAfter);
+            else _catch.Begin();
             Show(Page.Catch);
-            _views[Page.Catch].SetText(MenuLayout.CatchTitle, RunEndText.Title(RunEndReason.Caught));
-            _views[Page.Catch].SetTextColor(MenuLayout.CatchTitle, UiFactory.ToColor(RunEndText.TitleColor(RunEndReason.Caught)));
+            _views[Page.Catch].SetText(MenuLayout.CatchTitle, RunEndText.Title(reason));
+            _views[Page.Catch].SetTextColor(MenuLayout.CatchTitle, UiFactory.ToColor(RunEndText.TitleColor(reason)));
             return true;
         }
 

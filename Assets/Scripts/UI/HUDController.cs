@@ -30,7 +30,7 @@ namespace Shredsquatch.UI
     /// timers, announcements, the unlock pop-up, the ride's own line (RideNews), how-to prompts, hazard warnings, and the throwing
     /// crosshair with its reload arc and hit marker.
     /// </summary>
-    public class HUDController : MonoBehaviour
+    public partial class HUDController : MonoBehaviour
     {
         public static HUDController Instance { get; private set; }
 
@@ -184,6 +184,7 @@ namespace Shredsquatch.UI
         // Chase
         private readonly ChaseMeter _chaseMeter = new ChaseMeter();
         private bool _chaseVisible;
+        private bool _chasedByWall;     // the panel has the avalanche's name and head
         private ChaseCaption _shownChaseCaption;
         private float _pulse;
 
@@ -307,6 +308,7 @@ namespace Shredsquatch.UI
             SlalomEvents.OnNews += HandleSlalom;
             RescueEvents.OnNews += HandleRescue;
             RideNews.OnNote += HandleRideNote;
+            HearDogRace(true);
             TrafficEvents.OnNews += HandleTraffic;
             LiftEvents.OnNews += HandleLift;
 
@@ -334,6 +336,7 @@ namespace Shredsquatch.UI
             SlalomEvents.OnNews -= HandleSlalom;
             RescueEvents.OnNews -= HandleRescue;
             RideNews.OnNote -= HandleRideNote;
+            HearDogRace(false);
             TrafficEvents.OnNews -= HandleTraffic;
             LiftEvents.OnNews -= HandleLift;
 
@@ -455,6 +458,7 @@ namespace Shredsquatch.UI
             if (_toastRect != null) _toastPlace = _toastRect.anchoredPosition;
             PlaceChaseMarks();
             _view.SetActive(HudLayout.LastLabel, !_phone);
+            KeepRacePlaces();
             ShowLastTrick();
             if (!_unlock.Visible) return;
             WriteUnlock();
@@ -496,6 +500,7 @@ namespace Shredsquatch.UI
             UpdateGhostGap(dt);
             UpdateGhostCue();
             UpdateRescue(gm, dt);
+            UpdateDogRace(gm, dt);
             UpdateTrickPopup(dt);
             UpdateAnnouncement(dt);
             UpdateMeters();
@@ -537,7 +542,8 @@ namespace Shredsquatch.UI
                     boost ? RewardColor : (speed >= FastSpeed ? AccentColor : IceColor));
             }
 
-            if (run.TrickScore != _shownScore)
+            // In a dogsled race the score's place is the last lap's (HUDController.DogRace)
+            if (!_inRace && run.TrickScore != _shownScore)
             {
                 _scorePulse.On(_shownScore, run.TrickScore);
                 _shownScore = run.TrickScore;
@@ -559,7 +565,7 @@ namespace Shredsquatch.UI
             // lasts and the coin bonus once earned. Shown on the score's caption while above x1.
             float multiplier = run.CoinTrickMultiplier * (_powerups != null ? _powerups.TrickMultiplier : 1f);
             int multiplierTenths = Mathf.RoundToInt(multiplier * 10f);
-            if (multiplierTenths != _shownMultiplierTenths)
+            if (!_inRace && multiplierTenths != _shownMultiplierTenths)
             {
                 _shownMultiplierTenths = multiplierTenths;
                 bool boosted = multiplierTenths > 10;
@@ -572,11 +578,12 @@ namespace Shredsquatch.UI
         /// <summary>A trick, or a fall, paid in full: the score's last row.</summary>
         private void HandleTrickScored(LastTrick trick)
         {
-            if (_view != null && _lastTrick.On(trick)) ShowLastTrick();
+            if (_view != null && !_inRace && _lastTrick.On(trick)) ShowLastTrick();
         }
 
         private void ShowLastTrick()
         {
+            if (_inRace) return;
             _view.SetText(HudLayout.LastTrick, LastTrickLine.Text(_lastTrick.Points, _phone));
 
             // The mark, and its caption where there is one, in the ice a smooth trick is told in
@@ -731,6 +738,7 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.ModeLabel, label.Length > 0);
             _view.SetText(HudLayout.ModeLabel, label);
             _view.SetTextColor(HudLayout.ModeLabel, AccentColor);
+            StartDogRace(gm, mode, difficulty);
             _windLabels = mode == GameMode.Storm ? WindText.Labels(label) : null;
             _shownWind = 0;
             _shownGhostGap = null;
@@ -854,10 +862,11 @@ namespace Shredsquatch.UI
             TellCoinBonus();
         }
 
-        // Once a run: as the coin that starts it is picked up, or back on the snow after winning enough of them at curling
+        // Once a run: as the coin that starts it is picked up, or back on the snow after winning enough of them at curling. A
+        // race is not about tricks, and a lap's coins would put this over the lap's own line
         private void TellCoinBonus()
         {
-            if (_coinBonusTold || _gameManager == null || !_gameManager.CurrentRun.CoinBonusActive) return;
+            if (_inRace || _coinBonusTold || _gameManager == null || !_gameManager.CurrentRun.CoinBonusActive) return;
             _coinBonusTold = true;
             Announce("COIN BONUS!", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins), 3f, UiFactory.ToColor(UiColors.Gold));
         }
@@ -1104,7 +1113,7 @@ namespace Shredsquatch.UI
 
         private void UpdateCombo(int comboCount)
         {
-            bool show = comboCount > 1;
+            bool show = comboCount > 1 && !_inRace;
             if (show) _view.SetText(HudLayout.Combo, "x" + comboCount + " COMBO");
             _view.SetActive(HudLayout.Combo, show);
         }
@@ -1388,9 +1397,8 @@ namespace Shredsquatch.UI
                 _view.SetActive(HudLayout.RideNote, _rideNote.Visible);
                 if (_rideNote.Visible)
                 {
-                    RideNote note = _rideNote.Current;
-                    _view.SetText(HudLayout.RideNote, RideNoteLine.Text(note));
-                    _rideNoteColor = UiFactory.ToColor(RideNoteLine.Colour(note.Kind));
+                    _view.SetText(HudLayout.RideNote, RideNoteLine.Text(_rideNote.Current));
+                    _rideNoteColor = UiFactory.ToColor(_rideNote.CurrentColour);
                 }
             }
             if (!_rideNote.Visible) return;
@@ -1480,7 +1488,7 @@ namespace Shredsquatch.UI
             // On a kicker's run-in what to do with the jump: "JUMP!", or with it held "LET GO!", which is the
             // jump; gold in the PERFECT POP window. How far a held one has charged is the rider's to show:
             // they crouch (RiderPose), and a tick says it is full. Let go, the pop waits for the lip: nothing more to do
-            int cue = _jump == null || !_jump.InTakeoffZone || _jump.TakeoffArmed ? 0 : (_jump.InPerfectWindow ? 2 : 1) + (HoldsJump() ? HeldCue : 0);
+            int cue = _jump == null || _inRace || !_jump.InTakeoffZone || _jump.TakeoffArmed ? 0 : (_jump.InPerfectWindow ? 2 : 1) + (HoldsJump() ? HeldCue : 0);
             if (cue != _shownJumpCue)
             {
                 _view.SetActive(HudLayout.JumpCue, cue != 0);
@@ -1642,8 +1650,43 @@ namespace Shredsquatch.UI
             }
         }
 
+        /// <summary>In Avalanche Mode the wall of snow has broken loose (AvalancheDirector): it takes the Sasquatch's place on the meter.</summary>
+        public void AnnounceAvalanche()
+        {
+            if (_view == null) return;
+            _chaseMeter.Reset();
+            AnnounceAs(AnnounceSource.Sasquatch, AvalancheText.SpawnTitle, AvalancheText.SpawnSubtitle, AvalancheText.SpawnSeconds, DangerColor);
+        }
+
+        // Whose name and head the panel has
+        private void ShowChaser(bool wall)
+        {
+            if (wall == _chasedByWall) return;
+            _chasedByWall = wall;
+            _view.SetText(HudLayout.ChaseLabel, wall ? AvalancheText.MeterName : HudLayout.ChaseName);
+            if (_view.Graphic(HudLayout.ChaseHead) is Image head) head.sprite = UiFactory.GetSprite(wall ? ToySprites.AvalancheHead : ToySprites.SquatchHead);
+        }
+
         private void UpdateChase(float dt)
         {
+            // Nothing is on the rider's heels in a dogsled race, and the panel is the race's
+            if (_inRace) return;
+
+            AvalancheFront wall = AvalancheDirector.Wall;
+            if (wall != null)
+            {
+                ShowChaser(true);
+                _chaseMeter.Update(true, wall.Gap, false, dt);
+                ShowChase(dt);
+                return;
+            }
+            if (_chasedByWall)
+            {
+                // Gone over the rider: nobody got away from anything
+                _chaseMeter.Reset();
+                ResetChasePanel();
+            }
+
             bool hunting = _sasquatch != null && _sasquatch.IsActive;
             _chaseMeter.Update(hunting, hunting ? _sasquatch.ChaseGap : 0f, hunting && _sasquatch.IsStunned, dt);
             ShowChase(dt);
@@ -1688,6 +1731,7 @@ namespace Shredsquatch.UI
             _shownChase = -1;
             _view.SetActive(HudLayout.ChasePanel, false);
             _view.SetActive(HudLayout.Vignette, false);
+            ShowChaser(false);
             _shownChaseCaption = ChaseCaption.Hunting;
             _view.SetText(HudLayout.ChaseLabel, HudLayout.ChaseName);
             _view.SetTextColor(HudLayout.ChaseLabel, WhiteColor);
@@ -2366,8 +2410,8 @@ namespace Shredsquatch.UI
             bool dunk = _crash != null && _crash.LastCause == WipeoutCause.Dunk;
             string title = dunk ? DunkTitle : "WIPEOUT!";
 
-            // With the Sasquatch on the chase, the line is about it: no animal's covers it
-            if (_sasquatch != null && _sasquatch.IsActive)
+            // With the Sasquatch (or the avalanche) on the chase, the line is about it: no animal's covers it
+            if (AvalancheDirector.Wall != null || (_sasquatch != null && _sasquatch.IsActive))
             {
                 AnnounceAs(AnnounceSource.Sasquatch, title, ChaseText.WipeoutSubtitle, 1.6f, Color.white);
             }

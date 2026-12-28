@@ -37,9 +37,12 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void ItWaits_ThenGoesAtATrot_AndPullsUpAtTheEnd()
         {
-            foreach (bool santa in new[] { false, true })
+            foreach (SleighKind kind in Enum.GetValues(typeof(SleighKind)))
             {
+                bool santa = kind == SleighKind.Santa;
                 SleighRide ride = santa ? SleighLayout.Santa(42, 0, 0) : Ride();
+                ride.Dogs = kind == SleighKind.Dogs;
+                Assert.AreEqual(kind, ride.Kind);
                 var drive = new SleighDrive();
                 drive.Begin(ride, santa ? 2 : 1, ride.StartZ);
                 for (int i = 0; i < 60; i++) drive.Step(Dt, ride.StartZ - 400, null);
@@ -57,7 +60,7 @@ namespace Shredsquatch.Tests.Editor
                     z = drive.Z;
                     most = Math.Max(most, drive.Speed);
                 }
-                Assert.AreEqual(santa ? SleighDrive.SantaSpeed : SleighDrive.RideSpeed, most, 0.01f);
+                Assert.AreEqual(santa ? SleighDrive.SantaSpeed : ride.Dogs ? SleighDrive.DogSpeed : SleighDrive.RideSpeed, most, 0.01f);
                 Assert.AreEqual(SleighStage.Standing, drive.Stage);
                 Assert.AreEqual(0f, drive.Speed);
                 Assert.AreEqual(ride.EndZ, drive.FrontZ, 0.5, "the noses at the end of it");

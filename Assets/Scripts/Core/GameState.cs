@@ -19,7 +19,8 @@ namespace Shredsquatch.Core
         Avalanche,
         Storm,
         Ghost,      // the mountain again, against the rider's own best run
-        Rescue      // ski rescue: tow the injured down to the lodge, one after another
+        Rescue,     // ski rescue: tow the injured down to the lodge, one after another
+        DogSled     // dogsled racing: laps of the mountain, from one ice river to the next
     }
 
     /// <summary>How a run finished. Add new reasons at the end.</summary>
@@ -29,7 +30,8 @@ namespace Shredsquatch.Core
         Quit,     // ended, restarted or abandoned from the pause menu
         Crevasse, // fell into a crevasse on the glacier and was squashed in the dark
         Coffee,   // bought the coffee that finishes the game (CoffeeRules): the credits follow
-        PatientHurt // ski rescue: the rider wrecked with an injured skier on the sled
+        PatientHurt, // ski rescue: the rider wrecked with an injured skier on the sled
+        Buried      // the avalanche's wall of snow caught up
     }
 
     /// <summary>
@@ -149,6 +151,9 @@ namespace Shredsquatch.Core
         public int GauntletTaken;        // snowballs the rider was hit by in them
         public int MiniGameWins;         // ice fishing, darts, marshmallows and shuffleboard won
         public int BiggestFish;          // grams: the heaviest one landed
+        public int DogLaps;              // dogsled racing: laps ridden to their end
+        public int DogPlace;             // ...the place in the last of them, 1 the first; 0 before there is one
+        public int BestDogLap;           // ...and the quickest of them, in hundredths of a second; 0 for none
 
         // Points and how often they came, by ScoreSource
         private readonly int[] _points = new int[SourceCount];
@@ -214,6 +219,9 @@ namespace Shredsquatch.Core
             GauntletTaken = 0;
             MiniGameWins = 0;
             BiggestFish = 0;
+            DogLaps = 0;
+            DogPlace = 0;
+            BestDogLap = 0;
             System.Array.Clear(_points, 0, _points.Length);
             System.Array.Clear(_times, 0, _times.Length);
         }
@@ -287,6 +295,9 @@ namespace Shredsquatch.Core
             GauntletTaken = other.GauntletTaken;
             MiniGameWins = other.MiniGameWins;
             BiggestFish = other.BiggestFish;
+            DogLaps = other.DogLaps;
+            DogPlace = other.DogPlace;
+            BestDogLap = other.BestDogLap;
             SetSources(other._points, other._times);
         }
 
@@ -491,7 +502,17 @@ namespace Shredsquatch.Core
         public int PreviousBestRescueScore;
         public int PreviousBestRescued;
         public bool NewBestRescue;      // a higher rescue score than the difficulty's best
+        public int PreviousBestDogLap;  // hundredths of a second, 0 for none
+        public bool NewBestDogLap;      // a quicker lap than the difficulty's best
         public readonly List<string> Unlocks = new List<string>();
+    }
+
+    /// <summary>The steps of the story that opens dogsled racing, saved by number (PlayerProgress.DogStory).</summary>
+    public static class DogStorySteps
+    {
+        public const int Unheard = 0;
+        public const int Told = 1;      // somebody at the lodge worries about a dog
+        public const int Found = 2;     // and it has been found
     }
 
     [System.Serializable]
@@ -560,6 +581,14 @@ namespace Shredsquatch.Core
         public int BestDarts;
         public int BestToast;
         public int BestShuffle;
+
+        // Dogsled racing: how far the rider is with what opens it (DogStory), and the quickest lap of each difficulty in
+        // hundredths of a second, 0 for none
+        public int DogStory;
+        public int BestDogLapEasy;
+        public int BestDogLapNormal;
+        public int BestDogLapHard;
+        public int BestDogLapExtreme;
         public string[] UnlockedSkins = System.Array.Empty<string>();
         public string[] UnlockedTrails = System.Array.Empty<string>();
 
@@ -614,6 +643,7 @@ namespace Shredsquatch.Core
                 GameMode.Ghost => GhostModeUnlocked,
                 GameMode.Standard => true,
                 GameMode.Rescue => true,
+                GameMode.DogSled => DogStory >= DogStorySteps.Found,
                 _ => false
             };
         }
@@ -727,6 +757,41 @@ namespace Shredsquatch.Core
                 case Difficulty.Extreme: return BestRescuedExtreme;
                 default: return BestRescuedNormal;
             }
+        }
+
+        /// <summary>The quickest dogsled lap of a difficulty in hundredths of a second, 0 for none.</summary>
+        public int BestDogLapOn(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BestDogLapEasy;
+                case Difficulty.Hard: return BestDogLapHard;
+                case Difficulty.Extreme: return BestDogLapExtreme;
+                default: return BestDogLapNormal;
+            }
+        }
+
+        /// <summary>A dogsled lap was ridden in this many hundredths of a second. True when it is the difficulty's quickest yet.</summary>
+        public bool KeepDogLap(int lap, Difficulty difficulty)
+        {
+            int best = BestDogLapOn(difficulty);
+            if (lap <= 0 || (best > 0 && lap >= best)) return false;
+            switch (difficulty)
+            {
+                case Difficulty.Easy: BestDogLapEasy = lap; break;
+                case Difficulty.Hard: BestDogLapHard = lap; break;
+                case Difficulty.Extreme: BestDogLapExtreme = lap; break;
+                default: BestDogLapNormal = lap; break;
+            }
+            return true;
+        }
+
+        /// <summary>Go one step further in the story that opens dogsled racing (DogStorySteps). Only the next step counts; true when it did.</summary>
+        public bool TellDogStory(int step)
+        {
+            if (step != DogStory + 1 || step > DogStorySteps.Found) return false;
+            DogStory = step;
+            return true;
         }
 
         /// <summary>
@@ -845,7 +910,8 @@ namespace Shredsquatch.Core
                 PreviousBestDistance = BestDistanceOn(difficulty),
                 PreviousBestTrickScore = BestTrickScoreOn(difficulty),
                 PreviousBestRescueScore = BestRescueScoreOn(difficulty),
-                PreviousBestRescued = BestRescuedOn(difficulty)
+                PreviousBestRescued = BestRescuedOn(difficulty),
+                PreviousBestDogLap = BestDogLapOn(difficulty)
             };
             if (run == null) return result;
 
@@ -883,6 +949,7 @@ namespace Shredsquatch.Core
                 if (run.TrickScore > BestTrickScore) BestTrickScore = run.TrickScore;
             }
             if (mode == GameMode.Rescue) KeepRescueBests(run, difficulty);
+            if (mode == GameMode.DogSled) result.NewBestDogLap = KeepDogLap(run.BestDogLap, difficulty);
             if (run.MaxCombo > BestCombo) BestCombo = run.MaxCombo;
 
             TotalRuns++;

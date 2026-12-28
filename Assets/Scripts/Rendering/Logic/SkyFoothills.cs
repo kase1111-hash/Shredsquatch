@@ -4,97 +4,58 @@ using Shredsquatch.Art;
 namespace Shredsquatch.Rendering
 {
     /// <summary>
-    /// A ring of wooded foothills between the rider and the far ridges. They rise out of the
-    /// haze dark with conifers, end in a saw-tooth of tree tips at the tree line, and the higher
-    /// ones go on above it as broken, pointed peaks of bare rock and snow. The far ridges are made of the sky's own
-    /// colours; these hills are lit like the land, by the sky and a share of the sun, so they
-    /// keep green and grey in view after the fog has taken the snow: green by day, olive at
-    /// dusk, dark at night, and gone in a storm like the ridges.
+    /// A ring of wooded foothills between the rider and the far ranges, in three depths: broken crags of rock and snow, in
+    /// front of them hills with a far forest, blue with haze, and in front of those a near forest, darker, tree by tree.
+    /// Clumps of trees stand higher than others, a few wear snow, and there are clearings of snow between them. The far
+    /// ranges are mostly the sky's own colours; these hills keep green and grey in view after the fog has taken the
+    /// snow: green by day, olive at dusk, dark at night, and gone in a storm like the ranges.
     ///
     /// Shapes and colours only, as plain data, like SkyDome. SkyBackdrop draws them after the
-    /// ridges, so they cover the far ranges' lower slopes and the far ranges show above them,
+    /// ranges, so they cover the far ranges' lower slopes and the far ranges show above them,
     /// and turns them a little as the rider crosses the mountain, so the near hills slide
     /// against the far ones (ParallaxDegrees).
     /// </summary>
     public static class SkyFoothills
     {
-        /// <summary>Columns round the ring, five eighths of a degree each: fine enough for a pointed peak. The mesh repeats the first at the seam.</summary>
-        public const int Segments = 576;
-
-        /// <summary>Points up each column: foot, haze line, forest top, rock line, snow line, crest.</summary>
-        public const int Rows = 6;
-
-        public const int FootRow = 0;
-        public const int HazeRow = 1;
-        public const int ForestRow = 2;
-        public const int RockRow = 3;
-        public const int SnowLineRow = 4;
-        public const int CrestRow = 5;
-
-        /// <summary>Degrees above the slope's horizon of the hills' foot: out of sight in the haze, like the ridges' feet.</summary>
-        public const float FootHeight = -5f;
+        /// <summary>Degrees above the slope's horizon of the hills' foot: out of sight in the haze, like the ranges' feet.</summary>
+        public const float FootHeight = SkyRanges.Foot;
 
         /// <summary>Where the hills come out of the haze: the slope's horizon itself.</summary>
         public const float HazeLine = 0f;
 
-        /// <summary>Degrees above the slope's horizon where the trees give out.</summary>
-        public const float TreeLine = 1.8f;
+        /// <summary>No tree's tip is higher than this above the slope's horizon (degrees).</summary>
+        public const float HighestTree = 3.6f;
 
-        /// <summary>Every other column's trees stand this much taller, so the tree line is a saw-tooth of tips.</summary>
-        public const float TreeTip = 0.35f;
+        /// <summary>The forests, the far one first.</summary>
+        public const int Forests = 2;
 
-        /// <summary>A crest lower than the tree line plus this is wooded to the top: no rock or snow on it.</summary>
-        public const float WoodedMargin = 0.3f;
-
-        // Where a crest is low, the trees stop this far under it (degrees)
-        private const float TreesUnderCrest = 0.15f;
-
-        // Bare rock begins this far above the trees, and the snow line is at least twice as far
-        // above them, or this far under the crest, whichever is higher (degrees)
-        private const float RockAboveTrees = 0.05f;
-        private const float SnowAboveTrees = 0.1f;
-        private const float SnowUnderCrest = 0.45f;
-
-        // ...and a rock wall runs up between two snow gullies to this much more under it, by the column (degrees)
-        private const float SnowGully = 1.3f;
+        // The crags: how many round the ring, and where their snow begins
+        private const int Crags = 40;
+        private const float CragSnowLine = 2.0f;
 
         /// <summary>
         /// Conifers seen from afar: a dark, yellowish green, so the bluish light of midday leaves
-        /// them green rather than teal. Each column is shaded a little lighter or darker (Shade).
+        /// them green rather than teal. Each tree is shaded a little lighter or darker.
         /// </summary>
-        public static readonly SkyColor ForestAlbedo = new SkyColor(0.13f, 0.30f, 0.11f);
+        public static readonly SkyColor ForestAlbedo = new SkyColor(0.10f, 0.29f, 0.09f);
 
         /// <summary>
-        /// How much lighter or darker a column's trees are at most, as a fraction of every channel
-        /// alike: enough to mottle the forest, not so much that the columns read as stripes. (A
-        /// brown clearing in one column in six, tried before, showed as red and orange streaks.)
+        /// How much lighter or darker a tree is at most, as a fraction of every channel alike: enough to tell the
+        /// trees apart, not so much that the forest reads as stripes.
         /// </summary>
-        public const float ShadeSpread = 0.08f;
+        public const float ShadeSpread = 0.22f;
 
-        /// <summary>Bare rock: the cool grey of the crags and cliffs on the mountain itself.</summary>
-        public static readonly SkyColor RockAlbedo = new SkyColor(0.32f, 0.33f, 0.39f);
-        public static readonly SkyColor SnowAlbedo = new SkyColor(0.95f, 0.97f, 1.00f);
+        // The forests: how many trees round the ring, how tall and how wide they are, how much haze lies over them
+        // and how far up the mist reaches (degrees)
+        private static readonly int[] Trees = { 640, 560 };
+        private static readonly float[] TreeLow = { 0.28f, 0.44f }, TreeHigh = { 0.70f, 1.30f };
+        private static readonly float[] TreeWide = { 0.62f, 0.66f };
+        private static readonly float[] Haze = { 0.40f, 0.08f };
+        private static readonly float[] Mist = { 0.95f, 0.42f };
+        private static readonly int[] Clearings = { 26, 30 };
 
-        /// <summary>
-        /// A peak's two sides: the one that climbs to the right is lighter than its rock and snow by up to
-        /// this much, the one that falls away darker, so every peak has an edge down its middle.
-        /// </summary>
-        public const float SideShade = 0.3f;
-
-        /// <summary>
-        /// The share of the sun's (or moon's) light the hills get on average: they face every
-        /// way, most of them across the light or away from it, and the sky lights them all round.
-        /// </summary>
-        public const float SunShare = 0.35f;
-
-        // How much haze lies over each row. The haze line is all haze: the land's far edge sits
-        // a little under the slope's horizon, fogged nearly to the horizon's colour, so the hills
-        // must rise out of that very colour. Any forest showing there draws the edge, and the
-        // chunks loading in along it, as a hard line. The forest stands clear of the haze, and
-        // the bare tops are a little farther off
-        private const float LineHaze = 1.00f;
-        private const float ForestHaze = 0.25f;
-        private const float TopHaze = 0.35f;
+        // Of the hills under a forest: columns round the ring
+        private const int GroundColumns = 120;
 
         /// <summary>
         /// Metres the hills seem to stand from the rider, for parallax: crossing 288 m of the
@@ -114,254 +75,44 @@ namespace Shredsquatch.Rendering
 
         private const float Deg = MathF.PI / 180f;
 
+        // The dice: the crags' peaks, and for each forest its trees and its clearings
+        private const uint CragStream = 300u, TreeStream = 400u, ClearingStream = 500u, GroundStream = 600u;
+
         #region Shape
 
-        /// <summary>The azimuth of a column (0 = downhill), in degrees. The seam column is at 360.</summary>
-        public static float ColumnAzimuth(int column)
-        {
-            return column * 360f / Segments;
-        }
-
         /// <summary>
-        /// Degrees the hills' skyline stands above the slope's horizon at an azimuth (0 = downhill):
-        /// massifs of broken, pointed peaks with low wooded hills between them, 1.3 to 5.5 high, so the
-        /// far ridges and the sky stay in view over them and the setting sun and the moon stay well
-        /// clear. The same all the way round and every time.
+        /// Degrees the crags' skyline stands above the slope's horizon at an azimuth (0 = downhill): massifs of broken,
+        /// pointed peaks with low hills between them, 1.3 to 5.5 high, so the far ranges and the sky stay in view over
+        /// them. The same all the way round and every time.
         /// </summary>
         public static float Crest(float azimuthDegrees)
         {
-            float mass = Mass(azimuthDegrees * Deg);
-            float peaks = Math.Max(Tooth(azimuthDegrees, 53, 0.31f, 0.42f),
-                Math.Max(0.84f * Tooth(azimuthDegrees, 79, 0.77f, 0.60f), 0.60f * Tooth(azimuthDegrees, 127, 0.12f, 0.45f)));
-            return 1.3f + 4.0f * mass * (0.10f + 0.90f * peaks);
+            return CragLine.At(azimuthDegrees);
         }
+
+        private static SkyRanges.Skyline _crags;
+
+        private static SkyRanges.Skyline CragLine => _crags ??= SkyRanges.Ring(Crags,
+            (p, a) => 1.5f + 3.9f * Mass(a * Deg) * (0.45f + 0.55f * SkyHash.Unit(p, CragStream + 10u)),
+            (p, a) => 1.3f + 1.0f * Mass(a * Deg) * SkyHash.Unit(p, CragStream + 11u), CragStream);
 
         // Where the high ground is, 0-1: a few massifs round the ring
         private static float Mass(float a)
         {
-            float m = 0.62f - 0.40f * MathF.Cos(7f * a + 0.35f) + 0.25f * MathF.Sin(12f * a + 0.4f);
+            float m = 0.55f - 0.42f * MathF.Cos(7f * a + 0.35f) + 0.25f * MathF.Sin(12f * a + 0.4f);
             return Clamp01(m);
         }
 
         /// <summary>
-        /// One row of pointed peaks, 0 to 1: straight up over a share rise of its width and straight down over
-        /// the rest, each peak its own height. count of them close the ring.
+        /// Degrees above the slope's horizon of the ground a forest's top row of trees stands on: long, low hills, the far
+        /// forest's higher than the near one's.
         /// </summary>
-        private static float Tooth(float azimuthDegrees, int count, float phase, float rise)
+        public static float Hill(int forest, float azimuthDegrees)
         {
-            float t = azimuthDegrees * count / 360f + phase;
-            int k = (int)MathF.Floor(t);
-            float f = t - k;
-            k = ((k % count) + count) % count;
-            float up = f < rise ? f / rise : (1f - f) / (1f - rise);
-            return up * (0.45f + 0.55f * Unit(k, PeakStream + (uint)count));
-        }
-
-        /// <summary>A column whose crest is too low to clear the trees: wooded to the top, with no rock or snow.</summary>
-        public static bool IsWoodedToTheTop(int column)
-        {
-            return Crest(ColumnAzimuth(Wrap(column))) < TreeLine + WoodedMargin;
-        }
-
-        /// <summary>
-        /// Degrees above the slope's horizon of the top of a column's trees: the tree line, or
-        /// just under a lower crest, and every other column a tip taller.
-        /// </summary>
-        public static float ForestTop(int column)
-        {
-            column = Wrap(column);
-            float top = Math.Min(Crest(ColumnAzimuth(column)) - TreesUnderCrest, TreeLine);
-            return (column & 1) == 0 ? top + TreeTip : top;
-        }
-
-        /// <summary>
-        /// Degrees above the slope's horizon of a row in a column. A column that is wooded to the
-        /// top gathers its rock line, snow line and crest onto the crest. No row ever sits below
-        /// the one under it (a tall tip can stand over a low crest), so the hills never fold
-        /// over themselves.
-        /// </summary>
-        public static float RowHeight(int row, int column)
-        {
-            column = Wrap(column);
-            float crest = Crest(ColumnAzimuth(column));
-            float forest = ForestTop(column);
-            bool wooded = crest < TreeLine + WoodedMargin;
-
-            float height = FootHeight;
-            for (int r = HazeRow; r <= row && r < Rows; r++)
-            {
-                float h;
-                switch (r)
-                {
-                    case HazeRow:
-                        h = HazeLine;
-                        break;
-                    case ForestRow:
-                        h = forest;
-                        break;
-                    case RockRow:
-                        h = wooded ? crest : forest + RockAboveTrees;
-                        break;
-                    case SnowLineRow:
-                        h = wooded ? crest : Math.Max(forest + SnowAboveTrees, crest - SnowUnderCrest - SnowGully * Unit(column, GullyStream));
-                        break;
-                    default:
-                        h = crest;
-                        break;
-                }
-
-                height = Math.Max(height, h);
-            }
-
-            return height;
-        }
-
-        #endregion
-
-        #region Colours
-
-        /// <summary>
-        /// How a column's trees are shaded: 1 - ShadeSpread to 1 + ShadeSpread, by a fixed hash,
-        /// so the forest is mottled rather than one flat green. The same hills every run.
-        /// </summary>
-        public static float Shade(int column)
-        {
-            return 1f + ShadeSpread * (2f * Unit(Wrap(column), ShadeStream) - 1f);
-        }
-
-        /// <summary>
-        /// A row's colour in a column. The foot and the haze line are the haze itself, so the
-        /// hills come out of the fogged snow without an edge. Above them the ground is lit by
-        /// the sky and a share of the sun, then hazed by its distance; a column that is wooded
-        /// to the top keeps the colour of its forest top up to its crest. clear is 1 in fair
-        /// weather and 0 in a storm, which hides the hills in the fog's colour.
-        /// </summary>
-        public static SkyColor FoothillColor(SkyState sky, int row, int column, float clear)
-        {
-            return Paint(sky, Light(sky), row, Looks[Wrap(column)], Clamp01(clear));
-        }
-
-        /// <summary>The hills' colours, one per vertex of Build, in the same order.</summary>
-        public static void ColorFoothills(SkyState sky, float clear, SkyColor[] colors)
-        {
-            if (colors == null) return;
-
-            Look[] looks = Looks;
-            SkyColor light = Light(sky);
-            clear = Clamp01(clear);
-
-            int columns = Segments + 1;
-            for (int r = 0; r < Rows; r++)
-            {
-                for (int s = 0; s < columns; s++)
-                {
-                    int i = r * columns + s;
-                    if (i >= colors.Length) return;
-                    colors[i] = Paint(sky, light, r, looks[s % Segments], clear);
-                }
-            }
-        }
-
-        // What a column is made of. Neither its crest nor its hash ever changes, so this is
-        // worked out once, on first use. Not in a static field initialiser: one declared above
-        // the colours it reads would read them as zero
-        private struct Look
-        {
-            public SkyColor Cover;    // the forest, shaded: the haze line to the forest top
-            public bool Wooded;       // wooded to the top: the rock line, snow line and crest keep that cover
-            public float Side;        // how much lighter or darker its rock and snow are (SideShade)
-        }
-
-        private static Look[] _looks;
-
-        private static Look[] Looks
-        {
-            get
-            {
-                if (_looks == null)
-                {
-                    var looks = new Look[Segments];
-                    for (int c = 0; c < Segments; c++)
-                    {
-                        float shade = Shade(c);
-                        looks[c] = new Look
-                        {
-                            Cover = new SkyColor(ForestAlbedo.R * shade, ForestAlbedo.G * shade, ForestAlbedo.B * shade),
-                            Wooded = IsWoodedToTheTop(c),
-                            Side = 1f + SideShade * Slant(c)
-                        };
-                    }
-
-                    _looks = looks;
-                }
-
-                return _looks;
-            }
-        }
-
-        // Which way a column's side of its peak faces, -1 (falling away to the right) to 1 (climbing)
-        private static float Slant(int column)
-        {
-            float climb = Crest(ColumnAzimuth(Wrap(column + 1))) - Crest(ColumnAzimuth(Wrap(column - 1)));
-            return Math.Max(-1f, Math.Min(1f, climb * 1.1f));
-        }
-
-        private static SkyColor Paint(SkyState sky, SkyColor light, int row, Look look, float clear)
-        {
-            if (row <= FootRow) return sky.Horizon;
-
-            SkyColor albedo;
-            float haze;
-            if (row <= ForestRow || look.Wooded)
-            {
-                albedo = look.Cover;
-                haze = row == HazeRow ? LineHaze : ForestHaze;
-            }
-            else
-            {
-                albedo = row == RockRow ? RockAlbedo
-                    : (row == SnowLineRow ? SkyColor.Lerp(RockAlbedo, SnowAlbedo, 0.12f) : SnowAlbedo);
-                // The snow on a crest less than the rock under it: it takes the light from all round
-                float side = row == CrestRow ? 1f + 0.4f * (look.Side - 1f) : look.Side;
-                albedo = new SkyColor(albedo.R * side, albedo.G * side, albedo.B * side);
-                haze = TopHaze;
-            }
-
-            var lit = new SkyColor(
-                Clamp01(albedo.R * light.R),
-                Clamp01(albedo.G * light.G),
-                Clamp01(albedo.B * light.B));
-
-            SkyColor hazed = SkyColor.Lerp(lit, sky.Horizon, haze);
-            return SkyColor.Lerp(sky.Horizon, hazed, clear);
-        }
-
-        /// <summary>The light on the hills: the sky's all round, and a share of the sun's or moon's.</summary>
-        private static SkyColor Light(SkyState sky)
-        {
-            float sun = sky.LightIntensity * SunShare;
-            return new SkyColor(
-                sky.Ambient.R + sky.LightColor.R * sun,
-                sky.Ambient.G + sky.LightColor.G * sun,
-                sky.Ambient.B + sky.LightColor.B * sun);
-        }
-
-        // What a column's hash decides: its shade and how far down its snow reaches; and a peak's, its height
-        private const uint ShadeStream = 1u, GullyStream = 2u, PeakStream = 16u;
-
-        /// <summary>A fixed hash of a column, 0 (inclusive) to 1 (exclusive).</summary>
-        private static float Unit(int column, uint stream)
-        {
-            unchecked
-            {
-                uint h = (uint)column * 0x9E3779B1u ^ stream * 0x85EBCA77u;
-                h ^= h >> 16;
-                h *= 0x7FEB352Du;
-                h ^= h >> 15;
-                h *= 0x846CA68Bu;
-                h ^= h >> 16;
-                return (h >> 8) * (1f / 16777216f);
-            }
+            float a = azimuthDegrees * Deg;
+            return forest == 0
+                ? 2.00f + 0.34f * MathF.Sin(5f * a + 1.9f) + 0.22f * MathF.Sin(13f * a + 0.6f) + 0.10f * MathF.Sin(29f * a)
+                : 1.02f + 0.24f * MathF.Sin(4f * a + 4.2f) + 0.17f * MathF.Sin(11f * a + 2.2f) + 0.08f * MathF.Sin(23f * a + 1f);
         }
 
         #endregion
@@ -385,54 +136,106 @@ namespace Shredsquatch.Rendering
 
         #region Mesh
 
-        /// <summary>The hills: Rows rows of Segments + 1 points (the seam is doubled), foot to crest.</summary>
-        public static SkyMesh Build()
+        /// <summary>The hills, from the crags at the back to the near forest. light: about half of the faces, for a phone.</summary>
+        public static SkyFacets Build(bool light)
         {
-            int columns = Segments + 1;
-            var mesh = new SkyMesh
+            var hills = new SkyFacets();
+            SkyRanges.AddRange(hills, CragLine, light, new SkyRanges.Style { Haze = 0.26f, Mist = 0.9f, SnowLine = CragSnowLine, Stream = CragStream + 20u });
+            for (int forest = 0; forest < Forests; forest++)
             {
-                Vertices = new Vec3[Rows * columns],
-                Triangles = new int[(Rows - 1) * Segments * 6]
-            };
-
-            for (int r = 0; r < Rows; r++)
-            {
-                for (int s = 0; s < columns; s++)
-                {
-                    mesh.Vertices[r * columns + s] = SkyDome.Direction(RowHeight(r, s), ColumnAzimuth(s));
-                }
+                AddGround(hills, forest, light);
+                AddClearings(hills, forest, light);
+                AddTrees(hills, forest, light);
             }
-
-            // Two triangles for every cell, wound as the dome's and the ridges' are
-            int at = 0;
-            for (int r = 0; r < Rows - 1; r++)
-            {
-                for (int s = 0; s < Segments; s++)
-                {
-                    int a = r * columns + s;
-                    int b = a + 1;
-                    int c = a + columns;
-                    int d = c + 1;
-
-                    mesh.Triangles[at++] = a;
-                    mesh.Triangles[at++] = c;
-                    mesh.Triangles[at++] = b;
-                    mesh.Triangles[at++] = b;
-                    mesh.Triangles[at++] = c;
-                    mesh.Triangles[at++] = d;
-                }
-            }
-
-            return mesh;
+            return hills;
         }
+
+        // The wooded ground itself: a dark band from the haze up to the hill's edge
+        private static void AddGround(SkyFacets hills, int forest, bool light)
+        {
+            int columns = light ? GroundColumns / 2 : GroundColumns;
+            for (int c = 0; c < columns; c++)
+            {
+                float from = c * 360f / columns, to = (c + 1) * 360f / columns;
+                float a = Hill(forest, from), b = Hill(forest, to);
+                int face = hills.AddFace(Shaded(ForestAlbedo, 1f + 0.5f * ShadeSpread * SkyHash.Signed(c, GroundStream + (uint)forest)),
+                    (from + to) * 0.5f, (a - b) * 0.5f, 1f, 0.6f);
+
+                int below0 = hills.Point(face, HazeLine, from, 1f), below1 = hills.Point(face, HazeLine, to, 1f);
+                int mid0 = hills.Point(face, a * 0.5f, from, HazeAt(forest, a * 0.5f)), mid1 = hills.Point(face, b * 0.5f, to, HazeAt(forest, b * 0.5f));
+                int top0 = hills.Point(face, a, from, HazeAt(forest, a)), top1 = hills.Point(face, b, to, HazeAt(forest, b));
+                hills.Triangle(top0, top1, mid1);
+                hills.Triangle(top0, mid1, mid0);
+                hills.Triangle(mid0, mid1, below1);
+                hills.Triangle(mid0, below1, below0);
+                SkyRanges.AddFoot(hills, from, to);
+            }
+        }
+
+        // Meadows of snow between the trees: low, slanting patches with a ragged edge
+        private static void AddClearings(SkyFacets hills, int forest, bool light)
+        {
+            uint stream = ClearingStream + 10u * (uint)forest;
+            int count = Clearings[forest];
+            for (int i = 0; i < count; i++)
+            {
+                float azimuth = (i + 0.5f + 0.4f * SkyHash.Signed(i, stream)) * 360f / count;
+                float half = 0.7f + 1.5f * SkyHash.Unit(i, stream + 1u), hill = Hill(forest, azimuth);
+                float middle = hill * (0.60f + 0.22f * SkyHash.Unit(i, stream + 2u));
+                float thick = (forest == 0 ? 0.13f : 0.10f) + 0.09f * SkyHash.Unit(i, stream + 3u), lean = 0.16f * SkyHash.Signed(i, stream + 4u);
+                int face = hills.AddFace(SkyRanges.SnowAlbedo, azimuth, -lean, 1f, 0.5f);
+
+                int Edge(float x, float y) => hills.Point(face, middle + lean * x + y * thick, azimuth + x * half, Math.Max(0.30f, HazeAt(forest, middle)));
+                int left = Edge(-1f, 0f), right = Edge(1f, 0f);
+                int upLeft = Edge(-0.45f, 0.8f), upRight = Edge(0.35f, 1f);
+                int lowLeft = Edge(-0.3f, -0.9f), lowRight = Edge(0.5f, -0.7f);
+                hills.Triangle(left, upLeft, lowLeft);
+                hills.Triangle(upLeft, upRight, lowLeft);
+                hills.Triangle(upRight, lowRight, lowLeft);
+                if (!light) hills.Triangle(upRight, right, lowRight);
+            }
+        }
+
+        // Tree by tree: a pointed one is two faces, the left side and the right, so the sun lights the one or the other
+        private static void AddTrees(SkyFacets hills, int forest, bool light)
+        {
+            uint stream = TreeStream + 10u * (uint)forest;
+            int count = light ? Trees[forest] / 2 : Trees[forest];
+            float broader = light ? 1.5f : 1f;
+
+            // The row behind first, on the hill's edge, and then the row that stands below it
+            for (int row = 0; row < 2; row++)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if ((SkyHash.Unit(i, stream) < 0.62f ? 0 : 1) != row) continue;
+                    float azimuth = (i + 0.5f + 0.45f * SkyHash.Signed(i, stream + 1u)) * 360f / count;
+
+                    // They grow in clumps, high in the middle and low at the edges
+                    float clump = SkyHash.Noise(azimuth * 0.42f, 3f + forest, stream + 2u);
+                    float tall = TreeLow[forest] + (TreeHigh[forest] - TreeLow[forest]) * Clamp01(0.15f + 0.6f * clump + 0.4f * SkyHash.Signed(i, stream + 3u));
+                    float half = 0.5f * TreeWide[forest] * broader * (0.7f + 0.3f * tall / TreeHigh[forest]) * (0.85f + 0.3f * SkyHash.Unit(i, stream + 4u));
+                    float ground = Hill(forest, azimuth) - 0.08f - (row == 1 ? 0.20f + 0.34f * Hill(forest, azimuth) * SkyHash.Unit(i, stream + 5u) : 0f);
+
+                    // A few have the snow still on them
+                    float frost = SkyHash.Unit(i, stream + 6u) < 0.16f ? 0.34f : 0f;
+                    SkyColor cover = SkyColor.Lerp(Shaded(ForestAlbedo, 1f + ShadeSpread * SkyHash.Signed(i, stream + 7u)), SkyRanges.SnowAlbedo, frost);
+
+                    int left = hills.AddFace(cover, azimuth, -0.75f, 0.45f, 0.5f), right = hills.AddFace(cover, azimuth, 0.75f, 0.45f, 0.5f);
+                    float low = HazeAt(forest, ground), high = HazeAt(forest, ground + tall), sit = -0.05f * tall;
+                    hills.Triangle(hills.Point(left, ground, azimuth - half, low), hills.Point(left, ground + tall, azimuth, high),
+                        hills.Point(left, ground + sit, azimuth + 0.1f * half, low));
+                    hills.Triangle(hills.Point(right, ground + sit, azimuth + 0.1f * half, low), hills.Point(right, ground + tall, azimuth, high),
+                        hills.Point(right, ground, azimuth + half, low));
+                }
+            }
+        }
+
+        private static float HazeAt(int forest, float above) => SkyRanges.HazeAt(above, Mist[forest], Haze[forest]);
+
+        private static SkyColor Shaded(SkyColor c, float k) => new SkyColor(c.R * k, c.G * k, c.B * k);
 
         #endregion
-
-        private static int Wrap(int column)
-        {
-            column %= Segments;
-            return column < 0 ? column + Segments : column;
-        }
 
         private static float Clamp01(float v)
         {

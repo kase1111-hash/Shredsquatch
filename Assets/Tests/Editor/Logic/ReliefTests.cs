@@ -235,9 +235,11 @@ namespace Shredsquatch.Tests.Editor
         public void Relief_LeavesHeadroom()
         {
             // The Slopes_StayRideable grid with the relief alone (no structures): the climb keeps about
-            // 0.015 of the 0.06 limit for the base noise, which the tests cannot see
+            // 0.015 of the 0.06 limit for the base noise, which the tests cannot see. The hills have a limit
+            // of their own (HillLayoutTests)
             var s = DefaultSettings();
             s.Structures = false;
+            s.Hills = false;
             foreach (int seed in Seeds)
             {
                 for (double x = -1200; x < 1200; x += 10)
@@ -273,6 +275,7 @@ namespace Shredsquatch.Tests.Editor
             var off = DefaultSettings();
             off.Structures = false;
             off.Relief = false;
+            s.Hills = off.Hills = false;
             foreach (int seed in Seeds)
             {
                 for (double x = -1200; x < 1200; x += 10)

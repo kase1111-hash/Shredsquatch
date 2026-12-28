@@ -557,8 +557,15 @@ namespace Shredsquatch.Terrain
                 double x = rock.X + (u < rock.LandingFrom ? 0 : rock.LandingX), grade = (Snow(x, rock.Z + u) - Snow(x, rock.Z + u + SlopeStep)) / SlopeStep;
                 if (grade < 0.05 || grade > 0.42) return false;
             }
+
+            // A hump of snow over the deck would bury it, and the ice on it
+            CragDeck deck = CragDeck.For(in rock, Snow);
+            for (double u = CragDeck.Blend * 0.5; u < deck.End; u += 1.5) if (Snow(rock.X, rock.Z + u) - deck.At(0, 0, u) > MostOver) return false;
             return true;
         }
+
+        // The most the snow may lie over a ridden rock's deck, below its point (m)
+        private const double MostOver = 0.05;
 
         /// <summary>A rock is ridden where the snow beside it falls by this much a metre or more.</summary>
         internal const double LeastSlope = 0.13;

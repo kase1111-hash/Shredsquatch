@@ -10,19 +10,19 @@ namespace Shredsquatch.Sasquatch
     /// </summary>
     public static class SignPrints
     {
-        /// <summary>How many prints, how far from one to the next, and how far each foot is from the line's middle (m).</summary>
-        public const int Count = 30;
-        public const float Stride = 2.1f, FootAside = 0.5f;
+        /// <summary>How many prints, how far from one to the next (the lope of something over three metres tall), and how far each foot is from the line's middle (m).</summary>
+        public const int Count = 18;
+        public const float Stride = 3.6f, FootAside = 0.45f;
 
-        /// <summary>One foot's sole, along and across (m): twice those it leaves on the chase, to be seen at full speed.</summary>
-        public const float Length = 1.2f, Width = 0.72f;
+        /// <summary>One foot's sole, along and across (m): half as big again as those it leaves on the chase, to be noticed at full speed and no more.</summary>
+        public const float Length = 0.85f, Width = 0.5f;
 
         /// <summary>Its toes: how many, how far in front of the sole's middle and from each other, and the size of one (m).</summary>
         public const int Toes = 3;
-        public const float ToeAhead = 0.78f, ToeApart = 0.27f, ToeLength = 0.34f, ToeWidth = 0.24f;
+        public const float ToeAhead = 0.55f, ToeApart = 0.19f, ToeLength = 0.24f, ToeWidth = 0.17f;
 
         /// <summary>At least this many of them, and of the MiddleCount in the middle, need open snow under them.</summary>
-        public const int LeastOpen = 20, MiddleCount = 8, LeastMiddle = 6;
+        public const int LeastOpen = 12, MiddleCount = 6, LeastMiddle = 4;
 
         // Turned this far from straight down the hill, and the toes this far out (radians)
         private const float Aslant = 0.3f, ToesOut = 0.12f;

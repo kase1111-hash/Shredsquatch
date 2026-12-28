@@ -47,7 +47,9 @@ namespace Shredsquatch.Npc
         /// <summary>A red coat with white trim over a round belly, a wide belt, a hat with a bobble and a great white beard: Santa, in the light show.</summary>
         Santa,
         /// <summary>A tunic with a jagged collar and hem, a tall pointed hat with a bell, pointed ears: an elf at work.</summary>
-        Elf
+        Elf,
+        /// <summary>A jumper with two bands and a roll neck, a plain wool hat, round clear glasses: Chris, in the lodge (DogStory).</summary>
+        Chris
     }
 
     /// <summary>The colours of a person's palette: a shape's parts are named after them.</summary>
@@ -72,7 +74,7 @@ namespace Shredsquatch.Npc
     /// </summary>
     public static class PersonLooks
     {
-        public const int ShapeCount = (int)PersonShape.Elf + 1;
+        public const int ShapeCount = (int)PersonShape.Chris + 1;
         public const int ToneCount = (int)PersonTone.Lens + 1;
 
         /// <summary>A child's size against a grown-up's.</summary>
@@ -167,7 +169,10 @@ namespace Shredsquatch.Npc
             // At work at the top of the mountain (SummitPeopleLayout): the lift attendant, the ski patroller and the ski teacher
             new Look(PersonShape.Puffy, PersonCast.Lodge, 1.02f, 2, 0xFF6A14, 0x26344A, 0x1FC2B4, 0xFFFFFF, 0x1FC2B4, 0x2B2F3C, Tan, Chestnut),
             new Look(PersonShape.Puffy, PersonCast.Lodge, 1.04f, 6, 0xD8202A, 0x24262E, 0xFFFFFF, 0xFFFFFF, 0x24262E, 0x24262E, Deep, Black),
-            new Look(PersonShape.Puffy, PersonCast.Lodge, 0.98f, 1, 0x2A6BD8, 0x2A3350, 0xFFD23C, 0xFFFFFF, 0xFFD23C, 0x3A3140, Fair, Blond)
+            new Look(PersonShape.Puffy, PersonCast.Lodge, 0.98f, 1, 0x2A6BD8, 0x2A3350, 0xFFD23C, 0xFFFFFF, 0xFFD23C, 0x3A3140, Fair, Blond),
+
+            // Chris, by the rug in the lodge's hall: there is only the one
+            new Look(PersonShape.Chris, PersonCast.Lodge, 1.02f, 4, 0x5E7355, 0x3C4358, 0x9C5A3C, 0xD9CDB4, 0x6B4A33, 0x4F3524, Fair, 0x8A7C70, 0x3A2C26, 0xF9CDAF)
         };
 
         public static int Count => Table.Length;
@@ -191,6 +196,9 @@ namespace Shredsquatch.Npc
 
         /// <summary>The lift attendant, the ski patroller and the ski teacher at the start: never picked, asked for by name.</summary>
         public const int LiftAttendant = ElfTo, SkiPatroller = ElfTo + 1, SkiTeacher = ElfTo + 2;
+
+        /// <summary>Chris, in the lodge: never picked, only LodgePeopleLayout puts him anywhere.</summary>
+        public const int Chris = SkiTeacher + 1;
 
         /// <summary>Santa and his elves stand among thousands of bulbs at full night: this share of their colours shines, as everything's does there (LightShowPalette).</summary>
         public const float LampLit = 0.3f;

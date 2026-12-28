@@ -139,7 +139,7 @@ namespace Shredsquatch.Terrain
         public double X0, X1, V0, V1;
     }
 
-    public enum LodgeFloorKind { Planks, Boardwalk, Paving, Tiles, Rug, Mat }
+    public enum LodgeFloorKind { Planks, Boardwalk, Paving, Tiles, Rug, Mat, OldRug }
 
     /// <summary>A floor covering lying on the snow.</summary>
     public struct LodgeCovering
@@ -238,6 +238,7 @@ namespace Shredsquatch.Terrain
         /// it (as high as the coffee's). 10 m of open floor lie between the two mats.
         /// </summary>
         public const double BikeShopV0 = 574, BikeShopV1 = 594;
+        public const double OldRugX0 = -8.0, OldRugX1 = -5.5, OldRugV0 = 158, OldRugV1 = 161.8;     // Chris's, in the hall (DogStory)
         public const double BikeMatV0 = 566, BikeMatV1 = 590, BikeMatInner = -6, BikeMatOuter = -10;
 
         /// <summary>The coffee bar's roof reaches this near the lane's centre (m).</summary>
@@ -646,6 +647,8 @@ namespace Shredsquatch.Terrain
             StepsAt(2, HallHalf, BlockOuter);
             StepsAt(3, HallHalf, BlockOuter);
             for (int side = -1; side <= 1; side += 2) Walk(side, HallHalf, LobbyEnd, HallEnd);
+            // By the boardwalk where Chris stands
+            Cover(LodgeFloorKind.OldRug, OldRugX0, OldRugX1, OldRugV0, OldRugV1);
         }
 
         // A boardwalk along the shop fronts, between the flights of steps
@@ -977,7 +980,7 @@ namespace Shredsquatch.Terrain
             Row(29, 226, 3, 6, 0);
             Row(0, 464, 2.5, 5, 2.2);
             Row(-8, 566, 3, 6, 0);                  // along the bike shop's mat
-            Row(0, 622, 3, 6, 0);
+            Row(0, 646, 2.5, 5, 0);                 // on to the belt
         }
 
         // ---- Asked by the tests, the builder and the art ------------------------------------

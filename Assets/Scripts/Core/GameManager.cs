@@ -1,5 +1,6 @@
 using UnityEngine;
 using System;
+using Shredsquatch.Modes;
 using Shredsquatch.Lake.Curling;
 using Shredsquatch.MiniGames;
 using Shredsquatch.Yukigassen;
@@ -251,7 +252,8 @@ namespace Shredsquatch.Core
             BeginRun(mode, difficulty);
         }
 
-        private void BeginRun(GameMode mode, Difficulty difficulty)
+        // ridingOn: the rider is about to be put where a kept run was
+        private void BeginRun(GameMode mode, Difficulty difficulty, bool ridingOn = false)
         {
             // Restarting from pause would otherwise leave the new run frozen
             Time.timeScale = 1f;
@@ -279,11 +281,47 @@ namespace Shredsquatch.Core
             SetState(GameState.Playing);
             SafeExecution.TryInvoke(OnRunStarted, "OnRunStarted");
 
+            if (mode == GameMode.DogSled && !ridingOn) SafeExecution.Try(GoToTheGate, "GoToTheGate");
+
             // OnRunStarted handlers move the rider back to the spawn point, so measure from there
             if (_player != null)
             {
                 _startCourseZ = CourseOrigin.CourseZ(_player.position.z);
             }
+        }
+
+        // A dogsled race starts at the head of the first ice river, not at the top
+        private void GoToTheGate()
+        {
+            CourseOriginShifter shifter = CourseOriginShifter.Instance;
+            Terrain.TerrainGenerator mountain = Mountain();
+            if (shifter == null || mountain == null) return;
+            DogRacePlace gate = DogRaceStart.At(mountain.Seed, 0, 0);
+            shifter.MoveCourseTo(gate.RowZ, (float)gate.RiderX, true);
+        }
+
+        /// <summary>The rider stopped at the sled camp and may have the sled: raised before the run pauses, so the menu shows its card and not the pause page.</summary>
+        public event Action OnSledCamp;
+
+        /// <summary>
+        /// The musher at the ice river offers the rider the sled: the run pauses for the question. ResumeGame rides on; TakeDogsled takes it. False,
+        /// and nothing happens, outside a ride, in a race and before dogsled racing is open.
+        /// </summary>
+        public bool VisitSledCamp()
+        {
+            if (_currentState != GameState.Playing || _currentMode == GameMode.DogSled || !Progress.IsModeUnlocked(GameMode.DogSled)) return false;
+            SafeExecution.TryInvoke(OnSledCamp, "OnSledCamp");
+            PauseGame();
+            return true;
+        }
+
+        /// <summary>Take the sled: this run ends and is counted, and a race of the same difficulty begins. False when there is none to have.</summary>
+        public bool TakeDogsled()
+        {
+            if (_currentState != GameState.Playing && _currentState != GameState.Paused) return false;
+            if (!Progress.IsModeUnlocked(GameMode.DogSled)) return false;
+            StartRun(GameMode.DogSled, CurrentDifficulty);
+            return true;
         }
 
         public void PauseGame()
@@ -318,7 +356,7 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing) return CoffeeSale.None;
 
             // A run nothing gives chase in could be ridden for ever: it never finishes the game
-            LastSale = CurrentRun.BuyCoffee(GameModes.HasSasquatch(_currentMode, CurrentDifficulty), CurrentDifficulty);
+            LastSale = CurrentRun.BuyCoffee(GameModes.HasChaser(_currentMode, CurrentDifficulty), CurrentDifficulty);
             if (LastSale == CoffeeSale.SoldAndDone) RecordRun(RunEndReason.Coffee);
 
             SafeExecution.TryInvoke(OnCoffeeSale, LastSale, "OnCoffeeSale");
@@ -419,6 +457,21 @@ namespace Shredsquatch.Core
             KeepRun();
             if (best) SaveRecord();
             return best || (AtGame == MiniGameKind.IceFishing && Progress.BestFishGrams > _fishToBeat);
+        }
+
+        /// <summary>The story that opens dogsled racing went a step further (the DogStorySteps number), and that is saved.</summary>
+        public event Action<int> OnDogStory;
+
+        /// <summary>
+        /// A step of the story that opens dogsled racing: only the next one counts. It is saved here and now, and then
+        /// OnDogStory. False when it changed nothing.
+        /// </summary>
+        public bool TellDogStory(int step)
+        {
+            if (!Progress.TellDogStory(step)) return false;
+            SaveRecord();
+            SafeExecution.TryInvoke(OnDogStory, step, "OnDogStory");
+            return true;
         }
 
         // A record is the player's from this moment, however the run ends
@@ -540,7 +593,8 @@ namespace Shredsquatch.Core
                     PreviousBestDistance = Progress.BestDistanceOn(CurrentDifficulty),
                     PreviousBestTrickScore = Progress.BestTrickScoreOn(CurrentDifficulty),
                     PreviousBestRescueScore = Progress.BestRescueScoreOn(CurrentDifficulty),
-                    PreviousBestRescued = Progress.BestRescuedOn(CurrentDifficulty)
+                    PreviousBestRescued = Progress.BestRescuedOn(CurrentDifficulty),
+                    PreviousBestDogLap = Progress.BestDogLapOn(CurrentDifficulty)
                 };
                 return;
             }

@@ -65,6 +65,9 @@ namespace Shredsquatch.Terrain
         // The bank of stones across the slope where the glacier ends (MoraineLayout)
         public bool Moraine = true;
 
+        /// <summary>The small and medium hills of the open ground (HillLayout).</summary>
+        public bool Hills = true;
+
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
         public float DropChanceExtreme = 0.5f;
@@ -73,6 +76,9 @@ namespace Shredsquatch.Terrain
         public float ParkLineChance = 0.7f;
         public float CabinChance = 0.75f;   // per cabin cell (StructureLayout)
         public float LodgeChance = 0.85f;   // per lodge cell (StructureLayout)
+
+        /// <summary>The same settings in an object of their own, for a layout that keeps them.</summary>
+        public TerrainFeatureSettings Copy() => (TerrainFeatureSettings)MemberwiseClone();
     }
 
     /// <summary>
@@ -120,6 +126,7 @@ namespace Shredsquatch.Terrain
     /// Above the glacier (GlacierLayout) chutes fill in and no drops or park lines are built.
     /// In the high country the course's sections (CourseMap) add the couloir's walls and the
     /// moguls, and the rollers make room for them; the rollers grow with the grade (RollerGrowth).
+    /// The open ground between the rollers rises and falls in small and medium hills (HillLayout).
     /// </summary>
     public static partial class TerrainFeatures
     {
@@ -422,13 +429,14 @@ namespace Shredsquatch.Terrain
                 roll = amplitude * growth * room * g * weight * (1 - chuteMask) * (1 - dropMask) * Math.Sin(2 * Math.PI * phaseZ / RollerWavelength);
             }
 
+            double hills = s.Hills ? HillLayout.HeightAt(seed, s, wx, wz) : 0;
             double relief = s.Relief ? Relief(seed, s, wx, wz) : 0;
             double section = s.Sections ? CourseMap.SectionHeight(seed, wx, wz) : 0;
             // A tunnel through a ridge has its floor cut out of the snow (its roof is built over it)
             if (section > 0 && s.SnowTunnels && SnowTunnelThrough.InSlot(seed, wx, wz)) section = 0;
             double lip = s.Glacier ? GlacierLayout.LipRise(seed, s, wx, wz) + MoraineLayout.RiseAt(seed, s, wx, wz) : 0;
             double ride = s.BigRides ? BigRideLayout.HeightAt(seed, s, wx, wz) : 0;
-            return roll + chute + drop + relief + section + lip + ride;
+            return roll + chute + drop + hills + relief + section + lip + ride;
         }
 
         /// <summary>
@@ -438,11 +446,11 @@ namespace Shredsquatch.Terrain
         /// (TownLayout), the lift lines with their stations and kickers (LiftLayout), the slalom
         /// courses (SlalomLayout), what the course's sections build (SectionLayouts), the long rails
         /// (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout), the snow belts
-        /// (SnowBeltLayout), the ramps of the jump gaps (JumpGapLips) and what is written in the snow (SnowWriting). None of those layouts calls back into this.
+        /// (SnowBeltLayout) and the ramps of the jump gaps (JumpGapLips). None of those layouts calls back into this.
         /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
-            return IsReservedApartFromGaps(seed, s, wx, wz) || JumpGapLips.IsReserved(seed, s, wx, wz) || SnowWriting.IsReserved(seed, s, wx, wz);
+            return IsReservedApartFromGaps(seed, s, wx, wz) || JumpGapLips.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>IsReserved but for the ramps of the jump gaps, whose run-ins and landings are open snow: for the coin trails (KeepsTrailOff).</summary>
@@ -538,7 +546,7 @@ namespace Shredsquatch.Terrain
         /// (StructureLayout), the towns (TownLayout), the lift stations and kickers (LiftLayout),
         /// the slalom courses (SlalomLayout), what the course's sections build (SectionLayouts),
         /// the long rails (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout), the snow belts
-        /// (SnowBeltLayout), the ramps of the jump gaps (JumpGapLips) and the writing in the snow (SnowWriting). None of those layouts calls back into this.
+        /// (SnowBeltLayout) and the ramps of the jump gaps (JumpGapLips). None of those layouts calls back into this.
         /// </summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
@@ -548,7 +556,7 @@ namespace Shredsquatch.Terrain
                 || SlalomLayout.BlocksPark(seed, s, wx, wz) || SectionLayouts.BlocksPark(seed, s, wx, wz)
                 || RailLineLayout.BlocksPark(seed, s, wx, wz) || CragLayout.BlocksPark(seed, s, wx, wz)
                 || AFrameLayout.BlocksPark(seed, s, wx, wz) || SnowBeltLayout.BlocksPark(seed, s, wx, wz)
-                || JumpGapLips.BlocksPark(seed, s, wx, wz) || SnowWriting.IsReserved(seed, s, wx, wz)
+                || JumpGapLips.BlocksPark(seed, s, wx, wz)
                 || SummitLayout.BlocksPark(seed, s, wx, wz);
         }
 

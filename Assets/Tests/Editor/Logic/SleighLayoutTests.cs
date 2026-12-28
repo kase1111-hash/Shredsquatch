@@ -56,6 +56,31 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void SomeRides_AreDogsleds_AndSomeAreNot_OnEveryMountain()
+        {
+            int all = 0, dogs = 0;
+            for (int seed = 1; seed <= 24; seed++)
+            {
+                int here = 0, dogsHere = 0;
+                for (int track = -2; track <= 1; track++)
+                {
+                    for (int segment = 0; segment < 26; segment++)
+                    {
+                        if (!SleighLayout.TryRide(seed, Settings, track, segment, out SleighRide ride)) continue;
+                        here++;
+                        if (ride.Dogs) dogsHere++;
+                        Assert.AreEqual(ride.Dogs ? SleighKind.Dogs : SleighKind.Ride, ride.Kind);
+                    }
+                }
+                Assert.That(dogsHere, Is.InRange(1, here - 1), "seed " + seed);
+                all += here;
+                dogs += dogsHere;
+            }
+            Assert.AreEqual(SleighLayout.DogShare, dogs / (double)all, 0.07);
+            Assert.AreEqual(SleighKind.Santa, SleighLayout.Santa(42, 0, 0).Kind);
+        }
+
+        [Test]
         public void Santa_HasTheDrive_ClearOfItsCoinsAndEverythingSolid()
         {
             var solids = new List<LightShowSolid>();

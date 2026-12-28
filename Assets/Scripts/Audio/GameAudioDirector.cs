@@ -4,6 +4,7 @@ using Shredsquatch.Core;
 using Shredsquatch.Film;
 using Shredsquatch.Lake.Curling;
 using Shredsquatch.MiniGames;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
@@ -36,6 +37,7 @@ namespace Shredsquatch.Audio
         private const float AchievementGap = 0.25f;      // two unlocked together must not play as one doubled sting
         private const float HeartbeatDistance = 150f;      // m
         private const float FootstepDistance = 260f;
+        private const float WallHeardFrom = 420f;       // the avalanche's wall of snow
         private const float GrowlDistance = 180f;
         private const float DazedGrowlDelay = 2.5f;      // no snarl over its birdies; it wakes up cross
         private const float SasquatchMinDistance = 25f;  // full volume inside this range
@@ -364,6 +366,7 @@ namespace Shredsquatch.Audio
                 UpdateWildlife(audio);
                 UpdateTown(Time.deltaTime);
                 UpdateLightShow(audio);
+                UpdateDogRace(audio);
 
                 // A trick whose combo count never followed it still gets its cheer
                 if (_trickWaiting) LandTrick(1);
@@ -421,6 +424,12 @@ namespace Shredsquatch.Audio
                 snow = (Mathf.Lerp(0.08f, 0.3f, speed) + 0.45f * carve * carve + (braking ? 0.35f : 0f)) * (1f - icy);
                 snowPitch = 0.85f + 0.3f * speed + 0.12f * carve - (braking ? 0.1f : 0f);
                 if (_physics.Ride.Kind == RideKind.SnowBike) snowPitch *= 0.9f;     // heavier
+                if (_physics.Ride.IsSled)
+                {
+                    // Two thin runners: a finer hiss than a board's
+                    snowPitch *= 1.22f;
+                    snow *= 0.8f;
+                }
 
                 // The edge chatters rather than bites: carving and braking scrape, but less than in snow
                 ice = (0.15f + 0.45f * speed + 0.3f * carve * carve + (braking ? 0.25f : 0f)) * icy;
@@ -452,15 +461,26 @@ namespace Shredsquatch.Audio
             audio.SetLoop(AudioLoop.Rumble, _rumble, 1f);
 
             bool storm = gm.CurrentMode == GameMode.Storm;
-            audio.SetLoop(AudioLoop.Storm, storm ? Mathf.Clamp01(0.40f + 0.15f * _stormWind + 0.45f * _gust) : 0f, 1f + 0.15f * _gust);
-            if (storm) audio.SetLoopPan(AudioLoop.Storm, -StormPan * _stormSide);
+            audio.SetLoop(AudioLoop.Storm, storm ? Mathf.Clamp01(0.40f + 0.15f * _stormWind + 0.45f * _gust) : SnowstormLevel(), 1f + 0.15f * _gust);
+            audio.SetLoopPan(AudioLoop.Storm, storm ? -StormPan * _stormSide : 0f);
+        }
+
+        // A snowstorm of the weather's is heard as well, quietly: there is no wind in it to brace against. Less under a roof
+        private static float SnowstormLevel()
+        {
+            EnvironmentController sky = EnvironmentController.Instance;
+            if (sky == null) return 0f;
+            float open = Snowfall.Instance != null ? Snowfall.Instance.Share : 1f;
+            return 0.12f * sky.StormShare * Mathf.Lerp(0.3f, 1f, open);
         }
 
         private void UpdateChase(AudioManager audio, float dt)
         {
-            bool active = _sasquatch != null && _sasquatch.IsActive;
-            float distance = active ? _sasquatch.DistanceToPlayer : float.MaxValue;
-            bool stunned = active && _sasquatch.IsStunned;
+            // In Avalanche Mode the wall of snow is the chaser: nerves, heartbeat and music are the same
+            AvalancheFront wall = AvalancheDirector.Wall;
+            bool active = wall != null || (_sasquatch != null && _sasquatch.IsActive);
+            float distance = wall != null ? wall.Gap : active ? _sasquatch.DistanceToPlayer : float.MaxValue;
+            bool stunned = wall == null && active && _sasquatch.IsStunned;
 
             // Its music as it closes in, for a while: the day's tracks have their turn too
             _chaseMusic.Tick(dt, active, distance);
@@ -469,7 +489,7 @@ namespace Shredsquatch.Audio
             Say(_mood.UpdateChase(Time.time, active, distance, stunned));
 
             // Nothing of the chase reaches the bottom of a crevasse, or comes indoors
-            if (!active || _falling || _sasquatch.IsWaitingOutside) return;
+            if (!active || _falling || (wall != null ? wall.Held : _sasquatch.IsWaitingOutside)) return;
 
             // Heartbeat: faster and louder as it closes in
             if (distance < HeartbeatDistance)
@@ -485,6 +505,13 @@ namespace Shredsquatch.Audio
             else
             {
                 _heartbeatTimer = 0f;
+            }
+
+            if (wall != null)
+            {
+                // The snow roars, from far off already
+                AddRumble(Mathf.Lerp(0.12f, 1f, Mathf.InverseLerp(WallHeardFrom, 25f, distance)));
+                return;
             }
 
             if (_sasquatchSteps == null || _sasquatchVoice == null) return;
@@ -664,7 +691,7 @@ namespace Shredsquatch.Audio
 
             // The rider may be put on the bike only after this, so what is picked is asked, not what is ridden
             GameManager gm = GameManager.Instance;
-            if (gm != null && Gear.ResolveRide(GearSettings.Ride, gm.Progress.SnowBikeUnlocked) == RideKind.SnowBike) Play(SoundId.BikeBell, 0.7f);
+            if (gm != null && gm.CurrentMode != GameMode.DogSled && Gear.ResolveRide(GearSettings.Ride, gm.Progress.SnowBikeUnlocked) == RideKind.SnowBike) Play(SoundId.BikeBell, 0.7f);
         }
 
         private void HandleReturnedToMenu() => ResetRun();
@@ -722,6 +749,7 @@ namespace Shredsquatch.Audio
 
             // After the Sasquatch has eaten; without one there is only the end of the run to wait out
             if (reason == RunEndReason.Caught) Invoke(nameof(PlayGameOverSting), _mealIsOn ? CatchMeal.StingAt : 1.1f);
+            else if (reason == RunEndReason.Buried) Invoke(nameof(PlayGameOverSting), 1.6f);     // after the roar of the snow
             else PlayGameOverSting();
         }
 
@@ -842,7 +870,7 @@ namespace Shredsquatch.Audio
             if (_crash == null || _crash.LastCause != WipeoutCause.Dunk)
             {
                 Play(SoundId.Crash);
-                if (_physics != null && _physics.Ride.Kind == RideKind.SnowBike) Play(SoundId.BikeClatter, 0.8f);
+                if (_physics != null && _physics.Ride.Kind != RideKind.Snowboard) Play(SoundId.BikeClatter, 0.8f);
             }
 
             // The wipeout knocks the wind out of the rider, and any cheer still waiting with it

@@ -14,7 +14,9 @@ namespace Shredsquatch.Art
     /// corridor's centre. Part names and colours are ForestArt's, so the chunk draws them with
     /// the forest's materials. Light (the Low quality level, on a smaller budget) draws the edge
     /// trees in the Glade shape and the glade trees in the Far shape, so it keeps every tree
-    /// there is to ride round and leaves out rows behind them. No UnityEngine.
+    /// there is to ride round and leaves out rows behind them. The wood by the ice river (IceRiverWood) has two
+    /// shapes more, green down to the snow: Skirted (its edge) and Young (among its trunks), and on Light
+    /// the edge in the Young shape and the young trees in one lighter still, Low. No UnityEngine.
     /// </summary>
     public static class TreeLineArt
     {
@@ -36,6 +38,9 @@ namespace Shredsquatch.Art
 
         /// <summary>Triangles of each shape: Tall (edge trees), Glade, Far (backing and filler).</summary>
         public const int TallTriangles = 46, GladeTriangles = 31, FarTriangles = 14;
+
+        /// <summary>And of the ice river's: Skirted (the wood's edge), Young, and Low (the young ones on Light).</summary>
+        public const int SkirtedTriangles = 60, YoungTriangles = 26, LowTriangles = 14;
 
         /// <summary>
         /// A trunk's capsule (m): upright, CapsuleHeight tall, CapsuleRadius at 24 m (scaled with
@@ -89,14 +94,25 @@ namespace Shredsquatch.Art
         private static readonly float[] FarApex = { 9.6f, 10.08f };
         private static readonly float[] FarRadius = { 4.0f, 2.6f };
 
+        // The shapes that are green down to the snow: slim, so that a rider between two rows of them has room
+        private static readonly float[] SkirtBase = { 0.8f, 6.2f, 11.6f, 16.8f }, SkirtApex = { 8.6f, 8.4f, 7.8f, 7.2f };
+        private static readonly float[] SkirtRadius = { 2.95f, 2.5f, 1.9f, 1.25f };
+        private static readonly float[] YoungBase = { 0.9f, 8.0f, 15.0f }, YoungApex = { 11.0f, 10.0f, 9.0f };
+        private static readonly float[] YoungRadius = { 3.6f, 2.8f, 1.8f };
+        private static readonly float[] LowBase = { 0.9f, 10.5f }, LowApex = { 13.5f, 13.5f }, LowRadius = { 3.6f, 2.5f };
+        private const float SkirtTrunkTop = 4f;
+
         // Trunks: from TrunkFoot below the foot up to their top, base and top radius (ReferenceHeight)
         private const float TrunkFoot = 0.4f;
         private const float TallTrunkTop = 9.6f, GladeTrunkTop = 9.6f, FarTrunkTop = 8.4f;
 
         // The snow on a top tier: from this share of its height to just over its point, a little proud
-        private const float TallSnowFrom = 0.6f, GladeSnowFrom = 0.55f;
+        private const float TallSnowFrom = 0.6f, GladeSnowFrom = 0.55f, SkirtSnowFrom = 0.45f;
         private const float SnowProud = 1.07f;
         private const float SnowLift = 0.03f;
+
+        // The snow on a lower tier: a band this high, up to just under the boughs above it
+        private const float SnowBand = 1.9f, SnowBandUnder = 0.15f;
 
         // The capsule's radius, whatever the tree's height (m)
         private const float CapsuleMinRadius = 0.4f, CapsuleMaxRadius = 0.6f;
@@ -105,10 +121,13 @@ namespace Shredsquatch.Art
         {
             Tall,
             Glade,
-            Far
+            Far,
+            Skirted,
+            Young,
+            Low
         }
 
-        private const int ShapeCount = 3;
+        private const int ShapeCount = 6;
         private static readonly ArtModel[] Models = new ArtModel[ShapeCount * Variants];
 
         /// <summary>
@@ -151,7 +170,7 @@ namespace Shredsquatch.Art
         /// <summary>
         /// As above within maxTriangles, with the light shapes when light. When the trees would
         /// come to more, the ones with the lowest Keep (filler, then backing) are left out, in a
-        /// fixed order.
+        /// fixed order. The lists are borrowed: ArtModel.Release both models once they are meshes.
         /// </summary>
         public static ChunkTrees Build(List<TreeLineTree> trees, double originX, double originZ,
             Func<float, float, float> groundHeight, int maxTriangles, bool light = false)
@@ -206,8 +225,8 @@ namespace Shredsquatch.Art
             }
             for (int p = 0; p < parts.Length; p++)
             {
-                parts[p].Vertices.Capacity = room[p];
-                parts[p].Normals.Capacity = room[p];
+                if (parts[p].Vertices.Capacity < room[p]) parts[p].Vertices.Capacity = room[p];
+                if (parts[p].Normals.Capacity < room[p]) parts[p].Normals.Capacity = room[p];
             }
             result.Trunks.Capacity = order.Length - result.LeftOut;
 
@@ -278,6 +297,8 @@ namespace Shredsquatch.Art
             {
                 case TreeLineRole.Edge: return light ? Shape.Glade : Shape.Tall;
                 case TreeLineRole.Glade: return light ? Shape.Far : Shape.Glade;
+                case TreeLineRole.Bank: return light ? Shape.Young : Shape.Skirted;
+                case TreeLineRole.Thicket: return light ? Shape.Low : Shape.Young;
                 default: return Shape.Far;
             }
         }
@@ -296,7 +317,7 @@ namespace Shredsquatch.Art
         {
             var part = new ArtPart { Name = name, Color = color, Emission = ArtColor.Black, Smoothness = smoothness, Metallic = 0f };
             model.Parts.Add(part);
-            return part;
+            return part.Borrow();
         }
 
         #region Shapes
@@ -320,6 +341,19 @@ namespace Shredsquatch.Art
                         false, false);
                     Tiers(b, ref random, TierBase, TierApex, GladeRadius, 5, 1, ForestArt.FirPart, FirGreen, GladeSnowFrom);
                     break;
+                case Shape.Skirted:
+                    // A dark spruce with its boughs on the snow, and snow lying on three of its tiers
+                    SkirtTrunk(b);
+                    Tiers(b, ref random, SkirtBase, SkirtApex, SkirtRadius, 6, 0, ForestArt.SprucePart, SpruceGreen, SkirtSnowFrom, 2);
+                    break;
+                case Shape.Young:
+                    SkirtTrunk(b);
+                    Tiers(b, ref random, YoungBase, YoungApex, YoungRadius, 5, 0, ForestArt.FirPart, FirGreen, GladeSnowFrom);
+                    break;
+                case Shape.Low:
+                    SkirtTrunk(b);
+                    Tiers(b, ref random, LowBase, LowApex, LowRadius, 4, 0, ForestArt.FirPart, FirGreen, 0f);
+                    break;
                 default:
                     // The rows behind: two open tiers, no snow
                     b.Paint(ForestArt.BarkPart, Bark).Texture(ArtTexture.Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, FarTrunkTop, 0f), 0.40f, 0.26f, 3,
@@ -334,10 +368,11 @@ namespace Shredsquatch.Art
         /// <summary>
         /// Tiers of boughs, each a cone to a point turned its own way, its radius varied by the
         /// variant. The lowest closedUnder tiers are closed underneath in their own green; snow
-        /// covers the top tier from snowFrom of its height up (none when snowFrom is 0).
+        /// covers the top tier from snowFrom of its height up (none when snowFrom is 0), and lies in a
+        /// band under the next tier's boughs on the lowest banded ones.
         /// </summary>
         private static void Tiers(ModelBuilder b, ref ArtRandom random, float[] bases, float[] apex, float[] radii, int sides,
-            int closedUnder, string part, ArtColor green, float snowFrom)
+            int closedUnder, string part, ArtColor green, float snowFrom, int banded = 0)
         {
             for (int i = 0; i < bases.Length; i++)
             {
@@ -349,6 +384,12 @@ namespace Shredsquatch.Art
                 b.RotateY(turn);
                 b.Paint(part, green, NeedleSmoothness).Tube(Vec3.Zero, new Vec3(0f, apex[i], 0f), radius, 0f, sides, false, false);
                 if (i < closedUnder) Underside(b, radius, sides);
+                if (i < banded)
+                {
+                    float top = bases[i + 1] - bases[i] + SnowBandUnder, low = top - SnowBand;
+                    b.Paint(GroundScatter.SnowPart, Snow, SnowSmoothness).Tube(new Vec3(0f, low, 0f), new Vec3(0f, top, 0f),
+                        radius * (1f - low / apex[i]) * SnowProud + SnowLift, radius * (1f - top / apex[i]) * SnowProud + SnowLift, sides, false, false);
+                }
 
                 if (snowFrom > 0f && i == bases.Length - 1)
                 {
@@ -359,6 +400,12 @@ namespace Shredsquatch.Art
                 }
                 b.Pop();
             }
+        }
+
+        // The short trunk of a tree whose boughs hide the rest of it
+        private static void SkirtTrunk(ModelBuilder b)
+        {
+            b.Paint(ForestArt.BarkPart, Bark).Texture(ArtTexture.Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, SkirtTrunkTop, 0f), 0.40f, 0.34f, 3, false, false);
         }
 
         // A tier's flat underside: the polygon of its rim, facing down, in as few triangles as it takes

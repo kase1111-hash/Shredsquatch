@@ -125,7 +125,7 @@ namespace Shredsquatch.UI
         {
             CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc, RetroSun, Glint,
             Slab, SlabRim, SnowStrip, HairStrip,
-            HudPlate, HudRim, Pill, PillLeft, PillRight, Coin, Medal, Spin, SquatchHead, RiderMark
+            HudPlate, HudRim, Pill, PillLeft, PillRight, Coin, Medal, Spin, SquatchHead, AvalancheHead, RiderMark
         };
 
         /// <summary>The crosshair sprites are drawn into this many pixels for the HUD's 36 px box.</summary>

@@ -25,6 +25,7 @@ namespace Shredsquatch.UI.Layout
         public const string TitleQuit = "titleQuit";
         public const string TitleModeHint = "titleModeHint";
         public const string TitleNextUnlock = "titleNextUnlock";
+        public const string TitleRecordLabels = "titleRecordLabels";
         public const string TitleRecordValues = "titleRecordValues";
         public const string TitleBoardTitle = "titleBoardTitle";
         public const string TitleBoardRuns = "titleBoardRuns";
@@ -455,15 +456,6 @@ namespace Shredsquatch.UI.Layout
             s.Move("pauseMenu", UiPlace.Center(0f, -60f, 820f, TallPhoneMenuHeight));
             PlaceRows(s, PauseRows, TallPhonePitch, TallPhoneRow, TallPhoneRowFont);
             s.Move("pauseNavHint", UiPlace.BottomStretch(TallSide, 40f, 72f)).Sized(TallPhoneText);
-        }
-
-        /// <summary>A menu's rows down its group from the top, at a phone's pitch, height and font size.</summary>
-        private static void PhoneRows(UiScreen s, string[] items, float pitch, float height, int fontSize)
-        {
-            for (int i = 0; i < items.Length; i++)
-            {
-                s.Move(items[i], UiPlace.TopStretch(0f, i * pitch, height)).Sized(fontSize);
-            }
         }
 
         /// <summary>The landscape results page (UiFormat.Wide).</summary>

@@ -17,6 +17,9 @@ namespace Shredsquatch.Sleighs
         /// <summary>People are out to see the hill, at a trot; Santa has a night's work, at a gallop (m/s).</summary>
         public const float RideSpeed = 5.2f, SantaSpeed = 9f;
 
+        /// <summary>A dog team's lope (m/s).</summary>
+        public const float DogSpeed = 8.5f;
+
         /// <summary>How they gather speed and lose it (m/s²).</summary>
         public const float SetOff = 1.6f, PullUp = 2.2f;
 
@@ -40,8 +43,11 @@ namespace Shredsquatch.Sleighs
         public int Pairs { get; private set; }
 
         /// <summary>Its first noses and its very end, on the course.</summary>
-        public double FrontZ => _path.Along(Z, SleighRig.Front(Pairs));
-        public double TailZ => _path.Along(Z, -SleighRig.Back);
+        public double FrontZ => _path.Along(Z, SleighShape.Of(Ride.Kind).Front(Pairs));
+        public double TailZ => _path.Along(Z, -SleighShape.Of(Ride.Kind).Back);
+
+        /// <summary>As fast as this ride goes with nothing in its way.</summary>
+        public float Pace => Ride.Santa ? SantaSpeed : Ride.Dogs ? DogSpeed : RideSpeed;
 
         /// <summary>Ready to go at its start, or further down the ride: at z.</summary>
         public void Begin(in SleighRide ride, int pairs, double z)
@@ -74,8 +80,7 @@ namespace Shredsquatch.Sleighs
 
             // As fast as still stops in time
             double left = _path.StopZ - FrontZ;
-            float most = Ride.Santa ? SantaSpeed : RideSpeed;
-            float wanted = left <= 0.05 ? 0f : (float)Math.Min(most, Math.Sqrt(2 * PullUp * left));
+            float wanted = left <= 0.05 ? 0f : (float)Math.Min(Pace, Math.Sqrt(2 * PullUp * left));
             Speed = wanted < Speed ? Math.Max(wanted, Speed - 2f * PullUp * dt) : Math.Min(wanted, Speed + SetOff * dt);
             if (Speed < 0.05f && wanted <= 0.5f) Speed = 0f;
             Stage = Speed <= 0f && wanted <= 0.5f ? SleighStage.Standing : SleighStage.Going;
