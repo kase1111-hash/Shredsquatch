@@ -194,7 +194,7 @@ namespace Shredsquatch.Modes
                 {
                     _lane = _firstCycle = 0;
                     DogRacePlace gate = DogRaceStart.At(seed, 0, 0);
-                    if (CourseOriginShifter.Instance != null) CourseOriginShifter.Instance.MoveCourseTo(gate.RowZ, (float)gate.RiderX);
+                    if (CourseOriginShifter.Instance != null) CourseOriginShifter.Instance.MoveCourseTo(gate.RowZ, (float)gate.RiderX, true);
                     z = RiderZ = CourseOrigin.CourseZ(_rider.position.z);
                     // The way from there is worked out, and then they line up
                     if (!DogRaceLine.Prepare(seed, _terrain.Features, 0, z)) return;

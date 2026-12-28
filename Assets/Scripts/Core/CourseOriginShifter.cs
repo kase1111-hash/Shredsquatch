@@ -139,9 +139,9 @@ namespace Shredsquatch.Core
         /// <summary>
         /// The same at another x across the slope: where a run that was cut off is ridden on from
         /// (GameManager.ContinueRun). True when the rider was put on open snow; without any near it they stand
-        /// at the place itself.
+        /// at the place itself. exactly: there and nowhere beside it, for a place that is kept free (a race's gate).
         /// </summary>
-        public bool MoveCourseTo(double courseZ, float x)
+        public bool MoveCourseTo(double courseZ, float x, bool exactly = false)
         {
             if (_rider == null || double.IsNaN(courseZ) || double.IsInfinity(courseZ) || float.IsNaN(x) || float.IsInfinity(x)) return false;
 
@@ -160,7 +160,7 @@ namespace Shredsquatch.Core
             at.y = _terrain.GroundHeightAt(at.x, at.z) + DropIn;
             Vector3 feet = at;
             RideLevels.Follow(at);      // where they were a moment ago says nothing of the river's levels here
-            bool open = _controller != null && _controller.TryFindOpenSnow(at, out feet);
+            bool open = !exactly && _controller != null && _controller.TryFindOpenSnow(at, out feet);
             PutRider(open ? feet : at);
             return open;
         }

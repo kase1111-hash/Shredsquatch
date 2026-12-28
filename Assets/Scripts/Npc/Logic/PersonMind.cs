@@ -141,7 +141,8 @@ namespace Shredsquatch.Npc
                 Fall(world);
             }
             else if ((Stage == PersonStage.Living || Stage == PersonStage.Returning) && _spot.Activity != PersonActivity.Soak && world.Riding
-                && PersonRules.ComingMyWay(world.RiderX, world.RiderZ, world.RiderVX, world.RiderVZ, Sit > 0.5f ? PersonRules.SatHopLead : PersonRules.HopLead, out float miss)
+                && PersonRules.ComingMyWay(world.RiderX, world.RiderZ, world.RiderVX, world.RiderVZ, Sit > 0.5f ? PersonRules.SatHopLead : PersonRules.HopLead,
+                    _spot.Story ? PersonRules.StoryHopFromSpeed : PersonRules.HopFromSpeed, out float miss)
                 && world.RiderY < 6f)
             {
                 Hop(miss, world);

@@ -297,7 +297,7 @@ namespace Shredsquatch.Core
             Terrain.TerrainGenerator mountain = Mountain();
             if (shifter == null || mountain == null) return;
             DogRacePlace gate = DogRaceStart.At(mountain.Seed, 0, 0);
-            shifter.MoveCourseTo(gate.RowZ, (float)gate.RiderX);
+            shifter.MoveCourseTo(gate.RowZ, (float)gate.RiderX, true);
         }
 
         /// <summary>The rider stopped at the sled camp and may have the sled: raised before the run pauses, so the menu shows its card and not the pause page.</summary>

@@ -97,6 +97,7 @@ namespace Shredsquatch.Modes
             _wood.Clear();
             ForestLayout.Plan(_seed, _s, minX, fromZ, maxX, toZ, (x, z) => 1, null, _wood);
             foreach (ForestLayout.Tree tree in _wood) Add(tree.X, tree.Z, 0.5);
+            GatherRails(minX, fromZ, maxX, toZ);
             _things.Sort(first, _things.Count - first, ByZ);
 
             _trees.RemoveRange(0, FirstBelow(_trees, gone));
@@ -104,6 +105,39 @@ namespace Shredsquatch.Modes
             CourseMap.TreesInRect(_seed, minX, fromZ, maxX, toZ, _trees);
             _trees.Sort(trunk, _trees.Count - trunk, Down);
         }
+
+        // The long rails down the open snow are walls to a sled: rows of fallen trees between the trunks, fences, fins and ropes over the ice. Each
+        // is taken as a row of posts, close enough that nothing gets between them, with the ramp that leads up on to it
+        private const double RailStep = 2, RailHalf = 0.9, RailRamp = 6;
+
+        private void GatherRails(double minX, double fromZ, double maxX, double toZ)
+        {
+            _rails.Clear();
+            RailLineLayout.LinesInRect(_seed, _s, minX, fromZ - RailLinePlan.MaxLength, maxX, toZ + RailRamp, _rails);
+            foreach (RailLineSpec rail in _rails)
+            {
+                if (rail.High || rail.Tops != null) continue;
+                for (int i = 0; i + 1 < rail.X.Length; i++)
+                {
+                    double ax = rail.X[i], az = rail.Z[i], bx = rail.X[i + 1] - ax, bz = rail.Z[i + 1] - az, length = Math.Sqrt(bx * bx + bz * bz);
+                    if (!(length > 0.01)) continue;
+                    for (double d = i == 0 ? -RailRamp : 0; ; d = Math.Min(length, d + RailStep))
+                    {
+                        double z = az + bz * d / length;
+                        if (z >= fromZ && z < toZ && HasRails(CourseMap.SectionAt(z))) Add(ax + bx * d / length, z, RailHalf);
+                        if (d >= length) break;
+                    }
+                }
+            }
+        }
+
+        // The sections built from layouts of their own answer for their rails themselves
+        private static bool HasRails(CourseSection section)
+        {
+            return section == CourseSection.TreeLine || section == CourseSection.Glacier || section == CourseSection.Moguls || section == CourseSection.Boulders;
+        }
+
+        private readonly List<RailLineSpec> _rails = new List<RailLineSpec>();
 
         private readonly List<(CourseSection section, int cycle, int lane)> _ramps = new List<(CourseSection, int, int)>();
         private double _rampsTo = double.NegativeInfinity;
@@ -487,11 +521,11 @@ namespace Shredsquatch.Modes
 
         private int LodgeLane => (int)Math.Round(_middle / CourseMap.LodgeLanePitch);
 
-        // Cars, the folding signs and the springs; the walls are asked about apart
+        // Cars; the walls are asked about apart, and the folding signs are kept in while there is a race (FoldingSigns)
         private bool InResort(double x, double z)
         {
             double off = Math.Abs(x - ResortLayout.StreetX(ResortLayout.StreetOf(x)));
-            return ResortLayout.NearSign(_seed, x, z, 0, 0) || !(off > ResortLayout.LaneOuter) && ResortLayout.TryGetPlace(z, out _, out double v) && v >= ResortLayout.StreetFrom && v < ResortLayout.StreetTo;
+            return !(off > ResortLayout.LaneOuter) && ResortLayout.TryGetPlace(z, out _, out double v) && v >= ResortLayout.StreetFrom && v < ResortLayout.StreetTo;
         }
 
         // Its streets are the cars': a sled takes the back alleys, and goes round what stands in the plaza

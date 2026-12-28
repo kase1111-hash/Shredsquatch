@@ -141,6 +141,7 @@ namespace Shredsquatch.Player
         private void LateUpdate()
         {
             bool riding = Riding;
+            if (!riding && _shown) LetGo();
             if (!riding && !_wanted) return;
             if (!Warm && !Build())
             {
@@ -148,11 +149,7 @@ namespace Shredsquatch.Player
                 return;
             }
             _wanted = false;
-            if (!riding)
-            {
-                if (_shown) LetGo();
-                return;
-            }
+            if (!riding) return;
 
             // Paused, everything waits where it is
             GameManager game = GameManager.Instance;

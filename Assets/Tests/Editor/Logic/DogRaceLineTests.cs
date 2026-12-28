@@ -78,6 +78,44 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(wide, looked * 0.7);
         }
 
+        /// <summary>A long rail is a wall to a team: the rows of fallen trees between the trunks, the fences over the moguls, the fins and ropes on the ice.</summary>
+        [Test]
+        public void NoSled_RunsThroughALongRail()
+        {
+            var rails = new List<RailLineSpec>();
+            var faults = new StringBuilder();
+            int looked = 0, found = 0;
+            for (int k = 0; k < 8; k++)
+            {
+                int seed = 42 + k * 1013, cycle = k % 4, lane = k % 3 - 1;
+                DogRaceWay way = new DogRaceWay(seed, Settings, cycle, lane).Finish();
+                rails.Clear();
+                RailLineLayout.LinesInRect(seed, Settings, way.Middle - 200, way.StartZ, way.Middle + 200, way.StartZ + DogRaceWay.Count * DogRaceWay.Step, rails);
+                foreach (RailLineSpec rail in rails)
+                {
+                    if (rail.High || rail.Tops != null) continue;
+                    for (int i = 0; i + 1 < rail.X.Length; i++)
+                    {
+                        // The sections built from layouts of their own answer for their own rails
+                        CourseSection section = CourseMap.SectionAt(rail.Z[i]);
+                        if (section != CourseSection.TreeLine && section != CourseSection.Glacier && section != CourseSection.Moguls && section != CourseSection.Boulders) break;
+                        if (i == 0) looked++;
+                        for (double t = 0; t <= 1; t += 0.02)
+                        {
+                            double x = rail.X[i] + (rail.X[i + 1] - rail.X[i]) * t, z = rail.Z[i] + (rail.Z[i + 1] - rail.Z[i]) * t;
+                            if (z >= way.StartZ + (DogRaceWay.Count - 2) * DogRaceWay.Step) continue;
+                            for (int column = DogRaceWay.FirstColumn; column <= DogRaceWay.LastColumn; column++)
+                            {
+                                if (Math.Abs(way.X(z, column, out _) - x) < 1.8 && ++found < 12) faults.AppendLine("column " + column + ": " + At(seed, lane, x, z));
+                            }
+                        }
+                    }
+                }
+            }
+            Assert.Greater(looked, 40);
+            Assert.AreEqual(0, found, faults.ToString());
+        }
+
         // The layouts' own answers, asked without the race's ground between: thin ice, water, crevasses, walls, trunks and cars
         private static bool Spoils(int seed, double x, double z, List<TreeLineTree> trees)
         {
