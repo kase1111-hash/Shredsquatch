@@ -12,7 +12,7 @@ namespace Shredsquatch.Modes
         public const float SeesAtFirst = 420f, SeesAtLast = 48f;
 
         /// <summary>How far the sky closes over with the wall right behind.</summary>
-        public const float MostOvercast = 0.8f;
+        public const float MostOvercast = 0.95f;
 
         /// <summary>Snowballs a second: the first few, and with the wall right behind. A phone has this share of them.</summary>
         public const float FewestBalls = 0.7f, MostBalls = 6.5f, LightShare = 0.5f;
@@ -31,6 +31,15 @@ namespace Shredsquatch.Modes
             if (near <= 0f) return 0f;
             return (FewestBalls + (MostBalls - FewestBalls) * near) * (light ? LightShare : 1f);
         }
+
+        /// <summary>Gusts of powder a second that overtake the rider on both sides, once the wall is close.</summary>
+        public static float Gusts(float near, bool light)
+        {
+            float close = Clamp01((Clamp01(near) - GustsFrom) / (1f - GustsFrom));
+            return MostGusts * close * (light ? LightShare : 1f);
+        }
+
+        private const float GustsFrom = 0.5f, MostGusts = 13f;
 
         private static float Clamp01(float v) => v > 0f ? (v < 1f ? v : 1f) : 0f;
     }

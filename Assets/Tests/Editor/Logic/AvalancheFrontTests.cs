@@ -259,6 +259,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(FrontWeather.SeesAtFirst, FrontWeather.Sees(0f), 0.01f);
             Assert.AreEqual(FrontWeather.SeesAtLast, FrontWeather.Sees(1f), 0.01f);
             Assert.AreEqual(0f, FrontWeather.Balls(0f, false));
+            Assert.AreEqual(0f, FrontWeather.Gusts(0.4f, false), "powder only blows past once the wall is close");
+            Assert.Greater(FrontWeather.Gusts(1f, false), FrontWeather.Gusts(0.7f, false));
+            Assert.Less(FrontWeather.Gusts(1f, true), FrontWeather.Gusts(1f, false), "a phone has fewer");
             Assert.AreEqual(0f, FrontWeather.Overcast(0f));
             Assert.AreEqual(0f, FrontWeather.Snow(0f));
             for (int i = 1; i <= 100; i++)

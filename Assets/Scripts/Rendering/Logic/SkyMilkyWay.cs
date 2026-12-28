@@ -21,7 +21,7 @@ namespace Shredsquatch.Rendering
         public const int StarCount = 1500, StarCountLight = 600;
 
         /// <summary>Degrees from the band's middle to where it is quite gone.</summary>
-        public const float HalfWidth = 14f;
+        public const float HalfWidth = 17f;
 
         // The band starts under the horizon there (degrees: azimuth and height), going up at this lean to the right
         private const float FromAzimuth = 5f, FromElevation = -16f, Lean = 33f;
@@ -81,13 +81,13 @@ namespace Shredsquatch.Rendering
             float dust = Clamp01(Math.Max(Math.Max(lane, 0.8f * fork) * (0.10f + 1.75f * fray), threads));
 
             float light = glow * (1f - 0.86f * dust);
-            light *= Smooth((HalfWidth - Math.Abs(across)) / 5f) * Smooth(along / 6f) * Smooth((Length - along) / 20f);
+            light *= Smooth((HalfWidth - Math.Abs(across)) / 10f) * Smooth(along / 6f) * Smooth((Length - along) / 20f);
 
             // Warm in the heart, white beside it, blue outside; a rose cloud here and there
             float middle = MathF.Exp(-Square(w / (0.95f * wide)));
             color = SkyColor.Lerp(new SkyColor(0.50f, 0.60f, 1f), new SkyColor(0.86f, 0.88f, 1f), middle);
-            color = SkyColor.Lerp(color, new SkyColor(1f, 0.90f, 0.78f), 0.80f * middle * heart);
-            color = SkyColor.Lerp(color, new SkyColor(0.78f, 0.62f, 0.64f), 0.45f * dust * heart);
+            color = SkyColor.Lerp(color, new SkyColor(1f, 0.90f, 0.78f), 0.55f * middle * heart);
+            color = SkyColor.Lerp(color, new SkyColor(0.66f, 0.60f, 0.76f), 0.45f * dust * heart);
             float rose = Smooth((SkyHash.Noise(s * 0.21f, w * 0.42f, CloudStream + 9u) - 0.74f) / 0.14f);
             color = SkyColor.Lerp(color, new SkyColor(1f, 0.55f, 0.78f), 0.50f * rose * middle);
             return Clamp01(light);
@@ -115,7 +115,7 @@ namespace Shredsquatch.Rendering
             for (int i = 0; i < stars; i++)
             {
                 // Thickest in the middle: the mean of three throws
-                float s = random.Next() * Length, w = (random.Next() + random.Next() + random.Next() - 1.5f) * 0.66f * HalfWidth;
+                float s = random.Next() * Length, w = (random.Next() + random.Next() + random.Next() - 1.5f) * 0.54f * HalfWidth;
                 float size = random.Next(), tint = random.Next();
                 Vec3 at = Direction(s, w);
                 float left = Left(at);
@@ -170,7 +170,7 @@ namespace Shredsquatch.Rendering
         }
 
         // How solid the brightest of it is
-        private const float Peak = 0.78f;
+        private const float Peak = 0.68f;
 
         private static float Square(float v) => v * v;
 

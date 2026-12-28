@@ -28,6 +28,12 @@ namespace Shredsquatch.Modes
 
         private const float ThudShake = 0.8f;
 
+        // The powder that overtakes: how far to the rider's sides (m), how much faster than they ride (m/s) and how big it grows (m)
+        private const float GustNear = 2.5f, GustFar = 13f, GustFaster = 11f, GustSize = 2.4f;
+
+        // The air stops powder fast: thrown at this many times the rider's pace it is past them before it hangs
+        private const float GustCarry = 1.9f;
+
         private readonly SnowWall _wall = new SnowWall();
         private readonly float[] _heights = new float[SnowWall.Columns];
         private SnowballFlight _flight;
@@ -42,6 +48,8 @@ namespace Shredsquatch.Modes
         private double _footZ;      // course z
         private float _lastGroundZ;
         private int _nextColumn;
+        private float _gustDue;
+        private int _gusts;
         private float _groundY;
 
         /// <summary>What draws the wall (for tests).</summary>
@@ -137,6 +145,28 @@ namespace Shredsquatch.Modes
                 _light ? SnowballFlight.LightMost : SnowballFlight.Most);
             Puffs(at);
             _bodies.Show(_flight);
+        }
+
+        /// <summary>One frame of the powder the wall blows past the rider, low over the snow and to both sides: rate gusts a second.</summary>
+        public void Blow(float dt, Vector3 velocity, float rate)
+        {
+            SnowDust dust = SnowDust.Instance;
+            if (dust == null || _rider == null || rate <= 0f)
+            {
+                _gustDue = 0f;
+                return;
+            }
+
+            _gustDue = Mathf.Min(_gustDue + rate * dt, 2f);
+            while (_gustDue >= 1f)
+            {
+                _gustDue -= 1f;
+                _gusts++;
+                float side = (_gusts & 1) == 0 ? 1f : -1f, out01 = Mathf.Repeat(_gusts * 0.618f, 1f);
+                Vector3 at = _rider.position + new Vector3(side * Mathf.Lerp(GustNear, GustFar, out01), 0f, -3f + 4f * out01);
+                at.y = GroundAt(at.x, at.z) + 0.4f;
+                dust.Puff(at, velocity * GustCarry + Vector3.forward * GustFaster, 1, GustSize * (0.6f + 0.6f * out01), 0.8f);
+            }
         }
 
         // Powder where they come down, and all over the rider where one breaks on them

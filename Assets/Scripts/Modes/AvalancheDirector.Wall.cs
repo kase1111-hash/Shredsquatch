@@ -138,6 +138,7 @@ namespace Shredsquatch.Modes
             Haze(_front.Near, dt);
             if (!seen) return false;
             _wall.Throw(dt, _physics.Velocity, FrontWeather.Balls(_front.Near, TerrainLight));
+            _wall.Blow(dt, _physics.Velocity, FrontWeather.Gusts(_front.Near, TerrainLight));
             if (GameFeedback.Instance != null) GameFeedback.Instance.WallBehind(_front.Gap);
             return false;
         }
