@@ -20,6 +20,7 @@ namespace Shredsquatch.UI
                 RunEndReason.Caught => "SQUATCHED!",
                 RunEndReason.Crevasse => "SQUASHED!",
                 RunEndReason.Coffee => "COFFEE BREAK",
+                RunEndReason.Buried => "BURIED!",
                 RunEndReason.PatientHurt => "YOUR PATIENT!",     // the page itself has how far short it was (RescueText.Headline)
                 _ => "RUN OVER"
             };
@@ -33,6 +34,7 @@ namespace Shredsquatch.UI
                 RunEndReason.Caught => "It caught you " + distance + " down the mountain.",
                 RunEndReason.Crevasse => "Lost in the dark at the bottom of a crevasse, " + distance + " down.",
                 RunEndReason.Coffee => "One hot coffee, " + distance + " down the mountain.",
+                RunEndReason.Buried => "The avalanche caught you " + distance + " down the mountain.",
                 RunEndReason.PatientHurt => "The sled tipped over " + distance + " down. Your patient is bruised, but smiling.",
                 _ => "You called it at " + distance + "."
             };
@@ -41,7 +43,7 @@ namespace Shredsquatch.UI
         /// <summary>The title's colour: a crevasse ends cold, a coffee warm.</summary>
         public static uint TitleColor(RunEndReason reason)
         {
-            return reason == RunEndReason.Crevasse ? UiColors.Ice
+            return reason == RunEndReason.Crevasse || reason == RunEndReason.Buried ? UiColors.Ice
                 : reason == RunEndReason.Coffee ? UiColors.Gold : UiColors.White;
         }
     }

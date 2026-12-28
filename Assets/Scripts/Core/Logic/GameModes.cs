@@ -11,15 +11,25 @@ namespace Shredsquatch.Core
 
         /// <summary>
         /// Whether a run's distance and trick score count toward the bests, the unlocks and the boards.
-        /// A ski rescue keeps bests of its own: with nothing on the rider's heels it can be ridden for ever.
+        /// A ski rescue and a dogsled race keep bests of their own: with nothing on the rider's heels they can be ridden for ever.
         /// </summary>
-        public static bool CountsForBests(GameMode mode) => mode != GameMode.Rescue;
+        public static bool CountsForBests(GameMode mode) => mode != GameMode.Rescue && mode != GameMode.DogSled;
 
-        /// <summary>Whether the Sasquatch hunts the rider. Not in a ski rescue, except on Hard and past it.</summary>
+        /// <summary>
+        /// Whether the Sasquatch hunts the rider. Not in a ski rescue, except on Hard and past it; never in a dogsled race;
+        /// and not where a wall of snow does it instead (HasWall).
+        /// </summary>
         public static bool HasSasquatch(GameMode mode, Difficulty difficulty)
         {
+            if (mode == GameMode.DogSled || HasWall(mode, difficulty)) return false;
             return mode != GameMode.Rescue || Difficulties.IsHardOrMore(difficulty);
         }
+
+        /// <summary>Whether a wall of snow comes down after the rider: in an avalanche, but on Easy, where the Sasquatch does.</summary>
+        public static bool HasWall(GameMode mode, Difficulty difficulty) => mode == GameMode.Avalanche && difficulty != Difficulty.Easy;
+
+        /// <summary>Whether anything gives chase that ends the run when it has the rider.</summary>
+        public static bool HasChaser(GameMode mode, Difficulty difficulty) => HasSasquatch(mode, difficulty) || HasWall(mode, difficulty);
 
         /// <summary>
         /// Whether rocks come rolling down the couloir. In a ski rescue only from Hard on: a rock out of
@@ -32,20 +42,21 @@ namespace Shredsquatch.Core
 
         /// <summary>
         /// Whether icicles break off the ceiling under the ice river. In every mode, for whoever rides under the ice has gone there; but in a ski rescue,
-        /// as the rocks, only from Hard on.
+        /// as the rocks, only from Hard on. A dogsled race goes over the ice.
         /// </summary>
         public static bool HasIcicles(GameMode mode, Difficulty difficulty)
         {
+            if (mode == GameMode.DogSled) return false;
             return mode != GameMode.Rescue || Difficulties.IsHardOrMore(difficulty);
         }
 
         /// <summary>
         /// Whether the title names a mode at all. One that is still locked is listed with what opens it,
-        /// but the ghost, whose key is a secret, is not there until it is open.
+        /// but the ghost and the dogsleds, whose keys are secrets, are not there until they are open.
         /// </summary>
         public static bool IsListed(GameMode mode, PlayerProgress progress)
         {
-            return mode != GameMode.Ghost || (progress != null && progress.IsModeUnlocked(mode));
+            return (mode != GameMode.Ghost && mode != GameMode.DogSled) || (progress != null && progress.IsModeUnlocked(mode));
         }
 
         /// <summary>The listed mode after (+1) or before (-1) another in the title's order, wrapping round.</summary>

@@ -30,7 +30,7 @@ namespace Shredsquatch.UI
             => difficulty == Difficulty.Normal ? Name(mode) : Name(mode) + ", " + difficulty;
 
         /// <summary>A mode's name in words: "Storm", "Ski Rescue".</summary>
-        public static string Name(GameMode mode) => mode == GameMode.Rescue ? RescueText.ModeName : mode.ToString();
+        public static string Name(GameMode mode) => mode == GameMode.Rescue ? RescueText.ModeName : mode == GameMode.DogSled ? "Dogsled Race" : mode.ToString();
 
         /// <summary>A heading with the difficulty after it: "THIS RUN", or "THIS RUN: HARD".</summary>
         public static string Heading(string words, Difficulty difficulty)

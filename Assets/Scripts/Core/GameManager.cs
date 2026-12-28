@@ -318,7 +318,7 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing) return CoffeeSale.None;
 
             // A run nothing gives chase in could be ridden for ever: it never finishes the game
-            LastSale = CurrentRun.BuyCoffee(GameModes.HasSasquatch(_currentMode, CurrentDifficulty), CurrentDifficulty);
+            LastSale = CurrentRun.BuyCoffee(GameModes.HasChaser(_currentMode, CurrentDifficulty), CurrentDifficulty);
             if (LastSale == CoffeeSale.SoldAndDone) RecordRun(RunEndReason.Coffee);
 
             SafeExecution.TryInvoke(OnCoffeeSale, LastSale, "OnCoffeeSale");
@@ -419,6 +419,21 @@ namespace Shredsquatch.Core
             KeepRun();
             if (best) SaveRecord();
             return best || (AtGame == MiniGameKind.IceFishing && Progress.BestFishGrams > _fishToBeat);
+        }
+
+        /// <summary>The story that opens dogsled racing went a step further (the DogStorySteps number), and that is saved.</summary>
+        public event Action<int> OnDogStory;
+
+        /// <summary>
+        /// A step of the story that opens dogsled racing: only the next one counts. It is saved here and now, and then
+        /// OnDogStory. False when it changed nothing.
+        /// </summary>
+        public bool TellDogStory(int step)
+        {
+            if (!Progress.TellDogStory(step)) return false;
+            SaveRecord();
+            SafeExecution.TryInvoke(OnDogStory, step, "OnDogStory");
+            return true;
         }
 
         // A record is the player's from this moment, however the run ends

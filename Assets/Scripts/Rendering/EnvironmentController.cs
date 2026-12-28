@@ -100,6 +100,22 @@ namespace Shredsquatch.Rendering
         /// <summary>Sideways wind on the snowfall in m/s (+X = blowing right). Set by Storm mode.</summary>
         public float WindX { get; set; }
 
+        /// <summary>
+        /// Snow in the air of its own, besides the weather's: how far one sees at most (m), how far the sky closes over
+        /// and how heavily it snows (0-1). The thicker of the two counts, and it eases in and out with the sky. It holds
+        /// until it is set again: ClearHaze takes it away.
+        /// </summary>
+        public void SetHaze(float visibilityCap, float overcast, float snow)
+        {
+            HazeCap = Mathf.Max(1f, visibilityCap);
+            HazeOvercast = Mathf.Clamp01(overcast);
+            HazeSnow = Mathf.Clamp01(snow);
+        }
+
+        public void ClearHaze() => SetHaze(float.MaxValue, 0f, 0f);
+
+        private float HazeCap = float.MaxValue, HazeOvercast, HazeSnow;
+
         /// <summary>How much of a storm the sky shows right now, 0-1.</summary>
         public float StormShare => _appliedStorm;
 

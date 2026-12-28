@@ -82,6 +82,27 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheQuickerLap_Stays_AndNoneIsNoTime()
+        {
+            var a = new SaveFile { Progress = { BestDogLapEasy = 90000, BestDogLapHard = 81234, DogStory = DogStorySteps.Told } };
+            var b = new SaveFile { Progress = { BestDogLapEasy = 85000, BestDogLapNormal = 70001, DogStory = DogStorySteps.Found } };
+            foreach (SaveFile merged in new[] { SaveMerge.Merge(a, b), SaveMerge.Merge(b, a) })
+            {
+                Assert.AreEqual(85000, merged.Progress.BestDogLapOn(Difficulty.Easy));
+                Assert.AreEqual(70001, merged.Progress.BestDogLapOn(Difficulty.Normal));
+                Assert.AreEqual(81234, merged.Progress.BestDogLapOn(Difficulty.Hard));
+                Assert.AreEqual(DogStorySteps.Found, merged.Progress.DogStory);
+            }
+
+            var progress = new PlayerProgress();
+            Assert.IsFalse(progress.KeepDogLap(0, Difficulty.Hard));
+            Assert.IsTrue(progress.KeepDogLap(9000, Difficulty.Hard));
+            Assert.IsFalse(progress.KeepDogLap(9000, Difficulty.Hard));
+            Assert.IsTrue(progress.KeepDogLap(8999, Difficulty.Hard));
+            Assert.AreEqual(0, progress.BestDogLapOn(Difficulty.Normal));
+        }
+
+        [Test]
         public void TheHeaviestFish_KeepsWhatItWas_AndTheGamesTheirBestScores()
         {
             var a = new SaveFile { Progress = { BestFishGrams = 5200, BestFishKind = 1, BestDarts = 301, BestToast = 12, BestShuffle = 9 } };

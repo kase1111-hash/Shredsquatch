@@ -114,6 +114,11 @@ namespace Shredsquatch.Progression
                 BestDarts = Higher(a.BestDarts, b.BestDarts),
                 BestToast = Higher(a.BestToast, b.BestToast),
                 BestShuffle = Higher(a.BestShuffle, b.BestShuffle),
+                DogStory = Higher(a.DogStory, b.DogStory),
+                BestDogLapEasy = Quicker(a.BestDogLapEasy, b.BestDogLapEasy),
+                BestDogLapNormal = Quicker(a.BestDogLapNormal, b.BestDogLapNormal),
+                BestDogLapHard = Quicker(a.BestDogLapHard, b.BestDogLapHard),
+                BestDogLapExtreme = Quicker(a.BestDogLapExtreme, b.BestDogLapExtreme),
                 UnlockedSkins = Words(a.UnlockedSkins, b.UnlockedSkins).ToArray(),
                 UnlockedTrails = Words(a.UnlockedTrails, b.UnlockedTrails).ToArray()
             };
@@ -133,6 +138,9 @@ namespace Shredsquatch.Progression
         private static float Length(float km) => km > 0f && !float.IsInfinity(km) ? km : 0f;
 
         private static int Higher(int a, int b) => Math.Max(0, Math.Max(a, b));
+
+        // The shorter of two times, where none (0 or less) is no time at all
+        private static int Quicker(int a, int b) => a <= 0 ? Math.Max(0, b) : b <= 0 ? a : Math.Min(a, b);
 
         private static List<DeviceCounts> Devices(List<DeviceCounts> a, List<DeviceCounts> b)
         {
