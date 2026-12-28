@@ -111,7 +111,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void CouloirTrails_RunDownTheMiddleOfTheGullyFloors()
         {
-            int coins = 0, inRamps = 0;
+            int coins = 0, inRamps = 0, inLandings = 0;
             foreach (int seed in Seeds)
             {
                 for (int cycle = 0; cycle <= 2; cycle++)
@@ -127,15 +127,18 @@ namespace Shredsquatch.Tests.Editor
                         Assert.IsTrue(CourseMap.TryGetGully(seed, c.X, c.Z, out CouloirGully gully), what + " is in a gully");
                         Assert.AreEqual(gully.CentreX, c.X, 0.5, what + " is in the middle of the floor");
                         Assert.AreEqual(CourseMap.GullyCentreX(seed, cycle, gully.Index, c.Z), c.X, 1e-9, what);
-                        // A jump gap's ramp may stand on a trail: its run-in and landing are open snow, and it takes only the coins inside it
+                        // A jump gap's ramp may stand on a trail: its run-in is open snow, and it takes only the coins inside it and inside what stands past it
                         Assert.IsFalse(TerrainFeatures.IsReservedApartFromGaps(seed, Settings, c.X, c.Z), what + " is on reserved ground");
-                        if (TerrainFeatures.KeepsTrailOff(seed, Settings, c.X, c.Z)) inRamps++;
+                        if (JumpGapLips.BlocksLanding(seed, Settings, c.X, c.Z, 0.6)) inLandings++;
+                        else if (TerrainFeatures.KeepsTrailOff(seed, Settings, c.X, c.Z)) inRamps++;
                         coins++;
                     }
                 }
             }
             Assert.Greater(coins, 300, "the couloirs have coin trails");
             Assert.Less(inRamps, coins / 12, "nearly all of them are laid");
+            // What stands past the ramps to land on is in the middle of the floor too, some 25 m of every 150
+            Assert.That(inLandings, Is.InRange(coins / 20, coins / 6), "and only the landings leave a gap in them");
         }
 
         [Test]
@@ -161,7 +164,7 @@ namespace Shredsquatch.Tests.Editor
                         double trunk = CourseMap.NearestTree(seed, c.X, c.Z, 10, trees);
                         closest = Math.Min(closest, trunk);
                         Assert.GreaterOrEqual(trunk, TrunkClear, what + " is beside a trunk");
-                        // A jump gap's ramp may stand on a trail: its run-in and landing are open snow, and it takes only the coins inside it
+                        // A jump gap's ramp may stand on a trail: its run-in is open snow, and it takes only the coins inside it and inside what stands past it
                         Assert.IsFalse(TerrainFeatures.IsReservedApartFromGaps(seed, Settings, c.X, c.Z), what + " is on reserved ground");
                         if (TerrainFeatures.KeepsTrailOff(seed, Settings, c.X, c.Z)) inRamps++;
                         coins++;

@@ -335,7 +335,7 @@ namespace Shredsquatch.Art
             b.Push().RotateY(degrees).Translate(x, y, out1);
             b.Paint(TrimPart, Trim, 0.2f).Box(width + 0.16f, height + 0.16f, 0.06f);
             b.Paint(WindowPart, WindowColor, WindowGlow, 0.4f);
-            b.Push().Translate(0f, 0f, 0.012f).Box(width, height, 0.06f).Pop();
+            b.Push().Translate(0f, 0f, PropArt.DecalLift).Box(width, height, 0.06f).Pop();
             b.Pop();
         }
 
@@ -353,8 +353,9 @@ namespace Shredsquatch.Art
             b.Triangle(upper, belly, lower, toward);
             b.Triangle(back, root, belly, toward);
             b.Triangle(new Vec3(-0.22f, 0f, 0f), new Vec3(-0.5f, 0.2f, 0f), new Vec3(-0.5f, -0.2f, 0f), toward);
+            float eye = PropArt.DecalLift / length;
             b.Paint(IronPart, Iron, 0.4f, 0.3f);
-            b.Triangle(new Vec3(0.26f, 0.08f, 0.02f), new Vec3(0.34f, 0.05f, 0.02f), new Vec3(0.26f, 0.0f, 0.02f), toward);
+            b.Triangle(new Vec3(0.26f, 0.08f, eye), new Vec3(0.34f, 0.05f, eye), new Vec3(0.26f, 0.0f, eye), toward);
             b.Pop();
         }
 

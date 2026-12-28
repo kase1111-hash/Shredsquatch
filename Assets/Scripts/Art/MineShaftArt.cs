@@ -5,11 +5,11 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Art
 {
     /// <summary>
-    /// A mine shaft's models (MineShaft), one part of it at a time. Outer is what is seen from the slope: the snow of the hillock, the
-    /// log walls of the cuttings, the portals with their lanterns and the board that says what it is, and a dark lining that keeps the
-    /// tunnel shut when nobody is near enough for its inside to be drawn. Inner is that inside: timber frames, planks with
-    /// rock behind them, lanterns with the light they throw, crystals, side pockets with an ore cart in them, and the sleepers under the rails.
-    /// Nothing of it stands further in than its solid walls and roof do. Engine-free.
+    /// A mine shaft's models (MineShaft), one part of it at a time. Outer is what is seen from the slope: the log walls of the
+    /// cuttings, the portals with their lanterns and the board that says what it is, the winding tower, and a dark lining that keeps
+    /// the tunnel shut when nobody is near enough for its inside to be drawn. The mountain over it is MineMountainArt's. Inner is
+    /// that inside: timber frames, planks with rock behind them, lanterns with the light they throw, crystals, side pockets with
+    /// an ore cart in them, and the sleepers under the rails. Nothing of it stands further in than its solid walls and roof do. In borrowed lists (ArtModel.Release). Engine-free.
     /// </summary>
     public static class MineShaftArt
     {
@@ -19,7 +19,7 @@ namespace Shredsquatch.Art
         /// <summary>The most triangles one part's outside and inside have.</summary>
         public const int MostOuter = 3000, MostInner = 5000;
 
-        /// <summary>The part names' beginning, but for the snow's (GroundScatter.SnowPart).</summary>
+        /// <summary>The part names' beginning.</summary>
         public const string Prefix = "Mine";
 
         // Frames stand this far apart, sleepers lie this far apart, and every third frame has a lantern (m)
@@ -82,7 +82,7 @@ namespace Shredsquatch.Art
 
         private static Pen Take(MineShaft shaft, string name, bool light)
         {
-            return new Pen { Shaft = shaft, B = new ModelBuilder(name), Light = light, Seed = shaft.Ride.Id };
+            return new Pen { Shaft = shaft, B = new ModelBuilder(name, true), Light = light, Seed = shaft.Ride.Id };
         }
 
         #region Outside
@@ -93,41 +93,30 @@ namespace Shredsquatch.Art
             Pen pen = Take(shaft, "MineOuter" + part, light);
             MineShaft.PartOf(part, out MineShaftPart kind, out double from, out double to);
 
-            var skin = new List<Vec3>();
-            shaft.AddMound(part, skin);
-            pen.B.Paint(GroundScatter.SnowPart, Snow);
-            for (int i = 0; i < skin.Count; i += 3) pen.B.Triangle(skin[i], skin[i + 1], skin[i + 2], Vec3.Up);
-
             if (kind == MineShaftPart.Tunnel)
             {
                 for (double v = from; v < to - 1e-6; v += Frame) Lining(pen, v);
-                if (part == 1) Headframe(pen);
+                if (part == 1) Tower(pen);
             }
             else
             {
                 Cribs(pen, from, to);
                 Portal(pen, kind == MineShaftPart.Entry);
             }
-            ArtModel model = pen.B.Build();
-            Round(shaft, model);
-            return model;
+            return pen.B.Build();
         }
 
-        // The snow is shaded as the round hill it is, the same on either side of where two parts of it meet
-        private static void Round(MineShaft shaft, ArtModel model)
+        /// <summary>How much bigger the winding tower is drawn than MineShaftShape has it.</summary>
+        public const float TowerScale = 1.45f;
+
+        // On the mountain's ledge over the portal, where it is out of anybody's way
+        private static void Tower(Pen pen)
         {
-            const double step = 0.6;
-            Vec3 middle = shaft.At(0, 0, 0);
-            foreach (ArtPart part in model.Parts)
-            {
-                if (part.Name != GroundScatter.SnowPart) continue;
-                for (int i = 0; i < part.Vertices.Count; i++)
-                {
-                    double u = part.Vertices[i].X - middle.X, v = part.Vertices[i].Z - middle.Z;
-                    double across = shaft.Mound(u + step, v) - shaft.Mound(u - step, v), along = shaft.Mound(u, v + step) - shaft.Mound(u, v - step);
-                    part.Normals[i] = new Vec3((float)-across, (float)(2 * step), (float)-along).Normalized();
-                }
-            }
+            double at = MineMountain.TowerAt, height = MineMountain.Of(in pen.Shaft.Ride).Height;
+            Vec3 foot = pen.At(0, pen.Shaft.Mound(0, MineShaftShape.TowerAt), MineShaftShape.TowerAt), ledge = pen.At(0, pen.Shaft.Snow(0, at) + MineMountain.Crest(at, height) - 0.3, at);
+            pen.B.Push().Translate(ledge.X, ledge.Y, ledge.Z).Scale(TowerScale).Translate(-foot.X, -foot.Y, -foot.Z);
+            Headframe(pen);
+            pen.B.Pop();
         }
 
         // The dark behind everything, a bay of it: open where a side pocket is
@@ -144,7 +133,7 @@ namespace Shredsquatch.Art
             }
         }
 
-        // The cuttings' walls: heavy boards one over another between posts, and a log along the top that holds the snow back
+        // The cuttings' walls: heavy boards one over another between posts, and a log along the top with the rock behind it
         private static void Cribs(Pen pen, double from, double to)
         {
             const float board = 0.52f;
@@ -182,7 +171,7 @@ namespace Shredsquatch.Art
             }
         }
 
-        // The portal: two great posts and two beams over them that stick out either side, planks up to the snow on top, a
+        // The portal: two great posts and two beams over them that stick out either side, planks up to the rock on top, a
         // lantern on each post, and over the way in the board
         private static void Portal(Pen pen, bool entry)
         {
@@ -190,7 +179,7 @@ namespace Shredsquatch.Art
             double roof = pen.Shaft.Roof(v), top = Math.Min(pen.Shaft.Mound(0, v), Math.Min(pen.Shaft.Mound(-Wall, v), pen.Shaft.Mound(Wall, v)));
             Vec3 toward = new Vec3(0f, 0f, (float)face);
 
-            // Solid from the roof to the snow, on the face of the hillock and a hand's breadth out
+            // Solid from the roof to the rock, a hand's breadth out
             pen.Boards();
             double wide = Wall + MineShaftShape.WallThick, out_ = v + face * 0.03;
             for (int side = -1; side <= 1; side += 2)
@@ -259,7 +248,7 @@ namespace Shredsquatch.Art
             pen.B.Paint("MineSnow", Snow);
             pen.Beam(pen.At(-w, top + 0.22, TowerAt), pen.At(w, top + 0.22, TowerAt), 0.85f, 0.1f);
 
-            // The wheel, and the rope that runs over it and down into the hill behind
+            // The wheel, and the rope that runs over it and down into the rock behind
             pen.Metal();
             const float radius = 1.35f;
             const int rim = 12;

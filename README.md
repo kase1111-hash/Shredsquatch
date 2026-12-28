@@ -41,6 +41,8 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Rail grinding on fence rails, metal barriers, pipes, lift cables, benches and garden walls, 3 park boxes, and balance mechanics
 - Long rails, 80-120m of one line, in most sections of the course: fence lines, rope lines, fins of ice, fallen trees, snow fences and more, with now and then one of 250m, and a bonus for riding a whole one (see [Rails & Grinds](#rails--grinds))
 - Fences and the sides of rails are solid: ride hard into one and you wreck, more gently and you bounce off along it
+- A busy mountain top to start from: huts, a chairlift, skiers and boarders on both sides of the snow belt, and tips from the lift attendant as you pass (see [The Start](#the-start))
+- A MOUNTAIN GUIDE on the title and pause pages: twenty mountain words with a picture of each, how to say it, what it is, where to find it on the way down and how to stay safe near a real one (see [The Mountain Guide](#the-mountain-guide))
 - Snow belts: moving belts laid in the snow that bring you up to 90 km/h (see [Snow Belts](#snow-belts))
 - A snow bike to save up for, 1,000 coins at the Alpine Lodge, with a ride, grabs and colours of its own (see [Snow Bikes](#snow-bikes))
 - A title in letters of its own, hairy and snowed on, and menus of snow-topped slabs whose lit row grows hair
@@ -109,7 +111,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Dynamic LOD for terrain chunks
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
-**Run in Unity, and played by hand in part:** the owner has played the web build in their browser, with a controller too. The controller's rumble works, and the snow tunnels, the ice fishing, the darts (with their harder rules of 1.0.1 too), the marshmallows and the shuffleboard have been played by hand. The marshmallows' new needle, labels and marks have been checked by tests and pictures only. The project opens and compiles in Unity 2023.2.20f1, its Edit Mode (5,473 tests) and Play Mode (895) suites run in the Editor (see [Testing](#testing)), and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. A second scripted run, staged to show each animal and the tracks by day and at dusk, also finished with nothing in the console, its screenshots taken the same way. A third threw an aimed snowball at a running bear from a rider at 120 km/h some 13-15m behind it, at 13 points from 3.6km to 8.3km down: 10 hit and tripped it; one missed as the bear swerved round a tree, and two passed just over a bear that had dropped out of sight past a brow. The cabins, lodges, log ramps, forest, ground items, ground colour, relief, foothills and new light were checked with Edit Mode and Play Mode tests in Unity, and with screenshots taken in Unity with software rendering at the web build's quality level, at fixed spots from dawn to night. The feel at speed and the 3D sound have not been judged section by section, the frame rate on real graphics hardware has not been measured, and how the forest rides at speed is the first thing to judge. The cabins, lodges and log ramps have had no report from a ride by hand. The owner reports that the web build runs fine on their phone. It now has on-screen touch controls, tried only by a script in a headless browser set up as a phone, upright and sideways: nobody has ridden with them on a real phone, so how they feel under a thumb is untested. The automatic checks of the web build run in a headless browser with software rendering (see [Play in a browser](#play-in-a-browser)). The tracks at night, the animals' calls and how hard the bear is to catch have been checked only by numbers and tests, not by eye, ear or hand. The same goes for the course sections, the rockfall, the business mogul, the side-on rider, spinning in any air, the top speed on steep snow and the new music: they were checked by Edit Mode and Play Mode tests in Unity. The boulder field, the new couloir, the cliffs, the trick park, the Alpine Lodge, the long rails and the Sasquatch's steps too were checked by tests and by numbers, so how they feel at speed, whether the lodge reads clearly at 100 km/h and how fast they draw on a phone are all still to be judged. The same is true of the gear pages, the crags, the new snow, the trails, the snow dust and the smooth edges, and of the difficulties, Ski Rescue, the hop and the throw by how long you hold, the roofs, the alleys, the townspeople, the ski patrol, the rock groups and the clothes: tests, numbers and screenshots have checked them. And it is true of the frozen lake with its thin ice, skaters, hockey and curling, the snow bike, the snow belts, the rabbits, the A-frame cabins, the new rock shapes, the 250m rails, the solid fences, the balance on Normal and Hard, the storm's wind and the new snowfall. And of the canyons, the ice river with its two floors and its snow gauntlet, the mine shafts, and the sleighs and sledders. And of the owls and the moose, the jump gaps and their sparkles, the ski jump, the tunnel through the cliff, the SMOOTH bonus, the new HUD and the rider's new throw. And of the new trick scoring, the gentler Sasquatch on Easy, the first signs, the catch, and flips on a key pressed as the jump goes.
+**Run in Unity, and played by hand in part:** the owner has played the web build in their browser, with a controller too. The controller's rumble works, and the snow tunnels, the ice fishing, the darts (with their harder rules of 1.0.1 too), the marshmallows and the shuffleboard have been played by hand. The marshmallows' new needle, labels and marks have been checked by tests and pictures only. The project opens and compiles in Unity 2023.2.20f1, its Edit Mode (5,654 tests) and Play Mode (982) suites run in the Editor (see [Testing](#testing)), and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. A second scripted run, staged to show each animal and the tracks by day and at dusk, also finished with nothing in the console, its screenshots taken the same way. A third threw an aimed snowball at a running bear from a rider at 120 km/h some 13-15m behind it, at 13 points from 3.6km to 8.3km down: 10 hit and tripped it; one missed as the bear swerved round a tree, and two passed just over a bear that had dropped out of sight past a brow. The cabins, lodges, log ramps, forest, ground items, ground colour, relief, foothills and new light were checked with Edit Mode and Play Mode tests in Unity, and with screenshots taken in Unity with software rendering at the web build's quality level, at fixed spots from dawn to night. The feel at speed and the 3D sound have not been judged section by section, the frame rate on real graphics hardware has not been measured, and how the forest rides at speed is the first thing to judge. The cabins, lodges and log ramps have had no report from a ride by hand. The owner reports that the web build runs fine on their phone. It now has on-screen touch controls, tried only by a script in a headless browser set up as a phone, upright and sideways: nobody has ridden with them on a real phone, so how they feel under a thumb is untested. The automatic checks of the web build run in a headless browser with software rendering (see [Play in a browser](#play-in-a-browser)). The tracks at night, the animals' calls and how hard the bear is to catch have been checked only by numbers and tests, not by eye, ear or hand. The same goes for the course sections, the rockfall, the business mogul, the side-on rider, spinning in any air, the top speed on steep snow and the new music: they were checked by Edit Mode and Play Mode tests in Unity. The boulder field, the new couloir, the cliffs, the trick park, the Alpine Lodge, the long rails and the Sasquatch's steps too were checked by tests and by numbers, so how they feel at speed, whether the lodge reads clearly at 100 km/h and how fast they draw on a phone are all still to be judged. The same is true of the gear pages, the crags, the new snow, the trails, the snow dust and the smooth edges, and of the difficulties, Ski Rescue, the hop and the throw by how long you hold, the roofs, the alleys, the townspeople, the ski patrol, the rock groups and the clothes: tests, numbers and screenshots have checked them. And it is true of the frozen lake with its thin ice, skaters, hockey and curling, the snow bike, the snow belts, the rabbits, the A-frame cabins, the new rock shapes, the 250m rails, the solid fences, the balance on Normal and Hard, the storm's wind and the new snowfall. And of the canyons, the ice river with its two floors and its snow gauntlet, the mine shafts, and the sleighs and sledders. And of the owls and the moose, the jump gaps and their sparkles, the ski jump, the tunnel through the cliff, the SMOOTH bonus, the new HUD and the rider's new throw. And of the new trick scoring, the gentler Sasquatch on Easy, the first signs, the catch, and flips on a key pressed as the jump goes. And of the busy start, what there is to land on past the gaps, the mine's mountain, the thicker rockfall on Hard, the mountain features and their guide.
 
 ### Homages to SkiFree
 
@@ -693,6 +695,15 @@ About one stretch of groomed run in four carries a slalom course, about one ever
 
 The points go straight into the trick score. A row on the HUD counts the gates, calls a miss and shows your time, and the course ends with SLALOM CLEAN! or your count. Gates you pass flash and gates you miss go grey. The poles bend out of the way when you brush them.
 
+### The Start
+
+The run starts at the busy top of the mountain, on a snow belt, and the title screen looks at it too (`SummitLayout`).
+
+- On the left stand a trail map, a warming hut with guests on its terrace and the ski patrol's hut; on the right a ski rental, the lift with a line of people waiting for it, and a ski school. Skis lean on racks, flags mark the edges, and groups stand and talk. On light settings there are fewer people
+- The SUMMIT LIFT is a working chairlift: it brings people up and takes some down again
+- The lift attendant, the ski patrol, the ski teacher, a kid and a granny have tips for you. You hear up to three a run, in the words of the controls you use, and different ones next time (`LiftAdvice`, `AdviceClock`)
+- Nothing solid stands within 16m of the middle
+
 ### Snow Belts
 
 A snow belt is a moving belt laid flat in the snow, 32m long and 4.4m wide, with an arch over it that says HOP ON!, arrows running down it and its motor in a little cabin at the side. Ride on and it carries you up to 90 km/h in about two seconds.
@@ -707,10 +718,10 @@ A snow belt is a moving belt laid flat in the snow, 32m long and 4.4m wide, with
 
 **Canyons:** Between the start and the town, now and then the ground opens. Drop off the lip into a winding slot of layered rock, 560m long and 14 to 18m deep, in one of three palettes. Three bends with narrows, a chamber with a split rock, two logs to hop, rock bridges overhead and falls of ice; then the floor comes back up level with the slope. The first lies between 1.3 and 2.5km down, in or beside the start's lane. The walls are rock: ride hard into one and you wreck. The Sasquatch follows you down the floor.
 
-**Mine shafts:** Timbered tunnels through a hillock with two rails side by side, 264m of them, lit by lanterns, with ore carts and crystals in the side pockets.
+**Mine shafts:** Timbered tunnels through the foot of a rocky mountain, 80 to 90m of jagged peaks, with two rails side by side, 264m of them, lit by lanterns, with ore carts and crystals in the side pockets.
 - Fall off toward the other rail and it catches you: SECOND RAIL!, +250, and the grind goes on. On Easy that works every time, on Normal once and again after three seconds on the rail, on Hard once
 - The tunnel is 5.2m wide and its walls do not forgive speed: brush one slowly and you scrape along it, faster and you wreck
-- Miss the way in and ride over the top, under the winding tower
+- The mountain is solid: miss the way in and you slide along the rock beside it, but hit it hard and you wipe out. The winding tower stands on a ledge over the way in
 
 Red boards marked CANYON and black ones marked MINE show the way from 250 to 400m further up.
 
@@ -724,6 +735,22 @@ Jump gaps are marked places to jump from: over a street from roof to roof, a cre
 - **Clearing one:** Leave from the take-off and land past the far edge without a fall. That shows its name with three glass notes and pays once a run: 250 points for a gap under 16m, 400 up to 30m and 600 beyond. Some need no more than speed, others a full jump. The ski jump's is the longest, 90m
 - **Falling short:** You may miss the far edge by 2m on Easy, 1m on Normal and half a metre on Hard. A miss costs nothing, but you land where you land: on the lake that can be thin ice
 - **Ramps of their own:** Where there was nothing to jump from, a small ramp of snow with a lime band stands: between striped posts in the light show, faced with sawn ice on the lake, wind-packed in the couloir, and on stacked logs in the tree line and above the first cliff. Two thin poles with a pennant mark the far edge
+- **Something to land on:** Past each of those small ramps stands a rail or a log to grind, a house, a deck, or a block that runs out into a rail (`JumpGapLanding`). An easy jump at 55 to 60 km/h reaches most of them; the long ones over the lake's thin ice take about 90, or a full charge at 80. Come down on it and ride on along it and the gap pays half as much again, and the note says what it was: ON THE RAIL, ON THE ROOF, ON THE DECK or ON THE BLOCK. Fall short and you ride up its bank of snow, go too fast and you fly right over it, and there is always a way past beside it
+
+### The Mountain Guide
+
+GUIDE, on the title and pause pages, opens twenty mountain words (`GlossaryText`): arete, bergschrund, chimney, col, cornice, couloir, crevasse, dihedral, hoarfrost, massif, moat, moraine, objective hazard, off-width, scree, serac, spur, talus, verglas and wind slab. Each card has a picture taken in the game, how to say the word, what it is, where to meet it, and most a line on staying safe near a real one. Previous and next turn the cards.
+
+Every one of them is on the first lap of the course:
+
+- **Arete, col, massif and spur:** the mountain over a mine shaft, and a **wind slab**, wind-packed snow with a crack across it, on the snow below it
+- **Chimney, dihedral, off-width and moat:** cut into the purple and orange walls that stand on the open mountain
+- **Bergschrund:** the long flagged crack at the head of every glacier. Jump it or ride round its end. **Crevasses** and **seracs** come after it
+- **Moraine:** the low bank of stones across the slope where the ice ends. Ride over it anywhere, and mind the pop at speed
+- **Talus:** the boulder field. **Scree:** fans of small stones at the foot of the couloir's walls, to ride over
+- **Cornice:** the curl of snow over the left wall of each **couloir**, whose falling rocks are an **objective hazard**
+- **Hoarfrost:** feathers of ice on the plants on the frozen lake's shore
+- **Verglas:** a sheet of clear ice half way down every rock slab. There is no grip on it, so point the board straight
 
 ### Hollypine
 
@@ -1116,7 +1143,7 @@ Below the lake the slope steepens into a couloir: gullies about 140m apart, thei
 - **Into the next gully:** Pick a gully, and change it through the rock: about every other bend where a gully swings toward its neighbour has a snow tunnel through the ridge, never two bends in a row, and every gully has its first way out within about 700m (see [Canyons, Mines & Snow Tunnels](#canyons-mines--snow-tunnels)). A hood of snow stands over the way in, to one side, with room to ride past it. The Sasquatch follows you through
 
 **Rockfall (Standard runs, and Ski Rescue on Hard):**
-- From 150m into a couloir until 260m before its end, rocks come down in groups: three or four at a time in the first couloir, up to seven from the fourth (`RockfallFormation`). On Easy there are never more than three, and on Hard there is one more. One is clearly the biggest, up to 2.1m in radius, and the smallest 0.4m. Most groups roll down round the bends of your gully from 95-170m ahead, further the faster you ride; about four in ten spill off the edge of its walls, at least 80m ahead, and bound across the floor. They come every 9 seconds in the first couloir, down to every 5.5 seconds from the fourth
+- From 150m into a couloir until 260m before its end, rocks come down in groups: three or four at a time in the first couloir, up to seven from the fourth (`RockfallFormation`). On Easy there are never more than three. On Hard there are two more, they come twice as often, and about one group in four falls off both walls at once, with a way down the middle between them. One rock is clearly the biggest, up to 2.1m in radius (2.6m on Hard), and the smallest 0.4m. Most groups roll down round the bends of your gully from 95-170m ahead, further the faster you ride; about four in ten spill off the edge of its walls, at least 80m ahead, and bound across the floor. They come every 9 seconds in the first couloir, down to every 5.5 seconds from the fourth (half that on Hard, but never so close that two warnings overlap). On Hard riding slowly is no way out: the rocks roll slower for a slow rider, and a great one rolls over the low stones on the floor
 - There is always a way past a group, and one near the middle of the gully
 - The HUD warns before they reach you. GO LEFT or GO RIGHT with an arrow is the side to go to; ROCKFALL without one means the rocks will pass close on that side. Both sides light with arrows only for a single rock on your own line
 - A hit knocks you down like any crash. Riding through a gap in a group pays +600 (Threaded), once a group. Being high enough in the air for one to pass under you pays a +2,500 Boulder Hop, and a close pass a +300 Close Call, both into the trick score
@@ -1524,6 +1551,7 @@ EASY, NORMAL and HARD stand beside DROP IN on the title screen. A/D goes across 
 | Hitting a skater wrecks you from | 45 km/h | 35 km/h | 28 km/h |
 | A moose | Warns for 1.5s, charges 13m | 1.15s, 17m | 1s, 20m |
 | A jump gap forgives | 2m | 1m | 0.5m |
+| A landing past a jump gap asks for | a touch, its bank counts | 3m | 8m |
 | Curling | A slow bar, and your stone's stop is shown | A quicker bar, the stop still shown | A fast bar, no stop shown, a Keeper who seldom misses |
 | Storm Mode's wind | A light hand holds it | You have to steer against it | More than half your steering in a gust |
 
@@ -1692,7 +1720,7 @@ Assets/
 │   ├── Powerups/          # PowerupBase, individual powerups, spawner
 │   │   └── Logic/         # Engine-free gold skis (GoldSkisState) and speed perks (SpeedPerks)
 │   ├── Modes/             # Avalanche (AvalancheSim + AvalancheDirector), Storm (WindModel + StormDirector), the couloir's rockfall (CouloirRockfall), the rocks both show (RollingRockBodies, RockChips), the jump gaps (JumpGapDirector), the ski jump (SkiJumpDirector), Ski Rescue (RescueDirector, RescueSled, RescueSite, RescueHut, RescueFigure, RescueSmoke)
-│   │   └── Logic/         # Engine-free rockfall (RockfallSim, RockfallBoulder, RockfallFormation, RockTumble), the rocks behind an avalanche's boulders (AvalancheFollowers), Ski Rescue (RescuePlan, RescueRun, SledTow, SledRope, FlareSmoke, RescueEvents) and the wind (WindTuning, WindRider) and its shelter (WindShelter, CliffLull)
+│   │   └── Logic/         # Engine-free rockfall (RockfallSim, RockfallBoulder, RockfallFormation, RockfallLevel, RockTumble), the rocks behind an avalanche's boulders (AvalancheFollowers), Ski Rescue (RescuePlan, RescueRun, SledTow, SledRope, FlareSmoke, RescueEvents) and the wind (WindTuning, WindRider) and its shelter (WindShelter, CliffLull)
 │   ├── Town/              # TownFires (the fires in the alleys' barrels)
 │   │   └── Logic/         # Engine-free fire (BarrelFire) and the town's news (TrafficEvents)
 │   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory, UiCanvasFit, WorldLabels, TouchControls, TouchOverlay, CourseAnnouncer, FpsCounter
@@ -1955,7 +1983,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - `WindTuning` holds the wind of each difficulty; `WindModel` turns it into a push and a turn of the board, by how the rider rides (`WindRider`)
 - `WindShelter` and `CliffLull` calm the storm in the lodge and over the cliff section's lips
 - `RescueDirector` runs Ski Rescue: `RescuePlan` says where the skiers wait and where the sled goes, `RescueRun` holds the rules and the score, and `SledTow` pulls the sled along the rider's own path. Its news goes out on `RescueEvents`. If only its models fail the rules go on without them; if the rules fail it is a plain run, with one warning
-- `JumpGapDirector` watches the rider over the jump gaps (`JumpGapWatch`), pays a cleared one once a run (`JumpGapRules`) and draws the stars over the take-offs (`JumpGapSparkle`)
+- `JumpGapDirector` watches the rider over the jump gaps and along what stands past them (`JumpGapWatch`), pays a cleared one once a run (`JumpGapRules`) and draws the stars over the take-offs (`JumpGapSparkle`)
 - `SkiJumpDirector` pushes a board along the ski jump's iced tracks (`SkiJumpLayout.TracksPush`), holds it in line (`SnowboardPhysics.HoldTrack`) and runs the lamp board (`SkiJumpLog`, `SkiJumpWords`)
 
 **TownBuilder, TownTraffic, TownFires, LiftDirector and SlalomDirector (`Terrain/`, `Modes/`, `Town/`, `Lifts/`, `Slalom/`)**
@@ -2045,7 +2073,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 ### Testing
 
-- **In Unity:** Window → Testing → Test Runner runs the Edit Mode suite (5,473 tests in 487 files) and the Play Mode suite (895 tests in 124 files) under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
+- **In Unity:** Window → Testing → Test Runner runs the Edit Mode suite (5,654 tests in 507 files) and the Play Mode suite (982 tests in 129 files) under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
 
 ```bash
 Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults editmode.xml
@@ -2055,7 +2083,8 @@ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults ed
 Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults playmode.xml
 ```
 
-- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests (5,127 of the 5,473) also run on plain .NET:
+- **The guide's pictures** are taken in the game itself. After a change to a place they show, use Shredsquatch > Take Guide Pictures, or run `Unity -batchmode -projectPath . -executeMethod Shredsquatch.Editor.GlossaryShots.RunFromCommandLine [-only Serac,Talus]` without `-quit` or `-nographics`. Look at them, then commit `Assets/Resources/Glossary`
+- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests (5,303 of the 5,654) also run on plain .NET:
 
 ```bash
 dotnet test Tools/LogicTests

@@ -5,29 +5,29 @@ namespace Shredsquatch.Terrain
     /// <summary>What one stretch of a mine shaft is (MineShaft.PartOf): open to the sky or under its roof.</summary>
     public enum MineShaftPart
     {
-        /// <summary>The way in: the hill rises either side of a cutting that narrows to the portal.</summary>
+        /// <summary>The way in: rock rises either side of a cutting that narrows to the portal.</summary>
         Entry = 0,
         /// <summary>Under the roof.</summary>
         Tunnel = 1,
-        /// <summary>The way out: the cutting widens again and the hill runs out.</summary>
+        /// <summary>The way out: the cutting widens again and the rock runs out.</summary>
         Exit = 2
     }
 
     /// <summary>
-    /// The shape of a mine shaft (BigRideKind.MineShaft), the same for all of them: a long hillock of snow with a timbered
-    /// tunnel straight through it, low and narrow, and two rails side by side from before its portal to past its end. The snow of
-    /// the mountain is its floor. Whoever misses the way in rides up over it, for the hillock is snow to ride on like any
-    /// other. Measured from the strip (BigRide): u metres across from the middle, v metres down. Engine-free.
+    /// The shape of a mine shaft (BigRideKind.MineShaft), the same for all of them: a timbered tunnel straight through the
+    /// foot of a rocky mountain (MineMountain), low and narrow, and two rails side by side from before its portal to past its end.
+    /// The snow is its floor. Whoever misses the way in slides along the rock beside it. Measured from the strip (BigRide): u
+    /// metres across from the middle, v metres down. Engine-free.
     /// </summary>
     public static class MineShaftShape
     {
-        /// <summary>The hillock's first metre, the entry portal, the exit and the hillock's last metre (v).</summary>
+        /// <summary>The rock's first metre, the entry portal, the exit and the rock's last metre (v).</summary>
         public const double From = 24, Portal = 60, Exit = 276, To = 308;
 
         /// <summary>The tunnel's walls stand this far either side of the middle, and its roof this far over the highest snow between them (m).</summary>
         public const double HalfInside = 2.6, Headroom = 3.7;
 
-        /// <summary>The cutting before the portal and after the exit widens to this at the hillock's ends (m either side)...</summary>
+        /// <summary>The cutting before the portal and after the exit widens to this toward its ends (m either side)...</summary>
         public const double HalfMouth = 7.8;
 
         /// <summary>...from the portal over this many metres; past them it goes on as wide as it is.</summary>
@@ -39,20 +39,20 @@ namespace Shredsquatch.Terrain
         /// <summary>The rails run from here, where their ramps begin, to here (v): out in the open at both ends.</summary>
         public const double RailFrom = 36, RailTo = 300;
 
-        /// <summary>The hillock stands this high over the snow, is level this far either side of the middle, and ends this far out (m).</summary>
+        /// <summary>The timbers of the cuttings and the portals reach up to a line this high over the snow at most, level this far either side of the middle, and down to nothing this far out (m): Cover.</summary>
         public const double Height = 5.2, Crest = 3.6, Foot = 13.5;
 
-        /// <summary>The walls of the cutting are this thick: the snow of the hillock begins behind them (m).</summary>
+        /// <summary>The walls of the cutting are this thick: the rock begins behind them (m).</summary>
         public const double WallThick = 0.35;
 
         /// <summary>
-        /// The winding tower over the way in, on the hillock: two trestles this far either side of the crest, wide enough apart to ride
-        /// between, their legs' feet this far up and down the slope from its middle (TowerAt), and a rider under its lowest beam has TowerRoom (m).
+        /// The winding tower over the way in, before MineShaftArt lifts it onto the mountain's ledge: two trestles this far either side
+        /// of the middle, their legs' feet this far up and down the slope from its own (TowerAt), and under its lowest beam there is TowerRoom (m).
         /// It is what is seen of a mine from far up the slope.
         /// </summary>
         public const double TowerAt = Portal + 4, TowerAcross = 4.3, TowerSpread = 2.4, TowerHeight = 7.6, TowerRoom = 4.6, TowerLeg = 0.34;
 
-        /// <summary>An ore cart stands in either cutting, this far in from the hillock's end and this far off the wall (m).</summary>
+        /// <summary>An ore cart stands in either cutting, this far in from the rock's end and this far off the wall (m).</summary>
         public const double CartIn = 14, CartOut = 9, CartOffWall = 1.1;
 
         /// <summary>
@@ -61,8 +61,8 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public const float CrashKmh = 7f;
 
-        /// <summary>The salt of what differs from shaft to shaft: planks left out, crystals, carts.</summary>
-        public const int SaltMineShaft = 692;
+        /// <summary>The salts of what differs from shaft to shaft: planks left out, crystals and carts, and the mountain over it.</summary>
+        public const int SaltMineShaft = 692, SaltMineMountain = 693;
 
         // The share of a rise at either end over which it eases in and out
         private const double Eased = 0.25;
@@ -84,14 +84,14 @@ namespace Shredsquatch.Terrain
             return HalfInside + (HalfMouth - HalfInside) * Math.Min(out_, 1.3);
         }
 
-        /// <summary>How high the hillock stands over the snow at (u, v) (m), whatever is cut out of it.</summary>
+        /// <summary>How high the timbers' line runs over the snow at (u, v) (m), whatever is cut out of it.</summary>
         public static double Cover(double u, double v)
         {
             double along = v < Portal ? Ease((v - From) / (Portal - From)) : v > Exit ? Ease((To - v) / (To - Exit)) : 1;
             return along <= 0 ? 0 : Height * along * (1 - Ease((Math.Abs(u) - Crest) / (Foot - Crest)));
         }
 
-        /// <summary>True where there is no hillock over (u, v): in the cuttings, and past its ends and sides.</summary>
+        /// <summary>True where nothing is over (u, v) for the timbers' line to hold back: in the cuttings, and past its ends and sides.</summary>
         public static bool Open(double u, double v)
         {
             if (v <= From || v >= To || Math.Abs(u) >= Foot) return true;

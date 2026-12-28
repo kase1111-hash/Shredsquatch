@@ -61,6 +61,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.That(full.Model.TriangleCount, Is.InRange(250, 1300), c.Style + " of length " + c.Length);
                 Assert.That(light.Model.TriangleCount, Is.LessThan(full.Model.TriangleCount * 0.7));
                 Assert.That(light.Model.TriangleCount, Is.LessThan(c.Legs > 1 ? 600 : 470), c.Style.ToString());
+                Assert.That(full.Ice.Count > 0, Is.EqualTo(c.Style == CragStyle.Slab), "only a slab has ice on it");
                 foreach (List<Vec3> solid in Solids(full)) Assert.That(solid.Count / 3, Is.InRange(40, 259));
                 Assert.That(full.MoreSolids.Count, Is.EqualTo(c.Style == CragStyle.Arch || c.Style == CragStyle.Tunnel ? 2 : c.Style == CragStyle.Split ? 1 : 0), "a solid to each leg and the bow");
                 if (!CragMix.IsRidden(c.Style)) Assert.That(full.Cap, Is.Empty, "nobody rides on a crag");
@@ -76,7 +77,9 @@ namespace Shredsquatch.Tests.Editor
             {
                 int parts = 0;
                 foreach (ArtPart part in Build(in c, scene, true).Model.Parts) if (part.Vertices.Count > 0) parts++;
-                Assert.That(parts, Is.EqualTo(2));
+
+                // A slab's wet, icy stone is told from the dry stone round it on light settings too
+                Assert.That(parts, Is.EqualTo(c.Style == CragStyle.Slab ? 3 : 2), c.Style.ToString());
             }
         }
 
@@ -98,7 +101,7 @@ namespace Shredsquatch.Tests.Editor
                     case CragStyle.Tors: rock = "CragTan"; other = "CragRose"; break;
                     case CragStyle.Serac: rock = "CragIce"; other = "CragIceDeep"; break;
                 }
-                Assert.That(model.Parts.ConvertAll(p => p.Name), Is.EqualTo(new[] { rock, other, GroundScatter.SnowPart }));
+                Assert.That(model.Parts.ConvertAll(p => p.Name), Is.EqualTo(c.Style == CragStyle.Slab ? new[] { rock, other, GroundScatter.SnowPart, CragSlabArt.IcePart } : new[] { rock, other, GroundScatter.SnowPart }));
                 ArtTexture grain = c.Style == CragStyle.Serac ? ArtTexture.None : ArtTexture.Rock;
                 Assert.That(model.Parts[0].Texture, Is.EqualTo(grain));
                 Assert.That(model.Parts[1].Texture, Is.EqualTo(grain));

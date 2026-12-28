@@ -11,6 +11,9 @@ namespace Shredsquatch.Art
     ///
     /// They are toys: few and fat stalks, big berries, round heads. From a board at speed a plant is its
     /// colour and its outline for half a second, so each kind has one of each to itself, and no white plant is all white.
+    ///
+    /// Beside a frozen lake there is hoarfrost on them (PlantLayout.Plant.Frosted): what looks up is white, and feathers of ice stand
+    /// out from the stems into the wind, whichever way a plant is turned.
     /// </summary>
     public static class PlantArt
     {
@@ -35,6 +38,13 @@ namespace Shredsquatch.Art
         /// <summary>A dwarf pine's collider: its radius, and its height as a share of the plant's.</summary>
         public const float TrunkRadius = 0.28f;
         public const float TrunkHeight = 0.8f;
+
+        /// <summary>Hoarfrost: how much of a plant's height is free of it, from its foot up, and how many feathers of ice grow on one at least and at most.</summary>
+        public const float FrostFrom = 0.25f;
+        public const int FewestFeathers = 8, MostFeathers = 14;
+
+        // A face looks up as far as frost is concerned from this much on; a feather's length (m), and its width as a share of that
+        private const float FrostUp = 0.12f, FeatherShort = 0.09f, FeatherLong = 0.17f, FeatherWide = 0.34f;
 
         // Deeper than the needles of the trees behind them would be on their own, and warm: against blue-white snow
         // at noon and at night alike it is warm colours that read
@@ -69,10 +79,119 @@ namespace Shredsquatch.Art
             return Models[index] ??= Build(kind, v);
         }
 
+        // A feather of ice: where on a stem it grows, how long it is and how far up it points (m, before the plant's scale and turn)
+        private struct Feather
+        {
+            public Vec3 Root;
+            public float Length, Up, Side;
+        }
+
+        private static readonly ArtModel[] FrostedModels = new ArtModel[PlantLayout.KindCount * PlantLayout.Variants];
+        private static readonly Feather[][] Feathers = new Feather[PlantLayout.KindCount * PlantLayout.Variants][];
+
+        /// <summary>The same model with hoarfrost on all that looks up, above its lowest part. The feathers are not in it: they turn with the wind and not with the plant.</summary>
+        public static ArtModel Frosted(PlantLayout.Kind kind, int variant)
+        {
+            int v = PlantLayout.Wrap(variant), index = (int)kind * PlantLayout.Variants + v;
+            return FrostedModels[index] ??= Frost(Model(kind, v), kind, PlantLayout.Height(kind, v));
+        }
+
+        private static ArtModel Frost(ArtModel plain, PlantLayout.Kind kind, float height)
+        {
+            // A bush that is snowed over has its white already, and one of them a face to be seen
+            if (kind == PlantLayout.Kind.SnowShrub) return plain;
+
+            var model = new ArtModel { Name = plain.Name + "Frosted" };
+            ArtPart snow = null;
+            foreach (ArtPart from in plain.Parts)
+            {
+                ArtPart to = from.CopyFinish();
+                model.Parts.Add(to);
+                if (to.Name == GroundScatter.SnowPart) snow = to;
+            }
+            if (snow == null) model.Parts.Add(snow = new ArtPart { Name = GroundScatter.SnowPart, Color = Snow, Emission = ArtColor.Black, Smoothness = 0.3f });
+
+            for (int p = 0; p < plain.Parts.Count; p++)
+            {
+                List<Vec3> points = plain.Parts[p].Vertices, normals = plain.Parts[p].Normals;
+                for (int i = 0; i + 2 < points.Count; i += 3)
+                {
+                    bool white = (points[i].Y + points[i + 1].Y + points[i + 2].Y) / 3f > FrostFrom * height && Vec3.Cross(points[i + 1] - points[i], points[i + 2] - points[i]).Normalized().Y > FrostUp;
+                    ArtPart to = white ? snow : model.Parts[p];
+                    for (int k = i; k < i + 3; k++)
+                    {
+                        to.Vertices.Add(points[k]);
+                        to.Normals.Add(normals[k]);
+                    }
+                }
+            }
+            return model;
+        }
+
+        // Where a kind's feathers grow: on its stems and leaves, wherever they have some height
+        private static Feather[] FeathersOf(PlantLayout.Kind kind, int variant)
+        {
+            int v = PlantLayout.Wrap(variant), index = (int)kind * PlantLayout.Variants + v;
+            if (Feathers[index] != null) return Feathers[index];
+
+            ArtModel model = Model(kind, v);
+            float height = PlantLayout.Height(kind, v), most = (float)PlantLayout.Reach(kind);
+            var random = new ArtRandom(8803 + index * 131);
+            var found = new List<Feather>();
+            int wanted = FewestFeathers + index % (MostFeathers - FewestFeathers + 1);
+            for (int tries = 0; tries < 400 && found.Count < wanted; tries++)
+            {
+                ArtPart part = model.Parts[random.Range(0, model.Parts.Count)];
+                int at = 3 * random.Range(0, part.Vertices.Count / 3);
+                float s = random.Next(), t = random.Next() * (1f - s);
+                Vec3 root = part.Vertices[at] * (1f - s - t) + part.Vertices[at + 1] * s + part.Vertices[at + 2] * t;
+                float length = random.Range(FeatherShort, FeatherLong);
+                if (part.Name == GroundScatter.SnowPart || root.Y < FrostFrom * height || MathF.Sqrt(root.X * root.X + root.Z * root.Z) + 1.2f * length > most) continue;
+                found.Add(new Feather { Root = root, Length = length, Up = random.Range(-0.15f, 0.75f), Side = random.Range(-0.45f, 0.45f) });
+            }
+            return Feathers[index] = found.ToArray();
+        }
+
+        // The frosted plants' feathers, for as many as there is room for, the first plants first
+        private static int AddFeathers(ArtPart snow, List<PlantLayout.Plant> plants, double originX, double originZ, Func<float, float, float> groundHeight, int room)
+        {
+            int added = 0;
+            foreach (PlantLayout.Plant plant in plants)
+            {
+                if (!plant.Frosted) continue;
+                Feather[] feathers = FeathersOf(plant.Kind, plant.Variant);
+                if (added + 2 * feathers.Length > room) break;
+
+                float x = (float)(plant.X - originX), z = (float)(plant.Z - originZ), y = groundHeight(x, z);
+                float yaw = plant.Yaw * (MathF.PI / 180f), cos = MathF.Cos(yaw), sin = MathF.Sin(yaw), scale = plant.Scale;
+                foreach (Feather f in feathers)
+                {
+                    // The wind comes from the left of one who rides down, and a feather grows into it
+                    var root = new Vec3(x + (cos * f.Root.X + sin * f.Root.Z) * scale, y + f.Root.Y * scale, z + (cos * f.Root.Z - sin * f.Root.X) * scale);
+                    Vec3 along = new Vec3(-1f, f.Up, f.Side).Normalized() * (f.Length * scale);
+                    Vec3 half = Vec3.Cross(along, new Vec3(0f, 0f, 1f)).Normalized() * (0.5f * FeatherWide * f.Length * scale), tip = root + along;
+                    Vec3 low = root - half, high = root + half, normal = Vec3.Cross(high - low, tip - low).Normalized();
+                    Spike(low, high, tip, normal);
+                    Spike(low, tip, high, normal * -1f);
+                }
+                added += 2 * feathers.Length;
+            }
+            return added;
+
+            void Spike(Vec3 a, Vec3 b, Vec3 c, Vec3 normal)
+            {
+                snow.Vertices.Add(a);
+                snow.Vertices.Add(b);
+                snow.Vertices.Add(c);
+                for (int k = 0; k < 3; k++) snow.Normals.Add(normal);
+            }
+        }
+
         /// <summary>
         /// Builds a chunk's plants (world positions) in the space of the chunk centred on (originX, originZ). groundHeight
         /// gives the snow's height at a chunk-local point. Past maxTriangles the plants PlantLayout keeps last are left
-        /// out. fewerColours paints the heather straw: one mesh less to draw.
+        /// out. fewerColours paints the heather straw: one mesh less to draw, and leaves out the feathers of frost, as any chunk
+        /// does that has no triangles left for them: no plant goes for a feather.
         /// </summary>
         public static ChunkPlants Build(List<PlantLayout.Plant> plants, double originX, double originZ,
             Func<float, float, float> groundHeight, int maxTriangles = MaxTriangles, bool fewerColours = false)
@@ -99,7 +218,7 @@ namespace Shredsquatch.Art
             foreach (int n in order)
             {
                 PlantLayout.Plant plant = plants[n];
-                ArtModel model = Model(plant.Kind, plant.Variant);
+                ArtModel model = plant.Frosted ? Frosted(plant.Kind, plant.Variant) : Model(plant.Kind, plant.Variant);
                 if (triangles + model.TriangleCount > maxTriangles)
                 {
                     chunk.LeftOut++;
@@ -151,6 +270,7 @@ namespace Shredsquatch.Art
                 float height = plant.Height * TrunkHeight;
                 chunk.Trunks.Add(new ForestArt.Trunk { X = x, Y = y + height * 0.5f, Z = z, Radius = TrunkRadius, Height = height });
             }
+            if (!fewerColours) AddFeathers(snow, chunk.Drawn, originX, originZ, groundHeight, maxTriangles - triangles);
             return chunk;
         }
 

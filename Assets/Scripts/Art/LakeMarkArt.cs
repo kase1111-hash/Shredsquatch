@@ -139,6 +139,7 @@ namespace Shredsquatch.Art
 
             // The shape over the board: a square with two chevrons on, for speed; a triangle with a mark in it, for thin ice
             float foot = BoardY + BoardHeight * 0.5f + 0.14f;
+            const float mark = -0.01f - PropArt.DecalLift;
             if (speed) b.Push().Translate(0f, foot + 0.5f, 0.02f).Box(1f, 1f, 0.06f).Pop();
             else Plate(b, foot, 1.3f, 1.12f, 0.05f, -0.01f);
 
@@ -151,7 +152,7 @@ namespace Shredsquatch.Art
                     float y = foot + 0.22f + i * 0.34f;
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        Vec3 mid = new Vec3(0f, y + 0.27f, -0.02f), wing = new Vec3(side * 0.32f, y, -0.02f), thick = new Vec3(0f, -0.17f, 0f);
+                        Vec3 mid = new Vec3(0f, y + 0.27f, mark), wing = new Vec3(side * 0.32f, y, mark), thick = new Vec3(0f, -0.17f, 0f);
                         b.Triangle(mid, wing, wing + thick, uphill);
                         b.Triangle(mid, wing + thick, mid + thick, uphill);
                     }
@@ -161,12 +162,12 @@ namespace Shredsquatch.Art
             b.Paint(InkPart, Ink, 0.3f);
             if (!speed)
             {
-                b.Triangle(new Vec3(-0.085f, foot + 0.78f, -0.02f), new Vec3(0.085f, foot + 0.78f, -0.02f), new Vec3(0.045f, foot + 0.36f, -0.02f), uphill);
-                b.Triangle(new Vec3(-0.085f, foot + 0.78f, -0.02f), new Vec3(0.045f, foot + 0.36f, -0.02f), new Vec3(-0.045f, foot + 0.36f, -0.02f), uphill);
-                b.Push().Translate(0f, foot + 0.2f, -0.005f).Box(0.14f, 0.14f, 0.03f).Pop();
+                b.Triangle(new Vec3(-0.085f, foot + 0.78f, mark), new Vec3(0.085f, foot + 0.78f, mark), new Vec3(0.045f, foot + 0.36f, mark), uphill);
+                b.Triangle(new Vec3(-0.085f, foot + 0.78f, mark), new Vec3(0.045f, foot + 0.36f, mark), new Vec3(-0.045f, foot + 0.36f, mark), uphill);
+                b.Push().Translate(0f, foot + 0.2f, mark + 0.015f).Box(0.14f, 0.14f, 0.03f).Pop();
             }
             b.Push().Translate(0f, BoardY, 0f);
-            PropArt.BlockText(b, Words(kind), Cell, -0.036f);
+            PropArt.BlockText(b, Words(kind), Cell, -0.03f - PropArt.DecalLift);
             b.Pop();
             return Signs[index] = b.Build();
         }

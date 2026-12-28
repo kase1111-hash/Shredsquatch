@@ -31,6 +31,9 @@ namespace Shredsquatch.Npc
         /// <summary>Beside the hood of a snow tunnel there is half the floor, and they swing no wider than this (m).</summary>
         public const float HoodSwing = 1.5f;
 
+        /// <summary>And beside the landing of a jump gap no wider than this (m).</summary>
+        public const float LandingSwing = 0.3f;
+
         /// <summary>Between two rows of trees, or in a creek's bed, a rider swings no further than this from the middle.</summary>
         public const float TreeSwing = 1.2f;
         public const float CreekSwing = 1.6f;
@@ -105,9 +108,9 @@ namespace Shredsquatch.Npc
         /// <summary>
         /// The line to ride at aheadZ for a rider now at course (x, z): its middle, and how far either
         /// side of it the rider may swing. False where the snow is open and a rider picks its own
-        /// (the moguls, and everywhere outside the zones).
+        /// (the moguls, and everywhere outside the zones). With the course's settings it goes round what stands past the jump gaps' ramps.
         /// </summary>
-        public static bool TryGetLine(int seed, double x, double z, double aheadZ, out double centreX, out float swing)
+        public static bool TryGetLine(int seed, double x, double z, double aheadZ, out double centreX, out float swing, TerrainFeatureSettings s = null)
         {
             centreX = x;
             swing = 0f;
@@ -115,6 +118,18 @@ namespace Shredsquatch.Npc
 
             // Past the zone's end the line runs straight on
             aheadZ = Math.Min(Math.Max(aheadZ, zone.Start), zone.End - 0.01);
+            if (!TryGetLineOf(in zone, seed, x, z, aheadZ, ref centreX, ref swing)) return false;
+            if (s == null) return true;
+
+            // Close by a landing (JumpGapLanding), and hardly swinging there
+            centreX = JumpGapLips.PastLanding(seed, s, centreX, aheadZ, out bool beside);
+            if (beside) swing = Math.Min(swing, LandingSwing);
+            return true;
+        }
+
+        // The section's own line
+        private static bool TryGetLineOf(in NpcZone zone, int seed, double x, double z, double aheadZ, ref double centreX, ref float swing)
+        {
             switch (zone.Section)
             {
                 case CourseSection.TreeLine:

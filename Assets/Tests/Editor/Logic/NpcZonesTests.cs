@@ -84,7 +84,7 @@ namespace Shredsquatch.Tests.Editor
                         Assert.IsFalse(Modes.RescuePlan.MayWaitAt(z), "nor lies waiting for the toboggan: " + c.Kind + " at " + z);
                     }
                 }
-                Assert.AreEqual(31, kinds, "every kind");
+                Assert.AreEqual(63, kinds, "every kind");
                 Assert.Greater(foot, 5);
             }
         }
@@ -112,6 +112,21 @@ namespace Shredsquatch.Tests.Editor
                 SectionLayouts.RailLines(seed, Settings, x - 40, z - 120, x + 40, z + 40, lines);
                 return NearRail(lines, x, z, 0.8) ? "a cable" : null;
             });
+        }
+
+        // What stands on the far side of the jump gaps is in the middle of both: they pass beside it, and still off every trunk and wall
+        [Test]
+        public void TheLandingsOfTheJumpGaps_AreRiddenPast()
+        {
+            var trees = new List<TreeLineTree>();
+            Ride(CourseSection.TreeLine, (seed, x, z) =>
+                CourseMap.NearestTree(seed, x, z, 3, trees) < 1.0 ? "a tree" : JumpGapLips.BlocksLanding(seed, Settings, x, z, 0) ? "a landing" : null, null, Settings);
+            Ride(CourseSection.Couloir, (seed, x, z) =>
+            {
+                if (!CourseMap.TryGetGully(seed, x, z, out CouloirGully gully)) return "no gully";
+                if (!gully.OnFloor) return "a gully's wall";
+                return JumpGapLips.BlocksLanding(seed, Settings, x, z, 0.3) ? "a landing" : null;
+            }, null, Settings);
         }
 
         [Test]
@@ -226,8 +241,9 @@ namespace Shredsquatch.Tests.Editor
 
         // Rides from many places across a section to its end, steered as NpcRider steers there. hit names what a
         // rider at course (x, z) would be in, or null. On a line between things the rider is shoved to one side
-        // and then the other all the way, as hard as giving way, fleeing and a snowball ask together
-        private static void Ride(CourseSection section, Func<int, double, double, string> hit, Action detoured = null)
+        // and then the other all the way, as hard as giving way, fleeing and a snowball ask together. landings: the course's settings, for a line
+        // round what stands past the jump gaps' ramps
+        private static void Ride(CourseSection section, Func<int, double, double, string> hit, Action detoured = null, TerrainFeatureSettings landings = null)
         {
             const float dt = 1f / 30f;
             int rides = 0;
@@ -239,7 +255,7 @@ namespace Shredsquatch.Tests.Editor
                 double end = CourseMap.SectionEnd(section, cycle);
                 double z0 = CourseMap.SectionStart(section, cycle) + NpcSpawnRules.ZoneRoom + 5 + 90 * (k % 3);
                 double x0 = -210 + 67 * k;
-                bool open = !NpcZones.TryGetLine(seed, x0, z0, z0, out double middle, out _);
+                bool open = !NpcZones.TryGetLine(seed, x0, z0, z0, out double middle, out _, landings);
                 Assert.AreEqual(section == CourseSection.Moguls, open, "only the moguls are open snow");
                 if (!open) x0 = middle;
                 if (CragLayout.Blocks(seed, Settings, x0, z0, 1.2)) continue;   // NpcDirector.Blocked places nobody there
@@ -258,7 +274,7 @@ namespace Shredsquatch.Tests.Editor
 
                     float shove = step % 180 < 90 ? 0.8f : -0.8f;
                     float want;
-                    if (NpcZones.TryGetLine(seed, rider.X, rider.Z, rider.Z + rider.LookAhead, out double centre, out float swing))
+                    if (NpcZones.TryGetLine(seed, rider.X, rider.Z, rider.Z + rider.LookAhead, out double centre, out float swing, landings))
                     {
                         want = rider.CarveHeading(new NpcLane((float)centre, swing + NpcSteering.EdgeMargin, true), k % 2 == 0 ? shove : 0f);
                     }

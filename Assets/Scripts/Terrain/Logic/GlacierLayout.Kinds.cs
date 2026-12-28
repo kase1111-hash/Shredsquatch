@@ -19,6 +19,17 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public const int FootRow = 1 << 20;
 
+        /// <summary>
+        /// The bergschrund: the crack along the head of band b's field, where the moving ice pulls away from the ice above it, is row
+        /// SchrundRow + b. One hole lies in every column, so many quads across and RungDepth down the slope, with ice to ride round it at both
+        /// ends. All the snow above it is higher, by SchrundLip at its edge, up to which it rises over SchrundEase metres (SchrundRise).
+        /// </summary>
+        public const int SchrundRow = 1 << 21;
+        public const int SchrundMinWidth = 11;
+        public const int SchrundMaxWidth = 13;
+        public const double SchrundLip = 1.6;
+        public const double SchrundEase = 48;
+
         /// <summary>The holes at the foot keep this far inside the end of the field (m): clear of where the ice fades.</summary>
         public const double FootInset = Edge + 8;
 
@@ -86,15 +97,16 @@ namespace Shredsquatch.Terrain
         // How many of the foot's open cells hold a bowl, where there is room for one
         private const double FootBowls = 0.35;
 
-        /// <summary>The band a row of the crevasse grid belongs to, the foot rows included.</summary>
+        /// <summary>The band a row of the crevasse grid belongs to, the foot rows and the heads' included.</summary>
         public static int BandOfRow(int row)
         {
-            return row >= FootRow ? row - FootRow : FloorDiv(row, RowsPerField);
+            return row >= SchrundRow ? row - SchrundRow : row >= FootRow ? row - FootRow : FloorDiv(row, RowsPerField);
         }
 
         // Tears open a cell of the grid, or leaves it whole
         private static Crevasse[] Tear(int seed, int column, int row)
         {
+            if (row >= SchrundRow) return new[] { Schrund(seed, column, row) };
             int top = (int)Math.Round(RowTop(row) / Quad) + EndQuads;
             if (row >= FootRow) return TearFoot(seed, column, row, top);
 
@@ -111,6 +123,28 @@ namespace Shredsquatch.Terrain
             if ((kind -= LadderShare) < 0) return Ladder(seed, column, row, top, MaxLength, Dice(seed, column, row, 0) < 0.5 ? 4 : 5);
             if (kind - BowlShare < 0) return Bowl(seed, column, row, top, MaxLength);
             return new[] { Slot(seed, column, row) };
+        }
+
+        // The head of a field: a rung as wide as they come, a quad shorter at both ends on its lower side
+        private static Crevasse Schrund(int seed, int column, int row)
+        {
+            int width = Dice(seed, column, row, 0, SchrundMinWidth, SchrundMaxWidth);
+            int first = column * ColumnQuads + SideQuads + Dice(seed, column, row, 1, 0, RoomAcross - width), end = first + width;
+            return new Crevasse(column, row, (int)Math.Round(RowTop(row) / Quad), new[] { first, end, first + 1, end - 1 }, 0, 0, CrevasseKind.Schrund);
+        }
+
+        /// <summary>
+        /// How much higher the slope is built up at z above a field's first crack (m), the same all the way across, so that there is no step beside a
+        /// hole: up over SchrundEase metres to SchrundLip at its upper edge, and down again over the hole's own length.
+        /// </summary>
+        public static double SchrundRise(double z)
+        {
+            int band = BandOf(z);
+            if (band < 0) return 0;
+            const double drop = RungDepth * Quad;
+            double v = z - FieldStart(band) - SchrundInset;
+            if (v <= -SchrundEase || v >= drop) return 0;
+            return SchrundLip * (v <= 0 ? TerrainFeatures.Smooth(-SchrundEase, 0, v) : 1 - TerrainFeatures.Smooth(0, drop, v));
         }
 
         // The foot of a field: whatever short kind the ice left there has room for
@@ -311,7 +345,7 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public static bool OnBridge(int seed, TerrainFeatureSettings s, double x, double z)
         {
-            if (!Enabled(s) || z < StartZ + CrevasseInset || !TryGetRow(z, out int row)) return false;
+            if (!Enabled(s) || z < StartZ + SchrundInset || !TryGetRow(z, out int row)) return false;
             int qa = (int)Math.Floor(x / Quad), qb = (int)Math.Floor(z / Quad);
             return TryGetBridge(PiecesOf(seed, s, FloorDiv(qa, ColumnQuads), row), out int left, out int top, out int bottom)
                 && qa >= left && qa < left + BridgeWidth && qb >= top && qb < bottom;
@@ -331,7 +365,7 @@ namespace Shredsquatch.Terrain
         public static void BridgeCoinsInRect(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
             List<TerrainFeatures.TrailCoin> output)
         {
-            if (output == null || !Enabled(s) || maxZ < StartZ + CrevasseInset) return;
+            if (output == null || !Enabled(s) || maxZ < StartZ + SchrundInset) return;
 
             const double width = ColumnQuads * Quad;
             for (int band = Math.Max(0, BandOf(minZ)); band <= BandOf(maxZ); band++)

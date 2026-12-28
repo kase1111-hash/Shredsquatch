@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Shredsquatch.Core;
+using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
@@ -130,6 +131,34 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(line.Visible);
             Assert.AreEqual(0f, line.Alpha);
             Assert.Greater(second, first);
+        }
+
+        // The longest name with the longest thing to land on
+        [Test]
+        public void AGapThatWasLandedOn_FitsItsLine()
+        {
+            foreach (string name in JumpGapLayout.AllNames())
+            {
+                foreach (JumpGapLandingKind kind in Enum.GetValues(typeof(JumpGapLandingKind)))
+                {
+                    var gap = new JumpGap { Name = name, Landing = new JumpGapLanding { Kind = kind } };
+                    Assert.AreEqual(name, JumpGapRules.Line(in gap, false));
+                    string line = JumpGapRules.Line(in gap, true);
+                    Assert.AreEqual(kind != JumpGapLandingKind.None, line != name);
+                    Assert.AreEqual(line.ToUpperInvariant(), line);
+                    // Only what is built has something to land on
+                    if (IsBuilt(name)) Assert.LessOrEqual(line.Length, RideNews.LongestText, line);
+                }
+            }
+        }
+
+        private static bool IsBuilt(string name)
+        {
+            foreach (CourseSection section in new[] { CourseSection.LightShow, CourseSection.Lake, CourseSection.Couloir, CourseSection.TreeLine })
+            {
+                for (int i = 0; i < JumpGapLayout.PerLane; i++) if (JumpGapLayout.NameOf(section, i) == name) return true;
+            }
+            return name == JumpGapLayout.NameOf(CourseSection.Cliffs, 0);
         }
 
         [Test]

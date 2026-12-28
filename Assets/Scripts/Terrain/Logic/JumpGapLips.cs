@@ -23,6 +23,9 @@ namespace Shredsquatch.Terrain
 
         public CourseSection Section;
 
+        /// <summary>What there is to come down on past it, on the same axis.</summary>
+        public JumpGapLanding Landing;
+
         /// <summary>How far over the snow the deck is at a share of the way up it: 0 at the foot, 1 at the lip.</summary>
         public double HeightAt(double t) => Rise * t * t;
 
@@ -35,10 +38,14 @@ namespace Shredsquatch.Terrain
             z = Z + DirZ * along - DirX * across;
         }
 
-        /// <summary>True on the ramp, on the way to it and where riders come down from it: beside it by so many metres, and so far above its foot and past its lip.</summary>
+        /// <summary>
+        /// True on the ramp, on the way to it and where riders come down from it: beside it by so many metres, and so far above its foot and past its
+        /// lip. Who asks for the whole of its ground (JumpGapLips.KeepBelow and more) is told of its landing to the end and of the way out of it too.
+        /// </summary>
         public bool Near(double x, double z, double beside, double above, double below)
         {
             double a = Along(x, z);
+            if (below >= JumpGapLips.KeepBelow && Landing.Exists) below = Math.Max(below, Landing.Far + JumpGapLips.RunOut);
             return a >= -Run - above && a <= below && Math.Abs(Across(x, z)) <= HalfWidth + Flare + beside + 0.12 * Math.Max(0, a);
         }
 
@@ -48,13 +55,14 @@ namespace Shredsquatch.Terrain
 
     /// <summary>
     /// The small ramps that are built for jump gaps, where a section has nothing of its own to jump from: five to a lane of the light show,
-    /// the frozen lake, the couloir and the tree line, and one above the first of the cliffs.
+    /// the frozen lake, the couloir and the tree line, and one above the first of the cliffs. Each has something on its far side to land on
+    /// (JumpGapLanding), found with it.
     ///
     /// Placed after everything else, each other layout asked one by one, so that nothing has to move for them: a ramp looks for a
     /// free place near where it is meant to be. Only the scattered things (TerrainFeatures.IsReserved, BlocksPark) keep off a ramp, and nothing
     /// here may ask those two. A pure function of the seed, the settings and the place, worked out once to a lane and kept.
     /// </summary>
-    public static class JumpGapLips
+    public static partial class JumpGapLips
     {
         /// <summary>Scattered things keep this far off beside a ramp and above it, and off the snow this far below its lip (m); park lines keep further.</summary>
         public const double KeepBeside = 2.5, KeepAbove = 22, KeepBelow = 46, ParkBeside = 10, ParkAbove = 40, ParkBelow = 70;
@@ -169,8 +177,11 @@ namespace Shredsquatch.Terrain
         /// <summary>IsReserved with more room, for park lines. Part of TerrainFeatures.BlocksPark.</summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double x, double z) => TryNear(seed, s, x, z, ParkBeside, ParkAbove, ParkBelow, out _);
 
-        /// <summary>True on a ramp, or within room metres of it.</summary>
-        public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z, double room) => TryNear(seed, s, x, z, room, room, room, out _);
+        /// <summary>True on a ramp or on its landing, or within room metres of either.</summary>
+        public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z, double room)
+        {
+            return TryNear(seed, s, x, z, room, room, room, out _) || BlocksLanding(seed, s, x, z, room);
+        }
 
         /// <summary>The ramp at (x, z), or that lies within so many metres of it (at most 100): to a side, down the hill of it, up the hill of it.</summary>
         public static bool TryNear(int seed, TerrainFeatureSettings s, double x, double z, double beside, double above, double below, out JumpGapLip lip)
@@ -252,6 +263,7 @@ namespace Shredsquatch.Terrain
             double start = CourseMap.SectionStart(CourseSection.LightShow, cycle);
             // Across the drive from Santa's side of it
             double side = SleighLayout.Santa(seed, cycle, lane).Way.Offset > 0 ? -1 : 1;
+            Func<double, double, bool> taken = (x, z) => LightShowLayout.BlocksRider(seed, s, x, z) || RailLineLayout.IsReserved(seed, s, x, z);
             for (int i = 0; i < ShowV.Length; i++)
             {
                 JumpGapLip lip = Lip(seed, CourseSection.LightShow, cycle, lane, i, JumpGapLook.Candy, 1.9, 5.5, 1.15, 13);
@@ -262,7 +274,8 @@ namespace Shredsquatch.Terrain
                     lip.X = LightShowLayout.LaneX(lane) + LightShowLayout.DriveU(seed, cycle, lane, v) + 3.4 * side;
                     lip.Z = start + v;
                     Turn(ref lip, LightShowLayout.DriveU(seed, cycle, lane, v + 6) - LightShowLayout.DriveU(seed, cycle, lane, v - 6), 12);
-                    if (!Clear(in lip, 0.6, RunIn, t < 9 ? 56 : 26, (x, z) => LightShowLayout.BlocksRider(seed, s, x, z) || RailLineLayout.IsReserved(seed, s, x, z))) continue;
+                    if (!Clear(in lip, 0.6, RunIn, t < 9 ? 56 : 26, taken)) continue;
+                    lip.Landing = FindLanding(seed, in lip, lane, taken);
                     output.Add(lip);
                     break;
                 }
@@ -275,17 +288,30 @@ namespace Shredsquatch.Terrain
         // So far above it, on ice that holds (m)
         private const double LakeBefore = 2;
 
+        // A landing keeps this far off the safe way's middle (m)
+        private const double SafeWay = 8;
+
         private static void Lake(int seed, TerrainFeatureSettings s, int cycle, int lane, List<JumpGapLip> output)
         {
             double start = CourseMap.SectionStart(CourseSection.Lake, cycle), middle = LakeLayout.LaneX(lane);
 
+            // On ice that holds from end to end, off all that stands there, and out of the way everybody is led by
+            Func<double, double, bool> taken = (x, z) => LakeLayout.ThinAt(seed, x, z) || LakeLayout.Blocks(seed, s, x, z) || RailLineLayout.IsReserved(seed, s, x, z)
+                || SnowBeltLayout.TryNear(seed, s, x, z, 1, 0, 0, out _) || Math.Abs(LakeLayout.SafeX(seed, x, z) - x) < SafeWay;
+
             JumpGapLip shore = Lip(seed, CourseSection.Lake, cycle, lane, 0, JumpGapLook.SnowBank, 2.6, 6, 1.3, 14);
-            if (Beside(seed, s, ref shore, middle, start, new[] { 92.0, 96, 88, 84 }, 70, false)) output.Add(shore);
+            if (Beside(seed, s, ref shore, middle, start, new[] { 92.0, 96, 88, 84 }, 70, false))
+            {
+                shore.Landing = FindLanding(seed, in shore, lane, taken);
+                output.Add(shore);
+            }
 
             for (int row = 0; row < LakeRow.Length; row++)
             {
                 JumpGapLip lip = Lip(seed, CourseSection.Lake, cycle, lane, row + 1, JumpGapLook.SnowBank, 2.8, 7, 1.7, LakeLayout.LongestPatch + LakeBefore);
-                if (Beside(seed, s, ref lip, middle, start, new[] { LakeRow[row] - LakeBefore }, 132, true)) output.Add(lip);
+                if (!Beside(seed, s, ref lip, middle, start, new[] { LakeRow[row] - LakeBefore }, 132, true)) continue;
+                lip.Landing = FindLanding(seed, in lip, lane, taken);
+                output.Add(lip);
             }
         }
 
@@ -357,6 +383,8 @@ namespace Shredsquatch.Terrain
             double start = CourseMap.SectionStart(CourseSection.Couloir, cycle);
             // The gully is straight where its swing goes through the middle, twice in every one
             double phase = CourseMap.CouloirPhase(seed, cycle), length = CourseMap.CouloirSwayWavelength;
+            Func<double, double, bool> taken = (x, z) => TerrainFeatures.IsReservedByTerrain(seed, s, x, z) || RailLineLayout.IsReserved(seed, s, x, z)
+                || SnowTunnelLayout.IsReserved(seed, s, x, z) || SnowTunnelThrough.PastHoods(seed, x, z) != x || SnowBeltLayout.TryNear(seed, s, x, z, 2, 4, 4, out _);
             for (int turn = 0; turn < 4 && output.Count < 5; turn++)
             {
                 // Where there is no room at enough of those, at the bends between them too, where it runs straight down the hill for a little
@@ -369,16 +397,17 @@ namespace Shredsquatch.Terrain
                     if (straight - above > CouloirUntil) break;
 
                     JumpGapLip lip = Lip(seed, CourseSection.Couloir, cycle, gully, output.Count, JumpGapLook.WindLip, 2.8, 6.5, 1.35, 24);
-                    if (!InGully(seed, s, ref lip, cycle, gully, start, straight - above, landing)) continue;
+                    if (!InGully(seed, ref lip, cycle, gully, start, straight - above, landing, taken)) continue;
                     if (turn < 2 || !NearOne(output, lip.Z)) output.Add(lip);
                 }
             }
-            if (output.Count < 2) return;
+            // Numbered down the hill, and only then their landings, which take turns by the number
             output.Sort((p, q) => p.Z.CompareTo(q.Z));
             for (int i = 0; i < output.Count; i++)
             {
                 JumpGapLip lip = output[i];
                 lip.Index = i;
+                lip.Landing = FindLanding(seed, in lip, gully, taken);
                 output[i] = lip;
             }
         }
@@ -390,7 +419,7 @@ namespace Shredsquatch.Terrain
             return false;
         }
 
-        private static bool InGully(int seed, TerrainFeatureSettings s, ref JumpGapLip lip, int cycle, int gully, double start, double wanted, double landing)
+        private static bool InGully(int seed, ref JumpGapLip lip, int cycle, int gully, double start, double wanted, double landing, Func<double, double, bool> taken)
         {
             for (int t = 0; t < 3 * Shifts; t++)
             {
@@ -401,11 +430,7 @@ namespace Shredsquatch.Terrain
                 lip.Z = z;
                 lip.X = CourseMap.GullyCentreX(seed, cycle, gully, z) + off;
                 Turn(ref lip, CourseMap.GullyCentreX(seed, cycle, gully, z + lip.Gap) - CourseMap.GullyCentreX(seed, cycle, gully, z - 8), lip.Gap + 8);
-                if (Clear(in lip, 0.6, RunIn, landing, (x, y) => TerrainFeatures.IsReservedByTerrain(seed, s, x, y) || RailLineLayout.IsReserved(seed, s, x, y)
-                    || SnowTunnelLayout.IsReserved(seed, s, x, y) || SnowTunnelThrough.PastHoods(seed, x, y) != x || SnowBeltLayout.TryNear(seed, s, x, y, 2, 4, 4, out _)))
-                {
-                    return true;
-                }
+                if (Clear(in lip, 0.6, RunIn, landing, taken)) return true;
             }
             return false;
         }
@@ -414,12 +439,14 @@ namespace Shredsquatch.Terrain
         private static void TreeLine(int seed, TerrainFeatureSettings s, int cycle, int lane, List<JumpGapLip> output)
         {
             double start = CourseMap.SectionStart(CourseSection.TreeLine, cycle);
+            Func<double, double, bool> taken = (x, z) => RailLineLayout.IsReserved(seed, s, x, z) || SnowTunnelLayout.IsReserved(seed, s, x, z);
+            var trunks = new List<TreeLineTree>();
             for (int k = 0; k < 5; k++)
             {
                 JumpGapLip lip = Lip(seed, CourseSection.TreeLine, cycle, lane, k, JumpGapLook.Logs, 1.9, 5.5, 1.2, 16);
                 double v = (k + 1) * CourseMap.TreeSegmentLength - 0.5 * CourseMap.TreeClearing + 1;
                 lip.Z = start + v;
-                int best = int.MaxValue;
+                int best = int.MaxValue, owner = lane;
                 JumpGapLip found = lip;
                 for (int t = 0; t < 2 * (TreeModules + 4); t++)
                 {
@@ -434,12 +461,28 @@ namespace Shredsquatch.Terrain
                     Turn(ref lip, CourseMap.LaneCentreX(seed, cycle, which, lip.Z + 40) - lip.X, 40);
                     // Down a corridor and on into the next one is better than among the columns of a glade, at either end of the clearing
                     int cost = (over < 0 ? 0 : 4) + (Corridor(seed, lip.X, lip.Z - 14) ? 0 : 1) + (Corridor(seed, lip.X, lip.Z + 40) ? 0 : 2);
-                    if (cost >= best || !Clear(in lip, 0.4, RunIn, landing, (x, z) => RailLineLayout.IsReserved(seed, s, x, z) || SnowTunnelLayout.IsReserved(seed, s, x, z))) continue;
+                    if (cost >= best || !Clear(in lip, 0.4, RunIn, landing, taken)) continue;
                     best = cost;
                     found = lip;
+                    owner = FloorDiv(which, TreeModules);
                 }
-                if (best < int.MaxValue) output.Add(found);
+                if (best == int.MaxValue) continue;
+
+                // Between the trunks too. The dice are those of the lane whose module it is: two that share a place share what stands there
+                trunks.Clear();
+                CourseMap.TreesInRect(seed, found.X - 16, found.Z - 24, found.X + 16, found.Z + 56, trunks);
+                found.Landing = FindLanding(seed, in found, owner, (x, z) => AtATrunk(trunks, x, z) || taken(x, z));
+                output.Add(found);
             }
+        }
+
+        // A place looked at is off every trunk by this (m); the places lie closer than that to one another (StepAmongTrees)
+        private const double OffTrunks = 0.6;
+
+        private static bool AtATrunk(List<TreeLineTree> trunks, double x, double z)
+        {
+            foreach (TreeLineTree tree in trunks) if ((tree.X - x) * (tree.X - x) + (tree.Z - z) * (tree.Z - z) < OffTrunks * OffTrunks) return true;
+            return false;
         }
 
         private static bool Corridor(int seed, double x, double z) => CourseMap.TryGetLane(seed, x, z, out TreeLineLane lane) && lane.Kind == TreeLineLaneKind.Tunnel;
@@ -449,12 +492,14 @@ namespace Shredsquatch.Terrain
             double start = CourseMap.SectionStart(CourseSection.Cliffs, cycle);
             CliffWay way = CliffTerraces.Way(seed, cycle, 0, 2 * lane + 1);
             JumpGapLip lip = Lip(seed, CourseSection.Cliffs, cycle, lane, 0, JumpGapLook.Logs, 2.6, 6, 1.2, 24);
+            Func<double, double, bool> taken = (x, z) => TerrainFeatures.IsReservedByTerrain(seed, s, x, z) || RailLineLayout.IsReserved(seed, s, x, z)
+                || SnowBeltLayout.TryNear(seed, s, x, z, 1, 0, 2, out _) || CragLayout.IsReserved(seed, s, x, z);
             for (int t = 0; t < 40; t++)
             {
                 lip.Z = start + 84 + 4 * (t / 8);
                 lip.X = way.X + 6 * ((t % 8 + 1) / 2) * ((t & 1) == 0 ? 1 : -1);
-                if (!Clear(in lip, 1, RunIn, Landing, (x, z) => TerrainFeatures.IsReservedByTerrain(seed, s, x, z) || RailLineLayout.IsReserved(seed, s, x, z)
-                    || SnowBeltLayout.TryNear(seed, s, x, z, 1, 0, 2, out _) || CragLayout.IsReserved(seed, s, x, z))) continue;
+                if (!Clear(in lip, 1, RunIn, Landing, taken)) continue;
+                lip.Landing = FindLanding(seed, in lip, lane, taken);
                 output.Add(lip);
                 return;
             }

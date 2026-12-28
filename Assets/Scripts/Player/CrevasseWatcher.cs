@@ -200,7 +200,7 @@ namespace Shredsquatch.Player
             // Nothing to watch for until a crevasse could be in range
             Vector3 p = transform.position;
             double z = CourseOrigin.CourseZ(p.z);
-            if (z < GlacierLayout.StartZ + GlacierLayout.CrevasseInset - CrevasseAhead.MostRange - 10.0) return;
+            if (z < GlacierLayout.StartZ + GlacierLayout.SchrundInset - CrevasseAhead.MostRange - 10.0) return;
 
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return;

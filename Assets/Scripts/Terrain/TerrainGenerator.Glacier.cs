@@ -116,7 +116,7 @@ namespace Shredsquatch.Terrain
 
             // No crevasse opens this high up the mountain
             double downhillEdge = coord.y * (double)_chunkSize + _chunkSize * 0.5;
-            if (downhillEdge < GlacierLayout.StartZ + GlacierLayout.CrevasseInset) return;
+            if (downhillEdge < GlacierLayout.StartZ + GlacierLayout.SchrundInset) return;
 
             try
             {

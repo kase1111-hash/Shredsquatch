@@ -37,7 +37,8 @@ namespace Shredsquatch.Tests.Editor
         {
             double lift = scene.Snow(c.X, c.Z);
             RockFaceArt.Built built = CragArt.Build("crag", in c, c.X, c.Z, (x, z) => scene.Snow(x, z) - lift, false);
-            cap = built.Cap;
+            cap = new List<Vec3>(built.Cap);
+            cap.AddRange(built.Ice);      // a slab's ice is ridden where its cap has a hole for it
             var all = new List<Vec3>(built.Solid);
             foreach (List<Vec3> more in built.MoreSolids) all.AddRange(more);
             return all;

@@ -34,6 +34,12 @@ namespace Shredsquatch.Modes
         /// <summary>The leader's radius (m); no rock is smaller than MinRadius.</summary>
         public const float LeaderMin = 1.6f, LeaderMax = 2.1f, MinRadius = 0.4f;
 
+        /// <summary>The leader's radius from Hard on (m).</summary>
+        public const float GreatMin = 1.9f, GreatMax = 2.6f;
+
+        // The leader's radius that the others round a great one are shares of
+        private const float GreatOthers = 1.85f;
+
         /// <summary>How far a rock strays from its place, across and along (m).</summary>
         public const float JostleX = 0.3f, JostleZ = 0.6f;
 
@@ -61,30 +67,34 @@ namespace Shredsquatch.Modes
         /// <summary>
         /// Lays out count rocks into output (cleared first), biggest first; a rock that finds no room, layout after layout, is left out.
         /// open is the side the way through is on, -1 or 1: in a rolling group gateX is its middle, for one off a wall
-        /// it is just beyond the strip.
+        /// it is just beyond the strip. great: the leader is one of GreatMin to GreatMax. wallHalf: half the width of the strip off a wall.
+        /// deepAs: as deep as a group of this many rocks, if that is more than count.
         /// </summary>
-        public static void Fill(ref ArtRandom random, int count, bool wall, int open, List<RockfallSlot> output, out float gateX)
+        public static void Fill(ref ArtRandom random, int count, bool wall, int open, List<RockfallSlot> output, out float gateX,
+            bool great = false, float wallHalf = WallHalfWidth, int deepAs = 0)
         {
             count = Math.Max(1, Math.Min(MaxRocks, count));
             gateX = 0f;
             for (int k = 0; k < Layouts; k++)
             {
                 output.Clear();
-                gateX = open * (wall ? WallHalfWidth + 0.5f * GateWidth : random.Range(GateOffMin, GateOffMax));
-                LayOut(ref random, count, wall, open, gateX, output);
+                gateX = open * (wall ? wallHalf + 0.5f * GateWidth : random.Range(GateOffMin, GateOffMax));
+                LayOut(ref random, count, wall, open, gateX, output, great, wallHalf, Math.Max(count, deepAs));
                 if (output.Count == count) return;
             }
         }
 
-        private static void LayOut(ref ArtRandom random, int count, bool wall, int open, float gateX, List<RockfallSlot> output)
+        private static void LayOut(ref ArtRandom random, int count, bool wall, int open, float gateX, List<RockfallSlot> output, bool great, float wallHalf, int deepAs)
         {
-            float half = wall ? WallHalfWidth : HalfWidth;
-            float front = 0.5f * Depth(count);
-            float leader = random.Range(LeaderMin, LeaderMax);
+            float half = wall ? wallHalf : HalfWidth;
+            float front = 0.5f * Depth(deepAs);
+            float leader = random.Range(great ? GreatMin : LeaderMin, great ? GreatMax : LeaderMax);
+            // Round a great one the others are no larger than round any: there is no room for them
+            float others = great ? GreatOthers : leader;
             int firstVariant = random.Range(0, RollingRockArt.Variants);
             for (int k = 0; k < count; k++)
             {
-                float radius = k == 0 ? leader : Math.Max(MinRadius, leader * Sizes[k] * random.Range(1f - SizeSpread, 1f + SizeSpread));
+                float radius = k == 0 ? leader : Math.Max(MinRadius, others * Sizes[k] * random.Range(1f - SizeSpread, 1f + SizeSpread));
                 float reach = half - radius - JostleX;
                 float clear = 0.5f * GateWidth + radius + JostleX;
                 for (int t = 0; t < Tries; t++)

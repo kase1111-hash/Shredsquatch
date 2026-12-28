@@ -614,7 +614,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         // The park lines and the runs, and nothing else that shapes the slope or takes ground (the
-        // chairlifts, slalom courses, crags, A-frames and snow belts take ground beside the runs, where these chunks' forest is)
+        // chairlifts, slalom courses, crags, A-frames, snow belts and the huts at the start take ground beside the runs, where these chunks' forest is)
         private static TerrainFeatureSettings LinesAndRuns()
         {
             return new TerrainFeatureSettings
@@ -634,7 +634,8 @@ namespace Shredsquatch.Tests.Editor
                 JumpGaps = false,
                 GreatRocks = false,
                 BigRides = false,
-                SnowTunnels = false
+                SnowTunnels = false,
+                Summit = false
             };
         }
 

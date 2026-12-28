@@ -119,7 +119,7 @@ namespace Shredsquatch.Art
             if (height == null || resolution < 2 || !(chunkSize > 0f) || !GlacierLayout.Enabled(s)) return b.Build();
 
             var chunk = new Grid(chunkX, chunkZ, chunkSize, resolution);
-            if (chunk.MaxZ < GlacierLayout.StartZ + GlacierLayout.CrevasseInset) return b.Build();
+            if (chunk.MaxZ < GlacierLayout.StartZ + GlacierLayout.SchrundInset) return b.Build();
 
             var crevasses = new List<Crevasse>(8);
             GlacierLayout.CrevassesInRect(seed, s, chunk.MinX - NextCells, chunk.MinZ - NextCells,
@@ -148,14 +148,14 @@ namespace Shredsquatch.Art
         /// <summary>
         /// Fills feet with the marker wands of one hole of a cell (GlacierLayout.PiecesOf): all of them, in whatever
         /// chunk. A long hole has one every WandSpacing down both sides, WandOffset outside the edge there as it wanders;
-        /// a rung one at each end; and one that lies across the slope a row of them above it too, for that is the
+        /// a rung and the crack at the ice's head one at each end; and one that lies across the slope a row of them above it too, for that is the
         /// side a rider comes from. On a bridge they stand nearer the edge (BridgeWandOffset), and never between
         /// two holes with no room for them.
         /// </summary>
         public static void WandFeet(Crevasse c, Crevasse[] cell, List<WandFoot> feet)
         {
             feet.Clear();
-            if (c.Kind == CrevasseKind.Ladder)
+            if (c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Schrund)
             {
                 double middle = (c.MinZ + c.MaxZ) * 0.5;
                 Plant(feet, c, cell, c.MinX - WandOffset, middle, -1, 0, WandOffset);
@@ -439,7 +439,7 @@ namespace Shredsquatch.Art
         /// </summary>
         public static int BridgeRows(int seed, Crevasse c, int[] rows)
         {
-            if (c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl || c.Piece > 0) return 0;
+            if (c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl || c.Kind == CrevasseKind.Schrund || c.Piece > 0) return 0;
             double u = TerrainFeatures.U01(seed, c.Column, c.Row, SaltBridge);
             int count = u < 0.45 ? 0 : (u < 0.85 ? 1 : 2);
             int length = c.Bottom - c.Top;

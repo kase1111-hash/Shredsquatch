@@ -218,7 +218,7 @@ namespace Shredsquatch.Tests.Editor
                     Assert.IsFalse(CrevasseAhead.Scan(seed, s, x, c.MinZ - range + 1, 0, 1, scratch).OnLine, "an easy pace has time yet");
                 }
             }
-            Assert.AreEqual(31, kinds, "every kind");
+            Assert.AreEqual(63, kinds, "every kind");
         }
 
         [Test]

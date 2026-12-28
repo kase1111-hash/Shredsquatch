@@ -213,7 +213,8 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (var (seed, lip) in Ramps())
             {
-                for (double along = -lip.Run - 15; along <= 40; along += 5)
+                Assert.IsTrue(lip.Landing.Exists);
+                for (double along = -lip.Run - 15; along <= lip.Landing.Far + JumpGapLips.RunOut - 0.1; along += 5)
                 {
                     lip.At(along, 0, out double x, out double z);
                     if (CourseMap.SectionAt(z) != lip.Section) continue;
@@ -221,6 +222,12 @@ namespace Shredsquatch.Tests.Editor
                     Assert.IsTrue(TerrainFeatures.BlocksPark(seed, Settings, x, z), lip.Section + " at " + along);
                 }
                 Assert.IsTrue(JumpGapLips.Blocks(seed, Settings, lip.X, lip.Z - 1, 0));
+
+                // Its landing is part of it, the metres before and after that are not
+                lip.At(lip.Landing.Near + 2, 0, out double onX, out double onZ);
+                Assert.IsTrue(JumpGapLips.Blocks(seed, Settings, onX, onZ, 0) && JumpGapLips.BlocksLanding(seed, Settings, onX, onZ, 0));
+                lip.At(lip.Landing.Far + 3, 0, out onX, out onZ);
+                Assert.IsFalse(JumpGapLips.Blocks(seed, Settings, onX, onZ, 1), "a landing reaches no further than it does");
                 Assert.IsFalse(JumpGapLips.Blocks(seed, new TerrainFeatureSettings { JumpGaps = false }, lip.X, lip.Z - 1, 0));
             }
         }

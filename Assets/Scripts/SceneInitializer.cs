@@ -564,7 +564,11 @@ namespace Shredsquatch.Core
             springs.SetTerrain(_terrainGenerator);
 
             // Smooth edges for the player's camera
-            if (_viewSurface != null) _viewSurface.SetCamera(_playerInstance.GetComponentInChildren<Camera>());
+            Camera eye = _playerInstance.GetComponentInChildren<Camera>();
+            if (_viewSurface != null) _viewSurface.SetCamera(eye);
+
+            // And depth that holds far from the world's origin
+            if (eye != null && eye.GetComponent<Rendering.SteadyDepth>() == null) eye.gameObject.AddComponent<Rendering.SteadyDepth>();
 
             // Wire GameFeedback to player components
             if (GameFeedback.Instance != null)
@@ -785,7 +789,11 @@ namespace Shredsquatch.Core
                 TerrainGenerator terrain = _terrainGenerator;
                 _ghost.Blocked = (x, courseZ, room) => terrain != null
                     && (CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || AFrameLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room)
-                        || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || BigRideLayout.BlocksStone(terrain.Seed, terrain.Features, x, courseZ, room));
+                        || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || BigRideLayout.BlocksStone(terrain.Seed, terrain.Features, x, courseZ, room)
+                        || SummitLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room)
+                        // What stands past a jump gap's ramp, but not to a rider on its line: beside them the ghost goes past it
+                        || (JumpGapLips.StopsRock(terrain.Seed, terrain.Features, x, courseZ, room)
+                            && !(_playerInstance != null && JumpGapLips.StopsRock(terrain.Seed, terrain.Features, _playerInstance.transform.position.x, courseZ, room))));
             }
             if (_rescue != null) _rescue.SetTerrain(_terrainGenerator);
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);

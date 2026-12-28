@@ -12,7 +12,7 @@ namespace Shredsquatch.Core
     {
         /// <summary>Raise it when an older one can no longer be ridden on. One of another version is only banked.
         /// 2: the light show and the resort moved every section below the first glacier. 3: so did the ice river, below the first boulder field.</summary>
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
 
         public int Version = CurrentVersion;
 

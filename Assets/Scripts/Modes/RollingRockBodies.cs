@@ -71,12 +71,12 @@ namespace Shredsquatch.Modes
         public float Rumble { get; private set; }
         public float Shake { get; private set; }
 
-        /// <summary>One body of every shape made and put away, so that none is made while a run is on.</summary>
-        public void Warm()
+        /// <summary>This many bodies of every shape made and put away, so that none is made while a run is on.</summary>
+        public void Warm(int each = 1)
         {
             for (int shape = 0; shape < _pool.Length; shape++)
             {
-                if (_pool[shape].Count == 0) PutAway(Make(shape));
+                while (_pool[shape].Count < each) PutAway(Make(shape));
             }
         }
 

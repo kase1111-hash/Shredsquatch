@@ -7,21 +7,17 @@ using Shredsquatch.Procedural;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// Stands one part of a mine shaft (MineShaft) on a terrain chunk: first what is solid of it, the hillock's snow to ride on
-    /// (Ground, and a RoofDeck, so that what looks for the mountain looks through it), its walls and roof (tagged Rock, on
-    /// Obstacles) and the zones that say what it is under it, then its models on later frames. The component sits on the
-    /// part's root and owns the collider's mesh, which goes when the chunk destroys it; GroundDetail owns the drawn ones.
+    /// Stands one part of a mine shaft (MineShaft) on a terrain chunk: first what is solid of it, its walls and roof (tagged Rock,
+    /// on Obstacles), and the zones that say what it is under it, then its models on later frames. The mountain over
+    /// it is made by itself (TerrainGenerator.Mines). The component sits on the part's root; GroundDetail owns the drawn meshes.
     /// </summary>
     public class MineShaftBuilder : MonoBehaviour
     {
-        /// <summary>The outside is a landmark, its tower over the hillock; the inside is seen down the tunnel and from its mouths (m).</summary>
+        /// <summary>The outside is a landmark, its tower over the way in; the inside is seen down the tunnel and from its mouths (m).</summary>
         public const float ShowDistance = 480f, InsideDistance = 260f, LightInsideDistance = 180f;
 
-        public const string RootName = "MineShaft_", SnowName = "MineHillock", SolidName = "MineSolid", ZoneName = "MineZone";
+        public const string RootName = "MineShaft_", SolidName = "MineSolid", ZoneName = "MineZone";
 
-        private Mesh _snow;
-
-        private static readonly List<Vec3> s_skin = new List<Vec3>();
         private static readonly List<MineBox> s_boxes = new List<MineBox>();
         private static readonly List<MineZone> s_zones = new List<MineZone>();
 
@@ -32,7 +28,6 @@ namespace Shredsquatch.Terrain
             root.layer = chunk.gameObject.layer;
             var builder = root.AddComponent<MineShaftBuilder>();
             chunk.AdoptObject(root, Vector3.zero, Quaternion.identity);
-            builder.AddSnow(shaft, part);
 
             s_boxes.Clear();
             shaft.AddSolids(part, s_boxes);
@@ -54,32 +49,6 @@ namespace Shredsquatch.Terrain
 
             detail.gameObject.name = model.Name;
             detail.transform.SetParent(transform, false);
-        }
-
-        private void AddSnow(MineShaft shaft, int part)
-        {
-            s_skin.Clear();
-            shaft.AddMound(part, s_skin);
-            var vertices = new Vector3[s_skin.Count];
-            var triangles = new int[vertices.Length];
-            for (int i = 0; i < vertices.Length; i++)
-            {
-                vertices[i] = At(s_skin[i]);
-                triangles[i] = i;
-            }
-
-            _snow = new Mesh { name = SnowName };
-            _snow.vertices = vertices;
-            _snow.triangles = triangles;
-            _snow.RecalculateBounds();
-
-            var ground = new GameObject(SnowName);
-            int layer = LayerMask.NameToLayer("Ground");
-            if (layer >= 0) ground.layer = layer;
-            ground.transform.SetParent(transform, false);
-            ground.AddComponent<MeshCollider>().sharedMesh = _snow;
-            RoofDeck.Mark(ground, 0f);
-            ground.AddComponent<SignedDeck>();
         }
 
         private void AddBox(in MineBox box, int layer)
@@ -111,10 +80,5 @@ namespace Shredsquatch.Terrain
         }
 
         private static Vector3 At(Vec3 v) => new Vector3(v.X, v.Y, v.Z);
-
-        private void OnDestroy()
-        {
-            if (_snow != null) Destroy(_snow);
-        }
     }
 }

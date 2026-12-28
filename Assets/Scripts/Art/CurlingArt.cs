@@ -187,7 +187,7 @@ namespace Shredsquatch.Art
             b.Push().Translate(0f, 0.035f, length * 0.5f).Box(2f * (halfWidth - edge), 0.07f, length - 2f * edge).Pop();
 
             b.Paint("Arrow", Gold, 0.15f);
-            const float y = 0.082f;
+            const float y = 0.07f + PropArt.DecalLift;
             float mid = length * 0.5f, s = toX < 0 ? -1f : 1f;
             Vec3 P(float x, float z) => new Vec3(s * x, y, mid + z);
             Quad(b, P(-1.9f, -0.38f), P(-1.9f, 0.38f), P(0.6f, 0.38f), P(0.6f, -0.38f));
@@ -216,9 +216,9 @@ namespace Shredsquatch.Art
 
             b.Paint("Letters", Cream, Cream.Scaled(0.15f), 0.3f);
             b.Push().Translate(0f, boardY, 0f);
-            PropArt.BlockText(b, word, cell, -depth * 0.5f - 0.012f);
+            PropArt.BlockText(b, word, cell, -depth * 0.5f - PropArt.DecalLift);
             b.RotateY(180f);
-            PropArt.BlockText(b, word, cell, -depth * 0.5f - 0.012f);
+            PropArt.BlockText(b, word, cell, -depth * 0.5f - PropArt.DecalLift);
             b.Pop();
             b.Push().Translate(0f, boardY + boardHeight * 0.5f + 0.03f, 0f).Box(width + 0.08f, 0.08f, 0.24f).Pop();
 

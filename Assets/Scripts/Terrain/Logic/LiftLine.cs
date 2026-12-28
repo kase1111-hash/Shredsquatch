@@ -13,6 +13,12 @@ namespace Shredsquatch.Terrain
         private readonly double[] _supportZ;
         private readonly int[] _kickerSpans;
 
+        /// <summary>The Key of the lift at the start, which SummitLayout lays out: no other line's is below 0.</summary>
+        public const int SummitKey = -1;
+
+        /// <summary>The lift at the start, whose chairs carry people.</summary>
+        public bool IsSummit => Key == SummitKey;
+
         public LiftLine(LiftKind kind, int track, int key, int side, double x, double[] supportZ, int[] kickerSpans,
             double carrierPhase, int look)
         {

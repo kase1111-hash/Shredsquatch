@@ -265,7 +265,7 @@ namespace Shredsquatch.Art
         public static ArtModel Mat(float halfWidth, float length, int toX)
         {
             var b = new ModelBuilder("FishingMat");
-            const float edge = 0.24f, y = 0.082f;
+            const float edge = 0.24f, y = 0.07f + PropArt.DecalLift;
             float mid = length * 0.5f, s = toX < 0 ? -1f : 1f;
             b.Paint("Cream", Cream, 0.1f);
             b.Push().Translate(0f, 0.015f, mid).Box(2f * halfWidth, 0.07f, length).Pop();
@@ -290,11 +290,11 @@ namespace Shredsquatch.Art
             for (int i = 0; i < 8; i++)
             {
                 float a = 2f * MathF.PI * i / 8f, c = 2f * MathF.PI * (i + 1) / 8f;
-                b.Triangle(P(1.05f, -0.22f, 0.012f), P(1.05f + 0.15f * MathF.Sin(a), -0.22f + 0.15f * MathF.Cos(a), 0.012f), P(1.05f + 0.15f * MathF.Sin(c), -0.22f + 0.15f * MathF.Cos(c), 0.012f), Vec3.Up);
+                b.Triangle(P(1.05f, -0.22f, PropArt.DecalLift), P(1.05f + 0.15f * MathF.Sin(a), -0.22f + 0.15f * MathF.Cos(a), PropArt.DecalLift), P(1.05f + 0.15f * MathF.Sin(c), -0.22f + 0.15f * MathF.Cos(c), PropArt.DecalLift), Vec3.Up);
             }
             // The gill
-            b.Triangle(P(0.62f, -0.52f, 0.012f), P(0.74f, 0f, 0.012f), P(0.52f, 0f, 0.012f), Vec3.Up);
-            b.Triangle(P(0.62f, 0.52f, 0.012f), P(0.74f, 0f, 0.012f), P(0.52f, 0f, 0.012f), Vec3.Up);
+            b.Triangle(P(0.62f, -0.52f, PropArt.DecalLift), P(0.74f, 0f, PropArt.DecalLift), P(0.52f, 0f, PropArt.DecalLift), Vec3.Up);
+            b.Triangle(P(0.62f, 0.52f, PropArt.DecalLift), P(0.74f, 0f, PropArt.DecalLift), P(0.52f, 0f, PropArt.DecalLift), Vec3.Up);
             return b.Build();
         }
 
@@ -319,9 +319,9 @@ namespace Shredsquatch.Art
             b.Push().Translate(0f, boardY, 0f).Box(width, boardHeight, depth).Pop();
             b.Paint("Letters", Cream, Cream.Scaled(0.30f), 0.3f);
             b.Push().Translate(0f, boardY, 0f);
-            PropArt.BlockText(b, word, cell, -depth * 0.5f - 0.012f);
+            PropArt.BlockText(b, word, cell, -depth * 0.5f - PropArt.DecalLift);
             b.RotateY(180f);
-            PropArt.BlockText(b, word, cell, -depth * 0.5f - 0.012f);
+            PropArt.BlockText(b, word, cell, -depth * 0.5f - PropArt.DecalLift);
             b.Pop();
             b.Paint("Snow", Snow, 0.1f);
             b.Push().Translate(0f, boardY + boardHeight * 0.5f + 0.045f, 0f).TaperedBox(width + 0.10f, 0.28f, 0.13f, width - 0.16f, 0.10f).Pop();

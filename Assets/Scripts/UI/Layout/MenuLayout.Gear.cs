@@ -175,8 +175,8 @@ namespace Shredsquatch.UI.Layout
         #region Sizes
 
         // The rows as they lie: two names in a row are its two halves
-        private static readonly string[][] TitleRows = { new[] { TitlePlay, TitleDifficulty }, new[] { TitleMode }, new[] { TitleGear, TitleSettings }, new[] { TitleRide, TitleQuit } };
-        private static readonly string[][] PauseRows = { new[] { PauseResume }, new[] { PauseRestart }, new[] { PauseGear, PauseSettings }, new[] { PauseEnd } };
+        private static readonly string[][] TitleRows = { new[] { TitlePlay, TitleDifficulty }, new[] { TitleMode }, new[] { TitleGear, TitleSettings, TitleGuide }, new[] { TitleRide, TitleQuit } };
+        private static readonly string[][] PauseRows = { new[] { PauseResume }, new[] { PauseRestart }, new[] { PauseGear, PauseSettings, PauseGuide }, new[] { PauseEnd } };
         private static readonly string[][] GearRows =
         {
             new[] { GearTop }, new[] { GearBase }, new[] { GearTopPicture, GearBasePicture }, new[] { GearHat, GearHair },
@@ -819,6 +819,11 @@ namespace Shredsquatch.UI.Layout
             if (row.Length == 1)
             {
                 s.Move(row[0], place).Sized(fontSize);
+                return;
+            }
+            if (row.Length == 3)
+            {
+                PlaceThree(s, row, place, gap, fontSize);
                 return;
             }
             // A half is anchored to the parent's middle, so a place that hangs in a corner is told in halves of itself

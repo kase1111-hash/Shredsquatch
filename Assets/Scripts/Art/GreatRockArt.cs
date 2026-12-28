@@ -61,6 +61,12 @@ namespace Shredsquatch.Art
             {
                 Array.Resize(ref w.Parts, Extra + 1);
                 w.Parts[Extra] = AddPart(built.Model, in extra);
+                if (rock.Kind == GreatRockKind.Narrows)
+                {
+                    // Near black, for the inside of the cuts
+                    Array.Resize(ref w.Parts, GreatRockNarrowsArt.Gap + 1);
+                    w.Parts[GreatRockNarrowsArt.Gap] = AddPart(built.Model, new Finish("GreatGap", 0.10f, 0.12f, 0.22f));
+                }
             }
 
             switch (rock.Kind)

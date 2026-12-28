@@ -37,7 +37,7 @@ namespace Shredsquatch.Terrain
             {
                 output.Add(new JumpGap
                 {
-                    X = lip.X, Z = lip.Z, DirX = lip.DirX, DirZ = lip.DirZ, HalfWidth = lip.HalfWidth, Length = lip.Gap, Over = lip.Rise, Look = lip.Look,
+                    X = lip.X, Z = lip.Z, DirX = lip.DirX, DirZ = lip.DirZ, HalfWidth = lip.HalfWidth, Length = lip.Gap, Over = lip.Rise, Look = lip.Look, Landing = lip.Landing,
                     Name = NameOf(section, lip.Index)
                 });
             }

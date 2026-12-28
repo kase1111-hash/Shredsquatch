@@ -18,7 +18,7 @@ namespace Shredsquatch.Modes
         public float Age;
         public float GateX;         // m right of the group's middle: the middle of the way through
         public bool FromWall;
-        public int WallSide;        // -1 off the left wall, 1 off the right one, 0 rolling
+        public int WallSide;        // -1 off the left wall, 1 off the right one, 0 rolling or off both
 
         // What meeting the rider has come to so far
         public bool Spent;          // it hit them, or has paid out

@@ -278,7 +278,7 @@ namespace Shredsquatch.Powerups
         /// <summary>False for stretches of slope no crevasse can come near (all of it above the glacier).</summary>
         private static bool MayNearCrevasse(double minZ, double maxZ)
         {
-            return maxZ >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut;
+            return maxZ >= GlacierLayout.StartZ + GlacierLayout.SchrundInset - GlacierLayout.KeepOut;
         }
 
         /// <summary>True over a crevasse or within GlacierLayout.KeepOut of one.</summary>
@@ -306,7 +306,8 @@ namespace Shredsquatch.Powerups
                 || AFrameLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || RailLineLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0)
-                || JumpGapLips.Blocks(terrain.Seed, terrain.Features, x, courseZ, 1.5);
+                || JumpGapLips.Blocks(terrain.Seed, terrain.Features, x, courseZ, 1.5)
+                || SummitLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0);
         }
 
         /// <summary>

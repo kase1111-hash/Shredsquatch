@@ -66,10 +66,11 @@ namespace Shredsquatch.Art
         public const float InfoSignTop = 1.85f, WaySignTop = 2.35f;
 
         /// <summary>
-        /// How far lettering and symbols stand off the face behind them. WebGL has no reversed
-        /// depth, so with the camera's 0.1 m near plane its 24-bit depth buffer only tells apart
-        /// surfaces about distance * distance / 1.7e6 m apart (4 mm at 80 m, 1 cm at 130 m):
-        /// anything closer crawls and flickers at riding distance.
+        /// How far lettering and symbols stand off the face behind them, at the least. WebGL has no reversed
+        /// depth, so with the camera's 0.14 m near plane its 24-bit depth buffer only tells apart
+        /// surfaces about distance * distance / 2.35e6 m apart (3 mm at 80 m, 7 mm at 130 m):
+        /// anything closer crawls and flickers at riding distance. Kilometres from the world's origin
+        /// the rounding of the camera's place adds more.
         /// </summary>
         public const float DecalLift = 0.02f;
 

@@ -55,7 +55,8 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public static bool KeepsTrailOff(int seed, TerrainFeatureSettings s, double x, double z)
         {
-            return !LaysOwnCoins(CourseMap.SectionAt(z)) && IsReservedApartFromGaps(seed, s, x, z) || JumpGapLips.TryNear(seed, s, x, z, -0.7, 0.5, 0.5, out _);
+            return !LaysOwnCoins(CourseMap.SectionAt(z)) && IsReservedApartFromGaps(seed, s, x, z) || JumpGapLips.TryNear(seed, s, x, z, -0.7, 0.5, 0.5, out _)
+                || JumpGapLips.BlocksLanding(seed, s, x, z, 0.6);
         }
 
         /// <summary>

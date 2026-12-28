@@ -605,7 +605,7 @@ namespace Shredsquatch.Npc
             centre = x;
             swing = 0f;
             if (_terrain == null) return false;
-            if (!NpcZones.TryGetLine(Seed, x, CourseOrigin.CourseZ(z), CourseOrigin.CourseZ(aheadZ), out double centreX, out swing)) return false;
+            if (!NpcZones.TryGetLine(Seed, x, CourseOrigin.CourseZ(z), CourseOrigin.CourseZ(aheadZ), out double centreX, out swing, _terrain.Features)) return false;
 
             centre = (float)centreX;
             return true;

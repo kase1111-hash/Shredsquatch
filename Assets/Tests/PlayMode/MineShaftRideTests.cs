@@ -5,8 +5,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 using PlayerInput = Shredsquatch.Player.PlayerInput;
@@ -16,7 +18,7 @@ namespace Shredsquatch.Tests.PlayMode
     /// <summary>
     /// A mine shaft ridden (MineShaftBuilder, RailLineBuilder, TwinRailRules) on an even slope: who slips toward the other rail
     /// lands on it and grinds on, who slips the other way at speed or steers into the wall is wrecked, a slow one scrapes along
-    /// it, and its hillock is snow to ride over. A rider put together in code on a simulated keyboard; every frame is 1/60 s.
+    /// it, and the mountain over it turns a rider who misses the way in along its flank. A rider put together in code on a simulated keyboard; every frame is 1/60 s.
     /// </summary>
     [TestFixture]
     public class MineShaftRideTests : InputTestFixture
@@ -151,28 +153,37 @@ namespace Shredsquatch.Tests.PlayMode
 
         #endregion
 
-        #region The hillock
+        #region The mountain
 
         [UnityTest]
-        public IEnumerator OverTheHillock_IsRiddenAsSnow_AndIsNotInTheMine([Values(0f, 10f)] float x)
+        public IEnumerator BesideTheMouth_TheRockTurnsARiderAlongIt()
         {
             Shaft(false);
-            float from = x == 0f ? 90f : 12f;
-            yield return SetOff(new Vector3(x, x == 0f ? Top(x, from) - Floor(from) : 0f, from), Difficulty.Normal);
-            Go(60f, 0f);
-            float highest = 0f;
-            for (int i = 0; i < 240 && At.z < 260f; i++)
+            yield return SetOff(new Vector3(12f, 0f, 0f), Difficulty.Normal);
+            Go(90f, 0f);
+            Crag rock = MineMountain.Of(in _shaft.Ride);
+            for (int i = 0; i < 900 && At.z < 215f; i++)
             {
                 yield return null;
                 Vector3 at = At;
                 Assert.IsFalse(_crash.IsDown, "at " + at);
+                Assert.IsFalse(rock.Covers(at.x, at.z, -0.6), "in the rock at " + at);
                 Assert.AreEqual(UnderKind.None, IndoorZone.Tunnel, "at " + at);
-                float snow = Mathf.Max(Floor(at.z), Top(at.x, at.z));
-                Assert.Greater(at.y, snow - 0.4f, "sank in at " + at);
-                highest = Mathf.Max(highest, at.y - Floor(at.z));
             }
-            Assert.Greater(At.z, from + 40f, "on over it");
-            Assert.Greater(highest, x == 0f ? 4.5f : 0.5f);
+            Assert.GreaterOrEqual(At.z, 215f, "held at " + At);
+            Assert.Greater(At.x, (float)MineMountain.HalfAt(200), "along its flank");
+        }
+
+        [UnityTest]
+        public IEnumerator SteeredIntoTheMountain_AtSpeed_IsAWipeout()
+        {
+            Shaft(false);
+            yield return SetOff(new Vector3((float)MineMountain.HalfAt(150) + 12f, 0f, 130f), Difficulty.Normal);
+            Go(100f, -40f);
+            for (int i = 0; i < 180 && !_crash.IsDown; i++) yield return null;
+            Assert.IsTrue(_crash.IsDown, "at " + At);
+            Assert.AreEqual(WipeoutCause.Obstacle, _crash.LastCause);
+            Assert.IsFalse(MineMountain.Of(in _shaft.Ride).Covers(At.x, At.z, -1.5), "never into it");
         }
 
         #endregion
@@ -183,10 +194,7 @@ namespace Shredsquatch.Tests.PlayMode
 
         private static float Floor(float z) => -Grade * z;
 
-        // The hillock's top, where there is one
-        private float Top(float x, float z) => MineShaftShape.Open(x, z) ? float.NegativeInfinity : (float)_shaft.Mound(x, z);
-
-        /// <summary>An even slope through the origin with the solid parts of a shaft on it, its strip from z 0, and its two rails if asked.</summary>
+        /// <summary>An even slope through the origin with the solid parts of a shaft and its mountain on it, its strip from z 0, and its two rails if asked.</summary>
         private void Shaft(bool rails)
         {
             GameObject slope = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -196,7 +204,7 @@ namespace Shredsquatch.Tests.PlayMode
             Quaternion tilt = Quaternion.Euler(Mathf.Atan(Grade) * Mathf.Rad2Deg, 0f, 0f);
             slope.transform.rotation = tilt;
             slope.transform.position = tilt * new Vector3(0f, -0.5f, 200f);
-            slope.transform.localScale = new Vector3(60f, 1f, 600f);
+            slope.transform.localScale = new Vector3(160f, 1f, 600f);
 
             var parent = new GameObject("Chunk");
             _made.Add(parent);
@@ -204,6 +212,12 @@ namespace Shredsquatch.Tests.PlayMode
             var ride = new BigRide { Kind = BigRideKind.MineShaft, X = 0, Z = 0, Side = 1, Id = 5 };
             _shaft = new MineShaft(in ride, (x, z) => -Grade * z, 0, 0);
             for (int part = 0; part < MineShaft.Parts; part++) MineShaftBuilder.Begin(_shaft, part, chunk);
+
+            // The mountain as the terrain stands it there (TerrainGenerator.Mines)
+            RockFaceArt.Built mountain = MineMountainArt.Body("MineMountain", in ride, _shaft);
+            RockFaceBuilder face = RockFaceBuilder.Begin(mountain, chunk, true);
+            face.gameObject.AddComponent<LodgeWall>();
+            face.AddSolid(mountain);
             if (!rails) return;
 
             var left = new RailLineBuilder.Job(parent.transform, _shaft.Rail(-1, true), null);

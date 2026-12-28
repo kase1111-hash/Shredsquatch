@@ -76,6 +76,55 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 Assert.AreSame(model, PlantArt.Model(kind, v + PlantLayout.Variants));
+
+                // With frost on it, it is the same plant: not a face more or less
+                ArtModel frosted = PlantArt.Frosted(kind, v);
+                AssertSound(frosted);
+                Assert.AreEqual(model.TriangleCount, frosted.TriangleCount, frosted.Name);
+                Assert.AreSame(frosted, PlantArt.Frosted(kind, v + PlantLayout.Variants));
+                // Snow covers the one already, and the other's blades stand too steep for any to lie on: their tips are white with and without
+                if (kind != PlantLayout.Kind.SnowShrub && kind != PlantLayout.Kind.Grass) Assert.Greater(White(frosted), White(model) + 0.06f, frosted.Name + " has no frost on it");
+            }
+        }
+
+        // The area of all that is white
+        private static float White(ArtModel model)
+        {
+            float white = 0;
+            foreach (ArtPart part in model.Parts)
+            {
+                if (part.Name != GroundScatter.SnowPart) continue;
+                for (int i = 0; i < part.Vertices.Count; i += 3) white += 0.5f * Vec3.Cross(part.Vertices[i + 1] - part.Vertices[i], part.Vertices[i + 2] - part.Vertices[i]).Length;
+            }
+            return white;
+        }
+
+        [Test]
+        public void HoarfrostFeathers_GrowIntoTheWind_WhicheverWayAPlantIsTurned_AndNeverOnAPhone()
+        {
+            foreach ((PlantLayout.Kind kind, int v) in All())
+            {
+                foreach (float yaw in new[] { 0f, 90f, 200f })
+                {
+                    var plant = new PlantLayout.Plant { X = 1000, Z = 5000, Kind = kind, Variant = v, Scale = 1.1f, Yaw = yaw, Frosted = true };
+                    var one = new List<PlantLayout.Plant> { plant };
+                    PlantArt.ChunkPlants full = PlantArt.Build(one, 1000, 5000, Ground), light = PlantArt.Build(one, 1000, 5000, Ground, PlantArt.LightTriangles, true);
+                    AssertSound(full.Model);
+                    int bare = PlantArt.Model(kind, v).TriangleCount, feathers = (full.Model.TriangleCount - bare) / 2;
+                    Assert.AreEqual(bare, light.Model.TriangleCount);
+                    Assert.That(feathers, Is.InRange(PlantArt.FewestFeathers, PlantArt.MostFeathers), kind + " " + v);
+
+                    // They come last in the snow's part: each a spike of two sides, longer into the wind than wide, no further out than the plant may reach
+                    List<Vec3> snow = full.Model.Parts[0].Vertices;
+                    for (int i = snow.Count - 6 * feathers; i < snow.Count; i += 6)
+                    {
+                        Vec3 root = (snow[i] + snow[i + 1]) * 0.5f, tip = snow[i + 2];
+                        Assert.Less(tip.X, root.X - 0.05f, kind + " " + yaw);
+                        Assert.That((tip - root).Length, Is.InRange(0.08f, 0.21f));
+                        Assert.LessOrEqual(MathF.Sqrt(tip.X * tip.X + tip.Z * tip.Z), 1.1f * (float)PlantLayout.Reach(kind) + 0.001f, kind.ToString());
+                        Assert.Greater(root.Y, PlantArt.FrostFrom * PlantLayout.Height(kind, v) + Ground(0, 0));
+                    }
+                }
             }
         }
 
@@ -90,12 +139,22 @@ namespace Shredsquatch.Tests.Editor
                 {
                     if (part.Name == GroundScatter.SnowPart) continue;
                     Assert.Less(Math.Min(part.Color.R, Math.Min(part.Color.G, part.Color.B)), 0.35f, part.Name);
-                    for (int i = 0; i < part.Vertices.Count; i += 3)
-                    {
-                        coloured += 0.5f * Vec3.Cross(part.Vertices[i + 1] - part.Vertices[i], part.Vertices[i + 2] - part.Vertices[i]).Length;
-                    }
+                    coloured += Area(part);
                 }
                 Assert.Greater(coloured, kind == PlantLayout.Kind.SnowShrub ? 0.05f : 0.12f, kind + " is all white");
+                if (!PlantLayout.Grows(kind, PlantLayout.Ground.Water)) continue;
+
+                // Nor are the lake's with their frost
+                coloured = 0;
+                foreach (ArtPart part in PlantArt.Frosted(kind, v).Parts) if (part.Name != GroundScatter.SnowPart) coloured += Area(part);
+                Assert.Greater(coloured, kind == PlantLayout.Kind.SnowShrub ? 0.05f : 0.12f, kind + " is all white with its frost");
+            }
+
+            static float Area(ArtPart part)
+            {
+                float area = 0;
+                for (int i = 0; i < part.Vertices.Count; i += 3) area += 0.5f * Vec3.Cross(part.Vertices[i + 1] - part.Vertices[i], part.Vertices[i + 2] - part.Vertices[i]).Length;
+                return area;
             }
         }
 
@@ -123,6 +182,12 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(solid, full.Trunks.Count);
             Assert.AreEqual(solid, light.Trunks.Count, "a phone's mountain has the same trunks to hit");
             AssertSound(full.Model);
+
+            // Frost takes no plant's place: where there is no room the feathers go
+            PlantArt.ChunkPlants frosted = PlantArt.Build(plants.ConvertAll(p => { p.Frosted = true; return p; }), 1000, 5000, Ground);
+            Assert.AreEqual(full.LeftOut, frosted.LeftOut);
+            Assert.LessOrEqual(frosted.Model.TriangleCount, PlantArt.MaxTriangles);
+            Assert.AreEqual(6, frosted.Model.Parts.Count);
 
             foreach (ForestArt.Trunk trunk in full.Trunks)
             {

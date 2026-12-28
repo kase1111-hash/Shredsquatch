@@ -25,10 +25,10 @@ namespace Shredsquatch.Tests.Editor
                 for (double z = -500; z <= 319; z += 7)
                 {
                     Assert.AreEqual(0.0, TerrainFeatures.HeightOffset(42, s, x, z), $"height at ({x}, {z})");
-                    Assert.AreEqual(AFrameLayout.IsReserved(42, s, x, z) || SnowBeltLayout.IsReserved(42, s, x, z), TerrainFeatures.IsReserved(42, s, x, z),
-                        $"reserved at ({x}, {z}), and not by an A-frame or the belt at the start");
-                    Assert.AreEqual(AFrameLayout.BlocksPark(42, s, x, z) || SnowBeltLayout.BlocksPark(42, s, x, z), TerrainFeatures.BlocksPark(42, s, x, z),
-                        $"blocks park at ({x}, {z}), and not by an A-frame or the belt at the start");
+                    Assert.AreEqual(AFrameLayout.IsReserved(42, s, x, z) || SnowBeltLayout.IsReserved(42, s, x, z) || SummitLayout.IsReserved(42, s, x, z), TerrainFeatures.IsReserved(42, s, x, z),
+                        $"reserved at ({x}, {z}), and not by an A-frame, the belt at the start or the huts beside it");
+                    Assert.AreEqual(AFrameLayout.BlocksPark(42, s, x, z) || SnowBeltLayout.BlocksPark(42, s, x, z) || SummitLayout.BlocksPark(42, s, x, z), TerrainFeatures.BlocksPark(42, s, x, z),
+                        $"blocks park at ({x}, {z}), and not by an A-frame, the belt at the start or the huts beside it");
                 }
             }
         }
@@ -157,11 +157,11 @@ namespace Shredsquatch.Tests.Editor
                 {
                     for (double z = 9000; z <= CourseMap.CycleStart(1); z += 37)
                     {
-                        double section = CourseMap.SectionHeight(seed, x, z) - SnowTunnelThrough.CutAt(seed, on, x, z);
+                        double section = CourseMap.SectionHeight(seed, x, z) - SnowTunnelThrough.CutAt(seed, on, x, z) + MoraineLayout.RiseAt(seed, on, x, z);
                         double alone = TerrainFeatures.HeightOffset(seed, flatOn, x, z) - TerrainFeatures.HeightOffset(seed, flatOff, x, z);
                         Assert.AreEqual(section, alone, 1e-9, $"seed {seed} at ({x}, {z})");
 
-                        if (CourseMap.RollerRoom(z) >= 1)
+                        if (CourseMap.RollerRoom(z) >= 1 && MoraineLayout.RollerRoom(seed, on, z) >= 1)
                         {
                             double withRollers = TerrainFeatures.HeightOffset(seed, on, x, z) - TerrainFeatures.HeightOffset(seed, off, x, z);
                             Assert.AreEqual(section, withRollers, 1e-9, $"seed {seed} at ({x}, {z}), the rollers on");

@@ -18,6 +18,7 @@ namespace Shredsquatch.Terrain
         public const float ShowDistance = 400f;
 
         public const string CapName = "RockFaceCap";
+        public const string IceName = "RockFaceIce";
         public const string SolidName = "RockFaceSolid";
 
         private readonly List<Mesh> _meshes = new List<Mesh>();
@@ -25,7 +26,7 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// The face's root on the chunk with its cap's collider: do this first, so there is always an edge to ride off. roof: the cap
         /// is the top of something that stands on the snow, not the snow itself (RoofDeck), so what looks for the snow looks through it. It pulls like
-        /// snow all the same, and who falls on it gets up on it (SignedDeck).
+        /// snow all the same, and who falls on it gets up on it (SignedDeck). Clear ice on the rock is a collider of its own beside the cap (IceDeck).
         /// </summary>
         public static RockFaceBuilder Begin(RockFaceArt.Built built, TerrainChunk chunk, bool roof = false)
         {
@@ -40,6 +41,15 @@ namespace Shredsquatch.Terrain
             {
                 RoofDeck.Mark(cap, 0f);
                 cap.AddComponent<SignedDeck>();
+            }
+
+            // The ice on it is ridden just the same, but nothing holds there
+            GameObject ice = face.AddCollider(IceName, "Ground", null, built.Ice);
+            if (ice != null)
+            {
+                ice.AddComponent<IceDeck>();
+                if (roof) RoofDeck.Mark(ice, 0f);
+                if (roof) ice.AddComponent<SignedDeck>();
             }
             return face;
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Shredsquatch.Terrain
 {
@@ -16,7 +17,7 @@ namespace Shredsquatch.Terrain
     /// floor (row 3: darker, cooler snow in the trees' shade, and brown needle litter and earth
     /// where it thins). So earth shows on ground steep for its place on the course (chute walls,
     /// drop and cliff landings: the thresholds follow CourseMap's grade), the couloir's rock is
-    /// bare, a little earth shows on sharp crests, hollows and troughs are blue-white, the
+    /// bare, the moraine's stones and the scree at the couloir's walls are a cooler grey, a little earth shows on sharp crests, hollows and troughs are blue-white, the
     /// groomed runs are packed, the snow in the forest bands beside the runs and under the
     /// thickets is the forest floor's, with litter showing through it at a thicket's heart, and
     /// the snow among the groves' scattered trees is a little greyer than the open snow, no
@@ -72,6 +73,11 @@ namespace Shredsquatch.Terrain
         public const double TreesTutorial = 0.3;
         public const double TreesForest = 1.0;
         public const double TreesExtreme = 0.6;
+
+        // The moraine (MoraineLayout) shows this much of its earth and stone at most, and the scree of the couloir (ScreeLayout) this much of its gravel;
+        // that takes the tone so far toward the packed row, whose bare end is grey
+        public const double MoraineBare = 0.85, ScreeBare = 0.9;
+        public const double MoraineGrey = 0.6;
 
         // The groves' scattered trees take the tone only this far toward the forest floor (at a
         // full grove in the Forest zone, about two thirds of the way to the forest's edge)
@@ -354,6 +360,11 @@ namespace Shredsquatch.Terrain
             bool hasDrop = false;
             DropFeature drop = default;
 
+            // The couloir's fans of scree that reach into the chunk
+            double low = baseZ * spacing - half, high = (baseZ + span) * spacing - half;
+            var scree = new List<ScreeLayout.Fan>();
+            ScreeLayout.InRect(seed, s, baseX * spacing - half - 3 * ScreeLayout.Out, low - ScreeLayout.HalfLong, (baseX + span) * spacing - half + 3 * ScreeLayout.Out, high + ScreeLayout.HalfLong, scree);
+
             int i = 0;
             for (int y = 0; y < height; y++)
             {
@@ -378,6 +389,7 @@ namespace Shredsquatch.Terrain
                 bool resort = section == CourseSection.Resort;
                 bool river = section == CourseSection.IceRiver;
                 bool cliffs = section == CourseSection.Cliffs;
+                bool glacier = section == CourseSection.Glacier && MoraineLayout.IsReserved(seed, s, 0, wz);
                 bool treeless = iced || CourseMap.HasFlag(section, SectionFlags.Treeless);
                 for (int t = 0; t < tracks.Length; t++)
                 {
@@ -458,6 +470,22 @@ namespace Shredsquatch.Terrain
                     // Broken rock shows through the snow round the foot of the couloir's faces, as the litter does
                     if (couloir && (whole || !(s.SnowTunnels && SnowTunnelThrough.InSlot(seed, wx, wz)))) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));
 
+                    // The bank of stones where the glacier ends, and the gravel at the foot of the couloir's walls
+                    double grey = 0;
+                    if (glacier)
+                    {
+                        double stony = MoraineLayout.Stoniness(seed, s, wx, wz);
+                        litter = Math.Max(litter, MoraineBare * stony);
+                        grey = MoraineGrey * stony;
+                    }
+                    for (int f = 0; f < scree.Count; f++)
+                    {
+                        double gravel = ScreeLayout.Share(seed, scree[f], wx, wz);
+                        if (gravel <= 0) continue;
+                        litter = Math.Max(litter, ScreeBare * gravel);
+                        grey = Math.Max(grey, gravel);
+                    }
+
                     if (iceVaries) ice = Clamp01(GlacierLayout.IceAmount(seed, s, wx, wz));
 
                     double groomed = run.GroomedAt(wx);
@@ -470,7 +498,7 @@ namespace Shredsquatch.Terrain
                     // A town's and the resort's streets are packed by their traffic, and ice takes no comb
                     double combed = town || resort ? 0 : groomed * (1 - ice);
                     uv[2 * i] = Combed(U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift)), combed);
-                    uv[2 * i + 1] = V(Tone(forest, laplacian, groomed));
+                    uv[2 * i + 1] = V(Tone(forest, laplacian, groomed) * (1 - grey));
                 }
             }
         }

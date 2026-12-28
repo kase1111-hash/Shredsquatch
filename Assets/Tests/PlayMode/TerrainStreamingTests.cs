@@ -444,7 +444,7 @@ namespace Shredsquatch.Tests.PlayMode
             Physics.SyncTransforms();
         }
 
-        // CoinLift over the snow as it is drawn, and on a rock that is ridden over its deck, whose flat faces follow it to a few centimetres
+        // CoinLift over the snow as it is drawn, and on a rock that is ridden over its deck or the ice on it, whose flat faces follow it to a few centimetres
         private void AssertCoinsOnTheSnow(List<Transform> coins)
         {
             foreach (Transform c in coins)
@@ -452,7 +452,7 @@ namespace Shredsquatch.Tests.PlayMode
                 Vector3 p = c.position;
                 float floor = Surface(p.x, p.z);
                 bool onRock = Physics.Raycast(p + 20f * Vector3.up, Vector3.down, out RaycastHit deck, 40f, LayerMask.GetMask("Ground"), QueryTriggerInteraction.Ignore)
-                    && deck.collider.name == RockFaceBuilder.CapName && deck.point.y > floor;
+                    && (deck.collider.name == RockFaceBuilder.CapName || deck.collider.name == RockFaceBuilder.IceName) && deck.point.y > floor;
                 if (onRock) Assert.AreEqual(Constants.Powerup.CoinLift, p.y - deck.point.y, 0.1, "a coin's height over the rock's deck at " + p);
                 else Assert.AreEqual(Constants.Powerup.CoinLift, p.y - floor, 0.01, "a coin's height over the snow at " + p);
             }

@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A MOUNTAIN GUIDE, on the title and in pause: twenty mountain words with a
+  picture of each, how to say it, what it is, where to find it on the way down
+  and how to stay safe (`GlossaryText`, `GlossaryShots`)
+- The start is a busy mountain top now: a warming hut with guests on its
+  terrace, a ski patrol hut, a ski school, a ski rental, a trail map, racks,
+  flags, a line of people at a working chairlift and groups that stand and talk,
+  on both sides of the belt and behind the title screen too (`SummitLayout`,
+  `SummitArt`)
+- The lift attendant, the ski patrol, the ski teacher, a kid and a granny have
+  tips for you as you set off. You hear up to three a run, and different ones
+  next time (`LiftAdvice`, `AdviceClock`)
+- Something to land on past every small ramp of the jump gaps: a rail or a log
+  to grind, a house, a deck, or a block that runs out into a rail. Come down on
+  it and ride on along it, and the gap pays half as much again. A touch is
+  enough on Easy, Normal asks for 3 m and Hard for 8 m (`JumpGapLanding`)
+- Features of real mountains: a bergschrund at the head of every glacier and a
+  moraine at its foot, verglas on the rock slabs, a cornice and fans of scree in
+  the couloir, a chimney, a dihedral, an off-width crack and a moat in the purple
+  and orange walls, hoarfrost by the frozen lake, and a wind slab below the mine's mountain
 - Jump gaps: five in every lane of every section, and more on the drops, cliffs,
   cabin roofs and canyon lips of the open mountain. A quiet sparkle marks the
   take-off, and clearing one shows its name and pays 250, 400 or 600 points by
@@ -62,6 +81,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The mine runs through a real mountain instead of a snow mound: 80 to 90 m of
+  jagged rock and snow with many peaks, a gorge at either end of the tunnel and
+  the winding tower on a ledge over the way in. It is solid: ride through it or
+  round it (`MineMountain`)
+- On Hard far more rock comes down in the couloir: groups twice as often, two
+  more rocks to a group, a leading rock of up to 2.6 m in radius, and one group
+  in four off both walls at once with a way down the middle. One warning is over
+  before the next one begins. A slow rider meets as many as a fast one, and a
+  great rock rolls over the low stones on the gully's floor instead of breaking
+  on them. Easy and Normal are as they were (`RockfallLevel`)
+- A run kept from before this version is counted instead of offered to ride on,
+  as the mountain has changed under it. Records, coins and gear stay
 - The couloir's snow tunnels go through the rock into the next gully. A hood of
   snow with two lanterns and a NEXT GULLY board stands at the way in, to one
   side of the gully, and the Sasquatch follows you through. Falling rocks break
@@ -110,6 +141,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The signs on the frozen lake no longer flicker. Their words lay too close to
+  their boards, and so did the mats' arrows, the shacks' windows, the rink's
+  lines, the scoreboard, the slalom banners, the patrol hut's name and the
+  town's welcome board: all stand at least 2 cm clear (`PropArt.DecalLift`). And
+  kilometres down the course the depth the picture is sorted by was rounded too
+  coarsely to tell even that apart: it is drawn finer now (`SteadyDepth`)
 - A flip, spin or rodeo pushed together with the jump's release works at once, on
   keys, gamepads and touch. A longer tuck or carve still waits to be let go
   (`TakeoffPresses`)

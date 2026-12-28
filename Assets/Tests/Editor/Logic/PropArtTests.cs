@@ -209,10 +209,10 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void SignFaces_StandFarEnoughApartNotToFlickerOnWebGL()
         {
-            // WebGL has no reversed depth: with the camera's 0.1 m near plane a 24-bit depth buffer
-            // only tells apart faces about distance^2 / 1.68e6 m apart. Lettering clears its board
+            // WebGL has no reversed depth: with the camera's 0.14 m near plane a 24-bit depth buffer
+            // only tells apart faces about distance^2 / 2.35e6 m apart. Lettering clears its board
             // by two of those steps at 120 m, past where the rider can read it
-            float step = 120f * 120f / (0.1f * 16777216f);
+            float step = 120f * 120f / (0.14f * 16777216f);
             Assert.GreaterOrEqual(PropArt.DecalLift, 2f * step);
             Assert.GreaterOrEqual(PropArt.BorderSetBack, PropArt.DecalLift);
 

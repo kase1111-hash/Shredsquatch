@@ -77,7 +77,9 @@ namespace Shredsquatch.Tests.Editor
                         for (double d = 0; d < ahead - 0.03; d += 0.4)
                         {
                             bool carried = CrevasseCarry.Carries(seed, S, x + dirX * d, z + dirZ * d, dirX * Fast, dirZ * Fast);
-                            if (c.Kind != CrevasseKind.Slot || across > Fast * CrevasseCarry.CarryTime)
+
+                            // Up to a raised lip nobody skims, and the one above the crack at the ice's head is raised all along
+                            if (c.Kind != CrevasseKind.Slot && c.Kind != CrevasseKind.Schrund || across > Fast * CrevasseCarry.CarryTime)
                                 Assert.AreEqual(across < Fast * CrevasseCarry.CarryTime, carried, $"seed {seed}: {c.Kind}, {across:F1} m across, {d:F1} m on");
                         }
                     }
@@ -107,7 +109,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void NobodySkims_DownALongOne_OntoARaisedLip_OrOverTheIce()
         {
-            int raised = 0;
+            int raised = 0, heads = 0;
             foreach (int seed in Seeds)
             {
                 foreach (Crevasse c in Crevasses(seed))
@@ -124,11 +126,18 @@ namespace Shredsquatch.Tests.Editor
                         raised++;
                         Assert.IsFalse(CrevasseCarry.Carries(seed, S, x, z, c.HighSide * 200, 0), "up a bank, however fast");
                     }
+                    if (c.Kind == CrevasseKind.Schrund)
+                    {
+                        // No longer than a rung, but its upper lip stands higher than the ice below
+                        heads++;
+                        Assert.Less(c.MaxZ - c.MinZ, Fast * CrevasseCarry.CarryTime);
+                    }
                     Assert.IsFalse(CrevasseCarry.Carries(seed, S, x, c.MinZ - 2, 0, Fast), "nothing to skim over on the ice");
                     Assert.IsFalse(CrevasseCarry.Carries(seed, S, x, z, 0, 0));
                 }
             }
             Assert.Greater(raised, 5);
+            Assert.Greater(heads, 5);
         }
     }
 }

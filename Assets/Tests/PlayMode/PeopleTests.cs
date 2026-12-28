@@ -74,6 +74,8 @@ namespace Shredsquatch.Tests.PlayMode
             _game = Make("GameManager").AddComponent<GameManager>();
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
             _terrain.SetSeed(Seed);
+            // The top of the mountain has people behind the title too: SummitTests
+            _terrain.Features.Summit = false;
             yield return null;
 
             MethodInfo generate = typeof(TerrainGenerator).GetMethod("GenerateChunk", BindingFlags.Instance | BindingFlags.NonPublic,
