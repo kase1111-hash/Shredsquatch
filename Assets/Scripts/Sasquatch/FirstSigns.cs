@@ -24,7 +24,8 @@ namespace Shredsquatch.Sasquatch
         private const float LineWaits = 12f;
         private const float LookEvery = 0.25f;
 
-        private const float PrintStrength = 1f;
+        // Pressed in no deeper than this: they are there for who looks where they ride, not painted on the slope
+        private const float PrintStrength = 0.6f;
         private const float ClearRadius = 0.5f;
 
         private readonly SignSchedule _schedule = new SignSchedule();
