@@ -41,6 +41,12 @@ namespace Shredsquatch.Player
         /// <summary>The push away from a stand, at a standstill (m/s per second); 0 for none (Started).</summary>
         public readonly float StartPush;
 
+        /// <summary>
+        /// A dogsled: it goes, turns and hops by rules of its own (DogSledRules), its rider does no tricks and it rides over rails, boxes
+        /// and ramps as over snow, with no launch and no points for it.
+        /// </summary>
+        public bool IsSled => Kind == RideKind.DogSled;
+
         /// <summary>Slower than this (km/h) is a stand to be pushed away from...</summary>
         public const float StandKmh = 10f;
 
@@ -77,7 +83,14 @@ namespace Shredsquatch.Player
         public static readonly RideProfile SnowBike = new RideProfile(RideKind.SnowBike, 0.88f, 0.1f, 0.8f, 10f, 0.88f, 210f / 270f, 260f / 300f,
             32f, 55f, 14f, 45f, 0.85f, false, 6f);
 
-        public static RideProfile Of(RideKind ride) => ride == RideKind.SnowBike ? SnowBike : Board;
+        /// <summary>
+        /// The steering follows the hand over a quarter of a second. A bump costs it little speed, as the team pulls it round, and it is a
+        /// match for most walls; dogs' claws hold better on ice than edges do. Its own pull and turn are DogSledRules'.
+        /// </summary>
+        public static readonly RideProfile DogSled = new RideProfile(RideKind.DogSled, 0.66f, 0.24f, 0.55f, 0f, 1f, 0f, 0f,
+            LandingJudge.CleanLimit, LandingJudge.SketchyLimit, 14f, 48f, 0.6f, false, 0f);
+
+        public static RideProfile Of(RideKind ride) => ride == RideKind.SnowBike ? SnowBike : ride == RideKind.DogSled ? DogSled : Board;
 
         /// <summary>One frame of the steering following the stick. On the board it is the stick.</summary>
         public float Steer(float steer, float stick, float dt)

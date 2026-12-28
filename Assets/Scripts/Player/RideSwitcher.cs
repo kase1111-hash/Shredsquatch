@@ -37,6 +37,8 @@ namespace Shredsquatch.Player
             Local = this;
             _physics = GetComponent<SnowboardPhysics>();
             _rails = GetComponent<RailGrindController>();
+            // It does nothing, and builds nothing, until there is a dogsled to ride
+            if (GetComponent<PlayerDogSled>() == null) gameObject.AddComponent<PlayerDogSled>();
         }
 
         private void Start()
@@ -87,8 +89,9 @@ namespace Shredsquatch.Player
 
             Ride = ride;
             if (_physics != null) _physics.Ride = RideProfile.Of(ride);
-            if (_rails != null) _rails.OnBike = ride == RideKind.SnowBike;
+            if (_rails != null) _rails.OnBike = ride != RideKind.Snowboard;     // a sled is as heavy against a fence
             if (_animator != null) _animator.SetRide(ride);
+            if (ride == RideKind.DogSled && PlayerDogSled.Local != null) PlayerDogSled.Local.Prepare();
         }
     }
 }

@@ -423,6 +423,12 @@ namespace Shredsquatch.Audio
                 snow = (Mathf.Lerp(0.08f, 0.3f, speed) + 0.45f * carve * carve + (braking ? 0.35f : 0f)) * (1f - icy);
                 snowPitch = 0.85f + 0.3f * speed + 0.12f * carve - (braking ? 0.1f : 0f);
                 if (_physics.Ride.Kind == RideKind.SnowBike) snowPitch *= 0.9f;     // heavier
+                if (_physics.Ride.IsSled)
+                {
+                    // Two thin runners: a finer hiss than a board's
+                    snowPitch *= 1.22f;
+                    snow *= 0.8f;
+                }
 
                 // The edge chatters rather than bites: carving and braking scrape, but less than in snow
                 ice = (0.15f + 0.45f * speed + 0.3f * carve * carve + (braking ? 0.25f : 0f)) * icy;
@@ -684,7 +690,7 @@ namespace Shredsquatch.Audio
 
             // The rider may be put on the bike only after this, so what is picked is asked, not what is ridden
             GameManager gm = GameManager.Instance;
-            if (gm != null && Gear.ResolveRide(GearSettings.Ride, gm.Progress.SnowBikeUnlocked) == RideKind.SnowBike) Play(SoundId.BikeBell, 0.7f);
+            if (gm != null && gm.CurrentMode != GameMode.DogSled && Gear.ResolveRide(GearSettings.Ride, gm.Progress.SnowBikeUnlocked) == RideKind.SnowBike) Play(SoundId.BikeBell, 0.7f);
         }
 
         private void HandleReturnedToMenu() => ResetRun();
@@ -863,7 +869,7 @@ namespace Shredsquatch.Audio
             if (_crash == null || _crash.LastCause != WipeoutCause.Dunk)
             {
                 Play(SoundId.Crash);
-                if (_physics != null && _physics.Ride.Kind == RideKind.SnowBike) Play(SoundId.BikeClatter, 0.8f);
+                if (_physics != null && _physics.Ride.Kind != RideKind.Snowboard) Play(SoundId.BikeClatter, 0.8f);
             }
 
             // The wipeout knocks the wind out of the rider, and any cheer still waiting with it

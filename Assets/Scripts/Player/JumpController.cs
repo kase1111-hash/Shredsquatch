@@ -191,6 +191,13 @@ namespace Shredsquatch.Player
             if (_physics.InCrevasse) return;
 
             if (_physics.IsGrounded) _lastGroundedTime = Time.time;
+            if (_physics.Ride.IsSled)
+            {
+                HopSled();
+                TrackAirTime();
+                CheckLanding();
+                return;
+            }
             RefreshCurrentRamp();
             UpdateTakeoff();
 
@@ -289,6 +296,27 @@ namespace Shredsquatch.Player
                     _isCharging = false;
                 }
             }
+        }
+
+        /// <summary>
+        /// A dogsled only hops (DogSledRules.HopHeight), at once and always as high: there is no charge to hold, and a ramp is a hill
+        /// like any other, with no lip to time and nothing paid.
+        /// </summary>
+        private void HopSled()
+        {
+            _isCharging = false;
+            _chargeTime = 0f;
+            _hopReleaseAt = -1f;
+            _takeoffZone = null;
+            _takeoffMemory = null;
+            Disarm();
+            if (_jumpButton.Ignores(_input.JumpHeld, _input.JumpPressed) || !_input.JumpPressed || _physics.MovementLocked || !CanJumpNow()) return;
+            if (Time.time - _lastLaunchTime < Constants.Launch.Cooldown) return;
+
+            _launchGrade = TakeoffGrade.None;
+            _physics.ApplyJumpForce(JumpRules.RiseSpeed(DogSledRules.HopHeight, Gravity, _physics.SlopeRise, _physics.FaceRise, 0f),
+                JumpRules.FollowedFall(_physics.SlopeRise, 0f));
+            Launched(RampType.None, DogSledRules.HopHeight, false);
         }
 
         /// <summary>
@@ -591,6 +619,8 @@ namespace Shredsquatch.Player
         /// </summary>
         private void CheckAutoLaunch()
         {
+            if (_physics.Ride.IsSled) return;
+
             // An armed kicker pop fires whether or not lips launch on their own
             if (TryFireArmed()) return;
 
@@ -687,7 +717,7 @@ namespace Shredsquatch.Player
         private void BounceOffRoof()
         {
             Collider roof = _physics.GroundCollider;
-            if (roof == null || _physics.MovementLocked || !_physics.IsGrounded || _physics.CurrentGrindSurface != null) return;
+            if (roof == null || _physics.Ride.IsSled || _physics.MovementLocked || !_physics.IsGrounded || _physics.CurrentGrindSurface != null) return;
 
             RoofDeck deck = RoofDeck.Of(roof);
             if (deck == null || !(deck.Bounce > 0f)) return;

@@ -20,6 +20,7 @@ namespace Shredsquatch.Player
     /// player picked too. The Classic outfit wears the player's jacket and pants as well.
     /// On the snow bike (Ride) the board and its bindings stay at home: every look, the toy soldier
     /// without his base, has a little ski under each boot instead. The bike itself is BikeRig's.
+    /// Behind a dog team he stands in his boots alone, and leaves the golden skis off: the sled is PlayerDogSled's.
     /// </summary>
     /// <remarks>
     /// Meshes and materials come from ArtMeshFactory, which builds each once and shares it (by
@@ -137,20 +138,20 @@ namespace Shredsquatch.Player
             // The player's gear takes the place of the boots and of whatever the outfit has on its own
             // board; his hat, goggles, gloves and hair that of the outfit's. If one cannot be built the
             // outfit's own stays.
-            bool bike = Ride == RideKind.SnowBike;
-            bool playerGear = !art.CoveredBoard && WearPlayerGear(art, bike);
+            bool bike = Ride == RideKind.SnowBike, noBoard = Ride != RideKind.Snowboard;
+            bool playerGear = !art.CoveredBoard && WearPlayerGear(art, noBoard);
             _hat = WearHat(art.HatWorn(GearSettings.Hat));
             _extras = WearExtras(art.ExtrasWorn(ChosenExtras));
             _body.SetHandsVisible(_extras.Gloves == GloveStyle.OutfitsOwn);
             _body.SetBootsVisible(!playerGear && !art.ModelledBoots);
-            _body.SetBoardVisible(!playerGear && !art.CoveredBoard && !bike);
+            _body.SetBoardVisible(!playerGear && !art.CoveredBoard && !noBoard);
             if (bike) WearFootSkis();
 
             for (int i = 0; i < art.Gear.Count; i++)
             {
                 RiderGear gear = art.Gear[i];
                 if (playerGear && (gear.Socket == RiderSocket.Board || gear.Socket == RiderSocket.FootLeft || gear.Socket == RiderSocket.FootRight)) continue;
-                if (bike && gear.Socket == RiderSocket.Board) continue;
+                if (noBoard && gear.Socket == RiderSocket.Board) continue;
                 if (_hat != HatStyle.OutfitsOwn && gear.Layer == RiderLayer.Hat) continue;
                 if (_extras.Replaces(gear.Layer)) continue;
 
@@ -315,9 +316,9 @@ namespace Shredsquatch.Player
         }
 
         // The board, the bindings, the boots that never leave them, and the boots' shafts on the shins.
-        // On the bike only the boots, one on each foot. False, with nothing of it left on, when it cannot
+        // On the bike and the sled only the boots, one on each foot. False, with nothing of it left on, when it cannot
         // be built: he then rides the plain block.
-        private bool WearPlayerGear(RiderOutfitArt art, bool bike)
+        private bool WearPlayerGear(RiderOutfitArt art, bool noBoard)
         {
             if (_playerGearFailed) return false;
 
@@ -329,7 +330,7 @@ namespace Shredsquatch.Player
 
                 float girth = art.Girth(RiderSlot.Shin);
                 string shaft = "Gear/BootShaft/" + girth.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
-                if (bike)
+                if (noBoard)
                 {
                     AttachPlayerGear("Gear/BootLeft", () => BootArt.Build(true), RiderSocket.FootLeft);
                     AttachPlayerGear("Gear/BootRight", () => BootArt.Build(false), RiderSocket.FootRight);
@@ -654,7 +655,7 @@ namespace Shredsquatch.Player
         // "Binding" under it. An error only loses the look: the run keeps the skis' speed and tag.
         private void AttachGoldSkis()
         {
-            if (_goldSkis != null || !_worn || _art == null || _goldSkisFailed) return;
+            if (_goldSkis != null || !_worn || _art == null || _goldSkisFailed || Ride == RideKind.DogSled) return;     // they do nothing for a sled
 
             RiderOutfitArt art = _art;
             try

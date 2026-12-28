@@ -222,6 +222,15 @@ namespace Shredsquatch.Tricks
                 if (_input.JumpReleased) _jumpLetGoAt = Time.time;
             }
 
+            // On a dogsled the air is only air: nothing turns the rider, and nothing pays
+            if (Ride.IsSled)
+            {
+                if (_isAirborne) EndAirUnpaid();
+                if (_combo.Count > 0) EndCombo(true);
+                SpinRate = 0f;
+                return;
+            }
+
             // Falling into a crevasse: no landing will come, so the jump is over and input can't spin the view
             if (_physics != null && _physics.InCrevasse)
             {
@@ -309,6 +318,8 @@ namespace Shredsquatch.Tricks
 
         private void OnJumpStarted(float estimatedAirtime)
         {
+            if (Ride.IsSled) return;
+
             _isAirborne = true;
             _jumpAir = true;
             _airStartTime = Time.time;

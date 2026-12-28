@@ -297,7 +297,7 @@ namespace Shredsquatch.Player
             return pose;
         }
 
-        private static RiderPose Blend(in RiderPose a, in RiderPose b, float k)
+        internal static RiderPose Blend(in RiderPose a, in RiderPose b, float k)
         {
             RiderPose c = b;
             c.RigPosition = Vector3.Lerp(a.RigPosition, b.RigPosition, k);
@@ -377,7 +377,7 @@ namespace Shredsquatch.Player
 
         private float LookYawInRig() => _lookFromView ? Mathf.DeltaAngle(0f, _viewYaw + _lookYaw) : _lookYaw;
 
-        private static float DampAngle(float current, float target, float rate, float dt)
+        internal static float DampAngle(float current, float target, float rate, float dt)
         {
             return Mathf.DeltaAngle(0f, current + ProceduralAnimation.Damp(0f, Mathf.DeltaAngle(current, target), rate, dt));
         }
@@ -781,7 +781,7 @@ namespace Shredsquatch.Player
             pose.RigPosition.y += _raise;
         }
 
-        private static void Move(ref RiderPose pose, Quaternion turn, Vector3 by)
+        internal static void Move(ref RiderPose pose, Quaternion turn, Vector3 by)
         {
             pose.Pelvis = turn * pose.Pelvis + by;
             pose.Neck = turn * pose.Neck + by;
@@ -813,7 +813,7 @@ namespace Shredsquatch.Player
         }
 
         // A hand that has all but got there is there
-        private static float Snug(float weight) => Mathf.Clamp01(weight * 1.02f - 0.01f);
+        internal static float Snug(float weight) => Mathf.Clamp01(weight * 1.02f - 0.01f);
 
         #endregion
     }

@@ -94,6 +94,12 @@ namespace Shredsquatch.Player
         private const float TowLookAhead = 6f;
         private const float TowEaseSeconds = 0.9f;
 
+        // Behind a dog team there is no other view than this one: over the rider's head, high enough that the whole team and the way
+        // before it are in the picture, on a phone held upright too
+        private const float SledViewBack = 5.7f;
+        private const float SledViewUp = 4.1f;
+        private const float SledViewAhead = 9f;
+
         // Aiming in the chase view: over the right shoulder
         private const float ShoulderHeight = 1.55f;
         private const float ShoulderRight = 0.7f;
@@ -181,6 +187,10 @@ namespace Shredsquatch.Player
         private float _towBlend;
         private bool _towForced;
         private bool _towRefused;
+
+        // On a dogsled, and how far the view has gone back for it
+        private bool _onSled;
+        private float _sledBlend;
 
         // Lent out for a scene of its own (SetStage), the run paused behind it
         private bool _staged;
@@ -311,6 +321,7 @@ namespace Shredsquatch.Player
             UpdateAimAndKick(dt);
             AdoptCameraLights();
 
+            UpdateSledView();
             UpdateIndoorView(dt);
             UpdateCrashCamera();
 
@@ -331,8 +342,8 @@ namespace Shredsquatch.Player
         {
             if (_input == null || !_input.ViewToggled) return;
 
-            // Under a low roof there is only one view: a press that shows nothing must not change the setting
-            if (_indoorView.Forced) return;
+            // Under a low roof or behind a dog team there is only one view: a press that shows nothing must not change the setting
+            if (_indoorView.Forced || _onSled) return;
 
             // The view that came up for the sled is not asked for again on this run
             if (_towForced)
@@ -613,8 +624,14 @@ namespace Shredsquatch.Player
             Vector3 pivot = rootPosition + Vector3.up * ChasePivotHeight;
             _towBlend = Mathf.MoveTowards(_towBlend, _towing ? 1f : 0f, dt / TowEaseSeconds);
             float tow = ProceduralAnimation.EaseInOutCubic(_towBlend);
-            Vector3 ridePosition = pivot + rideFrame * (aside + new Vector3(0f, Mathf.Lerp(ChaseUp, TowUp, tow), -Mathf.Lerp(ChaseBack, TowBack, tow)));
-            Vector3 lookPoint = pivot + rideFrame * (aside + new Vector3(0f, ChaseLookUp, Mathf.Lerp(ChaseLookAhead, TowLookAhead, tow)));
+            _sledBlend = Mathf.MoveTowards(_sledBlend, _onSled ? 1f : 0f, dt / TowEaseSeconds);
+            if (_chaseSnap) _sledBlend = _onSled ? 1f : 0f;
+            float team = ProceduralAnimation.EaseInOutCubic(_sledBlend);
+            float up = Mathf.Lerp(Mathf.Lerp(ChaseUp, TowUp, tow), SledViewUp, team);
+            float behind = Mathf.Lerp(Mathf.Lerp(ChaseBack, TowBack, tow), SledViewBack, team);
+            float ahead = Mathf.Lerp(Mathf.Lerp(ChaseLookAhead, TowLookAhead, tow), SledViewAhead, team);
+            Vector3 ridePosition = pivot + rideFrame * (aside + new Vector3(0f, up, -behind));
+            Vector3 lookPoint = pivot + rideFrame * (aside + new Vector3(0f, ChaseLookUp, ahead));
 
             // Aiming: close over the right shoulder, looking exactly where the look points
             Quaternion aimFrame = Quaternion.Euler(pitch - _chaseSlope * back, yaw, 0f);
@@ -661,6 +678,16 @@ namespace Shredsquatch.Player
             {
                 _cameraTransform.SetPositionAndRotation(position, rotation);
             }
+        }
+
+        // On a dogsled the view is from behind, whatever the player has chosen; that is theirs again afterwards
+        private void UpdateSledView()
+        {
+            bool on = _physics != null && _physics.Ride.IsSled;
+            if (on == _onSled) return;
+            bool chase = ShowsChase;
+            _onSled = on;
+            if (ShowsChase != chase) GlideToView();
         }
 
         /// <summary>
@@ -993,9 +1020,9 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// True while the chase view is shown: the player's choice, except under a low roof
-        /// (IndoorKind.LowRoof), where only the rider's eyes fit.
+        /// (IndoorKind.LowRoof), where only the rider's eyes fit. On a dogsled it always is.
         /// </summary>
-        public bool ShowsChase => ThirdPerson && !_indoorView.Forced;
+        public bool ShowsChase => _onSled || ThirdPerson && !_indoorView.Forced;
 
         /// <summary>
         /// Metres the chase view last had the camera behind the rider, level and along the way it looks:

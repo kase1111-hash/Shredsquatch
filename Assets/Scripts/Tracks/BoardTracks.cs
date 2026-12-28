@@ -83,6 +83,9 @@ namespace Shredsquatch.Tracks
         private int _footStroke = -1;       // the snow bike's second line, opened the first time it is needed
         private int _footSide;
 
+        // A dogsled's two runners, over all, and what its brake tears up between them
+        private const float SledWidth = 2f * (Sleighs.DogTeamRig.RunnerHalf + TrackProfile.RunnerGroove), SledStrength = 0.8f, ClawWidth = 0.16f;
+
         private void Awake()
         {
             FindParts();
@@ -184,13 +187,17 @@ namespace Shredsquatch.Tracks
             bool braking = _input != null && _input.IsBraking;
             bool ice = system.IsIceAt(mark);
 
-            bool bike = _physics.Ride.Kind == RideKind.SnowBike;
+            bool bike = _physics.Ride.Kind == RideKind.SnowBike, sled = _physics.Ride.IsSled;
             TrackLook look;
             if (down)
             {
                 // Caught an edge and still sliding: the body smears the snow; stopped, nothing more
                 contact = contact && speed >= SlideSpeed;
                 look = TrackProfile.BodySlide();
+            }
+            else if (sled)
+            {
+                look = new TrackLook(TrackKind.Runners, SledWidth, SledStrength, 0f, TrackProfile.BoardLife);
             }
             else
             {
@@ -204,9 +211,19 @@ namespace Shredsquatch.Tracks
             }
 
             system.Mark(_stroke, mark, heading, look, contact);
-            if (bike || _footStroke >= 0) MarkFootSki(system, travel, heading, bike && contact && !down, braking, ice);
+            if (sled) MarkClaw(system, travel, heading, contact && !down && braking);
+            else if (bike || _footStroke >= 0) MarkFootSki(system, travel, heading, bike && contact && !down, braking, ice);
             StepSpray(travel, contact && !down, braking, ice);
             StepDust(travel, contact, down, braking);
+        }
+
+        // The claw of the dogsled's brake, between its runners, while the rider stands on it
+        private void MarkClaw(SnowTrackSystem system, Vector3 travel, float heading, bool down)
+        {
+            if (_footStroke < 0 && (!down || (_footStroke = system.OpenStroke()) < 0)) return;
+            _footSide = 0;
+            system.Mark(_footStroke, transform.position - travel * 0.3f, heading,
+                new TrackLook(TrackKind.Groove, ClawWidth, 1f, 0f, TrackProfile.BoardLife), down);
         }
 
         // The little ski under the boot the bike leans over, while it is down

@@ -83,7 +83,7 @@ namespace Shredsquatch.Tricks
             GrindSurface grinding = _rails.CurrentSurface;
             GrindSurface locked = _physics.CurrentGrindSurface;
             float yaw = transform.eulerAngles.y;
-            bool down = _physics.MovementLocked;
+            bool down = _physics.MovementLocked || _physics.Ride.IsSled;      // no line holds a dogsled up
 
             for (int i = 0; i < _near.Count; i++)
             {
