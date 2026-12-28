@@ -102,6 +102,24 @@ namespace Shredsquatch.Modes
             };
         }
 
+        /// <summary>
+        /// Where the gate's middle is: before the row where the race begins, and at every river after that right on the line that ends the lap, over
+        /// all four columns of the way. False while the way is not worked out there.
+        /// </summary>
+        public static bool GateAt(int seed, TerrainFeatureSettings s, in DogRacePlace place, bool first, out double x, out double z)
+        {
+            x = 0.5 * (place.GateInnerX + place.GateOuterX);
+            z = place.GateZ;
+            if (first) return true;
+            z = place.StartZ + LineV;
+            if (!DogRaceLine.IsReady(seed, s, place.Lane, z)) return false;
+            x = 0.5 * (DogRaceLine.XAt(seed, s, place.Lane, z, DogRaceWay.FirstColumn) + DogRaceLine.XAt(seed, s, place.Lane, z, DogRaceWay.LastColumn));
+            return true;
+        }
+
+        /// <summary>Metres into the river's section of the gate on every lap but the first: the lap is told as ended on the first metre.</summary>
+        public const double LineV = 1;
+
         /// <summary>The start in the lane x is in, if z is in or just above an ice river's first metres.</summary>
         public static bool TryNear(int seed, TerrainFeatureSettings s, double x, double z, double ahead, out DogRacePlace place)
         {

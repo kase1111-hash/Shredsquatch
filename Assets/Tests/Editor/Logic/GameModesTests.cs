@@ -60,6 +60,10 @@ namespace Shredsquatch.Tests.Editor
 
                     // The ice river's icicles: everywhere, and in a rescue from Hard on
                     Assert.AreEqual(mode != GameMode.DogSled && (mode != GameMode.Rescue || hard), GameModes.HasIcicles(mode, difficulty), mode + " " + difficulty);
+
+                    // Nobody stops for a coffee in a dogsled race, and no car is on its way
+                    Assert.AreEqual(mode != GameMode.DogSled, GameModes.HasStops(mode));
+                    Assert.AreEqual(mode != GameMode.DogSled, GameModes.HasTraffic(mode));
                 }
             }
         }

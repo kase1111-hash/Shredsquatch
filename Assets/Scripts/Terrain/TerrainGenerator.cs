@@ -764,7 +764,7 @@ namespace Shredsquatch.Terrain
         /// </summary>
         private bool IsTreeCleared(double wx, double wz)
         {
-            return RunClearsTrees(wx, wz) || GlacierClearsTrees(wx, wz) || SectionClearsScatter(wz);
+            return RunClearsTrees(wx, wz) || GlacierClearsTrees(wx, wz) || SectionClearsScatter(wz) || DogRaceClearsTrees(wx, wz);
         }
 
         // Most sections past the first town are dressed by the course (no scattered trees, rocks, ramps or rails)

@@ -100,5 +100,8 @@ namespace Shredsquatch.Core
         public int Escapes;
         public int GiveUps;
         public string[] Achievements = Array.Empty<string>();   // the names of those unlocked on this run
+
+        // The dogsled race (DogRaceDirector)
+        public KeptRace Race = new KeptRace();
     }
 }

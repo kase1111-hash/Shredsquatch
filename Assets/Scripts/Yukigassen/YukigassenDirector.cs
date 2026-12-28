@@ -290,8 +290,8 @@ namespace Shredsquatch.Yukigassen
             _look = TerrainFeatures.U01(seed, place.Lane, place.Cycle, YukigassenLayout.SaltYukigassenLook);
             GameMode mode = _manager.CurrentMode;
             _light = TerrainGenerator.LightTreeLine || mode == GameMode.Storm;
-            // An avalanche is no day for a snowball fight
-            _empty = mode == GameMode.Avalanche;
+            // An avalanche is no day for a snowball fight, and nobody throws at a race
+            _empty = mode == GameMode.Avalanche || !GameModes.HasStops(mode);
             if (_field == null) _field = new YukigassenField(transform, LightShowBodies.MaterialOf(_terrain.PlainMaterial), _light, QualitySettings.GetQualityLevel() >= HighQuality);
         }
 

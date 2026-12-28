@@ -642,7 +642,7 @@ namespace Shredsquatch.Npc
                 bias += NpcSteering.GiveWay(other.X - self.X, other.Z - self.Z, 3f, 12f, preferSide);
             }
             // A sleigh is longer and slower than a rider: seen from further off
-            return bias + Sleighs.SleighDirector.GiveWay(self.X, self.Z, preferSide);
+            return bias + Sleighs.SleighDirector.GiveWay(self.X, self.Z, preferSide) + Modes.DogRaceDirector.GiveWay(self.X, self.Z, preferSide);
         }
 
         /// <summary>A roll in [0, 1) from the run's seed, the next of the run's sequence.</summary>
@@ -883,6 +883,9 @@ namespace Shredsquatch.Npc
         private bool Blocked(Vector3 ground)
         {
             const float room = 1.2f;
+
+            // Nor in the way of a dogsled race
+            if (Modes.DogRaceDirector.KeepsRidersOff(ground.x, CourseOrigin.CourseZ(ground.z))) return true;
 
             // Nor on a moving belt, nor in its cabin's way
             if (_terrain != null && SnowBeltLayout.IsReserved(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z))) return true;

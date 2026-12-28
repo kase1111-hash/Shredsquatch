@@ -51,6 +51,15 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
+        /// Whether what invites a rider to stop or to play about does so: the shops, the coffee, the mini games, the jump gaps, the snowball fight. Not in
+        /// a dogsled race.
+        /// </summary>
+        public static bool HasStops(GameMode mode) => mode != GameMode.DogSled;
+
+        /// <summary>Whether cars drive in the town and in the resort. Not on the day of a dogsled race, whose way goes down their streets.</summary>
+        public static bool HasTraffic(GameMode mode) => mode != GameMode.DogSled;
+
+        /// <summary>
         /// Whether the title names a mode at all. One that is still locked is listed with what opens it,
         /// but the ghost and the dogsleds, whose keys are secrets, are not there until they are open.
         /// </summary>

@@ -300,6 +300,7 @@ namespace Shredsquatch.Npc
         internal bool OnRugOf(in PersonSpot spot, float height, out bool slowly)
         {
             slowly = false;
+            if (!GameModes.HasStops(_manager.CurrentMode)) return false;
             if (Mathf.Abs(_riderPosition.y - height) > RugReach || !DogStory.OnRug(spot.X, spot.Z, _riderPosition.x, CourseOrigin.CourseZ(_riderPosition.z))) return false;
             float kmh = _physics != null ? _physics.CurrentSpeedKmh : _riderVelocity.magnitude * 3.6f;
             slowly = CurlingMatRules.Ask(_physics == null || _physics.IsGrounded, _crash != null && _crash.IsDown, _manager.CurrentRun.Towing, kmh) == CurlingWelcome.Play;
@@ -479,7 +480,16 @@ namespace Shredsquatch.Npc
 
             // Last, and after a phone's half have gone: he takes the place of whoever stands where he hides
             HikerLayout.Join(new HikerAsk(_askedSeed, features, _cover, x - across, from, x + across, to), _spots);
+
+            // A race goes down where some of them would stand
+            for (int i = _spots.Count - 1; i >= 0; i--)
+            {
+                if (Modes.DogRaceDirector.NeedsRoom(_spots[i].X, _spots[i].Z, PersonRoom)) _spots.RemoveAt(i);
+            }
         }
+
+        // From a sled's middle to somebody who stands beside its way (m)
+        private const double PersonRoom = 1.9;
 
         private void AskTheLodge(double x, double z, double from, double to)
         {

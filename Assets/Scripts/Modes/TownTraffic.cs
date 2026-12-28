@@ -206,7 +206,7 @@ namespace Shredsquatch.Modes
             GameManager gm = GameManager.Instance;
             if (gm != null && gm.CurrentState != GameState.MainMenu) Glow(gm.CurrentRun.Distance);
             bool run = gm != null && _rider != null && _physics != null && EnsureSim();
-            if (!run || gm.CurrentState == GameState.MainMenu || gm.CurrentState == GameState.Film)
+            if (!run || !GameModes.HasTraffic(gm.CurrentMode) || gm.CurrentState == GameState.MainMenu || gm.CurrentState == GameState.Film)
             {
                 if (_active)
                 {

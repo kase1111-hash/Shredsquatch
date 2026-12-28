@@ -124,26 +124,84 @@ namespace Shredsquatch.Modes
         /// <summary>They stand in the row at cycle's river.</summary>
         public void Begin(int seed, TerrainFeatureSettings s, int cycle, int lane, Difficulty difficulty)
         {
+            Know(seed, s, cycle, lane, difficulty);
+            DogRacePlace place = DogRaceStart.At(seed, cycle, lane);
+            for (int i = 0; i < _rivals.Length; i++)
+            {
+                _rivals[i] = new DogRaceRival { X = place.RivalX(i), Z = place.RowZ, Column = HomeColumn(i) };
+                _off[i] = _rivals[i].X - DogRaceLine.XAt(seed, s, lane, place.RowZ);
+            }
+        }
+
+        // Which race it is, and who is how quick in it
+        private void Know(int seed, TerrainFeatureSettings s, int cycle, int lane, Difficulty difficulty)
+        {
             _seed = seed;
             _s = s;
             _cycle = cycle;
             _lane = lane;
             _level = DogRaceLevel.For(difficulty);
             _gone = false;
-            DogRacePlace place = DogRaceStart.At(seed, cycle, lane);
-            _startZ = place.StartZ;
+            _startZ = IceRiverLayout.Start(cycle);
             int first = (int)(TerrainFeatures.Hash(seed, cycle, lane, SaltOrder) % 6);
             for (int i = 0; i < _rivals.Length; i++)
             {
                 // One of the six orders there are
                 int rank = (first & 1) == 0 ? (i + first / 2) % 3 : (5 - i - first / 2) % 3;
                 _strength[i] = Strength[rank];
-                _rivals[i] = new DogRaceRival { X = place.RivalX(i), Z = place.RowZ, Column = HomeColumn(i) };
-                _off[i] = _rivals[i].X - DogRaceLine.XAt(seed, s, lane, place.RowZ);
                 _waited[i] = 0;
                 _slipped[i] = -1;
                 _round[i] = 0;
             }
+        }
+
+        /// <summary>Writes down where they are, for a run that is cut off.</summary>
+        public void Keep(KeptRace race)
+        {
+            race.RivalZ = new double[_rivals.Length];
+            race.RivalOff = (double[])_off.Clone();
+            race.RivalKmh = new double[_rivals.Length];
+            race.RivalSlipped = (int[])_slipped.Clone();
+            for (int i = 0; i < _rivals.Length; i++)
+            {
+                race.RivalZ[i] = _rivals[i].Z;
+                race.RivalKmh[i] = _rivals[i].Kmh;
+            }
+        }
+
+        /// <summary>
+        /// Puts them back where Keep found them, in place of Begin, for the race that began at the kept one's first river. False when it makes no sense:
+        /// Begin then. It asks for the way where they are, so only once that is ready.
+        /// </summary>
+        public bool Restore(int seed, TerrainFeatureSettings s, int lane, Difficulty difficulty, KeptRace race)
+        {
+            int count = _rivals.Length;
+            if (race?.RivalZ == null || race.RivalZ.Length != count || race.RivalOff == null || race.RivalOff.Length != count
+                || race.RivalKmh == null || race.RivalKmh.Length != count || race.RivalSlipped == null || race.RivalSlipped.Length != count || race.Cycle < 0) return false;
+            double start = IceRiverLayout.Start(race.Cycle);
+            for (int i = 0; i < count; i++)
+            {
+                if (!(race.RivalZ[i] >= start) || !(race.RivalZ[i] < 1e7) || !(Math.Abs(race.RivalOff[i]) < 60) || !(race.RivalKmh[i] >= 0 && race.RivalKmh[i] < 200)) return false;
+            }
+            Know(seed, s, race.Cycle, lane, difficulty);
+            for (int i = 0; i < count; i++)
+            {
+                DogRaceLine.TryAt(_seed, _s, _lane, race.RivalZ[i], 0, out double middle, out double slope);
+                _off[i] = race.RivalOff[i];
+                _slipped[i] = race.RivalSlipped[i];
+                _rivals[i] = new DogRaceRival
+                {
+                    Z = race.RivalZ[i], X = middle + _off[i], Kmh = race.RivalKmh[i], Heading = Math.Atan(slope) * 180 / Math.PI, Column = HomeColumn(i), Riding = true
+                };
+            }
+            _gone = true;
+            return true;
+        }
+
+        /// <summary>A sled has run into this one: it drops to so much of its speed.</summary>
+        public void Bumped(int rival, double keeps)
+        {
+            _rivals[rival].Kmh *= Math.Max(0, Math.Min(1, keeps));
         }
 
         /// <summary>GO.</summary>

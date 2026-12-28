@@ -116,6 +116,39 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>
+        /// How much of what Prepare has to do there is done, 0 to 1. Only asks: nothing is worked out for it.
+        /// </summary>
+        public static double ReadyShare(int seed, TerrainFeatureSettings s, int lane, double courseZ)
+        {
+            if (!Runs(s, lane, Math.Max(courseZ, FirstZ))) return 1;
+            int first = DogRaceWay.CycleAt(Math.Max(courseZ, FirstZ));
+            lock (Gate)
+            {
+                // The stretch above the first river's middle is short
+                double share = first < 0 ? 0.1 : 0.5;
+                return Known(seed, s, first, lane) * share + Known(seed, s, first + 1, lane) * (1 - share);
+            }
+        }
+
+        /// <summary>True where the way is worked out already, so that asking for it there costs nothing.</summary>
+        public static bool IsReady(int seed, TerrainFeatureSettings s, int lane, double courseZ)
+        {
+            if (!Runs(s, lane, courseZ)) return false;
+            lock (Gate) return Known(seed, s, DogRaceWay.CycleAt(courseZ), lane) >= 1;
+        }
+
+        // Of the laps kept, how much of one is worked out: none when it was never begun. Under the gate
+        private static double Known(int seed, TerrainFeatureSettings s, int cycle, int lane)
+        {
+            LayoutKey of = LayoutKey.For(seed, s);
+            foreach (Slot slot in Slots)
+            {
+                if (slot.Way != null && slot.Way.Cycle == cycle && slot.Way.Lane == lane && slot.Of.Equals(of)) return slot.Way.Share;
+            }
+            return 0;
+        }
+
+        /// <summary>
         /// The side of a lane's ice river the race runs down in a cycle, -1 or 1: the start, the camp beside it and the end of every lap are on this bank.
         /// </summary>
         public static int BankSide(int seed, int cycle, int lane) => cycle < 0 ? 1 : DogRaceWay.SideOf(seed, cycle, lane);
@@ -136,6 +169,13 @@ namespace Shredsquatch.Modes
                 DogRaceWay lap = Lap(seed, s, DogRaceWay.CycleAt(z), lane).Finish();
                 return x > lap.X(z, DogRaceWay.FirstColumn, out _) - room && x < lap.X(z, DogRaceWay.LastColumn, out _) + room;
             }
+        }
+
+        /// <summary>Whether KeepsClear can say yes to anything from courseZ on, so many metres down.</summary>
+        public static bool MayKeepClear(double courseZ, double metres)
+        {
+            for (double z = courseZ; z <= courseZ + metres; z += 100) if (CourseMap.SectionAt(z) == CourseSection.Glacier) return true;
+            return false;
         }
 
         /// <summary>Whether there is a race's way at all there.</summary>

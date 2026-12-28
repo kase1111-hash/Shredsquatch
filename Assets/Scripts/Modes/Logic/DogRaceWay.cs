@@ -73,6 +73,15 @@ namespace Shredsquatch.Modes
         /// <summary>Everything is worked out.</summary>
         public bool Ready { get; private set; }
 
+        /// <summary>How much of it is worked out, 0 to 1. It never falls, though a leg may have to be laid again.</summary>
+        public double Share => Ready ? 1 : _share;
+        private double _share;
+
+        // Clearing the way takes most of the time, rounding it off and measuring beside it the rest
+        private const double Cleared = 0.72, Rounded = 0.82;
+
+        private void At(int i, double from, double to) => _share = Math.Max(_share, from + (to - from) * Math.Max(0, i - First) / (Count - First));
+
         /// <summary>Metres of the way that had no way round what stands on it: none, unless a layout is changed under it.</summary>
         public int Stuck { get; private set; }
 
@@ -140,6 +149,10 @@ namespace Shredsquatch.Modes
             _legs = null;
             _swing = _laid = null;
             _seen = null;
+            _costs = _nexts = null;
+            _from = null;
+            _aside = null;
+            _reach = null;
             Ready = true;
         }
 
@@ -163,6 +176,7 @@ namespace Shredsquatch.Modes
                 for (int i = Math.Max(First, same); i < Count && through; i = _next)
                 {
                     // Never a look without one at what lies ahead: a swing may reach far down
+                    At(i, 0, Cleared);
                     while (LooksAhead(i)) yield return true;
                     foreach (bool more in Clear(i)) yield return more;
                     if (Stuck == 0 || _sharp) continue;
@@ -177,6 +191,7 @@ namespace Shredsquatch.Modes
             {
                 while (LooksAhead(i)) yield return true;
                 if (!Bends(i)) continue;
+                At(i, Cleared, Rounded);
                 i = Round(i);
                 yield return true;
             }
@@ -187,7 +202,9 @@ namespace Shredsquatch.Modes
             {
                 while (LooksAhead(i)) yield return true;
                 MeasureBeside(i);
-                if (Enough()) yield return true;
+                if (!Enough()) continue;
+                At(i, Rounded, 1);
+                yield return true;
             }
             for (int column = FirstColumn; column <= LastColumn; column++) if (column != 0) Spread(_beside[column - FirstColumn]);
         }
@@ -215,8 +232,8 @@ namespace Shredsquatch.Modes
         // From the top again
         private void Begin()
         {
-            _ground = new DogRaceGround(Seed, _s, Middle);
-            _strip = int.MinValue;
+            // The snow gathered the first time down is still known the next: it is kept for as long as the lap is worked at
+            if (_ground == null) _ground = new DogRaceGround(Seed, _s, Middle);
         }
 
         // So many ways through a section are given up for the one beside them
@@ -252,7 +269,8 @@ namespace Shredsquatch.Modes
             int last = DogRaceGround.StripOf(z + Ahead);
             _strip = Math.Max(_strip, DogRaceGround.StripOf(z - Back) - 1);
             if (_strip >= last) return false;
-            _ground.Gather(++_strip);
+            if (_ground.LooksUp(_strip + 1)) return true;
+            _ground.Gather(++_strip, int.MaxValue);
             return true;
         }
 
@@ -621,15 +639,15 @@ namespace Shredsquatch.Modes
             int n = b - a + 1, half = (int)(most / Grid), wide = 2 * half + 1;
             _round = false;
             int leans = 2 * sharp + 1, bend = sharp / 2;
-            var cost = new float[wide * leans];
-            var next = new float[wide * leans];
-            var from = new sbyte[n, wide, leans];
-            for (int k = 0; k < cost.Length; k++) cost[k] = float.MaxValue;
+            int states = wide * leans;
+            float[] cost = Sized(ref _costs, states), next = Sized(ref _nexts, states);
+            sbyte[] from = Sized(ref _from, n * states);
+            for (int k = 0; k < states; k++) cost[k] = float.MaxValue;
             cost[half * leans + sharp] = 0;
             for (int row = 1; row < n; row++)
             {
                 int i = a + row;
-                for (int k = 0; k < next.Length; k++) next[k] = float.MaxValue;
+                for (int k = 0; k < states; k++) next[k] = float.MaxValue;
                 double run = (_x[i] - _x[i - 1]) / Step;
                 bool any = false;
                 for (int w = 0; w < wide; w++)
@@ -656,7 +674,7 @@ namespace Shredsquatch.Modes
                         if (Seen(a, row, 1, near, near == 0 ? Room : room) || Seen(a, row, 2, far, far == 0 ? Room : room)) continue;
                         double slope = Math.Abs(run + lean * Grid / Step), off = (w - half) * Grid;
                         next[w * leans + lean + sharp] = best + (float)(0.02 * off * off + lean * lean + (slope > 0.4 ? 600 * (slope - 0.4) * (slope - 0.4) : 0));
-                        from[row, w, lean + sharp] = (sbyte)bestLean;
+                        from[(row * wide + w) * leans + lean + sharp] = (sbyte)bestLean;
                         any = true;
                     }
                 }
@@ -670,17 +688,18 @@ namespace Shredsquatch.Modes
             int at = half, end = sharp;
             for (int lean = 0; lean < leans; lean++) if (cost[half * leans + lean] < cost[half * leans + end]) end = lean;
             if (cost[half * leans + end] == float.MaxValue) yield break;
-            var swing = new double[n];
+            double[] swing = Sized(ref _aside, n);
+            swing[0] = 0;
             for (int row = n - 1, lean = end - sharp; row > 0; row--)
             {
                 swing[row] = (at - half) * Grid;
-                int old = from[row, at, lean + sharp];
+                int old = from[(row * wide + at) * leans + lean + sharp];
                 at -= lean;
                 lean = old;
             }
 
             // Rounded off, everywhere as far as there is room for it
-            var reach = new int[n];
+            int[] reach = Sized(ref _reach, n);
             for (int row = 0; row < n; row++) reach[row] = MostRounded;
             for (int turn = 0; turn <= 3 * MostRounded; turn++)
             {
@@ -710,6 +729,18 @@ namespace Shredsquatch.Modes
                 _round = true;
                 yield break;
             }
+        }
+
+        // What a swing is worked out in, kept for the next one
+        private float[] _costs, _nexts;
+        private sbyte[] _from;
+        private double[] _aside;
+        private int[] _reach;
+
+        private static T[] Sized<T>(ref T[] kept, int count)
+        {
+            if (kept == null || kept.Length < count) kept = new T[count + count / 2];
+            return kept;
         }
 
         // A swing's corners are the mean of so many samples to either side

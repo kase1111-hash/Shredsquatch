@@ -1,4 +1,5 @@
 using System;
+using Shredsquatch.Core;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Modes
@@ -81,6 +82,46 @@ namespace Shredsquatch.Modes
             _furthest = riderZ;
             Laps = LastLap = BestLap = LastPlace = Coins = 0;
             LapSeconds = RaceSeconds = 0;
+        }
+
+        /// <summary>Writes down how the race stands, for a run that is cut off.</summary>
+        public void Keep(KeptRace race)
+        {
+            race.Cycle = _cycle - Laps;
+            race.Laps = Laps;
+            race.Next = _next;
+            race.LastLap = LastLap;
+            race.BestLap = BestLap;
+            race.LastPlace = LastPlace;
+            race.Coins = Coins;
+            race.LapSeconds = LapSeconds;
+            race.RaceSeconds = RaceSeconds;
+            race.Furthest = _furthest;
+            race.Splits = (double[])_splits.Clone();
+            race.Best = (double[])_best.Clone();
+        }
+
+        /// <summary>Goes on from what Keep wrote. False, and nothing changed, when it makes no sense: the race is begun anew then.</summary>
+        public bool Restore(KeptRace race)
+        {
+            if (race == null || !race.On || race.Laps < 0 || race.Cycle < 0 || race.Next < 0 || race.Next >= DogRaceRules.Splits
+                || race.Splits == null || race.Splits.Length != DogRaceRules.Splits || race.Best == null || race.Best.Length != DogRaceRules.Splits
+                || !(race.LapSeconds >= 0) || !(race.RaceSeconds >= race.LapSeconds) || double.IsInfinity(race.RaceSeconds)) return false;
+            int cycle = race.Cycle + race.Laps;
+            if (!(race.Furthest >= DogRaceRules.LapZ(cycle) - 1) || !(race.Furthest < DogRaceRules.LapZ(cycle + 1) + 1)) return false;
+            _cycle = cycle;
+            _next = race.Next;
+            _furthest = race.Furthest;
+            Laps = race.Laps;
+            LastLap = Math.Max(0, race.LastLap);
+            BestLap = Math.Max(0, race.BestLap);
+            LastPlace = race.LastPlace;
+            Coins = Math.Max(0, race.Coins);
+            LapSeconds = race.LapSeconds;
+            RaceSeconds = race.RaceSeconds;
+            Array.Copy(race.Splits, _splits, _splits.Length);
+            Array.Copy(race.Best, _best, _best.Length);
+            return true;
         }
 
         /// <summary>Time passes, and the rider is at riderZ in this place among the four. True when a line was crossed: one a call, any more the next time.</summary>

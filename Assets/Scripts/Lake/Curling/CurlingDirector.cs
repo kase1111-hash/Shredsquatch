@@ -294,7 +294,7 @@ namespace Shredsquatch.Lake.Curling
             }
             if (!_known) return;
 
-            bool open = _visit.MayPlay(_sheet.Cycle, _sheet.Lane);
+            bool open = GameModes.HasStops(_gameManager.CurrentMode) && _visit.MayPlay(_sheet.Cycle, _sheet.Lane);
             Tell(x, z, open && !_gameManager.CurrentRun.Towing);
             if (!_placed) return;
 

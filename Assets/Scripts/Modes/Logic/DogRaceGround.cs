@@ -41,6 +41,9 @@ namespace Shredsquatch.Modes
         private readonly double _middle;
         private readonly List<Thing> _things = new List<Thing>();
         private readonly List<LiftLine> _lifts = new List<LiftLine>(), _lines = new List<LiftLine>();
+        private readonly List<PropPlan> _props = new List<PropPlan>();
+        private readonly List<GroundItemsLayout.Item> _items = new List<GroundItemsLayout.Item>();
+        private readonly List<ForestLayout.Tree> _wood = new List<ForestLayout.Tree>();
         private readonly List<TreeLineTree> _trees = new List<TreeLineTree>();
         private readonly List<BoulderRock> _rocks = new List<BoulderRock>();
         private readonly List<LightShowSolid> _lights = new List<LightShowSolid>();
@@ -65,41 +68,76 @@ namespace Shredsquatch.Modes
         public void Gather(int strip, int keep = 8)
         {
             double fromZ = (strip - 0.5) * Strip, toZ = fromZ + Strip, minX = _middle - Look, maxX = _middle + Look;
+            double gone = toZ - (double)keep * Strip;
             int old = 0;
-            while (old < _things.Count && _things[old].Z < toZ - keep * Strip) old++;
+            while (old < _things.Count && _things[old].Z < gone) old++;
             _things.RemoveRange(0, old);
-            _lifts.RemoveAll(lift => lift.BottomZ < toZ - keep * Strip);
+            _lifts.RemoveAll(lift => lift.BottomZ < gone);
             int first = _things.Count;
             _lines.Clear();
             LiftLayout.LinesInRect(_seed, _s, minX, fromZ, maxX, toZ, _lines);
             foreach (LiftLine line in _lines) if (!_lifts.Exists(known => known.X == line.X && known.TopZ == line.TopZ)) _lifts.Add(line);
 
             // How thick the trees stand is the generator's to say, not a layout's: whatever would stand there in the open, in between or in a wood counts
-            var props = new List<PropPlan>();
-            foreach (double cover in Covers) PropLayout.Plan(_seed, _s, minX, fromZ, maxX, toZ, (x, z) => cover, null, props);
-            foreach (PropPlan prop in props)
+            _props.Clear();
+            foreach (double cover in Covers) PropLayout.Plan(_seed, _s, minX, fromZ, maxX, toZ, (x, z) => cover, null, _props);
+            foreach (PropPlan prop in _props)
             {
                 // A sign turns on its post and a balloon bobs away: only these stay where they are
                 if (prop.Kind == PropKind.ChristmasTree || prop.Kind == PropKind.Snowman) Add(prop.X, prop.Z, prop.Kind == PropKind.Snowman ? 0.8 : 0.6);
             }
 
-            var items = new List<GroundItemsLayout.Item>();
+            _items.Clear();
             for (int i = (int)Math.Floor(minX / Strip + 0.5); i <= (int)Math.Floor(maxX / Strip + 0.5); i++)
             {
-                GroundItemsLayout.Plan(_seed, _s, i, strip, (float)Strip, (x, z) => 0, null, items);
+                GroundItemsLayout.Plan(_seed, _s, i, strip, (float)Strip, (x, z) => 0, null, _items);
             }
-            foreach (GroundItemsLayout.Item item in items) Add(item.X, item.Z, Math.Sqrt(item.HalfLength * item.HalfLength + item.HalfWidth * item.HalfWidth));
+            foreach (GroundItemsLayout.Item item in _items) Add(item.X, item.Z, Math.Sqrt(item.HalfLength * item.HalfLength + item.HalfWidth * item.HalfWidth));
 
-            var trees = new List<ForestLayout.Tree>();
-            ForestLayout.Plan(_seed, _s, minX, fromZ, maxX, toZ, (x, z) => 1, null, trees);
-            foreach (ForestLayout.Tree tree in trees) Add(tree.X, tree.Z, 0.5);
+            _wood.Clear();
+            ForestLayout.Plan(_seed, _s, minX, fromZ, maxX, toZ, (x, z) => 1, null, _wood);
+            foreach (ForestLayout.Tree tree in _wood) Add(tree.X, tree.Z, 0.5);
             _things.Sort(first, _things.Count - first, ByZ);
 
-            _trees.RemoveRange(0, FirstBelow(_trees, toZ - keep * Strip));
+            _trees.RemoveRange(0, FirstBelow(_trees, gone));
             int trunk = _trees.Count;
             CourseMap.TreesInRect(_seed, minX, fromZ, maxX, toZ, _trees);
             _trees.Sort(trunk, _trees.Count - trunk, Down);
         }
+
+        private readonly List<(CourseSection section, int cycle, int lane)> _ramps = new List<(CourseSection, int, int)>();
+        private double _rampsTo = double.NegativeInfinity;
+
+        /// <summary>
+        /// The ramps of a section are found a whole lane at a time, and that takes longest of all: they are asked for one lane at a call, ahead of the
+        /// strip they stand in. True while there was one more to ask for.
+        /// </summary>
+        public bool LooksUp(int strip)
+        {
+            double toZ = (strip + 0.5) * Strip + 40;
+            if (toZ > _rampsTo)
+            {
+                for (double z = toZ - Strip - 80; ; z = Math.Min(toZ, z + 80))
+                {
+                    CourseSpan span = CourseMap.SpanAt(z);
+                    if (z >= CourseMap.HighCountryZ && span.Cycle >= 0 && JumpGapLips.Enabled(_s) && JumpGapLips.BuildsIn(span.Section) && _rampsOf != span.Start)
+                    {
+                        _rampsOf = span.Start;
+                        JumpGapLips.LanesIn(_seed, span.Section, span.Cycle, _middle - Look - 40, _middle + Look + 40, out int first, out int last);
+                        for (int lane = first; lane <= last; lane++) _ramps.Add((span.Section, span.Cycle, lane));
+                    }
+                    if (z >= toZ) break;
+                }
+                _rampsTo = toZ;
+            }
+            if (_ramps.Count == 0) return false;
+            (CourseSection section, int cycle, int lane) next = _ramps[_ramps.Count - 1];
+            _ramps.RemoveAt(_ramps.Count - 1);
+            JumpGapLips.Of(_seed, _s, next.section, next.cycle, next.lane);
+            return true;
+        }
+
+        private double _rampsOf = double.NaN;
 
         private static readonly double[] Covers = { 0.0, 0.5, 1.0 };
         private static readonly Comparer<Thing> ByZ = Comparer<Thing>.Create((a, b) => a.Z.CompareTo(b.Z));
@@ -149,13 +187,17 @@ namespace Shredsquatch.Modes
         public bool Blocked(double x, double z, double room)
         {
             if (z < CourseMap.HighCountryZ) return true;
+            byte bare = room <= MostRoom ? BareAt(x, z) : Unbare;
+            if (OnThing(x, z, room)) return true;
+            if (bare == AllBare) return false;
             CourseSpan span = CourseMap.SpanAt(z);
             double v = z - span.Start;
-            if (OnThing(x, z, room) || CragLayout.BlocksWithGap(_seed, _s, x, z, room) || SnowBeltLayout.Blocks(_seed, _s, x, z, room)
-                || OnRamp(x, z, room))
+            if ((bare & BareOfBuilt) == 0 && (CragLayout.BlocksWithGap(_seed, _s, x, z, room) || SnowBeltLayout.Blocks(_seed, _s, x, z, room)
+                || OnRamp(x, z, room)))
             {
                 return true;
             }
+            if ((bare & BareOfSection) != 0) return (bare & Wooded) != 0 && OnTrunk(x, z, room + Trunk);
             switch (span.Section)
             {
                 case CourseSection.IceRiver: return OnRiver(x, z, v, room);
@@ -173,6 +215,93 @@ namespace Shredsquatch.Modes
                 default: return false;
             }
         }
+
+        #region Bare snow
+
+        // A way is found by looking at the same few metres of snow over and over. So the snow is told off in small squares, and one that has nothing near
+        // it is not asked about again: nothing built (crags, belts, ramps), and nothing of its section's own
+        private const double Square = 4;
+        private const int Across = (int)(2 * Look / Square), Rows = 1024;
+
+        // No question asks for more room than this of a bare square; from its middle it is told off with so much more that none in it can come out other (m)
+        private const double MostRoom = 2.4, Round = 6;
+
+        // Between the trees of the tree line there is always the question of the trunks yet
+        private const byte Known = 1, BareOfBuilt = 2, BareOfSection = 4, Wooded = 8, AllBare = Known | BareOfBuilt | BareOfSection, Unbare = Known;
+        private readonly byte[] _squares = new byte[Rows * Across];
+        private readonly int[] _rowOf = new int[Rows];
+
+        private byte BareAt(double x, double z)
+        {
+            int i = (int)Math.Floor((x - _middle + Look) / Square), row = (int)Math.Floor(z / Square);
+            if (i < 0 || i >= Across) return Unbare;
+            int at = row % Rows;
+            if (_rowOf[at] != row)
+            {
+                _rowOf[at] = row;
+                Array.Clear(_squares, at * Across, Across);
+            }
+            at = at * Across + i;
+            if (_squares[at] == 0) _squares[at] = LookOver(_middle - Look + (i + 0.5) * Square, (row + 0.5) * Square);
+            return _squares[at];
+        }
+
+        private byte LookOver(double x, double z)
+        {
+            // Where two sections meet every question is answered for itself
+            CourseSpan span = CourseMap.SpanAt(z);
+            if (CourseMap.SectionAt(z - Square) != span.Section || CourseMap.SectionAt(z + Square) != span.Section) return Unbare;
+            byte bare = span.Section == CourseSection.TreeLine ? (byte)(Known | Wooded) : Known;
+            if (!CragLayout.BlocksWithGap(_seed, _s, x, z, Round) && !SnowBeltLayout.Blocks(_seed, _s, x, z, Round)
+                && !JumpGapLips.TryNear(_seed, _s, x, z, Round, Round, Round, out _) && !JumpGapLips.BlocksLanding(_seed, _s, x, z, Round))
+            {
+                bare |= BareOfBuilt;
+            }
+            if (IsBareOfSection(x, z, span)) bare |= BareOfSection;
+            return bare;
+        }
+
+        private bool IsBareOfSection(double x, double z, CourseSpan span)
+        {
+            switch (span.Section)
+            {
+                case CourseSection.TreeLine: return !NearTunnel(x, z);
+                case CourseSection.Glacier: return !NearTunnel(x, z) && !GlacierLayout.NearCrevasse(_seed, _s, x, z, Round);
+                case CourseSection.Lodge: return !InLodge(x, span.Cycle, z - span.Start, Round);
+                case CourseSection.LightShow: return !NearLights(x, z);
+                case CourseSection.Couloir:
+                    return CourseMap.TryGetGully(_seed, x, z, out CouloirGully gully) && x > gully.FloorLeftX + Round && x < gully.FloorRightX - Round
+                        && !SnowTunnelThrough.TryNearest(_seed, x, z, 6 + Round, out _) && !OnCable(x, z, Round);
+                case CourseSection.Moguls: return true;
+                default: return false;
+            }
+        }
+
+        private readonly List<SnowTunnel> _tunnels = new List<SnowTunnel>();
+
+        private bool NearTunnel(double x, double z)
+        {
+            _tunnels.Clear();
+            SnowTunnelLayout.InRect(_seed, _s, x - Round, z - Round - 4, x + Round, z + Round + 4, _tunnels);
+            return _tunnels.Count > 0;
+        }
+
+        private readonly List<LightShowItem> _lit = new List<LightShowItem>();
+
+        // What stands under the lights or bursts there, with the room that LightShowLayout.Blocks keeps from it
+        private bool NearLights(double x, double z)
+        {
+            LookUpLights(x, z);
+            foreach (LightShowSolid solid in _lights) if (solid.Distance(x, z) < Round + 2.2) return true;
+            foreach (LightShowItem item in _lit)
+            {
+                double dx = item.X - x, dz = item.Z - z, r = item.Reach + Round + 2.2;
+                if (dx * dx + dz * dz < r * r) return true;
+            }
+            return false;
+        }
+
+        #endregion
 
         // The ramps the jump gaps are ridden off, and what there is to land on past them. The snow run up against a ramp's sides may be ridden
         private bool OnRamp(double x, double z, double room)
@@ -203,7 +332,10 @@ namespace Shredsquatch.Modes
                 double down = v - SignPoleV, across = Math.Min(Math.Abs(off - SignPoleIn), Math.Abs(off - SignPoleOut)), reach = SignPole + Math.Min(room, 1.58);
                 return down * down + across * across < reach * reach;
             }
-            return off < ShoulderFrom + room || off > ShoulderTo - room;
+            if (off < ShoulderFrom + room || off > ShoulderTo - room) return true;
+
+            // The wood's own edge is told from the ice's middle, which swings a little beside this line: its first trunks may stand nearer
+            return off > ShoulderTo - room - 3 && IceRiverWood.NearTrunk(_seed, _s, x, z, room + Trunk);
         }
 
         // Thin ice, and whatever people have put or do on the thick
@@ -377,17 +509,23 @@ namespace Shredsquatch.Modes
 
         private bool AtLights(double x, double z, double room)
         {
-            if (!(Math.Abs(z - _lightsFrom) <= 100) || Math.Abs(x - _lightsX) > 100)
-            {
-                _lightsFrom = z;
-                _lightsX = x;
-                _lights.Clear();
-                LightShowLayout.SolidsInRect(_seed, x - 150, z - 150, x + 150, z + 150, false, _lights);
-            }
+            LookUpLights(x, z);
             foreach (LightShowSolid solid in _lights) if (solid.Distance(x, z) < room) return true;
 
             // What bursts when it is ridden into keeps its own distance, and is looked for a little up and down the hill
             return LightShowLayout.Blocks(_seed, _s, x - 0.3, z - 0.6) || LightShowLayout.Blocks(_seed, _s, x + 0.3, z + 0.6);
+        }
+
+        private void LookUpLights(double x, double z)
+        {
+            if (Math.Abs(z - _lightsFrom) <= 100 && Math.Abs(x - _lightsX) <= 100) return;
+            _lightsFrom = z;
+            _lightsX = x;
+            _lights.Clear();
+            _lit.Clear();
+            LightShowLayout.SolidsInRect(_seed, x - 150, z - 150, x + 150, z + 150, false, _lights);
+            LightShowLayout.ItemsInRect(_seed, x - 150, z - 150, x + 150, z + 150, false, _lit);
+            _lit.RemoveAll(item => !item.Bursts || item.Kind <= LightShowKind.LastArch);
         }
 
         // The boulders and the ramps of ice between the creeks
