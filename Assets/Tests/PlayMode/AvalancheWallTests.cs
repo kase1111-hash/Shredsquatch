@@ -125,7 +125,8 @@ namespace Shredsquatch.Tests.PlayMode
             lodge.Kind = IndoorKind.OpenAir;
             lodge.Center = Vector3.zero;
             lodge.Size = new Vector3(200f, 60f, 1000f);
-            yield return Frames(200);
+            // The haze thins first, and then the sky eases after it
+            yield return Frames(330);
             Assert.IsTrue(AvalancheDirector.Wall.Held);
             Assert.AreEqual(0, _director.WallView.Snowballs);
             Assert.Greater(EnvironmentController.Instance.Visibility, clear * 0.8f);

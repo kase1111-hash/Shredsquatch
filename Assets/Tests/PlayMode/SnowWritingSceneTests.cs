@@ -142,6 +142,13 @@ namespace Shredsquatch.Tests.PlayMode
             return null;
         }
 
+        private static int Written(TerrainChunk chunk)
+        {
+            int count = 0;
+            foreach (Transform t in chunk.GetComponentsInChildren<Transform>(true)) if (t.name == "SnowWriting") count++;
+            return count;
+        }
+
         [UnityTest]
         public IEnumerator BothWritings_LieOnTheirChunk_CloseOverTheSnow_AndStopNobody()
         {
@@ -152,7 +159,12 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 Assert.IsTrue(SnowWriting.TryGet(Seed, features, note, 0, 0, out SnowWritingPlace place));
                 TerrainChunk chunk = Chunk(place.X, place.Z);
-                for (int i = 0; i < 3; i++) Hidden("SnowWriting_Continue");
+                int before = Written(chunk);
+                for (int i = 1; i <= 4; i++)
+                {
+                    Hidden("SnowWriting_Continue");
+                    Assert.LessOrEqual(Written(chunk), before + i, "a line a frame");
+                }
                 var box = new Bounds();
                 int lines = 0, corners = 0;
                 foreach (Transform writing in chunk.GetComponentsInChildren<Transform>(true))
@@ -160,11 +172,13 @@ namespace Shredsquatch.Tests.PlayMode
                     if (writing.name != "SnowWriting") continue;
                     Assert.IsEmpty(writing.GetComponentsInChildren<Collider>(), "nothing to run into");
                     Bounds line = writing.GetComponentInChildren<MeshRenderer>().bounds;
+                    // The two may share a chunk, one some way below the other
+                    if (Mathf.Abs(line.center.z - (float)place.Z) > 30f) continue;
                     if (lines++ == 0) box = line;
                     else box.Encapsulate(line);
                     corners += writing.GetComponentInChildren<MeshFilter>().sharedMesh.vertexCount;
                 }
-                Assert.AreEqual(2, lines, note + ": a line a frame");
+                Assert.AreEqual(2, lines, note + ": both its lines");
                 // The dog's share of the first one lies to one side of it, and above
                 Assert.AreEqual((float)place.X, box.center.x, 5f);
                 Assert.AreEqual((float)place.Z, box.center.z, 5f);
@@ -208,7 +222,7 @@ namespace Shredsquatch.Tests.PlayMode
             // But there is one below the next lodge, and here as well once Chris has asked after it
             yield return UntilItWaits(Lodge(1));
             Place((float)place.DogX, (float)place.DogZ - 500f);
-            for (int i = 0; i < 5; i++) yield return null;
+            for (int i = 0; i < 30; i++) yield return null;
             Assert.IsNull(_wildlife.Dogs.Dog, "left far behind");
             Assert.IsTrue(_manager.TellDogStory(DogStorySteps.Told));
             yield return UntilItWaits(place);

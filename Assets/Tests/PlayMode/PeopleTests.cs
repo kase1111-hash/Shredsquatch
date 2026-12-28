@@ -468,28 +468,41 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(0, Said(chris, DogStory.First));
             Assert.AreEqual(DogStorySteps.Unheard, _game.Progress.DogStory);
 
-            Stand(plan.CentreX, z);
-            yield return Wait(60);
-            Stand(x, z);
+            // Back up beside it, and onto it at a walk: a jump there would be a rider at full speed to him
+            yield return Glide(x, z + 12, plan.CentreX, z);
+            yield return Wait(120);
+            yield return Glide(plan.CentreX, z, x, z);
             yield return Wait(60);
             Assert.AreEqual(1, Said(chris, DogStory.First), "he has something on his mind");
             Assert.AreEqual(0, Said(chris, DogStory.Second), "one thing at a time");
             Assert.AreEqual(DogStorySteps.Told, _game.Progress.DogStory);
 
             // The rider rolls off again, and hears the rest
-            Stand(plan.CentreX, z + 4);
+            yield return Glide(x, z, plan.CentreX, z + 4);
             yield return Wait(200);
             Assert.AreEqual(1, Said(chris, DogStory.Second));
-            Stand(plan.CentreX, z);
+            yield return Glide(plan.CentreX, z + 4, plan.CentreX, z);
             yield return Wait(400);
 
             Assert.IsTrue(_game.TellDogStory(DogStorySteps.Found));
-            Stand(x, z);
+            yield return Glide(plan.CentreX, z, x, z);
             yield return Wait(240);
             Assert.AreEqual(1, Said(chris, DogStory.Thanks));
             Assert.AreEqual(1, Said(chris, DogStory.First), "and no more of that");
             Assert.AreEqual(GameState.Playing, _game.CurrentState, "nothing stops for it");
             Assert.AreEqual(PersonStage.Living, chris.Mind.Stage, "nor did he have to jump aside");
+        }
+
+        // From one place to another at a walk
+        private IEnumerator Glide(double fromX, double fromZ, double toX, double toZ)
+        {
+            double far = Math.Sqrt((toX - fromX) * (toX - fromX) + (toZ - fromZ) * (toZ - fromZ));
+            for (double gone = 0; gone < far; gone += 3.0 / 60.0)
+            {
+                Stand(fromX + (toX - fromX) * gone / far, fromZ + (toZ - fromZ) * gone / far);
+                yield return null;
+            }
+            Stand(toX, toZ);
         }
 
         private int Said(PersonActor person, string line)
