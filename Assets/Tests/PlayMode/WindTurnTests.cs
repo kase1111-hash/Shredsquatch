@@ -6,6 +6,7 @@ using UnityEngine.TestTools;
 using Shredsquatch.Core;
 using Shredsquatch.Modes;
 using Shredsquatch.Player;
+using Shredsquatch.Rendering;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Tests.PlayMode
@@ -172,6 +173,36 @@ namespace Shredsquatch.Tests.PlayMode
                 yield return null;
                 Assert.AreEqual(Vector3.zero, _physics.ExternalVelocity);
                 Assert.AreEqual(0f, _physics.ExternalTurn);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ASnowstormInAStandardRun_PushesNobody()
+        {
+            WeatherChoice was = GameSettings.Weather;
+            bool kept = PlayerPrefs.HasKey("Weather");
+            try
+            {
+                GameSettings.Weather = WeatherChoice.Snowstorm;
+                var director = Make("StormDirector").AddComponent<StormDirector>();
+                director.SetPlayer(_player);
+                var sky = Make("Environment").AddComponent<EnvironmentController>();
+                yield return null;
+                _manager.StartRun(GameMode.Standard);
+                for (int i = 0; i < 60 * 12; i++)
+                {
+                    yield return null;
+                    Assert.AreEqual(Vector3.zero, _physics.ExternalVelocity);
+                    Assert.AreEqual(0f, _physics.ExternalTurn);
+                    Assert.AreEqual(0f, _rails.WindLean);
+                }
+                Assert.Greater(sky.StormShare, 0.5f, "and it looks like one");
+                Assert.AreNotEqual(0f, sky.WindX, "with its snow drifting");
+            }
+            finally
+            {
+                GameSettings.Weather = was;
+                if (!kept) PlayerPrefs.DeleteKey("Weather");
             }
         }
     }

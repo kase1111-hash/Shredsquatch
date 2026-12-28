@@ -452,8 +452,17 @@ namespace Shredsquatch.Audio
             audio.SetLoop(AudioLoop.Rumble, _rumble, 1f);
 
             bool storm = gm.CurrentMode == GameMode.Storm;
-            audio.SetLoop(AudioLoop.Storm, storm ? Mathf.Clamp01(0.40f + 0.15f * _stormWind + 0.45f * _gust) : 0f, 1f + 0.15f * _gust);
-            if (storm) audio.SetLoopPan(AudioLoop.Storm, -StormPan * _stormSide);
+            audio.SetLoop(AudioLoop.Storm, storm ? Mathf.Clamp01(0.40f + 0.15f * _stormWind + 0.45f * _gust) : SnowstormLevel(), 1f + 0.15f * _gust);
+            audio.SetLoopPan(AudioLoop.Storm, storm ? -StormPan * _stormSide : 0f);
+        }
+
+        // A snowstorm of the weather's is heard as well, quietly: there is no wind in it to brace against. Less under a roof
+        private static float SnowstormLevel()
+        {
+            EnvironmentController sky = EnvironmentController.Instance;
+            if (sky == null) return 0f;
+            float open = Snowfall.Instance != null ? Snowfall.Instance.Share : 1f;
+            return 0.12f * sky.StormShare * Mathf.Lerp(0.3f, 1f, open);
         }
 
         private void UpdateChase(AudioManager audio, float dt)

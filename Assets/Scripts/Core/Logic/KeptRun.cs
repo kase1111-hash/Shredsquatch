@@ -53,6 +53,9 @@ namespace Shredsquatch.Core
         public bool BestBeaten;
         public bool GoldSkis;
 
+        /// <summary>What the run's weather is rolled from (EnvironmentController), 0 in one from before there was any.</summary>
+        public int WeatherSeed;
+
         /// <summary>The run's pace so far (GhostCodec, base64), empty when the mode keeps none.</summary>
         public string Tape = string.Empty;
 

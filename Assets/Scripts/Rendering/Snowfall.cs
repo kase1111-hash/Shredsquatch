@@ -10,7 +10,7 @@ namespace Shredsquatch.Rendering
 {
     /// <summary>
     /// The snow falling all round the view: clumps, stars and grains of it, more of one or another with
-    /// the time of day and in a storm (SnowfallMix), blown by the wind, lit by the sky and caught in the
+    /// the time of day, in a storm and in heavy snow (SnowfallMix), blown by the wind, lit by the sky and caught in the
     /// headlamp's beam. One mesh that never changes in one draw; the shader does the moving from a
     /// handful of numbers set here each frame (SnowfallAir, SnowfallRules). It is always full, so a run's
     /// start, a new place and a moved world need nothing. None falls under a roof. EnvironmentController
@@ -265,6 +265,7 @@ namespace Shredsquatch.Rendering
             bool title = _manager == null || _manager.CurrentState == GameState.MainMenu;
             float km = sky != null && sky.DayKm.HasValue ? sky.DayKm.Value : title ? 0f : _manager.CurrentRun.Distance;
             SnowfallMix mix = SnowfallMix.At(km, storm);
+            if (sky != null) mix = mix.With(sky.SnowShare);
             var ahead = new Vec3(forward.x, forward.y, forward.z);
             for (int i = 0; i < SnowfallRules.Kinds; i++)
             {

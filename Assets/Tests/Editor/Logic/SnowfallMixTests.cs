@@ -45,6 +45,32 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void HeavySnow_OnlyEverAdds_AndLeavesAnOrdinaryDayAsItWas()
+        {
+            for (float km = 0f; km < 20f; km += 0.25f)
+            foreach (float storm in new[] { 0f, 0.5f, 1f })
+            {
+                SnowfallMix plain = SnowfallMix.At(km, storm), last = plain;
+                Same(plain, plain.With(0f), km + " km, no snowfall");
+                Same(plain, plain.With(float.NaN), km + " km");
+                foreach (float snow in new[] { 0.25f, 0.5f, 0.75f, 1f })
+                {
+                    SnowfallMix heavier = plain.With(snow);
+                    foreach (SnowKind kind in new[] { SnowKind.Clump, SnowKind.Classic, SnowKind.Pellet })
+                    {
+                        Assert.GreaterOrEqual(heavier[kind], last[kind] - 1e-5f, km + " km: " + kind);
+                        Assert.LessOrEqual(heavier[kind], 1f);
+                    }
+                    last = heavier;
+                }
+                Assert.GreaterOrEqual(last.Clump, SnowfallMix.Heavy.Clump - 1e-5f);
+                Assert.GreaterOrEqual(last.Classic, SnowfallMix.Heavy.Classic - 1e-5f);
+            }
+            SnowfallMix morning = SnowfallMix.At(1f, 0f), snowing = morning.With(1f);
+            Assert.Greater(snowing.Clump + snowing.Classic + snowing.Pellet, 2.5f * (morning.Clump + morning.Classic + morning.Pellet));
+        }
+
+        [Test]
         public void TheWeather_ChangesByDegrees()
         {
             SnowfallMix last = SnowfallMix.At(0f, 0f);

@@ -2,7 +2,7 @@ namespace Shredsquatch.UI.Layout
 {
     /// <summary>
     /// The settings' second page, DISPLAY: the view, how much the camera moves, the frame rate limit,
-    /// smooth edges and the FPS counter. The settings
+    /// smooth edges, the FPS counter, the weather and the fog. The settings
     /// page already has all the rows an ultrawide window or a phone can hold, so DISPLAY shares
     /// BACK's row there and opens this one, which comes in the same four versions.
     /// </summary>
@@ -14,20 +14,28 @@ namespace Shredsquatch.UI.Layout
         public const string DispLimit = "dispLimit";
         public const string DispEdges = "dispEdges";
         public const string DispFps = "dispFps";
+        public const string DispWeather = "dispWeather";
+        public const string DispFog = "dispFog";
         public const string DispView = "dispView";
         public const string DispMotion = "dispMotion";
         public const string DispBack = "dispBack";
         public const string DispTitle = "dispTitle";
         public const string DispHint = "dispHint";
         public const string DispNavHint = "dispNavHint";
-        public static readonly string[] DisplayItems = { DispView, DispMotion, DispLimit, DispEdges, DispFps, DispBack };
+        public static readonly string[] DisplayItems = { DispView, DispMotion, DispLimit, DispEdges, DispFps, DispWeather, DispFog, DispBack };
 
-        // Six rows still fit at the other pages' size rather than the settings' tight one
+        // Eight rows, as tight as the settings' ten: on an ultrawide screen there is no room for more
+        private const int DisplayRows = 8;
         private const float DisplayWidth = 760f;
-        private const float DisplayHeight = 5f * ItemPitch + ItemHeight;
-        private const float WidePhoneDisplayHeight = 2f * WidePhonePitch + WidePhoneRow;    // two columns of three
+        private const float DisplayHeight = (DisplayRows - 1) * SettingPitch + SettingHeight;
+        private const float WidePhoneDisplayHeight = 3f * WidePhonePitch + WidePhoneRow;    // two columns of four
         private const float PhoneDisplayValueWidth = 460f;      // "<  BEHIND THE RIDER  >"
-        private const float TallPhoneDisplayHeight = 5f * TallPhonePitch + TallPhoneRow;
+        private const float PhoneChoiceValueWidth = 310f;       // "<  SNOWSTORM  >"
+
+        // Upright on a phone the rows take a share of the canvas's height, about its middle but for the two lines
+        // under them, and the title and the hint stand on them: this much of it over and under, and so far in (units)
+        private const float TallPhoneDisplayTop = 0.631f, TallPhoneDisplayTopIn = 386f;
+        private const float TallPhoneDisplayFoot = 0.369f, TallPhoneDisplayFootIn = -306f;
 
         /// <summary>The landscape display page (UiFormat.Wide).</summary>
         public static UiScreen BuildDisplay()
@@ -69,7 +77,9 @@ namespace Shredsquatch.UI.Layout
             DisplayRow(s, DispLimit, 2, "FRAME RATE LIMIT");
             DisplayRow(s, DispEdges, 3, "SMOOTH EDGES");
             DisplayRow(s, DispFps, 4, "FPS COUNTER");
-            s.Button(DispBack, "dispMenu", UiPlace.TopStretch(0f, 5f * ItemPitch, ItemHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
+            DisplayRow(s, DispWeather, 5, "WEATHER");
+            DisplayRow(s, DispFog, 6, "FOG");
+            s.Button(DispBack, "dispMenu", UiPlace.TopStretch(0f, (DisplayRows - 1) * SettingPitch, SettingHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
 
             // Under the rows: what the row under the cursor is about
             s.Text(DispHint, null, UiPlace.Center(0f, -DisplayHeight * 0.5f - 32f, 1100f, 32f), "", 22, UiColors.Dim, UiAlign.Center);
@@ -89,7 +99,7 @@ namespace Shredsquatch.UI.Layout
         }
 
         /// <summary>A phone held sideways: the title at the top, the fingertip rows in two columns about the middle with
-        /// the hint under them. The first column is the wider one, for the view's words.</summary>
+        /// the hint under them. The first column is the wider one, for the view's words; the weather and the fog are in the second.</summary>
         private static void PlaceWidePhoneDisplay(UiScreen s)
         {
             s.Move(DispTitle, UiPlace.TopCenter(0f, 12f, 1200f, 72f)).Sized(60);
@@ -97,8 +107,8 @@ namespace Shredsquatch.UI.Layout
             s.Move("dispMenu", UiPlace.Center(0f, 12f, 1144f, WidePhoneDisplayHeight));
             for (int i = 0; i < DisplayItems.Length; i++)
             {
-                float down = i % 3 * WidePhonePitch;
-                s.Move(DisplayItems[i], i < 3 ? UiPlace.TopLeft(0f, down, 620f, WidePhoneRow) : UiPlace.TopRight(0f, down, 500f, WidePhoneRow));
+                float down = i % (DisplayRows / 2) * WidePhonePitch;
+                s.Move(DisplayItems[i], i < DisplayRows / 2 ? UiPlace.TopLeft(0f, down, 604f, WidePhoneRow) : UiPlace.TopRight(0f, down, 516f, WidePhoneRow));
             }
             PhoneDisplayTexts(s, WidePhoneSettingFont, WidePhoneRowFont);
 
@@ -106,16 +116,17 @@ namespace Shredsquatch.UI.Layout
             s.Move(DispNavHint, UiPlace.BottomStretch(40f, 22f, 38f)).Sized(WidePhoneText);
         }
 
-        /// <summary>A phone held upright: as upright on a desktop, with fingertip rows.</summary>
+        /// <summary>A phone held upright: as upright on a desktop, with fingertip rows that share the height there is (ShareRow).</summary>
         private static void PlaceTallPhoneDisplay(UiScreen s)
         {
-            s.Move(DispTitle, UiPlace.Center(0f, TallPhoneDisplayHeight * 0.5f + 90f, 820f, 84f)).Sized(72);
+            const float top = TallPhoneDisplayTop, topIn = TallPhoneDisplayTopIn, foot = TallPhoneDisplayFoot, footIn = TallPhoneDisplayFootIn;
+            s.Move(DispTitle, Band(0f, 820f, top, topIn + 6f, top, topIn + 80f)).Sized(60);
 
-            s.Move("dispMenu", UiPlace.Center(0f, 0f, 852f, TallPhoneDisplayHeight));
-            PhoneRows(s, DisplayItems, TallPhonePitch, TallPhoneRow, TallPhoneSettingFont);
+            s.Move("dispMenu", Band(0f, 852f, foot, footIn, top, topIn));
+            for (int i = 0; i < DisplayItems.Length; i++) s.Move(DisplayItems[i], ShareRow(i, DisplayRows));
             PhoneDisplayTexts(s, TallPhoneSettingFont, TallPhoneBackFont);
 
-            s.Move(DispHint, UiPlace.Center(0f, -TallPhoneDisplayHeight * 0.5f - 56f, 820f, 72f)).Sized(TallPhoneText);
+            s.Move(DispHint, Band(0f, 820f, foot, footIn - 80f, foot, footIn - 8f)).Sized(TallPhoneText);
             s.Move(DispNavHint, UiPlace.BottomStretch(TallSide, 10f, 72f)).Sized(TallPhoneText);
         }
 
@@ -126,17 +137,17 @@ namespace Shredsquatch.UI.Layout
                 bool back = id == DispBack;
                 s.Find(id).Sized(back ? backFont : fontSize);
                 if (back) continue;
-                bool view = id == DispView;
-                s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, view ? PhoneDisplayValueWidth : 220f, 44f)).Sized(fontSize);
+                float width = id == DispView ? PhoneDisplayValueWidth : id == DispWeather || id == DispFog ? PhoneChoiceValueWidth : 220f;
+                s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, width, 44f)).Sized(fontSize);
             }
         }
 
         /// <summary>A row with its name at the left and what is chosen at the right, as on the settings page.</summary>
         private static void DisplayRow(UiScreen s, string id, int index, string label)
         {
-            UiNode row = s.Button(id, "dispMenu", UiPlace.TopStretch(0f, index * ItemPitch, ItemHeight), label, 30, UiColors.Button, UiColors.White);
+            UiNode row = s.Button(id, "dispMenu", UiPlace.TopStretch(0f, index * SettingPitch, SettingHeight), label, 28, UiColors.Button, UiColors.White);
             row.Align = UiAlign.Left;
-            s.Text(id + ValueSuffix, id, UiPlace.RightCenter(ValueInset, 0f, ChoiceValueWidth, 40f), "", 30, UiColors.White, UiAlign.Right, true);
+            s.Text(id + ValueSuffix, id, UiPlace.RightCenter(ValueInset, 0f, ChoiceValueWidth, 40f), "", 28, UiColors.White, UiAlign.Right, true);
         }
 
         /// <summary>

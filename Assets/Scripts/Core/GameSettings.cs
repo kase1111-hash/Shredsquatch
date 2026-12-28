@@ -24,6 +24,8 @@ namespace Shredsquatch.Core
         private const string ShowFpsKey = "ShowFps";
         private const string SmoothEdgesKey = "SmoothEdges";
         private const string CalmCameraKey = "CalmCamera";
+        private const string WeatherKey = "Weather";
+        private const string FogKey = "FogLevel";
 
         public const float MinLookSensitivity = 0.2f;
         public const float MaxLookSensitivity = 3f;
@@ -45,6 +47,8 @@ namespace Shredsquatch.Core
         private static bool _showFps;
         private static bool _smoothEdges = true;
         private static bool _calmCamera;
+        private static WeatherChoice _weather = WeatherChoice.Natural;
+        private static FogChoice _fog = FogChoice.Natural;
 
         /// <summary>Raised after any setting changes.</summary>
         public static event Action Changed;
@@ -253,6 +257,39 @@ namespace Shredsquatch.Core
             }
         }
 
+        /// <summary>The weather to ride in, the mountain's own until the player picks one (WeatherRules). Storm Mode keeps its blizzard.</summary>
+        public static WeatherChoice Weather
+        {
+            get { EnsureLoaded(); return _weather; }
+            set
+            {
+                EnsureLoaded();
+                WeatherChoice weather = WeatherChoices.Weather((int)value);
+                if (_weather == weather) return;
+                _weather = weather;
+                PlayerPrefs.SetInt(WeatherKey, (int)weather);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// How thick the fog is at least, in every weather and every mode. Where it closes the view less is drawn, which
+        /// helps a slow machine (EnvironmentController).
+        /// </summary>
+        public static FogChoice Fog
+        {
+            get { EnsureLoaded(); return _fog; }
+            set
+            {
+                EnsureLoaded();
+                FogChoice fog = WeatherChoices.Fog((int)value);
+                if (_fog == fog) return;
+                _fog = fog;
+                PlayerPrefs.SetInt(FogKey, (int)fog);
+                Changed?.Invoke();
+            }
+        }
+
         /// <summary>True once the player has ever picked a view (V, VIEW or the settings row): from then on nobody picks one for them.</summary>
         public static bool ViewChosen
         {
@@ -310,6 +347,8 @@ namespace Shredsquatch.Core
             _showFps = PlayerPrefs.GetInt(ShowFpsKey, 0) != 0;
             _smoothEdges = PlayerPrefs.GetInt(SmoothEdgesKey, 1) != 0;
             _calmCamera = PlayerPrefs.GetInt(CalmCameraKey, 0) != 0;
+            _weather = WeatherChoices.Weather(PlayerPrefs.GetInt(WeatherKey, (int)WeatherChoice.Natural));
+            _fog = WeatherChoices.Fog(PlayerPrefs.GetInt(FogKey, (int)FogChoice.Natural));
         }
     }
 }

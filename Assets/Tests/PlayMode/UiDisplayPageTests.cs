@@ -12,7 +12,7 @@ using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.Tests.PlayMode
 {
-    /// <summary>The settings' DISPLAY page by the keys: into it from the settings, its five choices, and back out a page at a time.</summary>
+    /// <summary>The settings' DISPLAY page by the keys: into it from the settings, its seven choices, and back out a page at a time.</summary>
     [TestFixture]
     public class UiDisplayPageTests : InputTestFixture
     {
@@ -27,6 +27,8 @@ namespace Shredsquatch.Tests.PlayMode
         private bool _view;
         private bool _viewChosen;
         private bool _calm;
+        private WeatherChoice _weather;
+        private FogChoice _fog;
 
         [SetUp]
         public override void Setup()
@@ -40,6 +42,10 @@ namespace Shredsquatch.Tests.PlayMode
             _view = GameSettings.ThirdPerson;
             _viewChosen = GameSettings.ViewChosen;
             _calm = GameSettings.CalmCamera;
+            _weather = GameSettings.Weather;
+            _fog = GameSettings.Fog;
+            GameSettings.Weather = WeatherChoice.Natural;
+            GameSettings.Fog = FogChoice.Natural;
             GameSettings.ThirdPerson = false;
             GameSettings.CalmCamera = false;
             GameSettings.FrameRateLimit = 60;
@@ -69,6 +75,8 @@ namespace Shredsquatch.Tests.PlayMode
             GameSettings.ShowFps = _showFps;
             GameSettings.SmoothEdges = _edges;
             GameSettings.CalmCamera = _calm;
+            GameSettings.Weather = _weather;
+            GameSettings.Fog = _fog;
             GameSettings.DefaultThirdPerson = false;
             GameSettings.ThirdPerson = _view;
             if (!_viewChosen)
@@ -138,6 +146,29 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Tap(_keyboard.enterKey);
             Assert.IsTrue(GameSettings.ShowFps);
             Assert.AreEqual("ON", Words(MenuLayout.DispFps + MenuLayout.ValueSuffix));
+
+            // The weather goes round its five both ways, and the fog its four
+            yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(DisplayText.NaturalHint, Words(MenuLayout.DispHint));
+            Assert.AreEqual("<  NATURAL  >", Words(MenuLayout.DispWeather + MenuLayout.ValueSuffix));
+            yield return Tap(_keyboard.leftArrowKey);
+            Assert.AreEqual(WeatherChoice.Snowstorm, GameSettings.Weather);
+            Assert.AreEqual(DisplayText.SnowstormHint, Words(MenuLayout.DispHint));
+            yield return Tap(_keyboard.rightArrowKey);
+            yield return Tap(_keyboard.enterKey);
+            Assert.AreEqual(WeatherChoice.Clear, GameSettings.Weather);
+            Assert.AreEqual("<  CLEAR  >", Words(MenuLayout.DispWeather + MenuLayout.ValueSuffix));
+
+            yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(DisplayText.FogHint, Words(MenuLayout.DispHint));
+            yield return Tap(_keyboard.rightArrowKey);
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.AreEqual(FogChoice.Thick, GameSettings.Fog);
+            Assert.AreEqual("<  THICK  >", Words(MenuLayout.DispFog + MenuLayout.ValueSuffix));
+            Assert.IsTrue(GameSettings.ShowFps, "the counter was left alone");
+            GameSettings.Reload();
+            Assert.AreEqual(WeatherChoice.Clear, GameSettings.Weather, "remembered");
+            Assert.AreEqual(FogChoice.Thick, GameSettings.Fog, "remembered");
 
             // Esc leaves for the settings with the cursor on DISPLAY, and again for the title
             yield return Tap(_keyboard.escapeKey);

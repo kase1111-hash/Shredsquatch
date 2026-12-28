@@ -457,15 +457,6 @@ namespace Shredsquatch.UI.Layout
             s.Move("pauseNavHint", UiPlace.BottomStretch(TallSide, 40f, 72f)).Sized(TallPhoneText);
         }
 
-        /// <summary>A menu's rows down its group from the top, at a phone's pitch, height and font size.</summary>
-        private static void PhoneRows(UiScreen s, string[] items, float pitch, float height, int fontSize)
-        {
-            for (int i = 0; i < items.Length; i++)
-            {
-                s.Move(items[i], UiPlace.TopStretch(0f, i * pitch, height)).Sized(fontSize);
-            }
-        }
-
         /// <summary>The landscape results page (UiFormat.Wide).</summary>
         public static UiScreen BuildGameOver()
         {
